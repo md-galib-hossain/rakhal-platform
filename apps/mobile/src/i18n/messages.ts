@@ -511,6 +511,12 @@ export const en = {
   'cattle.workspace.disposeTitle': 'Dispose Animal',
   'cattle.workspace.disposeSuccess': 'Animal disposed successfully.',
   'cattle.workspace.deleteSuccess': 'Animal deleted successfully.',
+  // Single-Animal Log Milk Modal
+  'cattle.logMilk.title': 'Log Milk',
+  'cattle.logMilk.date': 'Milking date',
+  'cattle.logMilk.yieldLabel': 'Milk yield',
+  'cattle.logMilk.errorInvalidYield': 'Enter a valid milk yield greater than 0.',
+  'cattle.logMilk.withholdingWarning': 'Milk hold is active due to medication withdrawal. Logging is disabled.',
   // Cattle Event Recording Form
   'cattle.eventForm.title': 'Record Event',
   'cattle.eventForm.date': 'Date of event',
@@ -1615,6 +1621,12 @@ export const bn: Record<MessageKey, string> = {
   'cattle.workspace.disposeTitle': 'গরু বাতিল/স্থানান্তর',
   'cattle.workspace.disposeSuccess': 'গরু সফলভাবে বাতিল করা হয়েছে।',
   'cattle.workspace.deleteSuccess': 'গরু সফলভাবে মুছে ফেলা হয়েছে।',
+  // Single-Animal Log Milk Modal
+  'cattle.logMilk.title': 'দুধের হিসাব লিখুন',
+  'cattle.logMilk.date': 'দুধ দোহনের তারিখ',
+  'cattle.logMilk.yieldLabel': 'দুধের পরিমাণ',
+  'cattle.logMilk.errorInvalidYield': '০-এর বেশি সঠিক দুধের পরিমাণ লিখুন।',
+  'cattle.logMilk.withholdingWarning': 'ওষুধের কারণে দুধ সংগ্রহ বন্ধ আছে। এই মুহূর্তে দুধ রেকর্ড করা যাবে না।',
   // Cattle Event Recording Form
   'cattle.eventForm.title': 'ইভেন্ট রেকর্ড করুন',
   'cattle.eventForm.date': 'ইভেন্টের তারিখ',

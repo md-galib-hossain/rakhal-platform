@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { ok, sessionReply, type Handler } from '../../test-utils/auth-harness.tsx';
+import { mount, restoreMount } from '../../test-utils/mount.tsx';
+import { syncHarness } from '../../test-utils/sync-harness.tsx';
+import type { CattleDetail } from '../cattle-detail-model.ts';
+import { LogMilkModal } from './LogMilkModal.tsx';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+beforeEach(() => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+});
+
+afterEach(() => {
+  cleanup();
+  restoreMount();
+});
+
+const mockDetail: CattleDetail = {
+  id: 'c1',
+  tagNumber: 'GALIB_001',
+  name: 'Lokkhi',
+  gender: 'FEMALE',
+  animalCategory: 'COW',
+  herdStatus: 'ACTIVE',
+  productionStatus: 'MILKING',
+  healthStatus: 'HEALTHY',
+  reproductiveStatus: 'OPEN',
+  lactationStage: 'LATE',
+  breedName: 'Sahiwal',
+  shedName: 'Main Shed',
+  motherLabel: null,
+  fatherLabel: null,
+  dateOfBirth: '2022-08-10',
+  avgDailyYield7d: 14.5,
+  hasMilkHold: false,
+  age: { years: 4, months: 3 },
+  childrenCount: 2,
+  lastWeightKg: 420,
+  aqrScore: 85,
+  overview: null,
+  reproduction: null,
+  health: null,
+  pedigree: null,
+  feedRequirement: null,
+  finance: null,
+  timelineEvents: [],
+  upcomingEvents: [],
+  updatedAt: new Date().toISOString(),
+};
+
+async function openModal(
+  h: ReturnType<typeof syncHarness>,
+  props: Partial<React.ComponentProps<typeof LogMilkModal>> = {},
+) {
+  return mount(
+    <h.Tree>
+      <LogMilkModal
+        visible={true}
+        detail={mockDetail}
+        onClose={jest.fn()}
+        onSuccess={jest.fn()}
+        {...props}
+      />
+    </h.Tree>,
+  );
+}
+
+describe('LogMilkModal', () => {
+  it('renders header, date trigger, session pills, and opens date picker', async () => {
+    const h = syncHarness();
+    await openModal(h);
+
+    expect(screen.getByText('Log Milk')).toBeTruthy();
+    expect(screen.getByText('Lokkhi')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-date-trigger')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-session-morning')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-session-noon')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-session-evening')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-session-night')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('log-milk-date-trigger'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-date-picker')).toBeTruthy());
+  });
+
+  it('prefills existing yield from /milk/log and updates input when switching sessions', async () => {
+    const handler: Handler = (url, _body, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+      if (method === 'GET' && url.includes('/milk/log')) {
+        return ok({
+          sessionConfig: { morning: true, noon: true, evening: true, night: true },
+          tanks: [{ id: 'tank-1', tankType: 'SELLABLE', isPrimary: true }],
+          entries: [
+            {
+              cattleId: 'c1',
+              tankId: 'tank-1',
+              log: {
+                morningL: 8.5,
+                eveningL: 6.0,
+                updatedAt: {
+                  MORNING: '2026-12-01T06:00:00.000Z',
+                },
+              },
+            },
+          ],
+        });
+      }
+      return ok({ ok: true });
+    };
+
+    const h = syncHarness({ handler });
+    await openModal(h);
+
+    await waitFor(() => expect(screen.getByText('✓ 8.5 L')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-morning'));
+    expect(screen.getByTestId('log-milk-yield-input').props.value).toBe('8.5');
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-noon'));
+    expect(screen.getByTestId('log-milk-yield-input').props.value).toBe('');
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-evening'));
+    expect(screen.getByTestId('log-milk-yield-input').props.value).toBe('6');
+  });
+
+  it('validates yield > 0 and shows error without submitting', async () => {
+    const onSuccess = jest.fn();
+    const onClose = jest.fn();
+    const h = syncHarness();
+    await openModal(h, { onSuccess, onClose });
+
+    await fireEvent.press(screen.getByTestId('log-milk-save'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-error')).toBeTruthy());
+
+    await fireEvent.changeText(screen.getByTestId('log-milk-yield-input'), '0');
+    await fireEvent.press(screen.getByTestId('log-milk-save'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-error')).toBeTruthy());
+
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows withdrawal warning banner and disables saving when hasMilkHold is true', async () => {
+    const onSuccess = jest.fn();
+    const h = syncHarness();
+    await openModal(h, {
+      detail: { ...mockDetail, hasMilkHold: true },
+      onSuccess,
+    });
+
+    expect(screen.getByTestId('log-milk-hold-banner')).toBeTruthy();
+    const saveBtn = screen.getByTestId('log-milk-save');
+    expect(saveBtn.props.accessibilityState?.disabled).toBe(true);
+
+    await fireEvent.press(saveBtn);
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('enqueues milk.saveLog payload via sync and calls onSuccess and onClose', async () => {
+    const capturedPosts: Array<{ url: string; body: unknown }> = [];
+    const handler: Handler = (url, body, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+      if (method === 'GET' && url.includes('/milk/log')) {
+        return ok({
+          sessionConfig: { morning: true, noon: true, evening: true, night: true },
+          tanks: [{ id: 'tank-primary', tankType: 'SELLABLE', isPrimary: true }],
+          entries: [
+            {
+              cattleId: 'c1',
+              log: {
+                morningL: 7.0,
+                updatedAt: { MORNING: '2026-12-01T06:00:00.000Z' },
+              },
+            },
+          ],
+        });
+      }
+      if (method === 'POST' && url.endsWith('/milk/log')) {
+        capturedPosts.push({ url, body });
+        return ok({ ok: true });
+      }
+      return ok({ ok: true });
+    };
+
+    const onSuccess = jest.fn();
+    const onClose = jest.fn();
+    const h = syncHarness({ handler });
+    await openModal(h, { onSuccess, onClose });
+
+    await waitFor(() => expect(screen.getByText('✓ 7 L')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-morning'));
+    await fireEvent.changeText(screen.getByTestId('log-milk-yield-input'), '9.25');
+    await fireEvent.press(screen.getByTestId('log-milk-save'));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(capturedPosts.length).toBeGreaterThanOrEqual(1));
+    const post = capturedPosts[0]!;
+    expect(post.body).toEqual({
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      session: 'MORNING',
+      entries: [
+        {
+          cattleId: 'c1',
+          yieldL: 9.25,
+          baseUpdatedAt: '2026-12-01T06:00:00.000Z',
+          tankId: 'tank-primary',
+        },
+      ],
+    });
+  });
+});

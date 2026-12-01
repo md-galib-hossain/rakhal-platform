@@ -46,6 +46,7 @@ import { RecordEventModal } from './workspace/RecordEventModal.tsx';
 import { SingleDisposeModal } from './workspace/SingleDisposeModal.tsx';
 import { SingleDeleteModal } from './workspace/SingleDeleteModal.tsx';
 import { EditAnimalProfileModal } from './workspace/EditAnimalProfileModal.tsx';
+import { LogMilkModal } from './workspace/LogMilkModal.tsx';
 
 const CATTLE_PERMISSION = TABS.find((tab) => tab.key === 'cattle')?.permission ?? 'cattle.read';
 
@@ -75,6 +76,7 @@ function DetailContent({ id }: { id: string }) {
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
   const [recordEventOpen, setRecordEventOpen] = useState(false);
   const [recordEventTarget, setRecordEventTarget] = useState<string | null>(null);
+  const [logMilkOpen, setLogMilkOpen] = useState(false);
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -355,7 +357,7 @@ function DetailContent({ id }: { id: string }) {
               setRecordEventOpen(true);
             }}
             onSeeAllTimeline={() => setActiveSection('timeline')}
-            onLogMilk={() => router.push('/milk')}
+            onLogMilk={() => setLogMilkOpen(true)}
             onInnerScrollActiveChange={handleInnerScrollActiveChange}
           />
         ) : null}
@@ -424,6 +426,13 @@ function DetailContent({ id }: { id: string }) {
           toast?.show({ message: msg });
           reload();
         }}
+      />
+
+      <LogMilkModal
+        visible={logMilkOpen}
+        onClose={() => setLogMilkOpen(false)}
+        detail={detail}
+        onSuccess={reload}
       />
 
       <EditAnimalProfileModal
