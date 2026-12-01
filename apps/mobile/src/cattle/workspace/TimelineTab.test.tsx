@@ -216,4 +216,57 @@ describe('TimelineTab', () => {
     fireEvent.press(screen.getByTestId('btn-close-timeline-detail'));
     await waitFor(() => expect(screen.queryByTestId('timeline-detail-group-badge')).toBeNull());
   });
+
+  it('toggles voided by pressing the row, shows up to 2 preview metric pills, and uses SAFE_PLACEHOLDER for invalid dates', async () => {
+    const today = todayIso();
+    const events: TimelineEventItem[] = [
+      {
+        id: 'ev-metrics-1',
+        type: 'BREEDING',
+        eventAt: `${today}T11:20:00.000Z`,
+        title: 'AI Service',
+        notes: null,
+        group: 'REPRODUCTION',
+        recordedById: null,
+        recordedByName: null,
+        status: 'ACTIVE',
+        detail: {
+          method: 'AI',
+          sireName: 'Bahadur',
+          shedName: 'Shed A',
+        },
+      },
+      {
+        id: 'ev-invalid-date',
+        type: 'NOTE',
+        eventAt: 'not-a-date',
+        title: 'Legacy Note',
+        notes: null,
+        group: 'OTHER',
+        recordedById: null,
+        recordedByName: null,
+        status: 'VOIDED',
+      },
+    ];
+
+    const h = syncHarness();
+    await mount(
+      <h.Tree>
+        <TimelineTab detail={makeDetail(events)} />
+      </h.Tree>,
+    );
+
+    // Up to 2 preview metric pills (method + sireName, shedName omitted on card)
+    expect(screen.getByText('AI')).toBeTruthy();
+    expect(screen.getByText('Bahadur')).toBeTruthy();
+    expect(screen.queryByText('Shed A')).toBeNull();
+
+    // Tapping anywhere on the "Show voided" row toggles voided events
+    fireEvent.press(screen.getByText('Show voided'));
+    await waitFor(() => expect(screen.getByTestId('timeline-event-ev-invalid-date')).toBeTruthy());
+
+    // Invalid date falls back to SAFE_PLACEHOLDER ('—'), never 'unknown'
+    expect(screen.queryByText('unknown')).toBeNull();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+  });
 });
