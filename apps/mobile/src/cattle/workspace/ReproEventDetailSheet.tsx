@@ -1,0 +1,476 @@
+/**
+ * ReproEventDetailSheet: bottom sheet showing details for a tapped reproduction timeline
+ * node (recorded REPRODUCTION event or derived projected milestone).
+ * Strictly zero drop shadows (ADR-007 compliant).
+ */
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Button } from '../../components/actions/Button.tsx';
+import { StatusBadge } from '../../components/display/StatusBadge.tsx';
+import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
+import { Text } from '../../components/primitives/Text.tsx';
+import type { MessageKey } from '../../i18n/messages.ts';
+import { useFormat } from '../../i18n/useFormat.ts';
+import { useLocale, type TranslateFn } from '../../providers/LocaleProvider.tsx';
+import { useTheme } from '../../providers/ThemeProvider.tsx';
+import { radius, spacing } from '../../theme/tokens.ts';
+import {
+  DEFAULT_VWP_DAYS,
+  humanize,
+  parseLocalDayMs,
+  type PhaseKey,
+  type ReproTimelineNode,
+  type TimelineEventItem,
+} from '../cattle-detail-model.ts';
+import {
+  CalendarClockIcon,
+  CheckCircleIcon,
+  EventKindIcon,
+  HeartPulseIcon,
+  SparklesIcon,
+} from '../CattleIcons.tsx';
+
+export interface ReproEventDetailSheetProps {
+  node: ReproTimelineNode | null;
+  onClose: () => void;
+  onRecordEvent: (type?: string) => void;
+  testID?: string;
+}
+
+const REPRO_EVENT_LABEL_KEYS: Record<string, MessageKey> = {
+  HEAT: 'cattle.workspace.overview.reproTimeline.eventType.heat',
+  BREEDING: 'cattle.workspace.overview.reproTimeline.eventType.breeding',
+  SERVICE: 'cattle.workspace.overview.reproTimeline.eventType.service',
+  PREG_CHECK: 'cattle.workspace.overview.reproTimeline.eventType.pregCheck',
+  CALVING: 'cattle.workspace.overview.reproTimeline.eventType.calving',
+  DRY_OFF: 'cattle.workspace.overview.reproTimeline.eventType.dryOff',
+  ABORTION: 'cattle.workspace.overview.reproTimeline.eventType.abortion',
+};
+
+export function ReproEventIcon({ type, size = 16, color }: { type: string; size?: number; color: string }) {
+  switch (type) {
+    case 'HEAT':
+      return <HeartPulseIcon size={size} color={color} />;
+    case 'BREEDING':
+    case 'SERVICE':
+      return <SparklesIcon size={size} color={color} />;
+    case 'PREG_CHECK':
+      return <EventKindIcon kind="PREGNANCY_CHECK" size={size} color={color} />;
+    case 'CALVING':
+      return <EventKindIcon kind="CALVING" size={size} color={color} />;
+    case 'DRY_OFF':
+      return <EventKindIcon kind="DRY_OFF" size={size} color={color} />;
+    default:
+      return <CheckCircleIcon size={size} color={color} />;
+  }
+}
+
+export function reproEventShortLabel(type: string, t: TranslateFn): string {
+  const key = REPRO_EVENT_LABEL_KEYS[type];
+  return key ? t(key) : humanize(type);
+}
+
+interface DetailField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+const IGNORED_META_KEYS = new Set([
+  'id',
+  'cattleId',
+  'cattle_id',
+  'farmId',
+  'farm_id',
+  'sourceEventId',
+  'source_event_id',
+  'createdAt',
+  'created_at',
+  'updatedAt',
+  'updated_at',
+]);
+
+function formatPrimitiveValue(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof val === 'number' || typeof val === 'boolean') {
+    return String(val);
+  }
+  if (Array.isArray(val)) {
+    const items = val.map(formatPrimitiveValue).filter((v): v is string => v !== null);
+    return items.length > 0 ? items.join(', ') : null;
+  }
+  return null;
+}
+
+function extractEventFields(
+  event: TimelineEventItem,
+  t: TranslateFn,
+): DetailField[] {
+  const merged: Record<string, unknown> = {
+    ...(event.payload ?? {}),
+    ...(event.data ?? {}),
+    ...(event.detail ?? {}),
+  };
+
+  const fields: DetailField[] = [];
+  const consumed = new Set<string>();
+
+  const pick = (keys: string[], labelKey: MessageKey) => {
+    for (const k of keys) {
+      if (k in merged) {
+        const formatted = formatPrimitiveValue(merged[k]);
+        if (formatted !== null) {
+          keys.forEach((alias) => consumed.add(alias));
+          fields.push({ key: k, label: t(labelKey), value: formatted });
+          return;
+        }
+        consumed.add(k);
+      }
+    }
+  };
+
+  // Curated reproduction fields in priority order
+  pick(['method', 'breedingMethod', 'serviceType', 'detectionMethod'], 'cattle.workspace.overview.reproTimeline.field.method');
+  pick(['signs', 'heatSigns', 'symptoms'], 'cattle.workspace.overview.reproTimeline.field.signs');
+  pick(['intensity', 'heatIntensity'], 'cattle.workspace.overview.reproTimeline.field.intensity');
+  pick(['sireName', 'sire', 'bullName', 'sireTag', 'semenCode'], 'cattle.workspace.overview.reproTimeline.field.sire');
+  pick(['inseminator', 'technicianName', 'technician'], 'cattle.workspace.overview.reproTimeline.field.inseminator');
+  pick(['result', 'outcome', 'pregnancyStatus'], 'cattle.workspace.overview.reproTimeline.field.result');
+  pick(['gestationDays', 'daysPregnant'], 'cattle.workspace.overview.reproTimeline.field.gestationDays');
+  pick(['calvingEase', 'ease'], 'cattle.workspace.overview.reproTimeline.field.calvingEase');
+  pick(['calfCount', 'calvesCount'], 'cattle.workspace.overview.reproTimeline.field.calfCount');
+  pick(['calfGender', 'calfSex'], 'cattle.workspace.overview.reproTimeline.field.calfGender');
+  pick(['reason', 'dryOffReason', 'cause'], 'cattle.workspace.overview.reproTimeline.field.reason');
+
+  for (const [k, rawVal] of Object.entries(merged)) {
+    if (consumed.has(k) || IGNORED_META_KEYS.has(k)) continue;
+    const formatted = formatPrimitiveValue(rawVal);
+    if (formatted !== null) {
+      fields.push({ key: k, label: humanize(k), value: formatted });
+    }
+  }
+
+  return fields;
+}
+
+function milestoneBasisText(
+  phaseKey: PhaseKey,
+  gap: number | null,
+  t: TranslateFn,
+  formatNumber: (n: number) => string,
+): string {
+  switch (phaseKey) {
+    case 'calved':
+      return t('cattle.workspace.overview.reproTimeline.basis.calved');
+    case 'vwp':
+      return t('cattle.workspace.overview.reproTimeline.basis.vwp', {
+        days: formatNumber(gap ?? DEFAULT_VWP_DAYS),
+      });
+    case 'bred':
+      return t('cattle.workspace.overview.reproTimeline.basis.bred');
+    case 'check':
+      return t('cattle.workspace.overview.reproTimeline.basis.check', {
+        days: formatNumber(gap ?? 35),
+      });
+    case 'due':
+      return t('cattle.workspace.overview.reproTimeline.basis.due', {
+        days: formatNumber(gap ?? 283),
+      });
+  }
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        gap: spacing.md,
+        paddingVertical: 6,
+      }}
+    >
+      <Text role="caption" color="mutedForeground" style={{ flexShrink: 0 }}>
+        {label}
+      </Text>
+      <Text role="body" color="popoverForeground" style={{ flex: 1, textAlign: 'right' }}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+export function ReproEventDetailSheet({
+  node,
+  onClose,
+  onRecordEvent,
+  testID = 'repro-event-detail-sheet',
+}: ReproEventDetailSheetProps) {
+  const { colors } = useTheme();
+  const { t } = useLocale();
+  const format = useFormat();
+  const [cachedNode, setCachedNode] = useState<ReproTimelineNode | null>(node);
+
+  useEffect(() => {
+    if (node) setCachedNode(node);
+  }, [node]);
+
+  const activeNode = node ?? cachedNode;
+
+  return (
+    <SheetModal visible={node !== null} onRequestClose={onClose} testID={testID}>
+      {activeNode?.kind === 'event' ? (
+        <RecordedEventContent event={activeNode.event} date={activeNode.date} onClose={onClose} colors={colors} t={t} format={format} />
+      ) : activeNode?.kind === 'milestone' ? (
+        <MilestoneContent
+          phaseKey={activeNode.phaseKey}
+          date={activeNode.date}
+          recorded={activeNode.marker.recorded}
+          fromToday={activeNode.marker.fromToday}
+          gap={activeNode.marker.gap}
+          onClose={onClose}
+          onRecordEvent={onRecordEvent}
+          colors={colors}
+          t={t}
+          format={format}
+        />
+      ) : (
+        <SheetTitle>{t('cattle.workspace.overview.reproTitle')}</SheetTitle>
+      )}
+    </SheetModal>
+  );
+}
+
+function RecordedEventContent({
+  event,
+  date,
+  onClose,
+  colors,
+  t,
+  format,
+}: {
+  event: TimelineEventItem;
+  date: string;
+  onClose: () => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+  t: TranslateFn;
+  format: ReturnType<typeof useFormat>;
+}) {
+  const title = event.title?.trim() ? event.title : reproEventShortLabel(event.type, t);
+  const dateMs = Date.parse(event.eventAt || date);
+  const dateTimeLabel = Number.isFinite(dateMs)
+    ? format.dateTimeSafe(dateMs)
+    : format.dateSafe(parseLocalDayMs(date));
+  const fields = extractEventFields(event, t);
+  const findingsItems = Array.isArray(event.findings)
+    ? event.findings.filter((f) => f.trim() !== '')
+    : event.findings && event.findings.trim() !== ''
+      ? [event.findings]
+      : [];
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: radius.full,
+            backgroundColor: colors.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <ReproEventIcon type={event.type} size={18} color={colors.primaryForeground} />
+        </View>
+        <View style={{ flex: 1, minWidth: 140 }}>
+          <SheetTitle>{title}</SheetTitle>
+        </View>
+        {event.provenance === 'HISTORICAL' ? (
+          <StatusBadge
+            tone="neutral"
+            label={t('cattle.workspace.overview.reproTimeline.historicalBadge')}
+            testID="repro-detail-historical-badge"
+          />
+        ) : null}
+      </View>
+
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: radius.md,
+          backgroundColor: colors.card,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.xs,
+        }}
+      >
+        <DetailRow label={t('cattle.workspace.overview.reproTimeline.dateTimeLabel')} value={dateTimeLabel} />
+        {fields.map((f) => (
+          <DetailRow key={f.key} label={f.label} value={f.value} />
+        ))}
+        {event.recordedByName ? (
+          <DetailRow label={t('cattle.workspace.overview.reproTimeline.recordedByLabel')} value={event.recordedByName} />
+        ) : null}
+      </View>
+
+      {findingsItems.length > 0 ? (
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: radius.md,
+            backgroundColor: colors.muted,
+            padding: spacing.md,
+            gap: 4,
+          }}
+        >
+          <Text role="caption" weight="semibold" color="mutedForeground">
+            {t('cattle.workspace.overview.reproTimeline.findingsLabel')}
+          </Text>
+          {findingsItems.map((item, idx) => (
+            <Text key={idx} role="body" color="popoverForeground">
+              {findingsItems.length > 1 ? `• ${item}` : item}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {event.notes ? (
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: radius.md,
+            backgroundColor: colors.muted,
+            padding: spacing.md,
+            gap: 4,
+          }}
+        >
+          <Text role="caption" weight="semibold" color="mutedForeground">
+            {t('cattle.workspace.overview.reproTimeline.notesLabel')}
+          </Text>
+          <Text role="body" color="popoverForeground">
+            {event.notes}
+          </Text>
+        </View>
+      ) : null}
+
+      <Button
+        variant="secondary"
+        size="md"
+        label={t('cattle.workspace.overview.reproTimeline.close')}
+        onPress={onClose}
+        testID="btn-close-repro-detail"
+      />
+    </View>
+  );
+}
+
+function MilestoneContent({
+  phaseKey,
+  date,
+  recorded,
+  fromToday,
+  gap,
+  onClose,
+  onRecordEvent,
+  colors,
+  t,
+  format,
+}: {
+  phaseKey: PhaseKey;
+  date: string;
+  recorded: boolean;
+  fromToday: number;
+  gap: number | null;
+  onClose: () => void;
+  onRecordEvent: (type?: string) => void;
+  colors: ReturnType<typeof useTheme>['colors'];
+  t: TranslateFn;
+  format: ReturnType<typeof useFormat>;
+}) {
+  const title = t(`cattle.workspace.overview.phase.${phaseKey}`);
+  const formattedDate = format.dateSafe(parseLocalDayMs(date));
+  const relativeText =
+    fromToday === 0
+      ? t('cattle.workspace.overview.reproTimeline.today')
+      : fromToday > 0
+        ? t('cattle.workspace.overview.reproTimeline.daysFromNow', { count: format.numberSafe(fromToday) })
+        : t('cattle.workspace.overview.reproTimeline.daysAgo', { count: format.numberSafe(Math.abs(fromToday)) });
+  const basisText = milestoneBasisText(phaseKey, gap, t, format.numberSafe);
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: radius.full,
+            backgroundColor: colors.card,
+            borderWidth: 2,
+            borderColor: colors.primary,
+            borderStyle: recorded ? 'solid' : 'dashed',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <CalendarClockIcon size={18} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, minWidth: 140 }}>
+          <SheetTitle>{title}</SheetTitle>
+        </View>
+        <StatusBadge
+          tone={recorded ? 'success' : 'info'}
+          label={t(
+            recorded
+              ? 'cattle.workspace.overview.reproTimeline.completedBadge'
+              : 'cattle.workspace.overview.reproTimeline.projectedBadge',
+          )}
+          testID="repro-detail-milestone-badge"
+        />
+      </View>
+
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: radius.md,
+          backgroundColor: colors.card,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.xs,
+        }}
+      >
+        <DetailRow label={t('cattle.workspace.overview.reproTimeline.projectedDateLabel')} value={formattedDate} />
+        <DetailRow label={t('cattle.workspace.overview.reproTimeline.relativeLabel')} value={relativeText} />
+        <DetailRow label={t('cattle.workspace.overview.reproTimeline.basisLabel')} value={basisText} />
+      </View>
+
+      {phaseKey === 'check' && !recorded ? (
+        <Button
+          variant="primary"
+          size="lg"
+          label={t('cattle.workspace.overview.reproTimeline.recordPregCheck')}
+          onPress={() => {
+            onClose();
+            onRecordEvent('PREG_CHECK');
+          }}
+          testID="btn-record-preg-check"
+        />
+      ) : null}
+
+      <Button
+        variant="secondary"
+        size="md"
+        label={t('cattle.workspace.overview.reproTimeline.close')}
+        onPress={onClose}
+        testID="btn-close-repro-detail"
+      />
+    </View>
+  );
+}

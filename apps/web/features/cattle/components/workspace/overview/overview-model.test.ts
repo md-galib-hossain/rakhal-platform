@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { buildPhaseBar, calvingsShown, milkFigures, overviewCards, weightTrend } from "./overview-model";
+import type { TimelineEvent } from "@/features/events/timeline-model";
+import { buildPhaseBar, buildReproductionTimeline, calvingsShown, milkFigures, overviewCards, weightTrend } from "./overview-model";
 
 const today = "2026-11-01";
+
+function makeEvent(overrides: Partial<TimelineEvent> & Pick<TimelineEvent, "id" | "type" | "eventAt">): TimelineEvent {
+  return {
+    provenance: "RECORDED",
+    status: "ACTIVE",
+    notes: null,
+    findings: null,
+    batchId: null,
+    sourceEventId: null,
+    detail: null,
+    ...overrides,
+  };
+}
 
 describe("buildPhaseBar", () => {
   it("returns null with nothing to anchor on", () => {
@@ -59,5 +73,122 @@ describe("milkFigures / weightTrend / overviewCards", () => {
   it("hides reproduction for a bull and milk for a heifer", () => {
     expect(overviewCards({ gender: "MALE", animalCategory: "BULL", productionStatus: null })).toEqual({ reproduction: false, milk: false });
     expect(overviewCards({ gender: "FEMALE", animalCategory: "HEIFER", productionStatus: null })).toEqual({ reproduction: true, milk: false });
+  });
+});
+
+describe("buildReproductionTimeline", () => {
+  it("returns empty when there are no events and no phase bar anchor", () => {
+    expect(
+      buildReproductionTimeline({
+        today,
+        dim: null,
+        lastBreeding: null,
+        expectedCalvingDate: null,
+        pregnant: false,
+        events: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it("excludes VOIDED events and non-reproduction events", () => {
+    const events: TimelineEvent[] = [
+      makeEvent({ id: "1", type: "HEAT", eventAt: "2026-10-15T08:00:00Z", status: "VOIDED" }),
+      makeEvent({ id: "2", type: "WEIGHT", eventAt: "2026-10-16T08:00:00Z" }),
+      makeEvent({ id: "3", type: "HEAT", eventAt: "2026-10-17T08:00:00Z" }),
+    ];
+    const nodes = buildReproductionTimeline({
+      today,
+      dim: null,
+      lastBreeding: null,
+      expectedCalvingDate: null,
+      pregnant: false,
+      events,
+    });
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]).toMatchObject({ kind: "event", id: "event:3", date: "2026-10-17" });
+  });
+
+  it("includes all reproduction event types and sorts oldest to newest", () => {
+    const events: TimelineEvent[] = [
+      makeEvent({ id: "e-dry", type: "DRY_OFF", eventAt: "2026-10-20T09:00:00Z" }),
+      makeEvent({ id: "e-calv", type: "CALVING", eventAt: "2026-07-01T09:00:00Z" }),
+      makeEvent({ id: "e-abort", type: "ABORTION", eventAt: "2026-10-25T09:00:00Z" }),
+      makeEvent({ id: "e-heat", type: "HEAT", eventAt: "2026-08-20T09:00:00Z" }),
+    ];
+    const nodes = buildReproductionTimeline({
+      today,
+      dim: null,
+      lastBreeding: null,
+      expectedCalvingDate: null,
+      pregnant: false,
+      events,
+    });
+    expect(nodes.map((n) => (n.kind === "event" ? n.event.type : n.marker.key))).toEqual([
+      "CALVING",
+      "HEAT",
+      "DRY_OFF",
+      "ABORTION",
+    ]);
+  });
+
+  it("deduplicates calving, bred, and check milestones when matching recorded events exist", () => {
+    // today = 2026-11-01, dim = 100 -> calvingDate = 2026-07-24, vwp = 2026-09-22
+    const events: TimelineEvent[] = [
+      makeEvent({ id: "c1", type: "CALVING", eventAt: "2026-07-24T06:00:00Z" }),
+      makeEvent({ id: "b1", type: "BREEDING", eventAt: "2026-09-01T10:00:00Z" }),
+      makeEvent({ id: "p1", type: "PREG_CHECK", eventAt: "2026-10-10T10:00:00Z" }),
+    ];
+    const nodes = buildReproductionTimeline({
+      today,
+      dim: 100,
+      lastBreeding: "2026-09-01",
+      expectedCalvingDate: "2027-06-11",
+      pregnant: true,
+      events,
+    });
+    expect(
+      nodes.map((n) => (n.kind === "event" ? `event:${n.event.type}` : `milestone:${n.marker.key}`)),
+    ).toEqual([
+      "event:CALVING",
+      "event:BREEDING",
+      "milestone:vwp",
+      "event:PREG_CHECK",
+      "milestone:due",
+    ]);
+  });
+
+  it("keeps calving, bred, and check milestones when no matching recorded events exist", () => {
+    const nodes = buildReproductionTimeline({
+      today,
+      dim: 100,
+      lastBreeding: "2026-09-01",
+      expectedCalvingDate: "2027-06-11",
+      pregnant: true,
+      events: [],
+    });
+    expect(nodes.map((n) => (n.kind === "milestone" ? n.marker.key : n.event.type))).toEqual([
+      "calving",
+      "bred",
+      "vwp",
+      "check",
+      "due",
+    ]);
+  });
+
+  it("places recorded events before milestones on the same date and tie-breaks events by eventAt then id", () => {
+    const events: TimelineEvent[] = [
+      makeEvent({ id: "b", type: "HEAT", eventAt: "2026-09-01T08:00:00Z" }),
+      makeEvent({ id: "a", type: "HEAT", eventAt: "2026-09-01T08:00:00Z" }),
+    ];
+    const nodes = buildReproductionTimeline({
+      today,
+      dim: 100,
+      lastBreeding: "2026-09-01",
+      expectedCalvingDate: null,
+      pregnant: false,
+      events,
+    });
+    const sameDay = nodes.filter((n) => n.date === "2026-09-01");
+    expect(sameDay.map((n) => n.id)).toEqual(["event:a", "event:b", "milestone:bred"]);
   });
 });

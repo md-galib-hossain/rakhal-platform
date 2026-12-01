@@ -140,6 +140,8 @@ export interface FeedRequirementProfile {
 }
 
 // ---- Timeline Types ----
+export type EventProvenance = 'RECORDED' | 'HISTORICAL';
+
 export interface TimelineEventItem {
   id: string;
   type: string;
@@ -151,6 +153,12 @@ export interface TimelineEventItem {
   recordedByName: string | null;
   status: string; // e.g. ACTIVE, VOIDED
   payload?: Record<string, unknown> | null;
+  detail?: Record<string, unknown> | null;
+  data?: Record<string, unknown> | null;
+  provenance?: EventProvenance | null;
+  sourceEventId?: string | null;
+  findings?: string | string[] | null;
+  createdAt?: string | null;
 }
 
 // ---- Upcoming Event Types ----
@@ -180,6 +188,21 @@ export interface PhaseBar {
   markers: PhaseMarker[];
   todayPct: number | null;
 }
+
+export type ReproTimelineNode =
+  | {
+      kind: 'event';
+      id: string;
+      date: string;
+      event: TimelineEventItem;
+    }
+  | {
+      kind: 'milestone';
+      id: string;
+      date: string;
+      phaseKey: PhaseKey;
+      marker: PhaseMarker;
+    };
 
 // ---- Unified Detail Interface ----
 export interface CattleDetail {
@@ -235,6 +258,30 @@ function bool(value: unknown): boolean {
 }
 function arr(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function parseFindings(value: unknown): string | string[] | null {
+  const single = str(value);
+  if (single) return single;
+  if (!Array.isArray(value)) return null;
+  const items = value
+    .map((item) => {
+      const s = str(item);
+      if (s) return s;
+      const obj = rec(item);
+      if (!obj) return null;
+      return str(obj.message) ?? str(obj.label) ?? str(obj.title) ?? str(obj.text) ?? str(obj.note);
+    })
+    .filter((v): v is string => v !== null);
+  return items.length > 0 ? items : null;
+}
+
+export function parseLocalDayMs(iso: string): number {
+  const day = iso.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return Date.parse(`${day}T00:00:00`);
+  }
+  return Date.parse(iso);
 }
 
 function animalLabel(value: unknown): string | null {
@@ -537,6 +584,12 @@ export function parseTimelineEvents(raw: unknown): TimelineEventItem[] {
     else if (['WEIGHT', 'BCS', 'WEAN', 'CASTRATE'].includes(type)) group = 'GROWTH';
     else if (['MOVEMENT', 'MOVE', 'PEN_CHANGE', 'SHED_CHANGE'].includes(type)) group = 'MOVEMENT';
 
+    const payload = rec(e?.payload);
+    const detail = rec(e?.detail) ?? payload;
+    const rawProvenance = str(e?.provenance)?.toUpperCase();
+    const provenance: EventProvenance | null =
+      rawProvenance === 'HISTORICAL' ? 'HISTORICAL' : rawProvenance === 'RECORDED' ? 'RECORDED' : null;
+
     return {
       id: str(e?.id) ?? '',
       type,
@@ -547,7 +600,13 @@ export function parseTimelineEvents(raw: unknown): TimelineEventItem[] {
       recordedById: str(e?.recordedById) ?? str(e?.recorded_by_id),
       recordedByName: str(rec(e?.recordedBy)?.name) ?? str(e?.recordedByName),
       status: str(e?.status) ?? 'ACTIVE',
-      payload: rec(e?.payload),
+      payload,
+      detail,
+      data: rec(e?.data),
+      provenance,
+      sourceEventId: str(e?.sourceEventId) ?? str(e?.source_event_id),
+      findings: parseFindings(e?.findings),
+      createdAt: str(e?.createdAt) ?? str(e?.created_at),
     };
   }).filter((e) => Boolean(e.id));
 }
@@ -645,6 +704,76 @@ export function buildPhaseBar(input: {
     markers.push({ key: 'due', pct: at(dueDate), recorded: false, date: dueDate, fromToday: ahead(dueDate), gap: bredDate ? dayDiff(bredDate, dueDate) : GESTATION_DAYS });
   }
   return { markers, todayPct: calvingDate ? at(today) : null };
+}
+
+export function buildReproductionTimeline(input: {
+  today: string;
+  dim: number | null;
+  lastBreeding: string | null;
+  expectedCalvingDate: string | null;
+  pregnant: boolean;
+  events: TimelineEventItem[];
+  vwpDays?: number;
+}): ReproTimelineNode[] {
+  const { today, dim, lastBreeding, expectedCalvingDate, pregnant, events, vwpDays } = input;
+  const nodes: ReproTimelineNode[] = [];
+
+  const reproEvents = events.filter(
+    (ev) => ev.group === 'REPRODUCTION' && ev.status.toUpperCase() !== 'VOIDED' && ev.eventAt.slice(0, 10).length === 10,
+  );
+
+  for (const ev of reproEvents) {
+    nodes.push({
+      kind: 'event',
+      id: ev.id,
+      date: ev.eventAt.slice(0, 10),
+      event: ev,
+    });
+  }
+
+  const bar = buildPhaseBar({ today, dim, lastBreeding, expectedCalvingDate, pregnant, vwpDays });
+  if (bar) {
+    const calvingDate = dim != null ? addDaysIso(today, -dim) : null;
+    const servedDate = lastBreeding ? lastBreeding.slice(0, 10) : null;
+
+    const hasCalvingOnCalvingDate =
+      calvingDate != null &&
+      reproEvents.some((ev) => ev.type === 'CALVING' && ev.eventAt.slice(0, 10) === calvingDate);
+    const hasServiceOnLastBreeding =
+      servedDate != null &&
+      reproEvents.some(
+        (ev) => (ev.type === 'BREEDING' || ev.type === 'SERVICE') && ev.eventAt.slice(0, 10) === servedDate,
+      );
+    const hasPregCheckAfterService =
+      servedDate != null &&
+      reproEvents.some((ev) => ev.type === 'PREG_CHECK' && ev.eventAt.slice(0, 10) >= servedDate);
+
+    for (const marker of bar.markers) {
+      if (marker.key === 'calved' && hasCalvingOnCalvingDate) continue;
+      if (marker.key === 'bred' && hasServiceOnLastBreeding) continue;
+      if (marker.key === 'check' && hasPregCheckAfterService) continue;
+      nodes.push({
+        kind: 'milestone',
+        id: `milestone-${marker.key}-${marker.date}`,
+        date: marker.date,
+        phaseKey: marker.key,
+        marker,
+      });
+    }
+  }
+
+  nodes.sort((a, b) => {
+    const byDate = a.date.localeCompare(b.date);
+    if (byDate !== 0) return byDate;
+    if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1;
+    if (a.kind === 'event' && b.kind === 'event') {
+      const byTime = a.event.eventAt.localeCompare(b.event.eventAt);
+      if (byTime !== 0) return byTime;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  return nodes;
 }
 
 export function calvingsShown(totalCalvings: number | null | undefined, dim: number | null): number {

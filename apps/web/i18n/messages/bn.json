@@ -9255,6 +9255,42 @@
             "check": "গর্ভধারণ পরীক্ষা, সার্ভিসের {days} দিন পর।",
             "checkDone": "গর্ভধারণ নিশ্চিত।",
             "due": "প্রত্যাশিত প্রসব, সার্ভিসের {days} দিন পর।"
+          },
+          "eventShort": {
+            "HEAT": "গরম",
+            "BREEDING": "সার্ভিস",
+            "PREG_CHECK": "গর্ভ পরীক্ষা",
+            "CALVING": "প্রসব",
+            "DRY_OFF": "শুকানো",
+            "ABORTION": "গর্ভপাত"
+          },
+          "detail": {
+            "recordedBy": "নথিভুক্ত করেছেন",
+            "notes": "নোট",
+            "viewInTimeline": "টাইমলাইনে দেখুন",
+            "close": "বন্ধ করুন",
+            "fields": {
+              "signs": "লক্ষণ",
+              "detectionMethod": "শনাক্তকরণ",
+              "breedingMethod": "পদ্ধতি",
+              "sire": "ষাঁড়",
+              "semenSource": "বীজের উৎস",
+              "inseminator": "প্রজননকর্মী",
+              "serviceCost": "খরচ",
+              "paymentMethod": "পেমেন্ট",
+              "result": "ফলাফল",
+              "diagnosisMethod": "পদ্ধতি",
+              "gestationDay": "গর্ভকালের দিন",
+              "monthsPregnant": "গর্ভকাল (মাস)",
+              "expectedCalvingDate": "প্রত্যাশিত প্রসব",
+              "calvingEase": "প্রসবের ধরন",
+              "calfCount": "বাছুরের সংখ্যা",
+              "calfGender": "বাছুরের লিঙ্গ",
+              "calfTag": "বাছুরের ট্যাগ",
+              "birthWeight": "জন্মের ওজন",
+              "suspectedCause": "সম্ভাব্য কারণ",
+              "reason": "কারণ"
+            }
           }
         },
         "milk": {

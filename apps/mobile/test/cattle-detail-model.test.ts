@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildPhaseBar,
+  buildReproductionTimeline,
   calvingsShown,
   milkFigures,
   overviewCards,
@@ -304,4 +305,153 @@ test('parseUpcomingEvents parses task lists and calvingsShown works', () => {
   assert.equal(parsed[0]?.title, 'FMD Dose 2');
   assert.equal(calvingsShown(null, 100), 1);
   assert.equal(calvingsShown(3, null), 3);
+});
+
+test('parseTimelineEvents parses detail, payload fallback, data, provenance, sourceEventId, findings, and createdAt', () => {
+  const raw = {
+    items: [
+      {
+        id: 'ev-det',
+        type: 'SERVICE',
+        eventAt: '2026-10-15T09:30:00.000Z',
+        provenance: 'HISTORICAL',
+        sourceEventId: 'src-1',
+        findings: 'Normal cervix',
+        createdAt: '2026-10-15T10:00:00.000Z',
+        detail: { method: 'AI', sireName: 'Bahadur' },
+        data: { strawCode: 'ST-42' },
+        payload: { legacy: true },
+      },
+      {
+        id: 'ev-fb',
+        type: 'HEAT',
+        eventAt: '2026-10-14T07:00:00.000Z',
+        provenance: 'RECORDED',
+        payload: { signs: 'Standing heat' },
+      },
+    ],
+  };
+
+  const parsed = parseTimelineEvents(raw);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0]?.provenance, 'HISTORICAL');
+  assert.equal(parsed[0]?.sourceEventId, 'src-1');
+  assert.equal(parsed[0]?.findings, 'Normal cervix');
+  assert.equal(parsed[0]?.createdAt, '2026-10-15T10:00:00.000Z');
+  assert.deepEqual(parsed[0]?.detail, { method: 'AI', sireName: 'Bahadur' });
+  assert.deepEqual(parsed[0]?.data, { strawCode: 'ST-42' });
+
+  assert.equal(parsed[1]?.provenance, 'RECORDED');
+  assert.deepEqual(parsed[1]?.detail, { signs: 'Standing heat' });
+  assert.equal(parsed[1]?.data, null);
+  assert.equal(parsed[1]?.sourceEventId, null);
+});
+
+test('buildReproductionTimeline excludes VOIDED and non-REPRODUCTION events, deduplicates milestones, and sorts chronologically', () => {
+  const events = parseTimelineEvents([
+    { id: 'ev-void', type: 'HEAT', eventAt: '2026-08-10T08:00:00.000Z', status: 'VOIDED' },
+    { id: 'ev-vax', type: 'VACCINATION', eventAt: '2026-08-12T08:00:00.000Z', status: 'ACTIVE' },
+    { id: 'ev-calv', type: 'CALVING', eventAt: '2026-07-25T06:00:00.000Z', status: 'ACTIVE' },
+    { id: 'ev-heat', type: 'HEAT', eventAt: '2026-09-01T07:00:00.000Z', status: 'ACTIVE' },
+    { id: 'ev-srv', type: 'SERVICE', eventAt: '2026-09-01T14:00:00.000Z', status: 'ACTIVE' },
+    { id: 'ev-pd', type: 'PREG_CHECK', eventAt: '2026-10-08T10:00:00.000Z', status: 'ACTIVE' },
+  ]);
+
+  // today = 2026-11-22, dim = 120 => calvingDate = 2026-07-25 (matches ev-calv)
+  // lastBreeding = 2026-09-01 (matches ev-srv)
+  // ev-pd on 2026-10-08 >= 2026-09-01 => skips projected 'check' milestone
+  const nodes = buildReproductionTimeline({
+    today: '2026-11-22',
+    dim: 120,
+    lastBreeding: '2026-09-01',
+    expectedCalvingDate: '2027-06-11',
+    pregnant: true,
+    events,
+  });
+
+  const ids = nodes.map((n) => (n.kind === 'event' ? n.event.id : `milestone:${n.phaseKey}`));
+  assert.deepEqual(ids, [
+    'ev-calv',
+    'ev-heat',
+    'ev-srv',
+    'milestone:vwp',
+    'ev-pd',
+    'milestone:due',
+  ]);
+  assert.equal(ids.includes('ev-void'), false);
+  assert.equal(ids.includes('ev-vax'), false);
+  assert.equal(ids.includes('milestone:calved'), false);
+  assert.equal(ids.includes('milestone:bred'), false);
+  assert.equal(ids.includes('milestone:check'), false);
+});
+
+test('buildReproductionTimeline keeps calved, bred, and check milestones when matching recorded events are absent', () => {
+  const nodes = buildReproductionTimeline({
+    today: '2026-11-22',
+    dim: 120,
+    lastBreeding: '2026-11-10',
+    expectedCalvingDate: null,
+    pregnant: false,
+    events: [],
+  });
+
+  const phaseKeys = nodes
+    .filter((n) => n.kind === 'milestone')
+    .map((n) => n.phaseKey);
+  assert.deepEqual(phaseKeys, ['calved', 'vwp', 'bred', 'check', 'due']);
+});
+
+test('buildReproductionTimeline tie-breaks recorded event before milestone on the same date and handles empty state', () => {
+  const sameDayEvents = parseTimelineEvents([
+    { id: 'ev-dry', type: 'DRY_OFF', eventAt: '2026-09-23T09:00:00.000Z', status: 'ACTIVE' },
+  ]);
+  const nodes = buildReproductionTimeline({
+    today: '2026-11-22',
+    dim: 120, // calvingDate = 2026-07-25, vwp (60d) = 2026-09-23
+    lastBreeding: null,
+    expectedCalvingDate: null,
+    pregnant: false,
+    events: sameDayEvents,
+  });
+
+  const sept23 = nodes.filter((n) => n.date === '2026-09-23');
+  assert.equal(sept23.length, 2);
+  assert.equal(sept23[0]?.kind, 'event');
+  assert.equal(sept23[1]?.kind, 'milestone');
+
+  const empty = buildReproductionTimeline({
+    today: '2026-11-22',
+    dim: null,
+    lastBreeding: null,
+    expectedCalvingDate: null,
+    pregnant: false,
+    events: [],
+  });
+  assert.deepEqual(empty, []);
+});
+
+test('parseTimelineEvents parses array findings (strings and objects) and returns null for empty arrays', () => {
+  const parsed = parseTimelineEvents([
+    {
+      id: 'ev-arr-1',
+      type: 'PREG_CHECK',
+      eventAt: '2026-10-15T10:00:00.000Z',
+      findings: ['CL present on right ovary', { message: '60-day fetus palpable' }, { label: 'Normal tone' }, { title: 'No discharge' }, '', null],
+    },
+    {
+      id: 'ev-arr-empty',
+      type: 'HEAT',
+      eventAt: '2026-10-16T08:00:00.000Z',
+      findings: ['', null, {}],
+    },
+  ]);
+
+  assert.equal(parsed.length, 2);
+  assert.deepEqual(parsed[0]?.findings, [
+    'CL present on right ovary',
+    '60-day fetus palpable',
+    'Normal tone',
+    'No discharge',
+  ]);
+  assert.equal(parsed[1]?.findings, null);
 });

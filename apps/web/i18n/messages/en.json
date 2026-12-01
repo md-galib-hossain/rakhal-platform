@@ -9255,6 +9255,42 @@
             "check": "Pregnancy check, {days, plural, one {# day} other {# days}} after service.",
             "checkDone": "Pregnancy confirmed.",
             "due": "Expected calving, {days, plural, one {# day} other {# days}} after service."
+          },
+          "eventShort": {
+            "HEAT": "Heat",
+            "BREEDING": "Service",
+            "PREG_CHECK": "Preg check",
+            "CALVING": "Calved",
+            "DRY_OFF": "Dry off",
+            "ABORTION": "Loss"
+          },
+          "detail": {
+            "recordedBy": "Recorded by",
+            "notes": "Notes",
+            "viewInTimeline": "View in Timeline",
+            "close": "Close",
+            "fields": {
+              "signs": "Signs",
+              "detectionMethod": "Detection",
+              "breedingMethod": "Method",
+              "sire": "Bull / Sire",
+              "semenSource": "Semen source",
+              "inseminator": "Inseminator",
+              "serviceCost": "Cost",
+              "paymentMethod": "Payment",
+              "result": "Result",
+              "diagnosisMethod": "Method",
+              "gestationDay": "Gestation day",
+              "monthsPregnant": "Months pregnant",
+              "expectedCalvingDate": "Expected calving",
+              "calvingEase": "Calving ease",
+              "calfCount": "Calves",
+              "calfGender": "Calf gender",
+              "calfTag": "Calf tag",
+              "birthWeight": "Birth weight",
+              "suspectedCause": "Suspected cause",
+              "reason": "Reason"
+            }
           }
         },
         "milk": {

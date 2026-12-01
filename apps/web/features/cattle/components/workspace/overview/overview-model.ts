@@ -1,10 +1,20 @@
 import { addDaysLocalIso } from "@/lib/local-date";
+import type { TimelineEvent, TimelineEventType } from "@/features/events/timeline-model";
 
 /** Default voluntary waiting period; the per-farm setting is not exposed to the web client yet. */
 export const DEFAULT_VWP_DAYS = 60;
 const PD_CHECK_AFTER_SERVICE = 35;
 const GESTATION_DAYS = 283;
 const LACTATION_SPAN = 365;
+
+const REPRO_EVENT_TYPES = new Set<TimelineEventType>([
+  "HEAT",
+  "BREEDING",
+  "PREG_CHECK",
+  "CALVING",
+  "DRY_OFF",
+  "ABORTION",
+]);
 
 export type PhaseKey = "calving" | "vwp" | "bred" | "check" | "due";
 export interface PhaseMarker {
@@ -24,6 +34,20 @@ export interface PhaseBar {
   /** 0–100 position of today, null when the animal has no calving day to anchor to. */
   todayPct: number | null;
 }
+
+export type ReproTimelineNode =
+  | {
+      kind: "event";
+      id: string;
+      date: string;
+      event: TimelineEvent;
+    }
+  | {
+      kind: "milestone";
+      id: string;
+      date: string;
+      marker: PhaseMarker;
+    };
 
 function dayDiff(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -69,6 +93,79 @@ export function buildPhaseBar(input: {
   }
   if (dueDate) markers.push({ key: "due", pct: at(dueDate), recorded: false, date: dueDate, fromToday: ahead(dueDate), gap: bredDate ? dayDiff(bredDate, dueDate) : GESTATION_DAYS });
   return { markers, todayPct: calvingDate ? at(today) : null };
+}
+
+/**
+ * Chronological reproduction timeline (oldest -> newest/upcoming) combining recorded reproduction events with
+ * projected/derived phase milestones from `buildPhaseBar`. Voided events are excluded, and `calving`/`bred`/`check`
+ * milestones are omitted when already represented by a matching recorded event.
+ */
+export function buildReproductionTimeline(input: {
+  today: string;
+  dim: number | null;
+  lastBreeding: string | null;
+  expectedCalvingDate: string | null;
+  pregnant: boolean;
+  events: TimelineEvent[];
+  vwpDays?: number;
+}): ReproTimelineNode[] {
+  const { today, dim, lastBreeding, expectedCalvingDate, pregnant, events, vwpDays } = input;
+  const served = lastBreeding?.slice(0, 10) ?? null;
+
+  const reproEvents = events.filter(
+    (event) => event.status !== "VOIDED" && REPRO_EVENT_TYPES.has(event.type),
+  );
+
+  const nodes: ReproTimelineNode[] = reproEvents.map((event) => ({
+    kind: "event",
+    id: `event:${event.id}`,
+    date: event.eventAt.slice(0, 10),
+    event,
+  }));
+
+  const bar = buildPhaseBar({ today, dim, lastBreeding, expectedCalvingDate, pregnant, vwpDays });
+  if (bar) {
+    for (const marker of bar.markers) {
+      if (
+        marker.key === "calving" &&
+        reproEvents.some((e) => e.type === "CALVING" && e.eventAt.slice(0, 10) === marker.date)
+      ) {
+        continue;
+      }
+      if (
+        marker.key === "bred" &&
+        reproEvents.some((e) => e.type === "BREEDING" && e.eventAt.slice(0, 10) === marker.date)
+      ) {
+        continue;
+      }
+      if (
+        marker.key === "check" &&
+        served != null &&
+        reproEvents.some((e) => e.type === "PREG_CHECK" && e.eventAt.slice(0, 10) >= served)
+      ) {
+        continue;
+      }
+      nodes.push({
+        kind: "milestone",
+        id: `milestone:${marker.key}`,
+        date: marker.date,
+        marker,
+      });
+    }
+  }
+
+  return nodes.sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    if (a.kind !== b.kind) return a.kind === "event" ? -1 : 1;
+    if (a.kind === "event" && b.kind === "event") {
+      if (a.event.eventAt !== b.event.eventAt) return a.event.eventAt.localeCompare(b.event.eventAt);
+      return a.event.id.localeCompare(b.event.id);
+    }
+    if (a.kind === "milestone" && b.kind === "milestone") {
+      return a.marker.key.localeCompare(b.marker.key);
+    }
+    return 0;
+  });
 }
 
 /**
