@@ -615,7 +615,7 @@ function MilestoneContent({
   t: TranslateFn;
   format: ReturnType<typeof useFormat>;
 }) {
-  const title = t(`cattle.workspace.overview.phase.${phaseKey}`);
+  const title = t(`cattle.workspace.overview.reproTimeline.milestoneTitle.${phaseKey}`);
   const formattedDate = format.dateSafe(parseLocalDayMs(date));
   const relativeText =
     fromToday === 0
