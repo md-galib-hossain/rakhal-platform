@@ -172,6 +172,66 @@ export interface UpcomingEventItem {
   dueAt: string;
 }
 
+// ---- Cow Task Types (GET /tasks?cattleId=...) ----
+export type TaskCategory =
+  | 'FEEDING'
+  | 'HEALTHCARE'
+  | 'BREEDING'
+  | 'MAINTENANCE'
+  | 'MILKING'
+  | 'CALF_CARE'
+  | 'GENERAL';
+
+export type TaskPriority = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED' | 'CANCELLED';
+
+export type TaskDisplayStatus = 'pending' | 'in_progress' | 'completed' | 'blocked' | 'cancelled' | 'overdue';
+
+export type TaskRecurrence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'EVERY_N_DAYS';
+
+export type CowTaskHistoryAction = 'CREATED' | 'UPDATED' | 'COMPLETED' | 'REOPENED' | 'CANCELLED';
+
+export interface CowTaskHistoryItem {
+  id: string;
+  action: CowTaskHistoryAction;
+  actorId: string | null;
+  actorName: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface CowTaskCattleRef {
+  id: string;
+  tagNumber: string;
+  name: string | null;
+}
+
+export interface CowTaskItem {
+  id: string;
+  reference: string;
+  name: string;
+  details: string | null;
+  category: TaskCategory;
+  priority: TaskPriority;
+  status: TaskStatus;
+  displayStatus: TaskDisplayStatus;
+  dueAt: string;
+  overdueByHours: number | null;
+  assignedToId: string | null;
+  assignedTo: { id: string; name: string } | null;
+  recurring: boolean;
+  recurrenceType: TaskRecurrence | null;
+  relatedCattleId: string | null;
+  cattleIds: string[];
+  relatedCattle: CowTaskCattleRef | null;
+  cattleTags: CowTaskCattleRef[];
+  history: CowTaskHistoryItem[];
+  completedAt: string | null;
+  completionNote: string | null;
+  cancelledAt: string | null;
+}
+
 // ---- Phase Bar Types ----
 export type PhaseKey = 'calved' | 'vwp' | 'bred' | 'check' | 'due';
 
@@ -241,6 +301,7 @@ export interface CattleDetail {
   feedRequirement?: FeedRequirementProfile | null;
   timelineEvents?: TimelineEventItem[];
   upcomingEvents?: UpcomingEventItem[];
+  tasks?: CowTaskItem[];
 }
 
 // ---- Helpers ----
@@ -616,16 +677,169 @@ export function parseUpcomingEvents(raw: unknown): UpcomingEventItem[] {
   const data = r?.events ?? rec(r?.data)?.events ?? raw;
   return arr(data).map((item, idx) => {
     const e = rec(item);
+    const labelParams = rec(e?.labelParams);
+    const refStr = str(e?.ref);
+    const kind = str(e?.kind) ?? 'TASK';
     return {
-      id: str(e?.id) ?? `${str(e?.kind) ?? 'task'}-${idx}`,
-      kind: str(e?.kind) ?? 'TASK',
-      title: str(e?.title) ?? 'Upcoming task',
+      id: str(e?.id) ?? refStr ?? `${kind}-${idx}`,
+      kind,
+      title: str(e?.title) ?? str(labelParams?.title) ?? str(e?.name) ?? str(e?.labelKey) ?? refStr ?? humanize(kind),
       urgency: str(e?.urgency) ?? 'NORMAL',
       actionable: bool(e?.actionable ?? true),
       daysUntil: num(e?.daysUntil) ?? 0,
       dueAt: str(e?.dueAt) ?? '',
     };
   });
+}
+
+const VALID_CATEGORIES: ReadonlySet<string> = new Set([
+  'FEEDING',
+  'HEALTHCARE',
+  'BREEDING',
+  'MAINTENANCE',
+  'MILKING',
+  'CALF_CARE',
+  'GENERAL',
+]);
+const VALID_PRIORITIES: ReadonlySet<string> = new Set(['HIGH', 'MEDIUM', 'LOW']);
+const VALID_STATUSES: ReadonlySet<string> = new Set([
+  'PENDING',
+  'IN_PROGRESS',
+  'COMPLETED',
+  'BLOCKED',
+  'CANCELLED',
+]);
+const VALID_DISPLAY_STATUSES: ReadonlySet<string> = new Set([
+  'pending',
+  'in_progress',
+  'completed',
+  'blocked',
+  'cancelled',
+  'overdue',
+]);
+const VALID_RECURRENCES: ReadonlySet<string> = new Set(['DAILY', 'WEEKLY', 'MONTHLY', 'EVERY_N_DAYS']);
+const VALID_HISTORY_ACTIONS: ReadonlySet<string> = new Set([
+  'CREATED',
+  'UPDATED',
+  'COMPLETED',
+  'REOPENED',
+  'CANCELLED',
+]);
+
+function parseCattleRef(value: unknown): CowTaskCattleRef | null {
+  const r = rec(value);
+  if (!r) return null;
+  const id = str(r.id);
+  const tagNumber = str(r.tagNumber);
+  if (!id || !tagNumber) return null;
+  return { id, tagNumber, name: str(r.name) };
+}
+
+export function parseCowTasks(raw: unknown): CowTaskItem[] {
+  const r = rec(raw);
+  const data = r?.items ?? r?.data ?? r?.tasks ?? raw;
+  return arr(data)
+    .map((item): CowTaskItem | null => {
+      const t = rec(item);
+      if (!t) return null;
+      const id = str(t.id);
+      const name = str(t.name) ?? str(t.title);
+      if (!id || !name) return null;
+
+      const rawCategory = str(t.category)?.toUpperCase() ?? 'GENERAL';
+      const category = (VALID_CATEGORIES.has(rawCategory) ? rawCategory : 'GENERAL') as TaskCategory;
+
+      const rawPriority = str(t.priority)?.toUpperCase() ?? 'MEDIUM';
+      const priority = (VALID_PRIORITIES.has(rawPriority) ? rawPriority : 'MEDIUM') as TaskPriority;
+
+      const rawStatus = str(t.status)?.toUpperCase() ?? 'PENDING';
+      const status = (VALID_STATUSES.has(rawStatus) ? rawStatus : 'PENDING') as TaskStatus;
+
+      const rawDisplayStatus = str(t.displayStatus)?.toLowerCase() ?? status.toLowerCase();
+      const displayStatus = (
+        VALID_DISPLAY_STATUSES.has(rawDisplayStatus) ? rawDisplayStatus : 'pending'
+      ) as TaskDisplayStatus;
+
+      const rawRecurrence = str(t.recurrenceType)?.toUpperCase() ?? null;
+      const recurrenceType =
+        rawRecurrence && VALID_RECURRENCES.has(rawRecurrence) ? (rawRecurrence as TaskRecurrence) : null;
+
+      const assignee = rec(t.assignedTo);
+      const assigneeId = str(assignee?.id);
+      const assigneeName = str(assignee?.name);
+      const assignedTo = assigneeId && assigneeName ? { id: assigneeId, name: assigneeName } : null;
+
+      const cattleTags = arr(t.cattleTags)
+        .map(parseCattleRef)
+        .filter((c): c is CowTaskCattleRef => c !== null);
+
+      const history = arr(t.history)
+        .map((hItem, idx): CowTaskHistoryItem | null => {
+          const h = rec(hItem);
+          if (!h) return null;
+          const rawAction = str(h.action)?.toUpperCase() ?? 'UPDATED';
+          const action = (
+            VALID_HISTORY_ACTIONS.has(rawAction) ? rawAction : 'UPDATED'
+          ) as CowTaskHistoryAction;
+          return {
+            id: str(h.id) ?? `hist-${idx}`,
+            action,
+            actorId: str(h.actorId),
+            actorName: str(h.actorName),
+            note: str(h.note),
+            createdAt: str(h.createdAt) ?? '',
+          };
+        })
+        .filter((h): h is CowTaskHistoryItem => h !== null);
+
+      return {
+        id,
+        reference: str(t.reference) ?? '',
+        name,
+        details: str(t.details),
+        category,
+        priority,
+        status,
+        displayStatus,
+        dueAt: str(t.dueAt) ?? '',
+        overdueByHours: num(t.overdueByHours),
+        assignedToId: str(t.assignedToId) ?? assignedTo?.id ?? null,
+        assignedTo,
+        recurring: bool(t.recurring),
+        recurrenceType,
+        relatedCattleId: str(t.relatedCattleId),
+        cattleIds: arr(t.cattleIds).filter((v): v is string => typeof v === 'string'),
+        relatedCattle: parseCattleRef(t.relatedCattle),
+        cattleTags,
+        history,
+        completedAt: str(t.completedAt),
+        completionNote: str(t.completionNote),
+        cancelledAt: str(t.cancelledAt),
+      };
+    })
+    .filter((t): t is CowTaskItem => t !== null);
+}
+
+export function taskDueDayDiff(dueAt: string, today: string = todayIso()): number | null {
+  const dueDay = dueAt.slice(0, 10);
+  const normToday = today.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDay) || !/^\d{4}-\d{2}-\d{2}$/.test(normToday)) {
+    return null;
+  }
+  return dayDiff(normToday, dueDay);
+}
+
+export function cleanTaskDetails(details: string | null): string | null {
+  if (!details) return null;
+  const cleaned = details.replace(/^\[LACTATION_ALERT:[^\]]+\]\s*/i, '').trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+export function userInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
 }
 
 export function fromCacheItem(item: CattleListItem, now: number): CattleDetail {

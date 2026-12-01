@@ -11,6 +11,7 @@ import { can } from '../permissions/can.ts';
 import { toCattleItem } from './cattle-model.ts';
 import {
   fromCacheItem,
+  parseCowTasks,
   parseFeedRequirement,
   parseFinance,
   parseHealthSummary,
@@ -21,7 +22,16 @@ import {
   parseTimelineEvents,
   parseUpcomingEvents,
   type CattleDetail,
+  type CowTaskItem,
 } from './cattle-detail-model.ts';
+
+function filterCowOpenTasks(tasks: CowTaskItem[], cattleId: string): CowTaskItem[] {
+  return tasks.filter(
+    (t) =>
+      (t.relatedCattleId === cattleId || t.cattleIds.includes(cattleId)) &&
+      (t.status === 'PENDING' || t.status === 'IN_PROGRESS' || t.status === 'BLOCKED'),
+  );
+}
 
 export type CattleDetailState =
   | { phase: 'loading' }
@@ -40,14 +50,18 @@ export interface UseCattleDetailResult {
   /** When the offline cache was last filled (for the "last updated" note). */
   lastSyncedAt: number | null;
   reload(): void;
+  refreshTasks(): Promise<void>;
 }
 
 export function useCattleDetail(id: string): UseCattleDetailResult {
   const { client, user, permissions } = useAuth();
   const canReadTeam = can(permissions, 'team.read');
+  const canReadTasks = can(permissions, 'task.read');
   const sync = useSync();
   const readRow = useRef(sync.readCacheRow);
   readRow.current = sync.readCacheRow;
+  const readCacheRef = useRef(sync.readCache);
+  readCacheRef.current = sync.readCache;
   const ready = sync.ready;
 
   const [state, setState] = useState<CattleDetailState>({ phase: 'loading' });
@@ -62,9 +76,18 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     let cancelled = false;
     void (async () => {
       try {
-        const row = await readRow.current('cattle', id);
+        const [row, cachedTaskRows] = await Promise.all([
+          readRow.current('cattle', id),
+          readCacheRef.current('tasks', { limit: 100 }).catch(() => [] as Record<string, unknown>[]),
+        ]);
         const item = row ? toCattleItem(row) : null;
-        cached.current = item ? fromCacheItem(item, Date.now()) : null;
+        if (item) {
+          const base = fromCacheItem(item, Date.now());
+          base.tasks = filterCowOpenTasks(parseCowTasks(cachedTaskRows), id);
+          cached.current = base;
+        } else {
+          cached.current = null;
+        }
       } catch {
         cached.current = null;
       }
@@ -135,7 +158,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
 
           // In parallel, load secondary workspace tab queries
           const isFemale = parsed.gender === 'FEMALE';
-          const [reproRes, healthRes, pedigreeRes, financeRes, eventsRes, upcomingRes, feedRes, teamRes] =
+          const [reproRes, healthRes, pedigreeRes, financeRes, eventsRes, upcomingRes, tasksRes, feedRes, teamRes] =
             await Promise.allSettled([
               isFemale ? client.get<unknown>(`/cattle/${encId}/reproduction-summary`) : Promise.resolve(null),
               client.get<unknown>(`/cattle/${encId}/health-summary`),
@@ -143,6 +166,9 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
               client.get<unknown>(`/cattle/${encId}/finance`),
               client.get<unknown>(`/cattle/${encId}/events?limit=30`),
               client.get<unknown>(`/cattle/${encId}/upcoming-events?limit=10`),
+              canReadTasks
+                ? client.get<unknown>(`/tasks?cattleId=${encId}&status=PENDING,IN_PROGRESS,BLOCKED&sortOrder=asc&limit=20`)
+                : Promise.resolve(null),
               client.get<unknown>(`/feed/cattle/${encId}/requirement-override`),
               canReadTeam
                 ? client.get<{ members?: { id: string; name?: string | null; status?: string }[] }>('/settings/team')
@@ -179,6 +205,10 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             recordedByName: ev.recordedByName ?? (ev.recordedById ? (names.get(ev.recordedById) ?? null) : null),
           }));
           const upcomingEvents = upcomingRes.status === 'fulfilled' ? parseUpcomingEvents(upcomingRes.value.data) : [];
+          const tasks =
+            tasksRes.status === 'fulfilled' && tasksRes.value
+              ? parseCowTasks(tasksRes.value.data)
+              : (cached.current?.tasks ?? []);
           const feedRequirement = feedRes.status === 'fulfilled' ? parseFeedRequirement(feedRes.value.data) : null;
 
           const hasMilkHold =
@@ -195,6 +225,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             finance,
             timelineEvents,
             upcomingEvents,
+            tasks,
             feedRequirement,
           };
 
@@ -220,8 +251,37 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     return () => {
       cancelled = true;
     };
-  }, [client, id, attempt, canReadTeam, user?.id, user?.name]);
+  }, [client, id, attempt, canReadTasks, canReadTeam, user?.id, user?.name]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload };
+
+  const refreshTasks = useCallback(async () => {
+    if (!id) return;
+    const encId = encodeURIComponent(id);
+    if (canReadTasks) {
+      try {
+        const res = await client.get<unknown>(
+          `/tasks?cattleId=${encId}&status=PENDING,IN_PROGRESS,BLOCKED&sortOrder=asc&limit=20`,
+        );
+        const tasks = parseCowTasks(res.data);
+        setState((prev) =>
+          prev.phase === 'ready' ? { ...prev, detail: { ...prev.detail, tasks } } : prev,
+        );
+        return;
+      } catch {
+        // Fall through to offline cache if request fails
+      }
+    }
+    try {
+      const rows = await readCacheRef.current('tasks', { limit: 100 });
+      const tasks = filterCowOpenTasks(parseCowTasks(rows), id);
+      setState((prev) =>
+        prev.phase === 'ready' ? { ...prev, detail: { ...prev.detail, tasks } } : prev,
+      );
+    } catch {
+      // Ignore cache read failures
+    }
+  }, [canReadTasks, client, id]);
+
+  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload, refreshTasks };
 }

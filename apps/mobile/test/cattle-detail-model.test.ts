@@ -6,7 +6,11 @@ import {
   calvingsShown,
   milkFigures,
   overviewCards,
+  parseCowTasks,
   parseFeedRequirement,
+  taskDueDayDiff,
+  cleanTaskDetails,
+  userInitials,
   parseFinance,
   parseHealthSummary,
   parseOverview,
@@ -454,4 +458,62 @@ test('parseTimelineEvents parses array findings (strings and objects) and return
     'No discharge',
   ]);
   assert.equal(parsed[1]?.findings, null);
+});
+
+test('parseUpcomingEvents reads labelParams.title, labelKey, and ref instead of Upcoming task', () => {
+  const parsed = parseUpcomingEvents({
+    events: [
+      { kind: 'TASK', ref: 'TSK-009', labelKey: 'tasks.due', labelParams: { title: 'Dry-off check' }, daysUntil: 2 },
+      { kind: 'TASK', ref: 'TSK-010', labelKey: 'upcoming.pdCheck', daysUntil: 5 },
+      { kind: 'HEALTH', ref: 'TSK-011', daysUntil: 1 },
+    ],
+  });
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0]?.title, 'Dry-off check');
+  assert.equal(parsed[0]?.id, 'TSK-009');
+  assert.equal(parsed[1]?.title, 'upcoming.pdCheck');
+  assert.equal(parsed[2]?.title, 'TSK-011');
+});
+
+test('parseCowTasks parses GET /tasks payload and pure task helpers work', () => {
+  const raw = {
+    items: [
+      {
+        id: 'task-1',
+        reference: 'TSK-042',
+        name: 'FMD Booster Dose',
+        details: '[LACTATION_ALERT:DRY_OFF] Administer 2ml IM',
+        category: 'HEALTHCARE',
+        priority: 'HIGH',
+        status: 'PENDING',
+        displayStatus: 'overdue',
+        dueAt: '2026-11-29T09:00:00.000Z',
+        overdueByHours: 48,
+        assignedToId: 'u-1',
+        assignedTo: { id: 'u-1', name: 'Rahim Uddin' },
+        recurring: true,
+        recurrenceType: 'MONTHLY',
+        relatedCattleId: 'c-1',
+        cattleIds: [],
+        relatedCattle: { id: 'c-1', tagNumber: 'BD-101', name: 'Lakshmi' },
+        cattleTags: [],
+        history: [
+          { id: 'h-1', action: 'CREATED', actorId: 'u-2', actorName: 'Owner', note: null, createdAt: '2026-11-20T08:00:00.000Z' },
+        ],
+      },
+    ],
+  };
+
+  const tasks = parseCowTasks(raw);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0]?.reference, 'TSK-042');
+  assert.equal(tasks[0]?.category, 'HEALTHCARE');
+  assert.equal(tasks[0]?.displayStatus, 'overdue');
+  assert.equal(tasks[0]?.assignedTo?.name, 'Rahim Uddin');
+  assert.equal(tasks[0]?.history.length, 1);
+  assert.equal(cleanTaskDetails(tasks[0]?.details ?? null), 'Administer 2ml IM');
+  assert.equal(userInitials('Rahim Uddin'), 'RU');
+  assert.equal(taskDueDayDiff('2026-12-02T09:00:00.000Z', '2026-12-01'), 1);
+  assert.equal(taskDueDayDiff('2026-11-29T09:00:00.000Z', '2026-12-01'), -2);
+  assert.equal(taskDueDayDiff('2026-12-01T09:00:00.000Z', '2026-12-01'), 0);
 });

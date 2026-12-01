@@ -71,7 +71,7 @@ function DetailContent({ id }: { id: string }) {
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
 
-  const { state, lastSyncedAt, reload } = useCattleDetail(id);
+  const { state, lastSyncedAt, reload, refreshTasks } = useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
   const [recordEventOpen, setRecordEventOpen] = useState(false);
@@ -358,6 +358,9 @@ function DetailContent({ id }: { id: string }) {
             }}
             onSeeAllTimeline={() => setActiveSection('timeline')}
             onLogMilk={() => setLogMilkOpen(true)}
+            onRefreshTasks={() => {
+              void refreshTasks();
+            }}
             onInnerScrollActiveChange={handleInnerScrollActiveChange}
           />
         ) : null}

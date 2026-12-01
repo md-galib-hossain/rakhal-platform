@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { mount, restoreMount } from '../../test-utils/mount.tsx';
+import { ok } from '../../test-utils/auth-harness.tsx';
 import { syncHarness } from '../../test-utils/sync-harness.tsx';
-import { addDaysIso, todayIso, type CattleDetail } from '../cattle-detail-model.ts';
+import { addDaysIso, todayIso, type CattleDetail, type CowTaskItem } from '../cattle-detail-model.ts';
 import { OverviewTab } from './OverviewTab.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -341,5 +342,181 @@ describe('OverviewTab reproduction timeline', () => {
     expect(within(sheet).queryByText(/2026-09-03T06:00:00/)).toBeNull();
     expect(within(sheet).queryByText('NOT_PREGNANT')).toBeNull();
     expect(within(sheet).queryByText('PALPATION')).toBeNull();
+  });
+});
+
+function makeTask(overrides: Partial<CowTaskItem> = {}): CowTaskItem {
+  const today = todayIso();
+  return {
+    id: 'task-1',
+    reference: 'TSK-042',
+    name: 'FMD Booster Dose',
+    details: '[LACTATION_ALERT:DRY_OFF] Administer 2ml IM on neck',
+    category: 'HEALTHCARE',
+    priority: 'HIGH',
+    status: 'PENDING',
+    displayStatus: 'pending',
+    dueAt: `${addDaysIso(today, 1)}T09:00:00.000Z`,
+    overdueByHours: null,
+    assignedToId: 'u-1',
+    assignedTo: { id: 'u-1', name: 'Rahim Uddin' },
+    recurring: false,
+    recurrenceType: null,
+    relatedCattleId: 'c-repro-1',
+    cattleIds: [],
+    relatedCattle: { id: 'c-repro-1', tagNumber: 'BD-101', name: 'Lakshmi' },
+    cattleTags: [],
+    history: [
+      {
+        id: 'h-1',
+        action: 'CREATED',
+        actorId: 'u-0',
+        actorName: 'Owner',
+        note: null,
+        createdAt: `${today}T06:00:00.000Z`,
+      },
+    ],
+    completedAt: null,
+    completionNote: null,
+    cancelledAt: null,
+    ...overrides,
+  };
+}
+
+describe('OverviewTab Tasks section & TaskDetailSheet', () => {
+  it('renders Tasks heading and empty state without Reminders wording', async () => {
+    const detail = makeDetail({ tasks: [] });
+    const h = syncHarness();
+    await mount(
+      <h.Tree>
+        <OverviewTab
+          detail={detail}
+          onRecordEvent={jest.fn()}
+          onSeeAllTimeline={jest.fn()}
+          onLogMilk={jest.fn()}
+        />
+      </h.Tree>,
+    );
+
+    const card = screen.getByTestId('card-tasks');
+    expect(within(card).getByText('Tasks')).toBeTruthy();
+    expect(within(card).getByText('No open tasks for this cow.')).toBeTruthy();
+    expect(screen.queryByText(/Next Up & Reminders/i)).toBeNull();
+    expect(screen.queryByText(/No upcoming reminders/i)).toBeNull();
+  });
+
+  it('renders task card with category, reference, real title, assignee/unassigned, and accurate relative due labels', async () => {
+    const today = todayIso();
+    const tomorrow = addDaysIso(today, 1);
+    const past2 = addDaysIso(today, -2);
+    const future3 = addDaysIso(today, 3);
+
+    const detail = makeDetail({
+      tasks: [
+        makeTask({
+          id: 't-tomorrow',
+          reference: 'TSK-101',
+          name: 'FMD Booster Dose',
+          category: 'HEALTHCARE',
+          priority: 'HIGH',
+          displayStatus: 'pending',
+          dueAt: `${tomorrow}T09:00:00.000Z`,
+          assignedTo: { id: 'u-1', name: 'Rahim Uddin' },
+        }),
+        makeTask({
+          id: 't-overdue',
+          reference: 'TSK-102',
+          name: 'Hoof Trimming',
+          category: 'MAINTENANCE',
+          priority: 'MEDIUM',
+          displayStatus: 'overdue',
+          dueAt: `${past2}T09:00:00.000Z`,
+          assignedTo: null,
+          assignedToId: null,
+        }),
+        makeTask({
+          id: 't-future',
+          reference: 'TSK-103',
+          name: 'Mineral Mix Refill',
+          category: 'FEEDING',
+          priority: 'LOW',
+          displayStatus: 'in_progress',
+          dueAt: `${future3}T09:00:00.000Z`,
+          assignedTo: { id: 'u-2', name: 'Karim' },
+        }),
+      ],
+    });
+
+    const h = syncHarness();
+    await mount(
+      <h.Tree>
+        <OverviewTab
+          detail={detail}
+          onRecordEvent={jest.fn()}
+          onSeeAllTimeline={jest.fn()}
+          onLogMilk={jest.fn()}
+        />
+      </h.Tree>,
+    );
+
+    const card1 = screen.getByTestId('task-card-t-tomorrow');
+    expect(within(card1).getByText('Healthcare · TSK-101')).toBeTruthy();
+    expect(within(card1).getByText('FMD Booster Dose')).toBeTruthy();
+    expect(within(card1).getByText('Rahim Uddin')).toBeTruthy();
+    expect(within(card1).getByText(/Tomorrow/)).toBeTruthy();
+    expect(within(card1).queryByText(/Upcoming task/i)).toBeNull();
+    expect(within(card1).queryByText(/1d ago/i)).toBeNull();
+
+    const card2 = screen.getByTestId('task-card-t-overdue');
+    expect(within(card2).getByText('Maintenance · TSK-102')).toBeTruthy();
+    expect(within(card2).getByText('Hoof Trimming')).toBeTruthy();
+    expect(within(card2).getByText('Unassigned')).toBeTruthy();
+    expect(within(card2).getByText(/2d overdue/)).toBeTruthy();
+    expect(within(card2).queryByText(/-2d ago/)).toBeNull();
+
+    const card3 = screen.getByTestId('task-card-t-future');
+    expect(within(card3).getByText('Feeding · TSK-103')).toBeTruthy();
+    expect(within(card3).getByText(/in 3d/)).toBeTruthy();
+  });
+
+  it('opens TaskDetailSheet on card tap and marks task complete', async () => {
+    const writes: Array<{ url: string; method: string }> = [];
+    const onRefreshTasks = jest.fn();
+    const detail = makeDetail({
+      tasks: [makeTask()],
+    });
+
+    const h = syncHarness({
+      write: (url, _body, method) => {
+        writes.push({ url, method });
+        return ok({ ok: true });
+      },
+    });
+    await mount(
+      <h.Tree>
+        <OverviewTab
+          detail={detail}
+          onRecordEvent={jest.fn()}
+          onSeeAllTimeline={jest.fn()}
+          onLogMilk={jest.fn()}
+          onRefreshTasks={onRefreshTasks}
+        />
+      </h.Tree>,
+    );
+
+    fireEvent.press(screen.getByTestId('task-card-task-1'));
+    await waitFor(() => expect(screen.getByTestId('task-detail-sheet')).toBeTruthy());
+
+    const sheet = screen.getByTestId('task-detail-sheet');
+    expect(within(sheet).getByText('TSK-042')).toBeTruthy();
+    expect(within(sheet).getByText('FMD Booster Dose')).toBeTruthy();
+    expect(within(sheet).getByText('Administer 2ml IM on neck')).toBeTruthy();
+    expect(within(sheet).queryByText(/LACTATION_ALERT/)).toBeNull();
+    expect(within(sheet).getByText('Rahim Uddin')).toBeTruthy();
+    expect(within(sheet).getByText(/Created — Owner/)).toBeTruthy();
+
+    fireEvent.press(within(sheet).getByTestId('btn-complete-task'));
+    await waitFor(() => expect(onRefreshTasks).toHaveBeenCalledTimes(1));
+    expect(writes.some((w) => w.method === 'POST' && w.url.endsWith('/tasks/task-1/complete'))).toBe(true);
   });
 });
