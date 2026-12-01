@@ -71,7 +71,7 @@ function DetailContent({ id }: { id: string }) {
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
 
-  const { state, lastSyncedAt, reload, refreshTasks, refreshFeeding } = useCattleDetail(id);
+  const { state, lastSyncedAt, reload, refreshTasks, refreshFeeding, refreshFinance } = useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
   const [recordEventOpen, setRecordEventOpen] = useState(false);
@@ -387,7 +387,7 @@ function DetailContent({ id }: { id: string }) {
         ) : null}
 
         {activeSection === 'money' ? (
-          <MoneyTab detail={detail} />
+          <MoneyTab detail={detail} onChangeFinanceRange={refreshFinance} />
         ) : null}
       </ScrollView>
 

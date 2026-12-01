@@ -1,7 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import { CattleDetailService } from './cattle-detail.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
-import { SaleStatus } from '@prisma/client';
 
 describe('CattleDetailService - cattleFinance', () => {
   let service: CattleDetailService;
@@ -102,5 +102,55 @@ describe('CattleDetailService - cattleFinance', () => {
     const sepData = res.monthly_chart.find((m) => m.month === '2026-09');
     expect(sepData).toBeDefined();
     expect(sepData!.income).toBe(6400); // 80L * 80
+  });
+
+  it('supports from/to date range with inclusive end date and anchors monthly_chart to `to`', async () => {
+    const res = await service.cattleFinance('farm-1', 'cow-1', {
+      from: '2026-08-01',
+      to: '2026-10-15',
+    });
+
+    expect(res.period).toBe('2026-08-01..2026-10-15');
+    expect(res.monthly_chart).toHaveLength(6);
+    expect(res.monthly_chart[5].month).toBe('2026-10');
+
+    // Verify Prisma was queried with [2026-08-01T00:00:00Z, 2026-10-16T00:00:00Z)
+    const milkCall = mockPrisma.milkLogEntry.findMany.mock.calls[0][0];
+    expect(milkCall.where.logDate.gte).toEqual(
+      new Date('2026-08-01T00:00:00.000Z'),
+    );
+    expect(milkCall.where.logDate.lt).toEqual(
+      new Date('2026-10-16T00:00:00.000Z'),
+    );
+  });
+
+  it('throws BadRequestException when from is after to', async () => {
+    await expect(
+      service.cattleFinance('farm-1', 'cow-1', {
+        from: '2026-10-16',
+        to: '2026-10-15',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('supports allTime=true with label "all_time" and start at 2000-01-01', async () => {
+    const res = await service.cattleFinance('farm-1', 'cow-1', {
+      allTime: true,
+    });
+
+    expect(res.period).toBe('all_time');
+    expect(res.monthly_chart).toHaveLength(6);
+
+    const milkCall = mockPrisma.milkLogEntry.findMany.mock.calls[0][0];
+    expect(milkCall.where.logDate.gte).toEqual(new Date(Date.UTC(2000, 0, 1)));
+  });
+
+  it('supports query object with period for backwards compatibility', async () => {
+    const res = await service.cattleFinance('farm-1', 'cow-1', {
+      period: '2026-10',
+    });
+
+    expect(res.period).toBe('2026-10');
+    expect(res.monthly_chart[5].month).toBe('2026-10');
   });
 });

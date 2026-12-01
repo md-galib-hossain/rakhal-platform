@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { farmDayKey } from '@rakhal/domain';
 import { mount, restoreMount } from '../../test-utils/mount.tsx';
 import { syncHarness } from '../../test-utils/sync-harness.tsx';
 import type { CattleDetail } from '../cattle-detail-model.ts';
+import type { FinanceQueryParams } from '../useCattleDetail.ts';
 import { MoneyTab } from './MoneyTab.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -51,34 +53,74 @@ const mockDetail: CattleDetail = {
   },
 };
 
-async function open(detail: CattleDetail = mockDetail) {
+async function open(
+  detail: CattleDetail = mockDetail,
+  onChangeFinanceRange?: (params: FinanceQueryParams) => Promise<void> | void,
+) {
   const h = syncHarness();
   await mount(
     <h.Tree>
-      <MoneyTab detail={detail} />
+      <MoneyTab detail={detail} onChangeFinanceRange={onChangeFinanceRange} />
     </h.Tree>,
   );
   await waitFor(() => expect(h.sync().ready).toBe(true));
 }
 
 describe('MoneyTab', () => {
-  it('renders financial KPIs and breakdown cards', async () => {
+  it('renders financial KPIs, breakdown cards, shortcut chips, and range trigger', async () => {
     await open();
 
     expect(screen.getByTestId('tab-money')).toBeTruthy();
     expect(screen.getByTestId('card-expense-breakdown')).toBeTruthy();
     expect(screen.getByTestId('card-income-breakdown')).toBeTruthy();
+    expect(screen.getByTestId('money-date-picker-trigger')).toBeTruthy();
+    expect(screen.getByText('This week')).toBeTruthy();
+    expect(screen.getByText('This month')).toBeTruthy();
+    expect(screen.getByText('This year')).toBeTruthy();
+    expect(screen.getByText('All time')).toBeTruthy();
   });
 
-  it('renders date picker trigger and opens DatePickerSheet on tap', async () => {
-    await open();
+  it('calls onChangeFinanceRange when tapping This year and All time chips', async () => {
+    const onChangeFinanceRange = jest.fn<(params: FinanceQueryParams) => Promise<void>>().mockResolvedValue(undefined);
+    await open(mockDetail, onChangeFinanceRange);
 
-    const trigger = screen.getByTestId('money-date-picker-trigger');
-    expect(trigger).toBeTruthy();
-    expect(screen.getByText('November 2026')).toBeTruthy();
+    const today = farmDayKey(Date.now());
+    const yearStart = `${today.slice(0, 4)}-01-01`;
 
-    // Tap trigger to open DatePickerSheet
-    fireEvent.press(trigger);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-preset-this_year'));
+    });
+    expect(onChangeFinanceRange).toHaveBeenCalledWith({ from: yearStart, to: today });
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-preset-all_time'));
+    });
+    expect(onChangeFinanceRange).toHaveBeenCalledWith({ allTime: true });
+    expect(screen.getByTestId('money-date-picker-trigger')).toHaveTextContent('All time');
+  });
+
+  it('opens DatePickerSheet in range mode and confirms a custom range', async () => {
+    const onChangeFinanceRange = jest.fn<(params: FinanceQueryParams) => Promise<void>>().mockResolvedValue(undefined);
+    await open(mockDetail, onChangeFinanceRange);
+
+    const today = farmDayKey(Date.now());
+    const ym = today.slice(0, 7);
+    const customFrom = `${ym}-05`;
+    const customTo = `${ym}-10`;
+
+    fireEvent.press(screen.getByTestId('money-date-picker-trigger'));
     await waitFor(() => expect(screen.getByTestId('money-date-picker-sheet')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`day-${customFrom}`));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`day-${customTo}`));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-apply'));
+    });
+
+    expect(onChangeFinanceRange).toHaveBeenCalledWith({ from: customFrom, to: customTo });
   });
 });

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   ExpenseCategory,
   LactationStatus,
@@ -240,13 +244,23 @@ export class CattleDetailService {
 
   // ---- Tab 4: Finance (per-animal P&L) ------------------------------------
 
-  async cattleFinance(farmId: string, cattleId: string, period?: string) {
+  async cattleFinance(
+    farmId: string,
+    cattleId: string,
+    periodOrQuery?:
+      | string
+      | { period?: string; from?: string; to?: string; allTime?: boolean },
+  ) {
     await this.getCattleOrThrow(farmId, cattleId);
-    const { start, end, label } = this.monthRange(period);
+    const query =
+      typeof periodOrQuery === 'string'
+        ? { period: periodOrQuery }
+        : (periodOrQuery ?? {});
+    const { start, end, label, chartAnchor } = this.resolveFinanceRange(query);
 
     // RAKHAL-352: single shared aggregation (`cattle-finance-aggregation.ts`)
     // — see that file's doc comment for exactly what's V2 vs a documented gap.
-    const chartStart = this.monthsAgo(start, 5);
+    const chartStart = this.monthsAgo(chartAnchor, 5);
     const [
       totals,
       animalSaleLines,
@@ -333,7 +347,7 @@ export class CattleDetailService {
         feedCostItems,
         milkEntries,
         effectiveMilkRate,
-        start,
+        start: chartAnchor,
       }),
     };
   }
@@ -523,6 +537,51 @@ export class CattleDetailService {
           d.date.getTime() >= from.getTime() && d.date.getTime() < to.getTime(),
       )
       .reduce((acc, d) => acc + d.totalL, 0);
+  }
+
+  private resolveFinanceRange(query: {
+    period?: string;
+    from?: string;
+    to?: string;
+    allTime?: boolean;
+  }) {
+    if (query.allTime) {
+      const now = new Date();
+      return {
+        start: new Date(Date.UTC(2000, 0, 1)),
+        end: new Date(now.getTime() + 86_400_000),
+        label: 'all_time',
+        chartAnchor: new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+        ),
+      };
+    }
+
+    if (query.from || query.to) {
+      if (query.from && query.to && query.from > query.to) {
+        throw new BadRequestException('from must be on or before to');
+      }
+      const start = query.from
+        ? new Date(`${query.from}T00:00:00.000Z`)
+        : new Date(Date.UTC(2000, 0, 1));
+      const end = query.to
+        ? new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86_400_000)
+        : new Date(Date.now() + 86_400_000);
+      const anchorDate = query.to
+        ? new Date(`${query.to}T00:00:00.000Z`)
+        : new Date();
+      return {
+        start,
+        end,
+        label: `${query.from ?? ''}..${query.to ?? ''}`,
+        chartAnchor: new Date(
+          Date.UTC(anchorDate.getUTCFullYear(), anchorDate.getUTCMonth(), 1),
+        ),
+      };
+    }
+
+    const range = this.monthRange(query.period);
+    return { ...range, chartAnchor: range.start };
   }
 
   private monthRange(period?: string) {

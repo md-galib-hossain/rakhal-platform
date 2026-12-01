@@ -49,6 +49,12 @@ export type CattleDetailState =
       notice: 'offline' | 'failed' | null;
     };
 
+export interface FinanceQueryParams {
+  from?: string;
+  to?: string;
+  allTime?: boolean;
+}
+
 export interface UseCattleDetailResult {
   state: CattleDetailState;
   /** When the offline cache was last filled (for the "last updated" note). */
@@ -56,6 +62,7 @@ export interface UseCattleDetailResult {
   reload(): void;
   refreshTasks(): Promise<void>;
   refreshFeeding(): Promise<void>;
+  refreshFinance(params: FinanceQueryParams): Promise<void>;
 }
 
 export function useCattleDetail(id: string): UseCattleDetailResult {
@@ -344,5 +351,32 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     });
   }, [client, id]);
 
-  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload, refreshTasks, refreshFeeding };
+  const refreshFinance = useCallback(
+    async (params: FinanceQueryParams) => {
+      if (!id) return;
+      const encId = encodeURIComponent(id);
+      const query: Record<string, string | boolean | undefined> = {};
+      if (params.allTime) {
+        query.allTime = true;
+      } else {
+        if (params.from) query.from = params.from;
+        if (params.to) query.to = params.to;
+      }
+      try {
+        const res = await client.get<unknown>(`/cattle/${encId}/finance`, { query });
+        const finance = parseFinance(res.data);
+        if (!finance) return;
+        setState((prev) =>
+          prev.phase === 'ready' && prev.detail.id === id
+            ? { ...prev, detail: { ...prev.detail, finance } }
+            : prev,
+        );
+      } catch {
+        // Keep existing finance data on failure
+      }
+    },
+    [client, id],
+  );
+
+  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload, refreshTasks, refreshFeeding, refreshFinance };
 }
