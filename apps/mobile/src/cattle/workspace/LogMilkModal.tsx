@@ -2,7 +2,7 @@
  * LogMilkModal: Compact single-animal milk logging sheet opened from the Overview tab.
  * Strictly adheres to ADR-006 (offline-safe outbox enqueue) and ADR-007 (zero drop shadows).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { farmDayKey } from '@rakhal/domain';
@@ -79,32 +79,67 @@ function sanitizeDecimalInput(raw: string): string {
   return parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : clean;
 }
 
-function parseConfiguredSessions(data: MilkLogApiResponse): MilkSession[] {
+function extractRawTanks(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') {
+    const obj = raw as { items?: unknown; tanks?: unknown };
+    if (Array.isArray(obj.items)) return obj.items;
+    if (Array.isArray(obj.tanks)) return obj.tanks;
+  }
+  return [];
+}
+
+function parseTanks(rawRows: unknown[]): MilkTankOption[] {
+  const result: MilkTankOption[] = [];
+  for (const row of rawRows) {
+    if (!row || typeof row !== 'object') continue;
+    const tk = row as Record<string, unknown>;
+    if (tk.deletedAt) continue;
+    if (typeof tk.id !== 'string' || tk.id.length === 0) continue;
+    result.push({
+      id: tk.id,
+      name: typeof tk.name === 'string' && tk.name.trim().length > 0 ? tk.name : tk.id,
+      tankType: typeof tk.tankType === 'string' ? tk.tankType : 'SELLABLE',
+      totalCapacityL: typeof tk.totalCapacityL === 'number' ? tk.totalCapacityL : null,
+      currentVolumeL: typeof tk.currentVolumeL === 'number' ? tk.currentVolumeL : null,
+      isPrimary: tk.isPrimary === true,
+    });
+  }
+  return result;
+}
+
+function parseSessionConfigObject(cfg: Record<string, unknown> | null | undefined): MilkSession[] | null {
+  if (!cfg || typeof cfg !== 'object') return null;
+  const active: MilkSession[] = [];
+  if (cfg.morning) active.push('MORNING');
+  if (cfg.noon) active.push('NOON');
+  if (cfg.evening) active.push('EVENING');
+  if (cfg.night) active.push('NIGHT');
+  return active.length > 0 ? active : null;
+}
+
+function parseConfiguredSessions(data: MilkLogApiResponse | null | undefined): MilkSession[] | null {
+  if (!data || typeof data !== 'object') return null;
   if (Array.isArray(data.configuredSessions)) {
     const valid = DEFAULT_SESSIONS.filter((s) => data.configuredSessions!.includes(s));
     if (valid.length > 0) return valid;
   }
   if (data.sessionConfig && typeof data.sessionConfig === 'object') {
-    const active: MilkSession[] = [];
-    if (data.sessionConfig.morning) active.push('MORNING');
-    if (data.sessionConfig.noon) active.push('NOON');
-    if (data.sessionConfig.evening) active.push('EVENING');
-    if (data.sessionConfig.night) active.push('NIGHT');
-    if (active.length > 0) return active;
+    return parseSessionConfigObject(data.sessionConfig as Record<string, unknown>);
   }
-  return [...DEFAULT_SESSIONS];
+  return null;
 }
 
-function pickDefaultTankId(tanks: MilkLogApiResponse['tanks'], hasMilkHold: boolean): string | null {
+function pickDefaultTankId(tanks: MilkTankOption[], hasMilkHold: boolean): string | null {
   if (!Array.isArray(tanks) || tanks.length === 0) return null;
   if (hasMilkHold) {
-    const withholding = tanks.find((tk) => tk.tankType === 'WITHHOLDING' && typeof tk.id === 'string');
-    if (withholding?.id) return withholding.id;
+    const withholding = tanks.find((tk) => tk.tankType === 'WITHHOLDING');
+    if (withholding) return withholding.id;
   }
   const primary =
-    tanks.find((tk) => tk.isPrimary === true && typeof tk.id === 'string') ??
-    tanks.find((tk) => tk.tankType === 'SELLABLE' && typeof tk.id === 'string') ??
-    tanks.find((tk) => typeof tk.id === 'string');
+    tanks.find((tk) => tk.isPrimary === true) ??
+    tanks.find((tk) => tk.tankType === 'SELLABLE') ??
+    tanks[0];
   return primary?.id ?? null;
 }
 
@@ -143,6 +178,11 @@ export function LogMilkModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+
   // Reset transient state each time modal opens
   useEffect(() => {
     if (!visible) return;
@@ -160,97 +200,134 @@ export function LogMilkModal({
     setDatePickerOpen(false);
   }, [visible]);
 
-  // Best-effort prefill when modal is open or date changes (silent fallback when offline)
+  // Best-effort prefill when modal is open or date changes (cache + live API, silent fallback when offline)
   useEffect(() => {
     if (!visible) return;
     let active = true;
+    const hasMilkHold = Boolean(detail.hasMilkHold);
 
     void (async () => {
+      let cachedTanks: MilkTankOption[] = [];
+      let cachedSessions: MilkSession[] | null = null;
+      let resolvedSession = sessionRef.current;
+
       try {
-        const res = await client.get<MilkLogApiResponse>('/milk/log', { query: { date } });
-        if (!active || !res.data) return;
+        const [tanksRes, sessionCfgRes] = await Promise.allSettled([
+          syncRef.current.readCache('milkTanks'),
+          syncRef.current.readSessionConfig(),
+        ]);
+        if (!active) return;
 
-        const data = res.data;
-        const sessions = parseConfiguredSessions(data);
-        setConfiguredSessions(sessions);
-
-        const parsedTanks: MilkTankOption[] = Array.isArray(data.tanks)
-          ? data.tanks
-              .filter(
-                (tk): tk is NonNullable<typeof tk> & { id: string } =>
-                  typeof tk?.id === 'string' && tk.id.length > 0,
-              )
-              .map((tk) => ({
-                id: tk.id,
-                name: typeof tk.name === 'string' && tk.name.trim().length > 0 ? tk.name : tk.id,
-                tankType: typeof tk.tankType === 'string' ? tk.tankType : 'SELLABLE',
-                totalCapacityL: typeof tk.totalCapacityL === 'number' ? tk.totalCapacityL : null,
-                currentVolumeL: typeof tk.currentVolumeL === 'number' ? tk.currentVolumeL : null,
-                isPrimary: Boolean(tk.isPrimary),
-              }))
-          : [];
-        setTanks(parsedTanks);
-
-        const resolvedDefaultTankId =
-          !detail.hasMilkHold && typeof data.defaultTankId === 'string' && data.defaultTankId.length > 0
-            ? data.defaultTankId
-            : pickDefaultTankId(data.tanks, Boolean(detail.hasMilkHold));
-        setDefaultTankId(resolvedDefaultTankId);
-
-        const nextSession = sessions.includes(session)
-          ? session
-          : defaultSessionByClock(new Date(), sessions);
-        if (nextSession !== session) {
-          setSession(nextSession);
-        }
-
-        const entry = Array.isArray(data.entries)
-          ? data.entries.find((item) => item.cattleId === detail.id)
-          : undefined;
-
-        const nextYields: Partial<Record<MilkSession, number>> = {};
-        const nextUpdatedAt: Partial<Record<MilkSession, string>> = {};
-        const nextTankIds: Partial<Record<MilkSession, string>> = {};
-        const nextTankNames: Partial<Record<MilkSession, string>> = {};
-
-        const log = entry?.log;
-        if (log && typeof log === 'object') {
-          for (const s of DEFAULT_SESSIONS) {
-            const val = log[SESSION_LOG_FIELD[s]];
-            if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
-              nextYields[s] = val;
-            }
-            const upd = log.updatedAt?.[s];
-            if (typeof upd === 'string' && upd.length > 0) {
-              nextUpdatedAt[s] = upd;
-            }
-            const tId = log.tankIds?.[s] ?? entry?.tankId;
-            if (typeof tId === 'string' && tId.length > 0) {
-              nextTankIds[s] = tId;
-            }
-            const tName = log.tankNames?.[s] ?? entry?.tankName;
-            if (typeof tName === 'string' && tName.length > 0) {
-              nextTankNames[s] = tName;
-            }
+        if (tanksRes.status === 'fulfilled') {
+          cachedTanks = parseTanks(tanksRes.value);
+          if (cachedTanks.length > 0) {
+            setTanks(cachedTanks);
+            setDefaultTankId(pickDefaultTankId(cachedTanks, hasMilkHold));
           }
         }
 
-        setSessionYields(nextYields);
-        setBaseUpdatedAtMap(nextUpdatedAt);
-        setTankIdMap(nextTankIds);
-        setTankNameMap(nextTankNames);
-
-        const prefill = nextYields[nextSession];
-        setYieldText(prefill !== undefined ? String(prefill) : '');
+        if (sessionCfgRes.status === 'fulfilled' && sessionCfgRes.value) {
+          cachedSessions = parseSessionConfigObject(sessionCfgRes.value);
+          if (cachedSessions) {
+            setConfiguredSessions(cachedSessions);
+            if (!cachedSessions.includes(resolvedSession)) {
+              resolvedSession = defaultSessionByClock(new Date(), cachedSessions);
+              setSession(resolvedSession);
+            }
+          }
+        }
       } catch {
-        // Offline or network failure: fail silently and keep manual entry working
+        // Cache unavailable: ignore and proceed to live API
       }
+
+      const [milkLogResult, milkTanksResult] = await Promise.allSettled([
+        client.get<unknown>('/milk/log', { query: { date } }),
+        client.get<unknown>('/inventory/milk-tanks'),
+      ]);
+      if (!active) return;
+
+      const milkLogData =
+        milkLogResult.status === 'fulfilled' &&
+        milkLogResult.value?.data &&
+        typeof milkLogResult.value.data === 'object'
+          ? (milkLogResult.value.data as MilkLogApiResponse)
+          : null;
+
+      const liveApiTanks =
+        milkTanksResult.status === 'fulfilled'
+          ? parseTanks(extractRawTanks(milkTanksResult.value?.data))
+          : [];
+      const milkLogTanks = milkLogData ? parseTanks(extractRawTanks(milkLogData.tanks)) : [];
+
+      const parsedTanks =
+        liveApiTanks.length > 0
+          ? liveApiTanks
+          : milkLogTanks.length > 0
+            ? milkLogTanks
+            : cachedTanks;
+
+      setTanks(parsedTanks);
+      const resolvedDefaultTankId =
+        !hasMilkHold && typeof milkLogData?.defaultTankId === 'string' && milkLogData.defaultTankId.length > 0
+          ? milkLogData.defaultTankId
+          : pickDefaultTankId(parsedTanks, hasMilkHold);
+      setDefaultTankId(resolvedDefaultTankId);
+
+      const liveSessions = parseConfiguredSessions(milkLogData);
+      const sessions = liveSessions ?? cachedSessions ?? [...DEFAULT_SESSIONS];
+      setConfiguredSessions(sessions);
+
+      if (!sessions.includes(resolvedSession)) {
+        resolvedSession = defaultSessionByClock(new Date(), sessions);
+        setSession(resolvedSession);
+      }
+
+      if (!milkLogData) return;
+
+      const entry = Array.isArray(milkLogData.entries)
+        ? milkLogData.entries.find((item) => item.cattleId === detail.id)
+        : undefined;
+
+      const nextYields: Partial<Record<MilkSession, number>> = {};
+      const nextUpdatedAt: Partial<Record<MilkSession, string>> = {};
+      const nextTankIds: Partial<Record<MilkSession, string>> = {};
+      const nextTankNames: Partial<Record<MilkSession, string>> = {};
+
+      const log = entry?.log;
+      if (log && typeof log === 'object') {
+        for (const s of DEFAULT_SESSIONS) {
+          const val = log[SESSION_LOG_FIELD[s]];
+          if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+            nextYields[s] = val;
+          }
+          const upd = log.updatedAt?.[s];
+          if (typeof upd === 'string' && upd.length > 0) {
+            nextUpdatedAt[s] = upd;
+          }
+          const tId = log.tankIds?.[s] ?? entry?.tankId;
+          if (typeof tId === 'string' && tId.length > 0) {
+            nextTankIds[s] = tId;
+          }
+          const tName = log.tankNames?.[s] ?? entry?.tankName;
+          if (typeof tName === 'string' && tName.length > 0) {
+            nextTankNames[s] = tName;
+          }
+        }
+      }
+
+      setSessionYields(nextYields);
+      setBaseUpdatedAtMap(nextUpdatedAt);
+      setTankIdMap(nextTankIds);
+      setTankNameMap(nextTankNames);
+
+      const prefill = nextYields[resolvedSession];
+      setYieldText(prefill !== undefined ? String(prefill) : '');
     })();
 
     return () => {
       active = false;
     };
-  }, [visible, date, client, detail.id, detail.hasMilkHold]);
+  }, [visible, date, client, sync.ready, detail.id, detail.hasMilkHold]);
 
   const handleClose = () => {
     if (submitting) return;
@@ -700,7 +777,11 @@ export function LogMilkModal({
         tanks={tanks}
         selectedTankId={activeTankId}
         onSelectTank={(tankId) => {
+          const picked = tanks.find((tk) => tk.id === tankId);
           setTankIdMap((prev) => ({ ...prev, [session]: tankId }));
+          if (picked) {
+            setTankNameMap((prev) => ({ ...prev, [session]: picked.name }));
+          }
         }}
         testID="log-milk-tank-selector"
       />
