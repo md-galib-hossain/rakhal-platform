@@ -656,10 +656,23 @@ export function OverviewTab({
               <Text role="caption" style={{ color: colors.mutedForeground }}>
                 {t('cattle.workspace.overview.weightChange')}
               </Text>
-              <Text role="h2" style={{ fontWeight: '700', marginTop: 2 }}>
-                {weightData.delta30 != null
-                  ? `${weightData.delta30 > 0 ? '+' : ''}${format.numberSafe(weightData.delta30)} ${t('cattle.unit.kg')}`
-                  : '—'}
+              <Text
+                role="h2"
+                testID="weight-change-value"
+                color={
+                  weightData.delta30 == null || weightData.delta30 === 0
+                    ? 'mutedForeground'
+                    : weightData.delta30 > 0
+                      ? 'primaryText'
+                      : 'destructiveText'
+                }
+                style={{ fontWeight: '700', marginTop: 2 }}
+              >
+                {weightData.delta30 == null
+                  ? '—'
+                  : weightData.delta30 === 0
+                    ? `${format.numberSafe(0)} ${t('cattle.unit.kg')}`
+                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30))} ${t('cattle.unit.kg')}`}
               </Text>
             </View>
 

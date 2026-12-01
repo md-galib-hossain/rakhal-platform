@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { colorsLight } from '../../theme/tokens.ts';
 import { mount, restoreMount } from '../../test-utils/mount.tsx';
 import { ok } from '../../test-utils/auth-harness.tsx';
 import { syncHarness } from '../../test-utils/sync-harness.tsx';
@@ -518,5 +519,74 @@ describe('OverviewTab Tasks section & TaskDetailSheet', () => {
     fireEvent.press(within(sheet).getByTestId('btn-complete-task'));
     await waitFor(() => expect(onRefreshTasks).toHaveBeenCalledTimes(1));
     expect(writes.some((w) => w.method === 'POST' && w.url.endsWith('/tasks/task-1/complete'))).toBe(true);
+  });
+});
+
+describe('OverviewTab 30d weight change', () => {
+  it('renders positive, negative, zero, and null 30d weight change with semantic colors and arrows without +/- signs', async () => {
+    const today = todayIso();
+    const earlier = addDaysIso(today, -20);
+
+    const mountWithHistory = async (weight_history: Array<{ date: string; weight_kg: number }>) => {
+      const h = syncHarness();
+      const detail = makeDetail({
+        overview: {
+          aqr_score: 85,
+          avg_daily_yield_7d: 14,
+          last_weight_kg: 420,
+          recent_milk_records: [],
+          weight_history,
+          bcs_records: [],
+        },
+      });
+      await mount(
+        <h.Tree>
+          <OverviewTab
+            detail={detail}
+            onRecordEvent={jest.fn()}
+            onSeeAllTimeline={jest.fn()}
+            onLogMilk={jest.fn()}
+          />
+        </h.Tree>,
+      );
+      return screen.getByTestId('weight-change-value');
+    };
+
+    // Positive (+222 -> ↑ 222 kg in primaryText, no +)
+    const pos = await mountWithHistory([
+      { date: earlier, weight_kg: 198 },
+      { date: today, weight_kg: 420 },
+    ]);
+    expect(pos.props.children).toBe('↑ 222 kg');
+    expect(String(pos.props.children)).not.toContain('+');
+    expect(StyleSheet.flatten(pos.props.style).color).toBe(colorsLight.primaryText);
+    cleanup();
+    restoreMount();
+
+    // Negative (-15 -> ↓ 15 kg in destructiveText, no -)
+    const neg = await mountWithHistory([
+      { date: earlier, weight_kg: 435 },
+      { date: today, weight_kg: 420 },
+    ]);
+    expect(neg.props.children).toBe('↓ 15 kg');
+    expect(String(neg.props.children)).not.toContain('-');
+    expect(StyleSheet.flatten(neg.props.style).color).toBe(colorsLight.destructiveText);
+    cleanup();
+    restoreMount();
+
+    // Zero (0 -> 0 kg in mutedForeground, no arrow)
+    const zero = await mountWithHistory([
+      { date: earlier, weight_kg: 420 },
+      { date: today, weight_kg: 420 },
+    ]);
+    expect(zero.props.children).toBe('0 kg');
+    expect(StyleSheet.flatten(zero.props.style).color).toBe(colorsLight.mutedForeground);
+    cleanup();
+    restoreMount();
+
+    // Null (<2 points -> — in mutedForeground)
+    const empty = await mountWithHistory([{ date: today, weight_kg: 420 }]);
+    expect(empty.props.children).toBe('—');
+    expect(StyleSheet.flatten(empty.props.style).color).toBe(colorsLight.mutedForeground);
   });
 });
