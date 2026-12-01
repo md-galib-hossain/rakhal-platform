@@ -24,7 +24,7 @@ export interface Formatters {
   number: (value: number, opts?: Omit<NumberFormatOptions, 'digits'>) => string;
   date: (input: Date | number, style?: DateStyle) => string;
   dateTime: (input: Date | number, style?: DateStyle) => string;
-  /** 24-hour "HH:mm" in Dhaka time. */
+  /** 12-hour "h:mm AM/PM" in Dhaka time. */
   time: (input: Date | number) => string;
   /** Farm day of record, "YYYY-MM-DD" in Dhaka time (Latin digits: it is a key, not display text). */
   farmDay: (input: Date | number) => string;

@@ -68,9 +68,9 @@ test("formatDate styles, locales and digits", () => {
   assert.equal(formatDate(t, { locale: "bn", style: "short" }), formatDate(t, { locale: "bn" })); // short is the default
 });
 
-test("formatDateTime uses 24-hour time", () => {
-  assert.equal(formatDateTime(Date.UTC(2026, 10, 11, 9, 5), { locale: "en" }), "11 Nov, 2026, 15:05");
-  assert.equal(formatDateTime(Date.UTC(2026, 10, 11, 9, 5), { locale: "bn", digits: "beng" }), "১১ নভেম্বর, ২০২৬, ১৫:০৫");
+test("formatDateTime uses 12-hour time", () => {
+  assert.equal(formatDateTime(Date.UTC(2026, 10, 11, 9, 5), { locale: "en" }), "11 Nov, 2026, 3:05 PM");
+  assert.equal(formatDateTime(Date.UTC(2026, 10, 11, 9, 5), { locale: "bn", digits: "beng" }), "১১ নভেম্বর, ২০২৬, ৩:০৫ PM");
 });
 
 test("farmDayKey keeps Latin digits and zero padding", () => {
