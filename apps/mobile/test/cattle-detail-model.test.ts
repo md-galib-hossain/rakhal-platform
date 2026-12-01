@@ -247,6 +247,15 @@ test('milkFigures computes today, 7d average and week total', () => {
   assert.equal(fig.hasData, true);
   assert.equal(fig.series.length, 7);
   assert.deepEqual(fig.series, [12, 13, 14, 13, 15, 14, 16]);
+  assert.deepEqual(fig.days, [
+    { date: '2026-11-16', totalL: 12 },
+    { date: '2026-11-17', totalL: 13 },
+    { date: '2026-11-18', totalL: 14 },
+    { date: '2026-11-19', totalL: 13 },
+    { date: '2026-11-20', totalL: 15 },
+    { date: '2026-11-21', totalL: 14 },
+    { date: '2026-11-22', totalL: 16 },
+  ]);
 });
 
 test('milkFigures handles full ISO timestamps matching today and calculates week metrics', () => {

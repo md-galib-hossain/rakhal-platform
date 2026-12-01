@@ -592,3 +592,94 @@ describe('OverviewTab 30d weight change', () => {
     expect(StyleSheet.flatten(empty.props.style).color).toBe(colorsLight.mutedForeground);
   });
 });
+
+describe('OverviewTab Milk Production 7-day chart', () => {
+  it('renders milk-trend-chart with KPIs and supports tapping a day point to inspect its yield', async () => {
+    const today = todayIso();
+    const records = [
+      { date: addDaysIso(today, -6), morning_l: 6, noon_l: 0, evening_l: 6, night_l: 0, total_l: 12 },
+      { date: addDaysIso(today, -5), morning_l: 7, noon_l: 0, evening_l: 6, night_l: 0, total_l: 13 },
+      { date: addDaysIso(today, -4), morning_l: 7, noon_l: 0, evening_l: 7, night_l: 0, total_l: 14 },
+      { date: addDaysIso(today, -3), morning_l: 8, noon_l: 0, evening_l: 6.5, night_l: 0, total_l: 14.5 },
+      { date: addDaysIso(today, -2), morning_l: 8, noon_l: 0, evening_l: 7, night_l: 0, total_l: 15 },
+      { date: addDaysIso(today, -1), morning_l: 7, noon_l: 0, evening_l: 7, night_l: 0, total_l: 14 },
+      { date: today, morning_l: 8.5, noon_l: 0, evening_l: 7, night_l: 0, total_l: 15.5 },
+    ];
+
+    const h = syncHarness();
+    const detail = makeDetail({
+      avgDailyYield7d: 14,
+      overview: {
+        aqr_score: 85,
+        avg_daily_yield_7d: 14,
+        last_weight_kg: 420,
+        recent_milk_records: records,
+        weight_history: [],
+        bcs_records: [],
+      },
+    });
+
+    await mount(
+      <h.Tree>
+        <OverviewTab
+          detail={detail}
+          onRecordEvent={jest.fn()}
+          onSeeAllTimeline={jest.fn()}
+          onLogMilk={jest.fn()}
+        />
+      </h.Tree>,
+    );
+
+    const milkCard = screen.getByTestId('card-milk');
+    expect(within(milkCard).getByTestId('milk-trend-chart')).toBeTruthy();
+    expect(within(milkCard).queryByTestId('milk-sparkline-bars')).toBeNull();
+
+    // 3 key KPIs
+    expect(within(milkCard).getByText('Today')).toBeTruthy();
+    expect(within(milkCard).getByText('15.5 L')).toBeTruthy();
+    expect(within(milkCard).getByText('7-day avg')).toBeTruthy();
+    expect(within(milkCard).getByText('14 L')).toBeTruthy();
+    expect(within(milkCard).getByText('Week total: 98 L')).toBeTruthy();
+
+    // Tap day 3 (14.5 L) to inspect yield
+    fireEvent.press(within(milkCard).getByTestId('milk-trend-chart-point-3'));
+    await waitFor(() => expect(screen.getByTestId('milk-trend-chart-selected-pill')).toBeTruthy());
+    const pill = screen.getByTestId('milk-trend-chart-selected-pill');
+    expect(within(pill).getByText(/14\.5 L/)).toBeTruthy();
+
+    // Tapping the same day again clears the selection pill
+    fireEvent.press(screen.getByTestId('milk-trend-chart-point-3'));
+    await waitFor(() => expect(screen.queryByTestId('milk-trend-chart-selected-pill')).toBeNull());
+  });
+
+  it('renders graceful empty state when all 7 days are zero', async () => {
+    const h = syncHarness();
+    const detail = makeDetail({
+      avgDailyYield7d: null,
+      overview: {
+        aqr_score: 85,
+        avg_daily_yield_7d: null,
+        last_weight_kg: 420,
+        recent_milk_records: [],
+        weight_history: [],
+        bcs_records: [],
+      },
+    });
+
+    await mount(
+      <h.Tree>
+        <OverviewTab
+          detail={detail}
+          onRecordEvent={jest.fn()}
+          onSeeAllTimeline={jest.fn()}
+          onLogMilk={jest.fn()}
+        />
+      </h.Tree>,
+    );
+
+    const milkCard = screen.getByTestId('card-milk');
+    expect(within(milkCard).getByTestId('milk-trend-chart')).toBeTruthy();
+    expect(within(milkCard).getByTestId('milk-trend-chart-empty')).toBeTruthy();
+    expect(within(milkCard).getByText('No milk recorded in the last 7 days')).toBeTruthy();
+  });
+});

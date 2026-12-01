@@ -1312,6 +1312,11 @@ export function calvingsShown(totalCalvings: number | null | undefined, dim: num
   return Math.max(totalCalvings ?? 0, dim != null ? 1 : 0);
 }
 
+export interface MilkDayPoint {
+  date: string;
+  totalL: number;
+}
+
 export function milkFigures(records: { date: string; total_l: number }[], today: string) {
   const normToday = today.slice(0, 10);
   const byDate = new Map<string, number>();
@@ -1328,12 +1333,16 @@ export function milkFigures(records: { date: string; total_l: number }[], today:
     }
   }
   const series: number[] = [];
+  const days: MilkDayPoint[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = addDaysIso(normToday, -i);
-    series.push(byDate.get(d) ?? 0);
+    const totalL = byDate.get(d) ?? 0;
+    series.push(totalL);
+    days.push({ date: d, totalL });
   }
   return {
     series,
+    days,
     today: byDate.get(normToday) ?? null,
     weekTotal,
     hasData: records.length > 0,

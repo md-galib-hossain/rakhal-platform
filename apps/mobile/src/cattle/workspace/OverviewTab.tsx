@@ -2,7 +2,7 @@
  * OverviewTab: Tab 1 of the Animal Workspace.
  * Cards:
  * 1. Reproduction Card with horizontally scrollable reproduction timeline, last service, calvings count, +Heat / +AI buttons
- * 2. Milk Card with Today, 7d avg, week total, 7 sparkline bars, +Log milk button
+ * 2. Milk Card with Today, 7d avg, week total, 7-day area/line trend chart, +Log milk button
  * 3. Health Card with Healthy/Sick badge, open cases count, active withdrawals, +Report sickness button
  * 4. Growth Card with Weight, 30d delta, BCS, +Weigh button
  * 5. Recent Events Card with 5 recent events, author badge, and "See all" button
@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { Button } from '../../components/actions/Button.tsx';
+import { MilkTrendChart } from '../../components/charts/MilkTrendChart.tsx';
 import { Card } from '../../components/display/Card.tsx';
 import { StatusBadge } from '../../components/display/StatusBadge.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
@@ -202,10 +203,9 @@ export function OverviewTab({
   const calvings = calvingsShown(repro?.totalCalvings, detail.dim ?? repro?.dim ?? null);
   const lastServiceFormatted = repro?.lastBreeding ? format.dateSafe(Date.parse(repro.lastBreeding)) : null;
 
-  // 2. Milk Figures & Sparkline Bars
+  // 2. Milk Figures & 7-Day Trend
   const milkData = milkFigures(detail.overview?.recent_milk_records ?? [], today);
   const avgYield = detail.avgDailyYield7d ?? (milkData.weekTotal > 0 ? milkData.weekTotal / 7 : null);
-  const maxBar = Math.max(...milkData.series, 1);
 
   // 3. Health Summary
   const health = detail.health;
@@ -495,32 +495,15 @@ export function OverviewTab({
               </View>
             </View>
 
-            {/* 7 Sparkline mini bars */}
-            <View
-              testID="milk-sparkline-bars"
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-end',
-                height: 48,
-                gap: 6,
-                paddingVertical: 4,
-              }}
-            >
-              {milkData.series.map((val, idx) => {
-                const heightPct = Math.max(12, Math.round((val / maxBar) * 100));
-                return (
-                  <View
-                    key={idx}
-                    style={{
-                      flex: 1,
-                      height: `${heightPct}%`,
-                      backgroundColor: val > 0 ? colors.primary : colors.muted,
-                      borderRadius: radius.sm,
-                    }}
-                  />
-                );
-              })}
-            </View>
+            <MilkTrendChart
+              days={milkData.days}
+              avgYield={avgYield}
+              avgLabel={t('cattle.workspace.overview.avg7')}
+              unitLabel={t('cattle.unit.litre')}
+              emptyText={t('cattle.workspace.overview.milkChartEmpty')}
+              height={140}
+              testID="milk-trend-chart"
+            />
 
             <Text role="caption" style={{ color: colors.mutedForeground }}>
               {t('cattle.workspace.overview.weekTotal', {
