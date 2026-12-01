@@ -291,7 +291,7 @@ export const en = {
   'cattle.workspace.overview.phase.calved': 'Calved',
   'cattle.workspace.overview.phase.vwp': 'VWP end',
   'cattle.workspace.overview.phase.bred': 'Bred',
-  'cattle.workspace.overview.phase.check': 'Preg. check',
+  'cattle.workspace.overview.phase.check': 'Preg check',
   'cattle.workspace.overview.phase.due': 'Exp. calving',
   'cattle.workspace.overview.addHeat': '+ Heat',
   'cattle.workspace.overview.addService': '+ AI / service',
