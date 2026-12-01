@@ -77,6 +77,18 @@ function priorityAccentColor(priority: TaskPriority, colors: ColorTokens): strin
   }
 }
 
+function taskPriorityTone(priority: TaskPriority): 'success' | 'warning' | 'destructive' {
+  switch (priority) {
+    case 'HIGH':
+      return 'destructive';
+    case 'MEDIUM':
+      return 'warning';
+    case 'LOW':
+    default:
+      return 'success';
+  }
+}
+
 function normalizeLactationStage(stage?: string | null): string | null {
   if (!stage) return null;
   const s = stage.trim().toUpperCase();
@@ -919,18 +931,20 @@ export function OverviewTab({
                           </Text>
                         </View>
                         <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-                          <StatusBadge
-                            tone={taskStatusTone(task.displayStatus)}
-                            label={t(TASK_STATUS_KEY[task.displayStatus])}
-                            testID={`task-status-${task.id}`}
-                          />
-                          {task.priority === 'HIGH' ? (
+                          {task.displayStatus !== 'overdue' &&
+                          task.displayStatus !== 'pending' &&
+                          !dueInfo.isOverdue ? (
                             <StatusBadge
-                              tone="destructive"
-                              label={t(TASK_PRIORITY_KEY.HIGH)}
-                              testID={`task-priority-${task.id}`}
+                              tone={taskStatusTone(task.displayStatus)}
+                              label={t(TASK_STATUS_KEY[task.displayStatus])}
+                              testID={`task-status-${task.id}`}
                             />
                           ) : null}
+                          <StatusBadge
+                            tone={taskPriorityTone(task.priority)}
+                            label={t(TASK_PRIORITY_KEY[task.priority])}
+                            testID={`task-priority-${task.id}`}
+                          />
                         </View>
                       </View>
 

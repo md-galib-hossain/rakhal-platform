@@ -474,6 +474,8 @@ describe('OverviewTab Tasks section & TaskDetailSheet', () => {
     expect(within(card2).getByText('Unassigned')).toBeTruthy();
     expect(within(card2).getByText(/2d overdue/)).toBeTruthy();
     expect(within(card2).queryByText(/-2d ago/)).toBeNull();
+    expect(within(card2).getByTestId('task-priority-t-overdue')).toBeTruthy();
+    expect(within(card2).queryByTestId('task-status-t-overdue')).toBeNull();
 
     const card3 = screen.getByTestId('task-card-t-future');
     expect(within(card3).getByText('Feeding · TSK-103')).toBeTruthy();

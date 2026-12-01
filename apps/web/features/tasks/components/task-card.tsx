@@ -80,16 +80,14 @@ export function TaskCard({ task, onSeeDetails }: { task: Task; onSeeDetails: (ta
           </button>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {!isOverdue ? (
+          {!isOverdue && task.displayStatus !== "pending" ? (
             <TaskChip variant={DISPLAY_STATUS_CHIP_VARIANT[task.displayStatus]} subtle>
               {t(`status.${task.displayStatus}`)}
             </TaskChip>
           ) : null}
-          {isOverdue || task.priority === "HIGH" ? (
-            <TaskChip variant={PRIORITY_CHIP_VARIANT[task.priority]} subtle>
-              {t(`priority.${task.priority}`)}
-            </TaskChip>
-          ) : null}
+          <TaskChip variant={PRIORITY_CHIP_VARIANT[task.priority]} subtle>
+            {t(`priority.${task.priority}`)}
+          </TaskChip>
         </div>
       </div>
 
