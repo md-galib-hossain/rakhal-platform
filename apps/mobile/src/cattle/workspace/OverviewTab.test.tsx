@@ -186,4 +186,160 @@ describe('OverviewTab reproduction timeline', () => {
     expect(screen.queryByTestId('repro-timeline-scroll')).toBeNull();
     expect(screen.getByText('No breeding recorded yet')).toBeTruthy();
   });
+
+  it('formats HEAT, PREG_CHECK, and BREEDING details cleanly without leaking IDs, raw ISOs, or raw enums', async () => {
+    const today = todayIso();
+    const heatDate = addDaysIso(today, -20);
+    const breedingDate = addDaysIso(today, -15);
+    const pregCheckDate = addDaysIso(today, -2);
+    const expectedPdIso = '2026-11-15T05:04:00.000Z';
+
+    const detail = makeDetail({
+      reproduction: {
+        status: 'OPEN',
+        currentLactation: 2,
+        dim: 90,
+        totalCalvings: 2,
+        totalPregnancies: 1,
+        totalAbortions: 0,
+        conceptionRate: 100,
+        servicesPerConception: 1,
+        averageCalvingInterval: 390,
+        expectedCalvingDate: null,
+        daysPregnant: null,
+        lastBreeding: breedingDate,
+        daysOpen: 90,
+        gestationLength: null,
+      },
+      timelineEvents: [
+        {
+          id: 'ev-heat-1',
+          type: 'HEAT',
+          eventAt: `${heatDate}T04:44:21.770Z`,
+          title: 'Heat Observed',
+          notes: null,
+          group: 'REPRODUCTION',
+          recordedById: 'u-1',
+          recordedByName: 'Rahim',
+          status: 'ACTIVE',
+          provenance: 'RECORDED',
+          findings: null,
+          detail: {
+            animalEventId: 'ae_heat_123',
+            heatDateTime: '2026-12-01T04:44:21.770Z',
+            standingHeat: true,
+            mucusDischarge: true,
+            mountingBehavior: false,
+            restlessness: false,
+            detectionMethod: 'VISUAL',
+          },
+        },
+        {
+          id: 'ev-breed-1',
+          type: 'BREEDING',
+          eventAt: `${breedingDate}T08:00:00.000Z`,
+          title: 'Breeding',
+          notes: null,
+          group: 'REPRODUCTION',
+          recordedById: 'u-1',
+          recordedByName: 'Rahim',
+          status: 'ACTIVE',
+          provenance: 'RECORDED',
+          findings: null,
+          detail: {
+            animalEventId: 'ae_breed_456',
+            semenBatchId: 'cmv3d_batch_99',
+            breedingDate: '2026-10-10T08:00:00.000Z',
+            breedingMethod: 'AI',
+            sireNameOrCode: 'Holstein-99',
+            semenSource: 'FARM_INVENTORY',
+            semenType: 'CONVENTIONAL',
+            breedingNumber: 2,
+            inseminator: 'Dr. Hasan',
+            expectedPregnancyCheckDate: expectedPdIso,
+            status: 'PENDING_CHECK',
+            serviceCost: 500,
+            paymentMethod: 'CASH',
+          },
+        },
+        {
+          id: 'ev-pd-1',
+          type: 'PREG_CHECK',
+          eventAt: `${pregCheckDate}T06:00:00.000Z`,
+          title: 'Pregnancy Check',
+          notes: null,
+          group: 'REPRODUCTION',
+          recordedById: 'u-1',
+          recordedByName: 'Dr. Karim',
+          status: 'ACTIVE',
+          provenance: 'RECORDED',
+          findings: null,
+          detail: {
+            animalEventId: 'ae_pd_789',
+            diagnosisDate: '2026-09-03T06:00:00.000Z',
+            result: 'NOT_PREGNANT',
+            diagnosisMethod: 'PALPATION',
+            gestationDay: 35,
+          },
+        },
+      ],
+    });
+
+    const h = syncHarness();
+    await mount(
+      <h.Tree>
+        <OverviewTab
+          detail={detail}
+          onRecordEvent={jest.fn()}
+          onSeeAllTimeline={jest.fn()}
+          onLogMilk={jest.fn()}
+        />
+      </h.Tree>,
+    );
+
+    // 1. HEAT
+    fireEvent.press(screen.getByTestId('repro-node-ev-heat-1'));
+    await waitFor(() => expect(screen.getByTestId('repro-event-detail-sheet')).toBeTruthy());
+    let sheet = screen.getByTestId('repro-event-detail-sheet');
+    expect(within(sheet).getByText('Standing heat, Mucus discharge')).toBeTruthy();
+    expect(within(sheet).getByText('Visual observation')).toBeTruthy();
+    expect(within(sheet).queryByText(/ae_heat_123/)).toBeNull();
+    expect(within(sheet).queryByText(/2026-12-01T04:44:21/)).toBeNull();
+    expect(within(sheet).queryByText('VISUAL')).toBeNull();
+    expect(within(sheet).queryByText('true')).toBeNull();
+    expect(within(sheet).queryByText('false')).toBeNull();
+    fireEvent.press(screen.getByTestId('btn-close-repro-detail'));
+    await waitFor(() => expect(screen.queryByText('Standing heat, Mucus discharge')).toBeNull());
+
+    // 2. BREEDING
+    fireEvent.press(screen.getByTestId('repro-node-ev-breed-1'));
+    await waitFor(() => expect(within(screen.getByTestId('repro-event-detail-sheet')).getByText('Holstein-99')).toBeTruthy());
+    sheet = screen.getByTestId('repro-event-detail-sheet');
+    expect(within(sheet).getByText('Artificial insemination (AI)')).toBeTruthy();
+    expect(within(sheet).getByText('Farm inventory')).toBeTruthy();
+    expect(within(sheet).getByText('Conventional')).toBeTruthy();
+    expect(within(sheet).getByText('Dr. Hasan')).toBeTruthy();
+    expect(within(sheet).getByText('Pending PD check')).toBeTruthy();
+    expect(within(sheet).getByText(/৳500 \(Cash\)/)).toBeTruthy();
+    expect(within(sheet).queryByText(/ae_breed_456/)).toBeNull();
+    expect(within(sheet).queryByText(/cmv3d_batch_99/)).toBeNull();
+    expect(within(sheet).queryByText(expectedPdIso)).toBeNull();
+    expect(within(sheet).queryByText(/2026-10-10T08:00:00/)).toBeNull();
+    expect(within(sheet).queryByText('FARM_INVENTORY')).toBeNull();
+    expect(within(sheet).queryByText('CONVENTIONAL')).toBeNull();
+    expect(within(sheet).queryByText('PENDING_CHECK')).toBeNull();
+    fireEvent.press(screen.getByTestId('btn-close-repro-detail'));
+    await waitFor(() => expect(screen.queryByText('Holstein-99')).toBeNull());
+
+    // 3. PREG_CHECK
+    fireEvent.press(screen.getByTestId('repro-node-ev-pd-1'));
+    await waitFor(() => expect(within(screen.getByTestId('repro-event-detail-sheet')).getByText('Not pregnant')).toBeTruthy());
+    sheet = screen.getByTestId('repro-event-detail-sheet');
+    expect(within(sheet).getByText('Palpation')).toBeTruthy();
+    expect(within(sheet).getByText('35 days')).toBeTruthy();
+    expect(within(sheet).queryByText(/ae_pd_789/)).toBeNull();
+    expect(within(sheet).queryByText(/2026-09-03T06:00:00/)).toBeNull();
+    expect(within(sheet).queryByText('NOT_PREGNANT')).toBeNull();
+    expect(within(sheet).queryByText('PALPATION')).toBeNull();
+  });
 });

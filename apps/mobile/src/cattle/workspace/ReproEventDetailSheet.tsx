@@ -10,7 +10,7 @@ import { StatusBadge } from '../../components/display/StatusBadge.tsx';
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import type { MessageKey } from '../../i18n/messages.ts';
-import { useFormat } from '../../i18n/useFormat.ts';
+import { useFormat, type Formatters } from '../../i18n/useFormat.ts';
 import { useLocale, type TranslateFn } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius, spacing } from '../../theme/tokens.ts';
@@ -76,32 +76,137 @@ interface DetailField {
   value: string;
 }
 
-const IGNORED_META_KEYS = new Set([
-  'id',
-  'cattleId',
-  'cattle_id',
-  'farmId',
-  'farm_id',
-  'sourceEventId',
-  'source_event_id',
-  'createdAt',
-  'created_at',
-  'updatedAt',
-  'updated_at',
-]);
+const ENUM_LABEL_KEYS: Record<string, MessageKey> = {
+  // Detection & diagnosis methods
+  VISUAL: 'cattle.workspace.overview.reproTimeline.enum.visual',
+  SENSOR: 'cattle.workspace.overview.reproTimeline.enum.sensor',
+  COLLAR: 'cattle.workspace.overview.reproTimeline.enum.collar',
+  PEDOMETER: 'cattle.workspace.overview.reproTimeline.enum.pedometer',
+  ACTIVITY_MONITOR: 'cattle.workspace.overview.reproTimeline.enum.activityMonitor',
+  CHALK: 'cattle.workspace.overview.reproTimeline.enum.chalk',
+  TAIL_PAINT: 'cattle.workspace.overview.reproTimeline.enum.tailPaint',
+  OTHER: 'cattle.workspace.overview.reproTimeline.enum.other',
+  PALPATION: 'cattle.workspace.overview.reproTimeline.enum.palpation',
+  RECTAL_PALPATION: 'cattle.workspace.overview.reproTimeline.enum.rectalPalpation',
+  ULTRASOUND: 'cattle.workspace.overview.reproTimeline.enum.ultrasound',
+  BLOOD_TEST: 'cattle.workspace.overview.reproTimeline.enum.bloodTest',
+  MILK_TEST: 'cattle.workspace.overview.reproTimeline.enum.milkTest',
+  // Breeding methods
+  AI: 'cattle.workspace.overview.reproTimeline.enum.ai',
+  NATURAL: 'cattle.workspace.overview.reproTimeline.enum.natural',
+  // Semen source & type
+  FARM_INVENTORY: 'cattle.workspace.overview.reproTimeline.enum.farmInventory',
+  TECHNICIAN_SUPPLIED: 'cattle.workspace.overview.reproTimeline.enum.technicianSupplied',
+  OWN_BULL: 'cattle.workspace.overview.reproTimeline.enum.ownBull',
+  EXTERNAL: 'cattle.workspace.overview.reproTimeline.enum.external',
+  CONVENTIONAL: 'cattle.workspace.overview.reproTimeline.enum.conventional',
+  SEXED: 'cattle.workspace.overview.reproTimeline.enum.sexed',
+  // Service & PD status / results
+  PENDING_CHECK: 'cattle.workspace.overview.reproTimeline.enum.pendingCheck',
+  CONFIRMED_PREGNANT: 'cattle.workspace.overview.reproTimeline.enum.confirmedPregnant',
+  PREGNANT: 'cattle.workspace.overview.reproTimeline.enum.pregnant',
+  NOT_PREGNANT: 'cattle.workspace.overview.reproTimeline.enum.notPregnant',
+  OPEN: 'cattle.workspace.overview.reproTimeline.enum.open',
+  CANCELLED: 'cattle.workspace.overview.reproTimeline.enum.cancelled',
+  INCONCLUSIVE: 'cattle.workspace.overview.reproTimeline.enum.inconclusive',
+  // Payment methods
+  CASH: 'cattle.workspace.overview.reproTimeline.enum.cash',
+  MOBILE_BANKING: 'cattle.workspace.overview.reproTimeline.enum.mobileBanking',
+  BANK_TRANSFER: 'cattle.workspace.overview.reproTimeline.enum.bankTransfer',
+  CREDIT: 'cattle.workspace.overview.reproTimeline.enum.credit',
+  FREE: 'cattle.workspace.overview.reproTimeline.enum.free',
+  // Calving ease
+  EASY: 'cattle.workspace.overview.reproTimeline.enum.easy',
+  UNASSISTED: 'cattle.workspace.overview.reproTimeline.enum.unassisted',
+  ASSISTED: 'cattle.workspace.overview.reproTimeline.enum.assisted',
+  DIFFICULT: 'cattle.workspace.overview.reproTimeline.enum.difficult',
+  DYSTOCIA: 'cattle.workspace.overview.reproTimeline.enum.dystocia',
+  CAESAREAN: 'cattle.workspace.overview.reproTimeline.enum.caesarean',
+  C_SECTION: 'cattle.workspace.overview.reproTimeline.enum.cSection',
+  // Calf gender
+  FEMALE: 'cattle.workspace.overview.reproTimeline.enum.female',
+  MALE: 'cattle.workspace.overview.reproTimeline.enum.male',
+  MIXED: 'cattle.workspace.overview.reproTimeline.enum.mixed',
+  // Dry-off reasons
+  END_OF_LACTATION: 'cattle.workspace.overview.reproTimeline.enum.endOfLactation',
+  SCHEDULED: 'cattle.workspace.overview.reproTimeline.enum.scheduled',
+  LOW_YIELD: 'cattle.workspace.overview.reproTimeline.enum.lowYield',
+  HEALTH: 'cattle.workspace.overview.reproTimeline.enum.health',
+  MASTITIS: 'cattle.workspace.overview.reproTimeline.enum.mastitis',
+};
 
-function formatPrimitiveValue(val: unknown): string | null {
-  if (val === null || val === undefined) return null;
+const HEAT_SIGN_KEYS: ReadonlyArray<readonly [string, MessageKey]> = [
+  ['standingHeat', 'cattle.workspace.overview.reproTimeline.heatSign.standingHeat'],
+  ['mucusDischarge', 'cattle.workspace.overview.reproTimeline.heatSign.mucusDischarge'],
+  ['mountingBehavior', 'cattle.workspace.overview.reproTimeline.heatSign.mountingBehavior'],
+  ['restlessness', 'cattle.workspace.overview.reproTimeline.heatSign.restlessness'],
+];
+
+function strVal(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function numVal(val: unknown): number | null {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
   if (typeof val === 'string') {
     const trimmed = val.trim();
-    return trimmed.length > 0 ? trimmed : null;
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
   }
-  if (typeof val === 'number' || typeof val === 'boolean') {
-    return String(val);
+  return null;
+}
+
+function firstString(merged: Record<string, unknown>, keys: readonly string[]): string | null {
+  for (const key of keys) {
+    const s = strVal(merged[key]);
+    if (s !== null) return s;
   }
-  if (Array.isArray(val)) {
-    const items = val.map(formatPrimitiveValue).filter((v): v is string => v !== null);
-    return items.length > 0 ? items.join(', ') : null;
+  return null;
+}
+
+function firstNum(merged: Record<string, unknown>, keys: readonly string[]): number | null {
+  for (const key of keys) {
+    const n = numVal(merged[key]);
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+function translateEnum(val: unknown, t: TranslateFn): string | null {
+  const s = strVal(val);
+  if (s === null) return null;
+  const norm = s.toUpperCase().replace(/[\s-]+/g, '_');
+  const key = ENUM_LABEL_KEYS[norm];
+  return key ? t(key) : humanize(s);
+}
+
+function formatIsoDay(val: unknown, format: Formatters): string | null {
+  const s = strVal(val);
+  if (s === null) return null;
+  const ms = parseLocalDayMs(s.slice(0, 10));
+  return Number.isFinite(ms) ? format.dateSafe(ms) : null;
+}
+
+function formatHeatSigns(merged: Record<string, unknown>, t: TranslateFn): string | null {
+  const active: string[] = [];
+  for (const [key, msgKey] of HEAT_SIGN_KEYS) {
+    if (merged[key] === true || merged[key] === 'true') {
+      active.push(t(msgKey));
+    }
+  }
+  if (active.length > 0) return active.join(', ');
+
+  for (const fallbackKey of ['signs', 'heatSigns', 'symptoms']) {
+    const raw = merged[fallbackKey];
+    if (Array.isArray(raw)) {
+      const items = raw.map(strVal).filter((v): v is string => v !== null);
+      if (items.length > 0) return items.join(', ');
+    }
+    const single = strVal(raw);
+    if (single !== null) return single;
   }
   return null;
 }
@@ -109,6 +214,7 @@ function formatPrimitiveValue(val: unknown): string | null {
 function extractEventFields(
   event: TimelineEventItem,
   t: TranslateFn,
+  format: Formatters,
 ): DetailField[] {
   const merged: Record<string, unknown> = {
     ...(event.payload ?? {}),
@@ -117,40 +223,155 @@ function extractEventFields(
   };
 
   const fields: DetailField[] = [];
-  const consumed = new Set<string>();
-
-  const pick = (keys: string[], labelKey: MessageKey) => {
-    for (const k of keys) {
-      if (k in merged) {
-        const formatted = formatPrimitiveValue(merged[k]);
-        if (formatted !== null) {
-          keys.forEach((alias) => consumed.add(alias));
-          fields.push({ key: k, label: t(labelKey), value: formatted });
-          return;
-        }
-        consumed.add(k);
-      }
+  const push = (key: string, labelKey: MessageKey, value: string | null) => {
+    if (value !== null) {
+      fields.push({ key, label: t(labelKey), value });
     }
   };
 
-  // Curated reproduction fields in priority order
-  pick(['method', 'breedingMethod', 'serviceType', 'detectionMethod'], 'cattle.workspace.overview.reproTimeline.field.method');
-  pick(['signs', 'heatSigns', 'symptoms'], 'cattle.workspace.overview.reproTimeline.field.signs');
-  pick(['intensity', 'heatIntensity'], 'cattle.workspace.overview.reproTimeline.field.intensity');
-  pick(['sireName', 'sire', 'bullName', 'sireTag', 'semenCode'], 'cattle.workspace.overview.reproTimeline.field.sire');
-  pick(['inseminator', 'technicianName', 'technician'], 'cattle.workspace.overview.reproTimeline.field.inseminator');
-  pick(['result', 'outcome', 'pregnancyStatus'], 'cattle.workspace.overview.reproTimeline.field.result');
-  pick(['gestationDays', 'daysPregnant'], 'cattle.workspace.overview.reproTimeline.field.gestationDays');
-  pick(['calvingEase', 'ease'], 'cattle.workspace.overview.reproTimeline.field.calvingEase');
-  pick(['calfCount', 'calvesCount'], 'cattle.workspace.overview.reproTimeline.field.calfCount');
-  pick(['calfGender', 'calfSex'], 'cattle.workspace.overview.reproTimeline.field.calfGender');
-  pick(['reason', 'dryOffReason', 'cause'], 'cattle.workspace.overview.reproTimeline.field.reason');
+  switch (event.type) {
+    case 'HEAT': {
+      push('observedSigns', 'cattle.workspace.overview.reproTimeline.field.observedSigns', formatHeatSigns(merged, t));
+      push(
+        'detectionMethod',
+        'cattle.workspace.overview.reproTimeline.field.detectionMethod',
+        translateEnum(firstString(merged, ['detectionMethod', 'method']), t),
+      );
+      break;
+    }
 
-  for (const [k, rawVal] of Object.entries(merged)) {
-    if (consumed.has(k) || IGNORED_META_KEYS.has(k)) continue;
-    const formatted = formatPrimitiveValue(rawVal);
-    if (formatted !== null) {
-      fields.push({ key: k, label: humanize(k), value: formatted });
+    case 'BREEDING':
+    case 'SERVICE': {
+      push(
+        'breedingMethod',
+        'cattle.workspace.overview.reproTimeline.field.method',
+        translateEnum(firstString(merged, ['breedingMethod', 'method', 'serviceType']), t),
+      );
+      push(
+        'sire',
+        'cattle.workspace.overview.reproTimeline.field.sire',
+        firstString(merged, ['sireNameOrCode', 'sireName', 'sire', 'bullName', 'sireTag', 'semenCode']),
+      );
+      push('semenSource', 'cattle.workspace.overview.reproTimeline.field.semenSource', translateEnum(merged.semenSource, t));
+      push('semenType', 'cattle.workspace.overview.reproTimeline.field.semenType', translateEnum(merged.semenType, t));
+      const breedingNo = numVal(merged.breedingNumber);
+      push(
+        'breedingNumber',
+        'cattle.workspace.overview.reproTimeline.field.breedingNumber',
+        breedingNo !== null ? format.numberSafe(breedingNo) : null,
+      );
+      push(
+        'inseminator',
+        'cattle.workspace.overview.reproTimeline.field.inseminator',
+        firstString(merged, ['inseminator', 'technicianName', 'technician']),
+      );
+      push(
+        'expectedPdCheck',
+        'cattle.workspace.overview.reproTimeline.field.expectedPdCheck',
+        formatIsoDay(merged.expectedPregnancyCheckDate, format),
+      );
+      push('status', 'cattle.workspace.overview.reproTimeline.field.status', translateEnum(merged.status, t));
+      const cost = numVal(merged.serviceCost);
+      const payment = translateEnum(merged.paymentMethod, t);
+      if (cost !== null) {
+        const formattedCost = format.moneySafe(cost);
+        push(
+          'serviceCost',
+          'cattle.workspace.overview.reproTimeline.field.serviceCost',
+          payment ? `${formattedCost} (${payment})` : formattedCost,
+        );
+      } else if (payment !== null) {
+        push('paymentMethod', 'cattle.workspace.overview.reproTimeline.field.paymentMethod', payment);
+      }
+      break;
+    }
+
+    case 'PREG_CHECK': {
+      push(
+        'result',
+        'cattle.workspace.overview.reproTimeline.field.result',
+        translateEnum(firstString(merged, ['result', 'outcome', 'pregnancyStatus']), t),
+      );
+      push(
+        'diagnosisMethod',
+        'cattle.workspace.overview.reproTimeline.field.method',
+        translateEnum(firstString(merged, ['diagnosisMethod', 'method']), t),
+      );
+      const gestDay = firstNum(merged, ['gestationDay', 'gestationDays', 'daysPregnant']);
+      push(
+        'gestationDay',
+        'cattle.workspace.overview.reproTimeline.field.gestationDay',
+        gestDay !== null
+          ? t('cattle.workspace.overview.reproTimeline.value.days', { days: format.numberSafe(gestDay) })
+          : null,
+      );
+      const months = numVal(merged.monthsPregnant);
+      push(
+        'monthsPregnant',
+        'cattle.workspace.overview.reproTimeline.field.monthsPregnant',
+        months !== null ? format.numberSafe(months) : null,
+      );
+      push(
+        'expectedCalving',
+        'cattle.workspace.overview.reproTimeline.field.expectedCalving',
+        formatIsoDay(merged.expectedCalvingDate, format),
+      );
+      break;
+    }
+
+    case 'CALVING': {
+      push(
+        'calvingEase',
+        'cattle.workspace.overview.reproTimeline.field.calvingEase',
+        translateEnum(firstString(merged, ['calvingEase', 'ease']), t),
+      );
+      const calfCount = firstNum(merged, ['calfCount', 'calvesCount']);
+      push(
+        'calfCount',
+        'cattle.workspace.overview.reproTimeline.field.calfCount',
+        calfCount !== null ? format.numberSafe(calfCount) : null,
+      );
+      push(
+        'calfGender',
+        'cattle.workspace.overview.reproTimeline.field.calfGender',
+        translateEnum(firstString(merged, ['calfGender', 'calfSex']), t),
+      );
+      push('calfTag', 'cattle.workspace.overview.reproTimeline.field.calfTag', strVal(merged.calfTagNumber));
+      const birthWeight = numVal(merged.birthWeight);
+      push(
+        'birthWeight',
+        'cattle.workspace.overview.reproTimeline.field.birthWeight',
+        birthWeight !== null
+          ? t('cattle.workspace.overview.reproTimeline.value.kg', { kg: format.numberSafe(birthWeight) })
+          : null,
+      );
+      break;
+    }
+
+    case 'ABORTION': {
+      const gestDay = firstNum(merged, ['gestationDay', 'gestationDays']);
+      push(
+        'gestationDay',
+        'cattle.workspace.overview.reproTimeline.field.gestationDay',
+        gestDay !== null
+          ? t('cattle.workspace.overview.reproTimeline.value.days', { days: format.numberSafe(gestDay) })
+          : null,
+      );
+      push(
+        'suspectedCause',
+        'cattle.workspace.overview.reproTimeline.field.suspectedCause',
+        firstString(merged, ['suspectedCause', 'cause', 'reason']),
+      );
+      break;
+    }
+
+    case 'DRY_OFF': {
+      push(
+        'reason',
+        'cattle.workspace.overview.reproTimeline.field.reason',
+        translateEnum(firstString(merged, ['reason', 'dryOffReason', 'cause']), t),
+      );
+      break;
     }
   }
 
@@ -265,7 +486,7 @@ function RecordedEventContent({
   const dateTimeLabel = Number.isFinite(dateMs)
     ? format.dateTimeSafe(dateMs)
     : format.dateSafe(parseLocalDayMs(date));
-  const fields = extractEventFields(event, t);
+  const fields = extractEventFields(event, t, format);
   const findingsItems = Array.isArray(event.findings)
     ? event.findings.filter((f) => f.trim() !== '')
     : event.findings && event.findings.trim() !== ''

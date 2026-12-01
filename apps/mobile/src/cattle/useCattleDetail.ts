@@ -7,6 +7,7 @@ import { ApiError, NetworkError } from '@rakhal/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
+import { can } from '../permissions/can.ts';
 import { toCattleItem } from './cattle-model.ts';
 import {
   fromCacheItem,
@@ -42,7 +43,8 @@ export interface UseCattleDetailResult {
 }
 
 export function useCattleDetail(id: string): UseCattleDetailResult {
-  const { client } = useAuth();
+  const { client, user, permissions } = useAuth();
+  const canReadTeam = can(permissions, 'team.read');
   const sync = useSync();
   const readRow = useRef(sync.readCacheRow);
   readRow.current = sync.readCacheRow;
@@ -133,7 +135,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
 
           // In parallel, load secondary workspace tab queries
           const isFemale = parsed.gender === 'FEMALE';
-          const [reproRes, healthRes, pedigreeRes, financeRes, eventsRes, upcomingRes, feedRes] =
+          const [reproRes, healthRes, pedigreeRes, financeRes, eventsRes, upcomingRes, feedRes, teamRes] =
             await Promise.allSettled([
               isFemale ? client.get<unknown>(`/cattle/${encId}/reproduction-summary`) : Promise.resolve(null),
               client.get<unknown>(`/cattle/${encId}/health-summary`),
@@ -142,16 +144,40 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
               client.get<unknown>(`/cattle/${encId}/events?limit=30`),
               client.get<unknown>(`/cattle/${encId}/upcoming-events?limit=10`),
               client.get<unknown>(`/feed/cattle/${encId}/requirement-override`),
+              canReadTeam
+                ? client.get<{ members?: { id: string; name?: string | null; status?: string }[] }>('/settings/team')
+                : Promise.resolve(null),
             ]);
 
           if (cancelled) return;
+
+          const names = new Map<string, string>();
+          if (user?.id && typeof user.name === 'string') {
+            const selfName = user.name.trim();
+            if (selfName) names.set(user.id, selfName);
+          }
+          if (teamRes.status === 'fulfilled' && teamRes.value) {
+            const members = teamRes.value.data?.members;
+            if (Array.isArray(members)) {
+              for (const member of members) {
+                if (member && typeof member.id === 'string' && typeof member.name === 'string') {
+                  const trimmed = member.name.trim();
+                  if (trimmed) names.set(member.id, trimmed);
+                }
+              }
+            }
+          }
 
           const reproduction =
             reproRes.status === 'fulfilled' && reproRes.value ? parseReproductionSummary(reproRes.value.data) : null;
           const health = healthRes.status === 'fulfilled' ? parseHealthSummary(healthRes.value.data) : null;
           const pedigree = pedigreeRes.status === 'fulfilled' ? parsePedigree(pedigreeRes.value.data) : null;
           const finance = financeRes.status === 'fulfilled' ? parseFinance(financeRes.value.data) : null;
-          const timelineEvents = eventsRes.status === 'fulfilled' ? parseTimelineEvents(eventsRes.value.data) : [];
+          const rawTimelineEvents = eventsRes.status === 'fulfilled' ? parseTimelineEvents(eventsRes.value.data) : [];
+          const timelineEvents = rawTimelineEvents.map((ev) => ({
+            ...ev,
+            recordedByName: ev.recordedByName ?? (ev.recordedById ? (names.get(ev.recordedById) ?? null) : null),
+          }));
           const upcomingEvents = upcomingRes.status === 'fulfilled' ? parseUpcomingEvents(upcomingRes.value.data) : [];
           const feedRequirement = feedRes.status === 'fulfilled' ? parseFeedRequirement(feedRes.value.data) : null;
 
@@ -194,7 +220,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     return () => {
       cancelled = true;
     };
-  }, [client, id, attempt]);
+  }, [client, id, attempt, canReadTeam, user?.id, user?.name]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload };
