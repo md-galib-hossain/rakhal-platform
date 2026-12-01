@@ -214,7 +214,7 @@ export function SheetModal({
               <View
                 testID="sheet-content"
                 style={{
-                  flex: 1,
+                  ...(heightFraction !== undefined ? { flex: 1 } : { flexShrink: 1 }),
                   paddingTop: spacing.lg,
                   paddingHorizontal: spacing.lg,
                   paddingBottom: sheetBottomPadding(insets.bottom),

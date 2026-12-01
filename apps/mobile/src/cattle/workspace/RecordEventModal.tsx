@@ -6,11 +6,13 @@
  */
 import { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import { farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { Glyph } from '../../components/internal/Glyph.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
+import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
@@ -117,7 +119,10 @@ export function RecordEventModal({
 
   // Common Event Form State
   const [dateChoice, setDateChoice] = useState<'today' | 'yesterday' | 'custom'>('today');
-  const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customDate, setCustomDate] = useState(() => farmDayKey(Date.now()));
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [eventHour, setEventHour] = useState<number>(() => new Date().getHours());
+  const [eventMinute, setEventMinute] = useState<number>(() => new Date().getMinutes());
   const [generalNotes, setGeneralNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,8 +218,12 @@ export function RecordEventModal({
   const [noteContent, setNoteContent] = useState('');
 
   const resetFormFields = () => {
+    const now = new Date();
     setDateChoice('today');
-    setCustomDate(new Date().toISOString().slice(0, 10));
+    setCustomDate(farmDayKey(now.getTime()));
+    setDatePickerOpen(false);
+    setEventHour(now.getHours());
+    setEventMinute(now.getMinutes());
     setGeneralNotes('');
     setWeightKg('');
     setSireNameOrCode('');
@@ -238,26 +247,56 @@ export function RecordEventModal({
     onClose();
   };
 
+  const showTime =
+    currentEventKey === 'HEAT' ||
+    currentEventKey === 'SERVICE' ||
+    currentEventKey === 'CALVING';
+
+  const adjustTimeMinutes = (delta: number) => {
+    const total = (eventHour * 60 + eventMinute + delta + 1440) % 1440;
+    setEventHour(Math.floor(total / 60));
+    setEventMinute(total % 60);
+  };
+
+  const formatTimeDisplay = (hour: number, minute: number): string => {
+    const period = hour >= 12 ? 'PM' : 'AM';
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    const hh = String(h12).padStart(2, '0');
+    const mm = String(minute).padStart(2, '0');
+    return `${hh}:${mm} ${period}`;
+  };
+
   const resolveEventDate = (): string => {
     const now = new Date();
+    const resolveLocalBaseDate = (): Date => {
+      if (dateChoice === 'today') {
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      }
+      if (dateChoice === 'yesterday') {
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      }
+      const [y, m, d] = customDate.split('-').map(Number);
+      if (y && m && d) {
+        return new Date(y, m - 1, d);
+      }
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    };
+
+    if (showTime) {
+      const target = resolveLocalBaseDate();
+      target.setHours(eventHour, eventMinute, 0, 0);
+      return target.toISOString();
+    }
+
     if (dateChoice === 'today') {
       return now.toISOString();
     }
     if (dateChoice === 'yesterday') {
-      const y = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      return y.toISOString();
+      return new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
     }
-    // Custom date: append current time
-    try {
-      const d = new Date(customDate);
-      if (!isNaN(d.getTime())) {
-        d.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
-        return d.toISOString();
-      }
-    } catch {
-      // fallback
-    }
-    return now.toISOString();
+    const target = resolveLocalBaseDate();
+    target.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
+    return target.toISOString();
   };
 
   const handleSubmit = async () => {
@@ -453,15 +492,17 @@ export function RecordEventModal({
   };
 
   return (
-    <SheetModal
-      visible={visible}
-      onRequestClose={handleClose}
-      heightFraction={currentEventKey ? 0.88 : 0.8}
-      testID={testID}
-    >
-      {/* 1. Event Picker View */}
-      {!currentEventKey ? (
-        <View style={{ gap: 14 }}>
+    <>
+      <SheetModal
+        visible={visible}
+        onRequestClose={handleClose}
+        scrollable={false}
+        maxHeightFraction={0.9}
+        testID={testID}
+      >
+        {/* 1. Event Picker View */}
+        {!currentEventKey ? (
+          <View style={{ flexShrink: 1, gap: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <SheetTitle>{t('cattle.workspace.recordEventTitle')}</SheetTitle>
             <PressableSurface
@@ -528,7 +569,10 @@ export function RecordEventModal({
           </ScrollView>
 
           {/* Event List */}
-          <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+          >
             {visibleOptions.map((opt) => (
               <PressableSurface
                 key={opt.key}
@@ -575,7 +619,7 @@ export function RecordEventModal({
         </View>
       ) : (
         /* 2. Specific Event Recording Form */
-        <View style={{ flex: 1, gap: 14 }}>
+        <View style={{ flexShrink: 1, gap: 14 }}>
           {/* Header with Back button and Event Title */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
             {!initialEventKey ? (
@@ -630,8 +674,8 @@ export function RecordEventModal({
 
           {/* Form Scrollable Content */}
           <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ gap: 16, paddingBottom: 24 }}
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
           >
             {/* Date Choice */}
@@ -654,7 +698,12 @@ export function RecordEventModal({
                       accessibilityRole="button"
                       pressedStyle="overlay"
                       testID={`date-choice-${choice}`}
-                      onPress={() => setDateChoice(choice)}
+                      onPress={() => {
+                        setDateChoice(choice);
+                        if (choice === 'custom') {
+                          setDatePickerOpen(true);
+                        }
+                      }}
                       style={{
                         flex: 1,
                         minHeight: 44,
@@ -681,6 +730,133 @@ export function RecordEventModal({
                 })}
               </View>
             </View>
+
+            {/* Time of Event (Heat, AI/Service, Calving) */}
+            {showTime ? (
+              <View style={{ gap: 8 }} testID="event-time-section">
+                <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                  {t('cattle.eventForm.time')}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <PressableSurface
+                    accessibilityRole="button"
+                    pressedStyle="overlay"
+                    testID="time-minus-15"
+                    onPress={() => adjustTimeMinutes(-15)}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 64,
+                      paddingHorizontal: 12,
+                      borderRadius: radius.md,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text role="caption" style={{ fontWeight: '700', color: colors.foreground }}>
+                      {t('cattle.eventForm.time.minus15')}
+                    </Text>
+                  </PressableSurface>
+
+                  <View
+                    testID="time-display"
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      borderRadius: radius.md,
+                      backgroundColor: colors.muted,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: 12,
+                    }}
+                  >
+                    <Text role="body" style={{ fontWeight: '700', color: colors.foreground }}>
+                      {formatTimeDisplay(eventHour, eventMinute)}
+                    </Text>
+                  </View>
+
+                  <PressableSurface
+                    accessibilityRole="button"
+                    pressedStyle="overlay"
+                    testID="time-plus-15"
+                    onPress={() => adjustTimeMinutes(15)}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 64,
+                      paddingHorizontal: 12,
+                      borderRadius: radius.md,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text role="caption" style={{ fontWeight: '700', color: colors.foreground }}>
+                      {t('cattle.eventForm.time.plus15')}
+                    </Text>
+                  </PressableSurface>
+                </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {(
+                    [
+                      { key: 'now', label: t('cattle.eventForm.time.now'), hour: null, minute: null },
+                      { key: 'morning', label: t('cattle.eventForm.time.morning'), hour: 6, minute: 0 },
+                      { key: 'noon', label: t('cattle.eventForm.time.noon'), hour: 12, minute: 0 },
+                      { key: 'evening', label: t('cattle.eventForm.time.evening'), hour: 18, minute: 0 },
+                    ] as const
+                  ).map((preset) => {
+                    const isPresetActive =
+                      preset.hour !== null &&
+                      eventHour === preset.hour &&
+                      eventMinute === preset.minute;
+                    return (
+                      <PressableSurface
+                        key={preset.key}
+                        accessibilityRole="button"
+                        pressedStyle="overlay"
+                        testID={`time-preset-${preset.key}`}
+                        onPress={() => {
+                          if (preset.hour === null) {
+                            const now = new Date();
+                            setEventHour(now.getHours());
+                            setEventMinute(now.getMinutes());
+                          } else {
+                            setEventHour(preset.hour);
+                            setEventMinute(preset.minute);
+                          }
+                        }}
+                        style={{
+                          minHeight: 44,
+                          paddingHorizontal: 10,
+                          borderRadius: radius.md,
+                          backgroundColor: isPresetActive ? colors.primary : colors.card,
+                          borderWidth: 1,
+                          borderColor: isPresetActive ? colors.primary : colors.border,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text
+                          role="caption"
+                          style={{
+                            fontWeight: '600',
+                            color: isPresetActive ? colors.primaryForeground : colors.foreground,
+                          }}
+                        >
+                          {preset.label}
+                        </Text>
+                      </PressableSurface>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             {/* Event Specific Fields */}
 
@@ -1710,6 +1886,8 @@ export function RecordEventModal({
                   numberOfLines={3}
                   testID="input-note-content"
                   style={{
+                    width: '100%',
+                    alignSelf: 'stretch',
                     minHeight: 80,
                     borderWidth: 1,
                     borderColor: colors.inputBorder,
@@ -1740,6 +1918,8 @@ export function RecordEventModal({
                   numberOfLines={2}
                   testID="input-event-notes"
                   style={{
+                    width: '100%',
+                    alignSelf: 'stretch',
                     minHeight: 60,
                     borderWidth: 1,
                     borderColor: colors.inputBorder,
@@ -1763,7 +1943,7 @@ export function RecordEventModal({
               paddingTop: 10,
               borderTopWidth: 1,
               borderTopColor: colors.border,
-              backgroundColor: colors.card,
+              backgroundColor: colors.popover,
             }}
           >
             <View style={{ flex: 1 }}>
@@ -1789,6 +1969,22 @@ export function RecordEventModal({
           </View>
         </View>
       )}
-    </SheetModal>
+      </SheetModal>
+
+      <DatePickerSheet
+        visible={datePickerOpen}
+        onClose={() => setDatePickerOpen(false)}
+        mode="single"
+        value={customDate}
+        maxDate={farmDayKey(Date.now())}
+        onConfirmSingle={(picked) => {
+          if (picked) {
+            setCustomDate(picked);
+            setDateChoice('custom');
+          }
+        }}
+        testID="event-date-picker-sheet"
+      />
+    </>
   );
 }
