@@ -71,13 +71,79 @@ describe('MoneyTab', () => {
     await open();
 
     expect(screen.getByTestId('tab-money')).toBeTruthy();
+    expect(screen.getByTestId('card-monthly-chart')).toBeTruthy();
+    expect(screen.getByTestId('money-monthly-chart-empty')).toBeTruthy();
     expect(screen.getByTestId('card-expense-breakdown')).toBeTruthy();
+    expect(screen.getByTestId('money-expense-donut')).toBeTruthy();
     expect(screen.getByTestId('card-income-breakdown')).toBeTruthy();
+    expect(screen.getByTestId('money-income-donut')).toBeTruthy();
     expect(screen.getByTestId('money-date-picker-trigger')).toBeTruthy();
     expect(screen.getByText('This week')).toBeTruthy();
     expect(screen.getByText('This month')).toBeTruthy();
     expect(screen.getByText('This year')).toBeTruthy();
     expect(screen.getByText('All time')).toBeTruthy();
+  });
+
+  it('renders AreaLineChart with monthly data and supports interactive month selection', async () => {
+    const detailWithChart: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        monthly_chart: [
+          { month: '2026-10', income: 12000, cost: 8000 },
+          { month: '2026-11', income: 18500, cost: 9200 },
+          { month: '2026-12', income: 15000, cost: 7500 },
+        ],
+      },
+    };
+    await open(detailWithChart);
+
+    expect(screen.getByTestId('money-monthly-chart')).toBeTruthy();
+    expect(screen.queryByTestId('money-monthly-chart-empty')).toBeNull();
+    expect(screen.getByText('Oct')).toBeTruthy();
+    expect(screen.getByText('Nov')).toBeTruthy();
+    expect(screen.getByText('Dec')).toBeTruthy();
+
+    expect(screen.queryByTestId('money-monthly-chart-selected-pill')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-monthly-chart-point-1'));
+    });
+    const pill = screen.getByTestId('money-monthly-chart-selected-pill');
+    expect(pill).toHaveTextContent('Nov: Income ৳18,500 · Cost ৳9,200');
+
+    // Tapping the same point again clears selection
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-monthly-chart-point-1'));
+    });
+    expect(screen.queryByTestId('money-monthly-chart-selected-pill')).toBeNull();
+  });
+
+  it('renders DonutChart breakdown legends and handles zero totals gracefully', async () => {
+    await open();
+
+    expect(screen.getByText('Feed')).toBeTruthy();
+    expect(screen.getByText('Health & Vet')).toBeTruthy();
+    expect(screen.getByText('Milk Sales')).toBeTruthy();
+    expect(screen.getByText('65%')).toBeTruthy();
+    expect(screen.getByText('100%')).toBeTruthy();
+
+    const emptyDetail: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        period: '2026-11',
+        total_income: 0,
+        total_cost: 0,
+        net_profit: 0,
+        expense_breakdown: { feed: 0, health: 0, breeding: 0, others: 0 },
+        income_breakdown: { milk_sales: 0, calf_sales: 0 },
+        monthly_chart: [],
+      },
+    };
+    await open(emptyDetail);
+
+    expect(screen.getByTestId('money-expense-donut-empty')).toBeTruthy();
+    expect(screen.getByTestId('money-income-donut-empty')).toBeTruthy();
   });
 
   it('calls onChangeFinanceRange when tapping This year and All time chips', async () => {

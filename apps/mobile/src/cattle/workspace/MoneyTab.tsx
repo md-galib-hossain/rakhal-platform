@@ -9,7 +9,9 @@
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { farmDayKey } from '@rakhal/domain';
+import { applyDigits, farmDayKey, MONTHS_SHORT, type DigitSystem, type Locale } from '@rakhal/domain';
+import { AreaLineChart } from '../../components/charts/AreaLineChart.tsx';
+import { DonutChart } from '../../components/charts/DonutChart.tsx';
 import { Card } from '../../components/display/Card.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
@@ -18,10 +20,21 @@ import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
-import { radius, type ColorTokens } from '../../theme/tokens.ts';
+import { radius } from '../../theme/tokens.ts';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
 import { CalendarIcon, ChevronDownIcon } from '../CattleIcons.tsx';
 import type { FinanceQueryParams } from '../useCattleDetail.ts';
+
+function formatMonthLabel(rawMonth: string, locale: Locale, digits: DigitSystem): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(rawMonth.trim());
+  if (match) {
+    const idx = Number(match[2]) - 1;
+    if (idx >= 0 && idx < 12) {
+      return MONTHS_SHORT[locale][idx];
+    }
+  }
+  return applyDigits(rawMonth, digits);
+}
 
 type FinancePresetKey = 'this_week' | 'this_month' | 'this_year' | 'all_time';
 
@@ -59,7 +72,7 @@ export function MoneyTab({
   testID = 'tab-money',
 }: MoneyTabProps) {
   const { colors, tokens } = useTheme();
-  const { t } = useLocale();
+  const { t, locale, digits } = useLocale();
   const format = useFormat();
 
   const finance = detail.finance;
@@ -156,6 +169,49 @@ export function MoneyTab({
 
   const expenseTotal = (expenses.feed || 0) + (expenses.health || 0) + (expenses.breeding || 0) + (expenses.others || 0);
   const incomeTotal = (income.milk_sales || 0) + (income.calf_sales || 0);
+
+  const monthlyChartData = useMemo(
+    () =>
+      (finance?.monthly_chart ?? []).map((pt) => ({
+        label: formatMonthLabel(pt.month, locale, digits),
+        income: pt.income,
+        cost: pt.cost,
+      })),
+    [finance?.monthly_chart, locale, digits],
+  );
+
+  const expenseSegments = useMemo(
+    () => [
+      { key: 'feed', label: t('cattle.workspace.money.feed'), value: expenses.feed || 0, color: colors.info },
+      { key: 'health', label: t('cattle.workspace.money.health'), value: expenses.health || 0, color: colors.destructive },
+      {
+        key: 'breeding',
+        label: t('cattle.workspace.money.breeding'),
+        value: expenses.breeding || 0,
+        color: colors.accentPurple,
+      },
+      { key: 'others', label: t('cattle.workspace.money.others'), value: expenses.others || 0, color: colors.warning },
+    ],
+    [t, expenses.feed, expenses.health, expenses.breeding, expenses.others, colors],
+  );
+
+  const incomeSegments = useMemo(
+    () => [
+      {
+        key: 'milk_sales',
+        label: t('cattle.workspace.money.milkSales'),
+        value: income.milk_sales || 0,
+        color: colors.primary,
+      },
+      {
+        key: 'calf_sales',
+        label: t('cattle.workspace.money.calfSales'),
+        value: income.calf_sales || 0,
+        color: colors.accentTeal,
+      },
+    ],
+    [t, income.milk_sales, income.calf_sales, colors],
+  );
 
   return (
     <View testID={testID} style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 12 }}>
@@ -295,7 +351,38 @@ export function MoneyTab({
         testID="money-date-picker-sheet"
       />
 
-      {/* 3. Expense Breakdown */}
+      {/* 4. 6-Month Income vs Cost Trend */}
+      <Card testID="card-monthly-chart">
+        <View style={{ gap: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+              paddingBottom: 10,
+            }}
+          >
+            <Text role="title" style={{ fontWeight: '700' }}>
+              {t('cattle.workspace.money.monthlyChart')}
+            </Text>
+          </View>
+
+          <AreaLineChart
+            data={monthlyChartData}
+            incomeLabel={t('cattle.workspace.money.incomeLabel')}
+            costLabel={t('cattle.workspace.money.costLabel')}
+            emptyText={t('cattle.workspace.money.chartEmpty')}
+            formatMoney={format.moneySafe}
+            incomeColor={colors.primary}
+            costColor={colors.destructive}
+            testID="money-monthly-chart"
+          />
+        </View>
+      </Card>
+
+      {/* 5. Expense Breakdown */}
       <Card testID="card-expense-breakdown">
         <View style={{ gap: 12 }}>
           <View
@@ -316,44 +403,18 @@ export function MoneyTab({
             </Text>
           </View>
 
-          <View style={{ gap: 8 }}>
-            <BreakdownRow
-              label={t('cattle.workspace.money.feed')}
-              amount={expenses.feed}
-              total={expenseTotal}
-              format={format}
-              colors={colors}
-              barColor={colors.warning}
-            />
-            <BreakdownRow
-              label={t('cattle.workspace.money.health')}
-              amount={expenses.health}
-              total={expenseTotal}
-              format={format}
-              colors={colors}
-              barColor={colors.destructive}
-            />
-            <BreakdownRow
-              label={t('cattle.workspace.money.breeding')}
-              amount={expenses.breeding}
-              total={expenseTotal}
-              format={format}
-              colors={colors}
-              barColor={colors.accentPurple}
-            />
-            <BreakdownRow
-              label={t('cattle.workspace.money.others')}
-              amount={expenses.others}
-              total={expenseTotal}
-              format={format}
-              colors={colors}
-              barColor={colors.mutedForeground}
-            />
-          </View>
+          <DonutChart
+            segments={expenseSegments}
+            total={expenseTotal}
+            totalLabel={t('cattle.workspace.money.total')}
+            emptyText={t('cattle.workspace.money.noData')}
+            formatMoney={format.moneySafe}
+            testID="money-expense-donut"
+          />
         </View>
       </Card>
 
-      {/* 4. Income Breakdown */}
+      {/* 6. Income Breakdown */}
       <Card testID="card-income-breakdown">
         <View style={{ gap: 12 }}>
           <View
@@ -374,73 +435,16 @@ export function MoneyTab({
             </Text>
           </View>
 
-          <View style={{ gap: 8 }}>
-            <BreakdownRow
-              label={t('cattle.workspace.money.milkSales')}
-              amount={income.milk_sales}
-              total={incomeTotal}
-              format={format}
-              colors={colors}
-              barColor={colors.primary}
-            />
-            <BreakdownRow
-              label={t('cattle.workspace.money.calfSales')}
-              amount={income.calf_sales}
-              total={incomeTotal}
-              format={format}
-              colors={colors}
-              barColor={colors.info}
-            />
-          </View>
+          <DonutChart
+            segments={incomeSegments}
+            total={incomeTotal}
+            totalLabel={t('cattle.workspace.money.total')}
+            emptyText={t('cattle.workspace.money.noData')}
+            formatMoney={format.moneySafe}
+            testID="money-income-donut"
+          />
         </View>
       </Card>
-    </View>
-  );
-}
-
-function BreakdownRow({
-  label,
-  amount,
-  total,
-  format,
-  colors,
-  barColor,
-}: {
-  label: string;
-  amount: number;
-  total: number;
-  format: ReturnType<typeof useFormat>;
-  colors: ColorTokens;
-  barColor: string;
-}) {
-  const pct = total > 0 ? Math.min(100, Math.round((amount / total) * 100)) : 0;
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text role="body" style={{ color: colors.foreground }}>
-          {label}
-        </Text>
-        <Text role="body" style={{ fontWeight: '600' }}>
-          {format.moneySafe(amount)}
-        </Text>
-      </View>
-      <View
-        style={{
-          height: 6,
-          backgroundColor: colors.muted,
-          borderRadius: radius.full,
-          overflow: 'hidden',
-        }}
-      >
-        <View
-          style={{
-            width: `${pct}%`,
-            height: '100%',
-            backgroundColor: barColor,
-            borderRadius: radius.full,
-          }}
-        />
-      </View>
     </View>
   );
 }
