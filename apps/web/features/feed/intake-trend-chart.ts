@@ -12,12 +12,6 @@ export interface ChartPoint {
   y: number;
 }
 
-export interface ChartSegment {
-  points: ChartPoint[];
-  linePath: string | null;
-  areaPath: string | null;
-}
-
 export interface AreaChartGeometry {
   width: number;
   height: number;
@@ -26,7 +20,8 @@ export interface AreaChartGeometry {
   yTicks: number[];
   targetY: number | null;
   points: (ChartPoint | null)[];
-  segments: ChartSegment[];
+  linePath: string | null;
+  areaPath: string | null;
 }
 
 function niceCeil(rawMax: number): number {
@@ -127,9 +122,10 @@ function buildSmoothSegmentPaths(
 }
 
 /**
- * Computes responsive SVG coordinates, ticks, and gap-safe smooth area/line segments
- * for a 7-day intake or milk series. Null entries break segments cleanly without
- * interpolating through or dropping to `0`.
+ * Computes responsive SVG coordinates, ticks, and one continuous smooth spline + area
+ * path across all logged points (from first logged day to last logged day) for a
+ * 7-day intake or milk series. Null entries remain `null` in `points` so unlogged
+ * days render no dot and are not treated as `0`.
  */
 export function buildAreaChartGeometry({
   values,
@@ -175,23 +171,8 @@ export function buildAreaChartGeometry({
     };
   });
 
-  const segments: ChartSegment[] = [];
-  let current: ChartPoint[] = [];
-  for (const pt of points) {
-    if (pt == null) {
-      if (current.length > 0) {
-        const { linePath, areaPath } = buildSmoothSegmentPaths(current, padding.top, yBase);
-        segments.push({ points: current, linePath, areaPath });
-        current = [];
-      }
-    } else {
-      current.push(pt);
-    }
-  }
-  if (current.length > 0) {
-    const { linePath, areaPath } = buildSmoothSegmentPaths(current, padding.top, yBase);
-    segments.push({ points: current, linePath, areaPath });
-  }
+  const loggedPoints = points.filter((pt): pt is ChartPoint => pt != null);
+  const { linePath, areaPath } = buildSmoothSegmentPaths(loggedPoints, padding.top, yBase);
 
   const targetY =
     targetValue != null && Number.isFinite(targetValue) ? toY(targetValue) : null;
@@ -204,6 +185,7 @@ export function buildAreaChartGeometry({
     yTicks,
     targetY,
     points,
-    segments,
+    linePath,
+    areaPath,
   };
 }

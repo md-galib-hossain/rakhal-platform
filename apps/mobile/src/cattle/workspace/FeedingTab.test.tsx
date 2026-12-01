@@ -383,6 +383,10 @@ describe('FeedingTab', () => {
     expect(screen.getByText('Net offered (DM)')).toBeTruthy();
     expect(screen.getByTestId('feed-intake-trend-chart-expected-line')).toBeTruthy();
 
+    // Continuous smooth area + spline bridges across the unlogged gap day (no chopped islands)
+    expect(screen.getAllByTestId('feed-intake-trend-chart-area')).toHaveLength(1);
+    expect(screen.getAllByTestId('feed-intake-trend-chart-line')).toHaveLength(1);
+
     // Null-safe gap: index 1 is unlogged so muted baseline ring rendered; index 0 and 2 have logged dots
     expect(screen.getByTestId('feed-intake-trend-chart-dot-0')).toBeTruthy();
     expect(screen.queryByTestId('feed-intake-trend-chart-dot-1')).toBeNull();
@@ -428,6 +432,9 @@ describe('FeedingTab', () => {
     await waitFor(() => expect(h.sync().ready).toBe(true));
 
     expect(screen.getByTestId('card-feed-intake-trend')).toBeTruthy();
+    expect(screen.getByTestId('feed-intake-trend-chart-dot-0')).toBeTruthy();
+    expect(screen.queryByTestId('feed-intake-trend-chart-area')).toBeNull();
+    expect(screen.queryByTestId('feed-intake-trend-chart-line')).toBeNull();
     expect(screen.queryByTestId('feed-intake-trend-chart-toggle-milk')).toBeNull();
   });
 });

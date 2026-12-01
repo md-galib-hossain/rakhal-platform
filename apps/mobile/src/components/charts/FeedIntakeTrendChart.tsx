@@ -1,18 +1,19 @@
 /**
  * FeedIntakeTrendChart: 7-day Net Feed Offered area chart using react-native-svg.
  *
- * - Smooth cubic Bezier spline + vertical LinearGradient area fill (colors.primary for both
- *   DM (kg) and As-Fed (kg) so Feed never collides with Milk's colors.info).
+ * - One continuous smooth cubic Bezier spline + soft vertical LinearGradient area fill
+ *   from the first logged day to the last logged day (colors.primary for both DM (kg) and
+ *   As-Fed (kg) so Feed never collides with Milk's colors.info).
  * - Dashed `expectedDmKg` target line in DM (kg) mode.
- * - Null-safe gaps for `isLogged === false` days: contiguous logged segments render smooth
- *   spline + area fill; isolated single logged days render dot + subtle vertical stem;
- *   unlogged days render no line/area and a small muted hollow ring on the baseline (never 0).
+ * - Null-safe gaps for `isLogged === false` days: the continuous curve bridges smoothly
+ *   across unlogged gap days while only `isLogged === true` days render green data dots
+ *   and unlogged days render a subtle muted ring on the baseline (never 0, no needle).
  * - Optional `+ Milk (L)` comparison toggle (when `hasMilkData` is true) rendering a stacked
  *   Milk Area Chart (colors.info) with independent 0..maxMilk Y-axis and synchronized
  *   tap-to-inspect vertical cursor + summary pill.
- * - Strictly zero drop shadows (ADR-007), >= 48dp touch targets, >= 3:1 contrast tokens.
+ * - Strictly zero drop shadows (ADR-007), >= 48dp touch targets (via hitSlop), >= 3:1 contrast tokens.
  */
-import { Fragment, useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import {
@@ -142,7 +143,7 @@ export function FeedIntakeTrendChart({
   const unitKg = t('cattle.workspace.feeding.trend.unitKg');
   const unitLitre = t('cattle.unit.litre');
 
-  const { niceMax, ticks, feedPoints, feedSegments, expectedY } = useMemo(() => {
+  const { niceMax, ticks, feedPoints, loggedPlotPoints, expectedY } = useMemo(() => {
     const values = points.map((p) => {
       if (!p.isLogged) return null;
       return metric === 'dm' ? p.actualDmKg : p.netAsFedKg;
@@ -166,18 +167,11 @@ export function FeedIntakeTrendChart({
       return { index: idx, x, y, value: val, isLogged: true };
     });
 
-    const segments: PlotPoint[][] = [];
-    let current: PlotPoint[] = [];
+    const loggedPts: PlotPoint[] = [];
     for (const pt of computedPoints) {
       if (pt.isLogged && pt.y !== null) {
-        current.push({ x: pt.x, y: pt.y });
-      } else if (current.length > 0) {
-        segments.push(current);
-        current = [];
+        loggedPts.push({ x: pt.x, y: pt.y });
       }
-    }
-    if (current.length > 0) {
-      segments.push(current);
     }
 
     const targetY =
@@ -189,7 +183,7 @@ export function FeedIntakeTrendChart({
       niceMax: resolvedMax,
       ticks: tickValues,
       feedPoints: computedPoints,
-      feedSegments: segments,
+      loggedPlotPoints: loggedPts,
       expectedY: targetY,
     };
   }, [points, metric, expectedTarget, plotWidth, innerHeight]);
@@ -269,22 +263,30 @@ export function FeedIntakeTrendChart({
 
   return (
     <View testID={testID} onLayout={handleLayout} style={{ gap: 10 }}>
-      {/* Controls Row: Metric Toggle (DM vs As-Fed) + Optional + Milk (L) */}
+      {/* Controls Row: Segmented Metric Toggle (DM vs As-Fed) + Optional + Milk (L) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: colors.muted,
+            borderRadius: radius.full,
+            padding: 3,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
           <PressableSurface
             testID={`${testID}-toggle-dm`}
             accessibilityRole="button"
             accessibilityState={{ selected: metric === 'dm' }}
             pressedStyle="overlay"
+            hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
             onPress={() => setMetric('dm')}
             style={{
-              minHeight: 48,
-              paddingHorizontal: 12,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: metric === 'dm' ? colors.primary : colors.border,
-              backgroundColor: metric === 'dm' ? colors.primary : colors.muted,
+              minHeight: 38,
+              paddingHorizontal: 14,
+              borderRadius: radius.full,
+              backgroundColor: metric === 'dm' ? colors.success : 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -292,7 +294,7 @@ export function FeedIntakeTrendChart({
             <Text
               role="caption"
               weight="semibold"
-              style={{ color: metric === 'dm' ? colors.primaryForeground : colors.foreground }}
+              style={{ color: metric === 'dm' ? colors.successForeground : colors.foreground }}
             >
               {t('cattle.workspace.feeding.trend.dmTab')}
             </Text>
@@ -303,14 +305,13 @@ export function FeedIntakeTrendChart({
             accessibilityRole="button"
             accessibilityState={{ selected: metric === 'asFed' }}
             pressedStyle="overlay"
+            hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
             onPress={() => setMetric('asFed')}
             style={{
-              minHeight: 48,
-              paddingHorizontal: 12,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: metric === 'asFed' ? colors.primary : colors.border,
-              backgroundColor: metric === 'asFed' ? colors.primary : colors.muted,
+              minHeight: 38,
+              paddingHorizontal: 14,
+              borderRadius: radius.full,
+              backgroundColor: metric === 'asFed' ? colors.success : 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -318,7 +319,7 @@ export function FeedIntakeTrendChart({
             <Text
               role="caption"
               weight="semibold"
-              style={{ color: metric === 'asFed' ? colors.primaryForeground : colors.foreground }}
+              style={{ color: metric === 'asFed' ? colors.successForeground : colors.foreground }}
             >
               {t('cattle.workspace.feeding.trend.asFedTab')}
             </Text>
@@ -331,19 +332,24 @@ export function FeedIntakeTrendChart({
             accessibilityRole="switch"
             accessibilityState={{ checked: milkCompareActive }}
             pressedStyle="overlay"
+            hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }}
             onPress={() => setShowMilk((v) => !v)}
             style={{
-              minHeight: 48,
-              paddingHorizontal: 12,
-              borderRadius: radius.md,
+              minHeight: 38,
+              paddingHorizontal: 14,
+              borderRadius: radius.full,
               borderWidth: 1,
               borderColor: milkCompareActive ? colors.info : colors.border,
-              backgroundColor: milkCompareActive ? colors.infoTint : colors.muted,
+              backgroundColor: milkCompareActive ? colors.info : colors.card,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Text role="caption" weight="semibold" color="foreground">
+            <Text
+              role="caption"
+              weight="semibold"
+              style={{ color: milkCompareActive ? colors.infoForeground : colors.foreground }}
+            >
               {t('cattle.workspace.feeding.trend.milkToggle')}
             </Text>
           </PressableSurface>
@@ -518,41 +524,25 @@ export function FeedIntakeTrendChart({
               />
             ) : null}
 
-            {/* Contiguous logged area + spline segments (null-safe gaps) */}
-            {feedSegments.map((segment, segIdx) => {
-              if (segment.length >= 2) {
-                const areaD = buildAreaPath(segment, baselineY);
-                const lineD = buildSmoothLinePath(segment);
-                return (
-                  <Fragment key={`seg-${segIdx}`}>
-                    <Path d={areaD} fill={`url(#${feedGradientId})`} />
-                    <Path
-                      d={lineD}
-                      fill="none"
-                      stroke={feedColor}
-                      strokeWidth={2.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Fragment>
-                );
-              }
-              if (segment.length === 1) {
-                return (
-                  <Line
-                    key={`stem-${segIdx}`}
-                    x1={segment[0].x}
-                    y1={segment[0].y}
-                    x2={segment[0].x}
-                    y2={baselineY}
-                    stroke={feedColor}
-                    strokeWidth={2}
-                    strokeOpacity={0.35}
-                  />
-                );
-              }
-              return null;
-            })}
+            {/* Continuous smooth area + spline from first logged day to last logged day */}
+            {loggedPlotPoints.length >= 2 ? (
+              <>
+                <Path
+                  testID={`${testID}-area`}
+                  d={buildAreaPath(loggedPlotPoints, baselineY)}
+                  fill={`url(#${feedGradientId})`}
+                />
+                <Path
+                  testID={`${testID}-line`}
+                  d={buildSmoothLinePath(loggedPlotPoints)}
+                  fill="none"
+                  stroke={feedColor}
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </>
+            ) : null}
 
             {/* Data point hollow dots (logged) & muted baseline rings (unlogged) */}
             {feedPoints.map((pt) => {

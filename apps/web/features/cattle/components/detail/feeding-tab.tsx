@@ -495,21 +495,17 @@ function FeedIntakeTrendCard({ cattleId }: { cattleId: string }) {
                 />
               ) : null}
 
-              {feedGeom.segments.map((seg, segIdx) => (
-                <g key={segIdx}>
-                  {seg.areaPath ? <path d={seg.areaPath} fill={`url(#${feedGradId})`} /> : null}
-                  {seg.linePath ? (
-                    <path
-                      d={seg.linePath}
-                      fill="none"
-                      stroke="var(--primary)"
-                      strokeWidth={2.25}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ) : null}
-                </g>
-              ))}
+              {feedGeom.areaPath ? <path d={feedGeom.areaPath} fill={`url(#${feedGradId})`} /> : null}
+              {feedGeom.linePath ? (
+                <path
+                  d={feedGeom.linePath}
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth={2.25}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ) : null}
 
               {feedGeom.points.map((pt, idx) =>
                 pt ? (
@@ -650,21 +646,17 @@ function FeedIntakeTrendCard({ cattleId }: { cattleId: string }) {
                   />
                 ) : null}
 
-                {milkGeom.segments.map((seg, segIdx) => (
-                  <g key={segIdx}>
-                    {seg.areaPath ? <path d={seg.areaPath} fill={`url(#${milkGradId})`} /> : null}
-                    {seg.linePath ? (
-                      <path
-                        d={seg.linePath}
-                        fill="none"
-                        stroke="var(--chart-3)"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    ) : null}
-                  </g>
-                ))}
+                {milkGeom.areaPath ? <path d={milkGeom.areaPath} fill={`url(#${milkGradId})`} /> : null}
+                {milkGeom.linePath ? (
+                  <path
+                    d={milkGeom.linePath}
+                    fill="none"
+                    stroke="var(--chart-3)"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ) : null}
 
                 {milkGeom.points.map((pt, idx) =>
                   pt ? (
