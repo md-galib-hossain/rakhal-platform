@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
-import { farmDayKey } from '@rakhal/domain';
+import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { Glyph } from '../../components/internal/Glyph.tsx';
@@ -14,11 +14,18 @@ import { PressableSurface } from '../../components/internal/PressableSurface.tsx
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
 import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
+import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
-import type { CattleDetail } from '../cattle-detail-model.ts';
-import { ArrowLeftIcon, EventKindIcon } from '../CattleIcons.tsx';
+import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
+import {
+  ArrowLeftIcon,
+  CalendarClockIcon,
+  CalendarIcon,
+  ChevronRightIcon,
+  EventKindIcon,
+} from '../CattleIcons.tsx';
 
 export interface RecordEventModalProps {
   visible: boolean;
@@ -110,7 +117,8 @@ export function RecordEventModal({
   testID = 'record-event-modal',
 }: RecordEventModalProps) {
   const { colors } = useTheme();
-  const { t, locale } = useLocale();
+  const { t, locale, digits } = useLocale();
+  const format = useFormat();
   const { client } = useAuth();
 
   const [customEventKey, setCustomEventKey] = useState<string | null>(null);
@@ -118,7 +126,6 @@ export function RecordEventModal({
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
   // Common Event Form State
-  const [dateChoice, setDateChoice] = useState<'today' | 'yesterday' | 'custom'>('today');
   const [customDate, setCustomDate] = useState(() => farmDayKey(Date.now()));
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [eventHour, setEventHour] = useState<number>(() => new Date().getHours());
@@ -219,7 +226,6 @@ export function RecordEventModal({
 
   const resetFormFields = () => {
     const now = new Date();
-    setDateChoice('today');
     setCustomDate(farmDayKey(now.getTime()));
     setDatePickerOpen(false);
     setEventHour(now.getHours());
@@ -253,42 +259,26 @@ export function RecordEventModal({
     currentEventKey === 'CALVING';
 
   const formatTimeDisplay = (hour: number, minute: number): string => {
-    const period = hour >= 12 ? 'PM' : 'AM';
+    const period = hour >= 12 ? t('picker.pm') : t('picker.am');
     const h12 = hour % 12 === 0 ? 12 : hour % 12;
-    const hh = String(h12).padStart(2, '0');
-    const mm = String(minute).padStart(2, '0');
+    const hh = applyDigits(String(h12).padStart(2, '0'), digits);
+    const mm = applyDigits(String(minute).padStart(2, '0'), digits);
     return `${hh}:${mm} ${period}`;
   };
 
   const resolveEventDate = (): string => {
     const now = new Date();
-    const resolveLocalBaseDate = (): Date => {
-      if (dateChoice === 'today') {
-        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      }
-      if (dateChoice === 'yesterday') {
-        return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-      }
-      const [y, m, d] = customDate.split('-').map(Number);
-      if (y && m && d) {
-        return new Date(y, m - 1, d);
-      }
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    };
+    const [y, m, d] = customDate.split('-').map(Number);
+    const target =
+      y && m && d
+        ? new Date(y, m - 1, d)
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
     if (showTime) {
-      const target = resolveLocalBaseDate();
       target.setHours(eventHour, eventMinute, 0, 0);
       return target.toISOString();
     }
 
-    if (dateChoice === 'today') {
-      return now.toISOString();
-    }
-    if (dateChoice === 'yesterday') {
-      return new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    }
-    const target = resolveLocalBaseDate();
     target.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
     return target.toISOString();
   };
@@ -672,59 +662,47 @@ export function RecordEventModal({
             contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Date Choice */}
+            {/* Date & Time Picker Trigger */}
             <View style={{ gap: 6 }}>
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                {t('cattle.eventForm.date')}
+                {t(showTime ? 'cattle.eventForm.dateTime' : 'cattle.eventForm.date')}
               </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {(['today', 'yesterday', 'custom'] as const).map((choice) => {
-                  const isSel = dateChoice === choice;
-                  const label =
-                    choice === 'today'
-                      ? t('cattle.eventForm.today')
-                      : choice === 'yesterday'
-                        ? t('cattle.eventForm.yesterday')
-                        : showTime
-                          ? `${customDate} · ${formatTimeDisplay(eventHour, eventMinute)}`
-                          : customDate;
-                  return (
-                    <PressableSurface
-                      key={choice}
-                      accessibilityRole="button"
-                      pressedStyle="overlay"
-                      testID={`date-choice-${choice}`}
-                      onPress={() => {
-                        setDateChoice(choice);
-                        if (choice === 'custom') {
-                          setDatePickerOpen(true);
-                        }
-                      }}
-                      style={{
-                        flex: 1,
-                        minHeight: 44,
-                        paddingHorizontal: 8,
-                        borderRadius: radius.md,
-                        backgroundColor: isSel ? colors.primary : colors.card,
-                        borderWidth: 1,
-                        borderColor: isSel ? colors.primary : colors.border,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Text
-                        role="caption"
-                        style={{
-                          fontWeight: '600',
-                          color: isSel ? colors.primaryForeground : colors.foreground,
-                        }}
-                      >
-                        {label}
-                      </Text>
-                    </PressableSurface>
-                  );
-                })}
-              </View>
+              <PressableSurface
+                accessibilityRole="button"
+                accessibilityLabel={t(showTime ? 'cattle.eventForm.dateTime' : 'cattle.eventForm.date')}
+                pressedStyle="overlay"
+                testID="date-picker-trigger"
+                onPress={() => setDatePickerOpen(true)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  minHeight: 48,
+                  paddingHorizontal: 14,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  {showTime ? (
+                    <CalendarClockIcon size={18} color={colors.primary} />
+                  ) : (
+                    <CalendarIcon size={18} color={colors.primary} />
+                  )}
+                  <Text
+                    role="body"
+                    style={{ fontWeight: '600', color: colors.foreground }}
+                    numberOfLines={1}
+                  >
+                    {showTime
+                      ? `${format.dateSafe(parseLocalDayMs(customDate))} · ${formatTimeDisplay(eventHour, eventMinute)}`
+                      : format.dateSafe(parseLocalDayMs(customDate))}
+                  </Text>
+                </View>
+                <ChevronRightIcon size={18} color={colors.mutedForeground} />
+              </PressableSurface>
             </View>
 
             {/* Event Specific Fields */}
@@ -1852,13 +1830,11 @@ export function RecordEventModal({
         onConfirmSingle={(picked) => {
           if (!showTime && picked) {
             setCustomDate(picked);
-            setDateChoice('custom');
           }
         }}
         onConfirmDateTime={(picked, h, m) => {
           if (picked) {
             setCustomDate(picked);
-            setDateChoice('custom');
           }
           setEventHour(h);
           setEventMinute(m);

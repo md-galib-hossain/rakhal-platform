@@ -134,6 +134,7 @@ export const en = {
   'more.viewSyncSheet': 'View sync entries',
   'picker.dateRange': 'Select Date Range',
   'picker.singleDate': 'Select Date',
+  'picker.dateTime': 'Select Date & Time',
   'picker.startDate': 'Start Date',
   'picker.endDate': 'End Date',
   'picker.apply': 'Apply',
@@ -508,6 +509,7 @@ export const en = {
   // Cattle Event Recording Form
   'cattle.eventForm.title': 'Record Event',
   'cattle.eventForm.date': 'Date of event',
+  'cattle.eventForm.dateTime': 'Date & time',
   'cattle.eventForm.today': 'Today',
   'cattle.eventForm.yesterday': 'Yesterday',
   'cattle.eventForm.notes': 'Notes (optional)',
@@ -1231,6 +1233,7 @@ export const bn: Record<MessageKey, string> = {
   'more.viewSyncSheet': 'সিঙ্ক এন্ট্রি দেখুন',
   'picker.dateRange': 'তারিখের পরিসীমা নির্বাচন করুন',
   'picker.singleDate': 'তারিখ নির্বাচন করুন',
+  'picker.dateTime': 'তারিখ ও সময় নির্বাচন করুন',
   'picker.startDate': 'শুরুর তারিখ',
   'picker.endDate': 'শেষ তারিখ',
   'picker.apply': 'প্রয়োগ করুন',
@@ -1605,6 +1608,7 @@ export const bn: Record<MessageKey, string> = {
   // Cattle Event Recording Form
   'cattle.eventForm.title': 'ইভেন্ট রেকর্ড করুন',
   'cattle.eventForm.date': 'ইভেন্টের তারিখ',
+  'cattle.eventForm.dateTime': 'তারিখ ও সময়',
   'cattle.eventForm.today': 'আজ',
   'cattle.eventForm.yesterday': 'গতকাল',
   'cattle.eventForm.notes': 'নোট (ঐচ্ছিক)',

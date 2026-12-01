@@ -8,13 +8,19 @@
  * - Clear, Cancel and Apply action buttons
  * - ADR-007 compliant: no drop shadows, 1px border and token fills only
  */
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import {
+  ScrollView,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { Button } from '../actions/Button.tsx';
 import { IconButton } from '../actions/IconButton.tsx';
 import { PressableSurface } from '../internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../internal/SheetModal.tsx';
+import { useReduceMotion } from '../internal/useReduceMotion.ts';
 import { Text } from '../primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
@@ -48,6 +54,138 @@ export interface DatePickerSheetProps {
 }
 
 const DEFAULT_RANGE: DateRange = Object.freeze({ startDate: null, endDate: null });
+const WHEEL_ITEM_HEIGHT = 40;
+const WHEEL_HOURS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const WHEEL_MINUTES: readonly number[] = Array.from({ length: 60 }, (_, i) => i);
+
+interface WheelColumnProps {
+  items: readonly number[];
+  selectedValue: number;
+  formatValue: (val: number) => string;
+  onSelect: (val: number) => void;
+  scrollRef: RefObject<ComponentRef<typeof ScrollView> | null>;
+  reduceMotion: boolean;
+  testID: string;
+  itemTestIDPrefix: string;
+  accessibilityLabel: string;
+}
+
+function WheelColumn({
+  items,
+  selectedValue,
+  formatValue,
+  onSelect,
+  scrollRef,
+  reduceMotion,
+  testID,
+  itemTestIDPrefix,
+  accessibilityLabel,
+}: WheelColumnProps) {
+  const { colors, tokens } = useTheme();
+  const selectedIndex = Math.max(0, items.indexOf(selectedValue));
+
+  const commitOffset = (y: number) => {
+    const idx = Math.max(0, Math.min(items.length - 1, Math.round(y / WHEEL_ITEM_HEIGHT)));
+    const nextVal = items[idx];
+    if (nextVal !== undefined && nextVal !== selectedValue) {
+      onSelect(nextVal);
+    }
+  };
+
+  const handleScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const vy = Math.abs(e.nativeEvent.velocity?.y ?? 0);
+    if (vy < 0.1) {
+      commitOffset(e.nativeEvent.contentOffset.y);
+    }
+  };
+
+  const handleMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    commitOffset(e.nativeEvent.contentOffset.y);
+  };
+
+  return (
+    <View
+      style={{
+        height: WHEEL_ITEM_HEIGHT * 3,
+        width: 68,
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Centered selection highlight band (ADR-007: border + tint, no shadow) */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: WHEEL_ITEM_HEIGHT,
+          left: 0,
+          right: 0,
+          height: WHEEL_ITEM_HEIGHT,
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: colors.primary,
+          backgroundColor: colors.muted,
+          borderRadius: tokens.radius.sm,
+        }}
+      />
+      <ScrollView
+        ref={scrollRef}
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM_HEIGHT}
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM_HEIGHT }}
+        onLayout={() => {
+          scrollRef.current?.scrollTo({
+            y: selectedIndex * WHEEL_ITEM_HEIGHT,
+            animated: false,
+          });
+        }}
+        onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollEnd={handleMomentumScrollEnd}
+      >
+        {items.map((item, idx) => {
+          const isSelected = item === selectedValue;
+          const label = formatValue(item);
+          return (
+            <PressableSurface
+              key={item}
+              testID={`${itemTestIDPrefix}-${item}`}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: isSelected }}
+              pressedStyle="overlay"
+              onPress={() => {
+                onSelect(item);
+                scrollRef.current?.scrollTo({
+                  y: idx * WHEEL_ITEM_HEIGHT,
+                  animated: !reduceMotion,
+                });
+              }}
+              style={{
+                height: WHEEL_ITEM_HEIGHT,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                role="body"
+                style={{
+                  fontWeight: isSelected ? '700' : '500',
+                  color: isSelected ? colors.foreground : colors.mutedForeground,
+                }}
+              >
+                {label}
+              </Text>
+            </PressableSurface>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 export function DatePickerSheet({
   visible,
@@ -70,6 +208,10 @@ export function DatePickerSheet({
   const { t, digits } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
+  const reduceMotion = useReduceMotion();
+
+  const hourScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const minuteScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
 
   const [selectedSingle, setSelectedSingle] = useState<string | null>(initialValue);
   const [selectedRange, setSelectedRange] = useState<DateRange>(initialRange);
@@ -85,14 +227,39 @@ export function DatePickerSheet({
       setSelectedSingle(initialValue);
       setSelectedRange(initialRange);
       const now = new Date();
-      setSelectedHour(
-        typeof initialHour === 'number' ? ((initialHour % 24) + 24) % 24 : now.getHours(),
-      );
-      setSelectedMinute(
-        typeof initialMinute === 'number' ? ((initialMinute % 60) + 60) % 60 : now.getMinutes(),
-      );
+      const nextHour =
+        typeof initialHour === 'number' ? ((initialHour % 24) + 24) % 24 : now.getHours();
+      const nextMinute =
+        typeof initialMinute === 'number' ? ((initialMinute % 60) + 60) % 60 : now.getMinutes();
+      setSelectedHour(nextHour);
+      setSelectedMinute(nextMinute);
+
+      if (showTime && mode === 'single') {
+        const nextHour12 = nextHour % 12 === 0 ? 12 : nextHour % 12;
+        const raf = requestAnimationFrame(() => {
+          hourScrollRef.current?.scrollTo({
+            y: (nextHour12 - 1) * WHEEL_ITEM_HEIGHT,
+            animated: false,
+          });
+          minuteScrollRef.current?.scrollTo({
+            y: nextMinute * WHEEL_ITEM_HEIGHT,
+            animated: false,
+          });
+        });
+        return () => cancelAnimationFrame(raf);
+      }
     }
-  }, [visible, initialValue, initialRange.startDate, initialRange.endDate, initialHour, initialMinute]);
+    return undefined;
+  }, [
+    visible,
+    initialValue,
+    initialRange.startDate,
+    initialRange.endDate,
+    initialHour,
+    initialMinute,
+    showTime,
+    mode,
+  ]);
 
   const handleApply = () => {
     if (mode === 'single') {
@@ -115,15 +282,37 @@ export function DatePickerSheet({
   };
 
   const handleToday = () => {
-    const today = farmDayKey(Date.now());
+    const now = new Date();
+    const today = farmDayKey(now.getTime());
     if (mode === 'single') {
       setSelectedSingle(today);
+      if (showTime) {
+        const nextHour = now.getHours();
+        const nextMinute = now.getMinutes();
+        setSelectedHour(nextHour);
+        setSelectedMinute(nextMinute);
+        const nextHour12 = nextHour % 12 === 0 ? 12 : nextHour % 12;
+        hourScrollRef.current?.scrollTo({
+          y: (nextHour12 - 1) * WHEEL_ITEM_HEIGHT,
+          animated: !reduceMotion,
+        });
+        minuteScrollRef.current?.scrollTo({
+          y: nextMinute * WHEEL_ITEM_HEIGHT,
+          animated: !reduceMotion,
+        });
+      }
     } else {
       setSelectedRange({ startDate: today, endDate: today });
     }
   };
 
-  const sheetTitle = title ?? (mode === 'single' ? t('picker.singleDate') : t('picker.dateRange'));
+  const sheetTitle =
+    title ??
+    (mode === 'single'
+      ? showTime
+        ? t('picker.dateTime')
+        : t('picker.singleDate')
+      : t('picker.dateRange'));
 
   // Formatted date preview for selected dates
   const formatDatePreview = (dateKey: string | null) => {
@@ -207,7 +396,7 @@ export function DatePickerSheet({
         testID="sheet-calendar-grid"
       />
 
-      {/* Compact Time Selector (single mode + showTime) */}
+      {/* Scrollable Wheel Time Selector (single mode + showTime) */}
       {showTime && mode === 'single' ? (
         <View
           testID="picker-time-section"
@@ -228,147 +417,55 @@ export function DatePickerSheet({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: tokens.spacing.xs,
+              justifyContent: 'center',
+              gap: tokens.spacing.sm,
             }}
           >
-            {/* Hour stepper */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={`${t('picker.hour')} -`}
-                pressedStyle="overlay"
-                testID="picker-hour-minus"
-                onPress={() => setSelectedHour((h) => (h + 23) % 24)}
-                style={{
-                  minHeight: 44,
-                  minWidth: 36,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.background,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text role="body" style={{ fontWeight: '700' }}>
-                  -
-                </Text>
-              </PressableSurface>
-              <View
-                testID="picker-hour-value"
-                style={{
-                  minHeight: 44,
-                  minWidth: 36,
-                  paddingHorizontal: 6,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.muted,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text role="body" style={{ fontWeight: '700' }}>
-                  {hourStr}
-                </Text>
-              </View>
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={`${t('picker.hour')} +`}
-                pressedStyle="overlay"
-                testID="picker-hour-plus"
-                onPress={() => setSelectedHour((h) => (h + 1) % 24)}
-                style={{
-                  minHeight: 44,
-                  minWidth: 36,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.background,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text role="body" style={{ fontWeight: '700' }}>
-                  +
-                </Text>
-              </PressableSurface>
-            </View>
+            {/* Hour Wheel (01..12) */}
+            <WheelColumn
+              items={WHEEL_HOURS}
+              selectedValue={hour12}
+              formatValue={(h) => applyDigits(String(h).padStart(2, '0'), digits)}
+              onSelect={(nextH12) => {
+                const next24 = isPM
+                  ? nextH12 === 12
+                    ? 12
+                    : nextH12 + 12
+                  : nextH12 === 12
+                    ? 0
+                    : nextH12;
+                setSelectedHour(next24);
+              }}
+              scrollRef={hourScrollRef}
+              reduceMotion={reduceMotion}
+              testID="picker-hour-wheel"
+              itemTestIDPrefix="picker-hour-item"
+              accessibilityLabel={t('picker.hour')}
+            />
 
             <Text role="body" style={{ fontWeight: '700', color: colors.mutedForeground }}>
               :
             </Text>
 
-            {/* Minute stepper */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={`${t('picker.minute')} -`}
-                pressedStyle="overlay"
-                testID="picker-minute-minus"
-                onPress={() => setSelectedMinute((m) => (m + 59) % 60)}
-                style={{
-                  minHeight: 44,
-                  minWidth: 36,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.background,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text role="body" style={{ fontWeight: '700' }}>
-                  -
-                </Text>
-              </PressableSurface>
-              <View
-                testID="picker-minute-value"
-                style={{
-                  minHeight: 44,
-                  minWidth: 36,
-                  paddingHorizontal: 6,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.muted,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text role="body" style={{ fontWeight: '700' }}>
-                  {minuteStr}
-                </Text>
-              </View>
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={`${t('picker.minute')} +`}
-                pressedStyle="overlay"
-                testID="picker-minute-plus"
-                onPress={() => setSelectedMinute((m) => (m + 1) % 60)}
-                style={{
-                  minHeight: 44,
-                  minWidth: 36,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.background,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text role="body" style={{ fontWeight: '700' }}>
-                  +
-                </Text>
-              </PressableSurface>
-            </View>
+            {/* Minute Wheel (00..59) */}
+            <WheelColumn
+              items={WHEEL_MINUTES}
+              selectedValue={selectedMinute}
+              formatValue={(m) => applyDigits(String(m).padStart(2, '0'), digits)}
+              onSelect={setSelectedMinute}
+              scrollRef={minuteScrollRef}
+              reduceMotion={reduceMotion}
+              testID="picker-minute-wheel"
+              itemTestIDPrefix="picker-minute-item"
+              accessibilityLabel={t('picker.minute')}
+            />
 
-            {/* AM / PM toggle */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {/* AM / PM toggle pills */}
+            <View style={{ flexDirection: 'column', gap: 6, marginLeft: tokens.spacing.xs }}>
               <PressableSurface
                 accessibilityRole="button"
                 accessibilityLabel={t('picker.am')}
+                accessibilityState={{ selected: !isPM }}
                 pressedStyle="overlay"
                 testID="picker-am"
                 onPress={() => {
@@ -376,11 +473,12 @@ export function DatePickerSheet({
                 }}
                 style={{
                   minHeight: 44,
-                  paddingHorizontal: 10,
+                  minWidth: 54,
+                  paddingHorizontal: 12,
                   borderRadius: tokens.radius.sm,
                   borderWidth: 1,
                   borderColor: !isPM ? colors.primary : colors.border,
-                  backgroundColor: !isPM ? colors.primary : colors.card,
+                  backgroundColor: !isPM ? colors.primary : colors.background,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -398,6 +496,7 @@ export function DatePickerSheet({
               <PressableSurface
                 accessibilityRole="button"
                 accessibilityLabel={t('picker.pm')}
+                accessibilityState={{ selected: isPM }}
                 pressedStyle="overlay"
                 testID="picker-pm"
                 onPress={() => {
@@ -405,11 +504,12 @@ export function DatePickerSheet({
                 }}
                 style={{
                   minHeight: 44,
-                  paddingHorizontal: 10,
+                  minWidth: 54,
+                  paddingHorizontal: 12,
                   borderRadius: tokens.radius.sm,
                   borderWidth: 1,
                   borderColor: isPM ? colors.primary : colors.border,
-                  backgroundColor: isPM ? colors.primary : colors.card,
+                  backgroundColor: isPM ? colors.primary : colors.background,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}

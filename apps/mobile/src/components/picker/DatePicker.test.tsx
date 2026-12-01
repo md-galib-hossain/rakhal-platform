@@ -269,7 +269,7 @@ describe('DatePickerSheet', () => {
     view.unmount();
   });
 
-  it('renders time selector when showTime is true in single mode and calls onConfirmDateTime', async () => {
+  it('renders scrollable wheel time selector when showTime is true in single mode and calls onConfirmDateTime', async () => {
     const onConfirmSingle = jest.fn();
     const onConfirmDateTime = jest.fn();
     const onClose = jest.fn();
@@ -291,15 +291,18 @@ describe('DatePickerSheet', () => {
       { locale: 'en' },
     );
 
+    expect(screen.getByText('Select Date & Time')).toBeTruthy();
     expect(screen.getByTestId('picker-time-section')).toBeTruthy();
-    expect(screen.getByTestId('picker-hour-value')).toBeTruthy();
-    expect(screen.getByTestId('picker-minute-value')).toBeTruthy();
+    expect(screen.getByTestId('picker-hour-wheel')).toBeTruthy();
+    expect(screen.getByTestId('picker-minute-wheel')).toBeTruthy();
     expect(screen.getByText(/09:05 AM/)).toBeTruthy();
 
-    // Increment hour (9 -> 10), increment minute (5 -> 6), switch to PM (10 -> 22)
+    // Tap hour item 10, scroll minute wheel to index 6 (06), switch to PM (10 -> 22)
     await act(async () => {
-      fireEvent.press(screen.getByTestId('picker-hour-plus'));
-      fireEvent.press(screen.getByTestId('picker-minute-plus'));
+      fireEvent.press(screen.getByTestId('picker-hour-item-10'));
+      fireEvent(screen.getByTestId('picker-minute-wheel'), 'momentumScrollEnd', {
+        nativeEvent: { contentOffset: { y: 6 * 40 } },
+      });
       fireEvent.press(screen.getByTestId('picker-pm'));
     });
 
@@ -312,6 +315,47 @@ describe('DatePickerSheet', () => {
     expect(onConfirmSingle).toHaveBeenCalledWith('2026-12-01');
     expect(onConfirmDateTime).toHaveBeenCalledWith('2026-12-01', 22, 6);
     expect(onClose).toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('updates both date and time to current local time when Today is pressed with showTime', async () => {
+    const onConfirmDateTime = jest.fn();
+
+    const view = await mount(
+      withSafeFrame(
+        <DatePickerSheet
+          visible={true}
+          onClose={jest.fn()}
+          mode="single"
+          value="2026-01-01"
+          showTime={true}
+          hour={2}
+          minute={15}
+          onConfirmDateTime={onConfirmDateTime}
+        />,
+      ),
+      { locale: 'en' },
+    );
+
+    const beforeNow = new Date();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-today'));
+    });
+    const afterNow = new Date();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-apply'));
+    });
+
+    expect(onConfirmDateTime).toHaveBeenCalledTimes(1);
+    const [confirmedDate, confirmedHour, confirmedMinute] = onConfirmDateTime.mock.calls[0] as [
+      string,
+      number,
+      number,
+    ];
+    expect(confirmedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect([beforeNow.getHours(), afterNow.getHours()]).toContain(confirmedHour);
+    expect([beforeNow.getMinutes(), afterNow.getMinutes()]).toContain(confirmedMinute);
     view.unmount();
   });
 

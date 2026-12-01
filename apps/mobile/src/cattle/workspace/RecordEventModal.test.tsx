@@ -235,18 +235,21 @@ describe('RecordEventModal', () => {
     expect(payload.payload.symptoms).toBe('Loss of appetite, swollen udder');
   });
 
-  it('opens DatePickerSheet with time controls when tapping the custom date pill for HEAT', async () => {
+  it('opens DatePickerSheet with time wheel when tapping the date-time trigger for HEAT', async () => {
     const h = syncHarness();
     await openModal(h, { initialEventKey: 'HEAT' });
 
-    await waitFor(() => expect(screen.getByTestId('date-choice-custom')).toBeTruthy());
-    expect(screen.queryByTestId('event-time-section')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('date-picker-trigger')).toBeTruthy());
+    expect(screen.queryByTestId('date-choice-today')).toBeNull();
+    expect(screen.queryByTestId('date-choice-yesterday')).toBeNull();
     expect(screen.queryByTestId('event-date-picker-sheet')).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('date-choice-custom'));
+    await fireEvent.press(screen.getByTestId('date-picker-trigger'));
 
     await waitFor(() => expect(screen.getByTestId('event-date-picker-sheet')).toBeTruthy());
     expect(screen.getByTestId('picker-time-section')).toBeTruthy();
+    expect(screen.getByTestId('picker-hour-wheel')).toBeTruthy();
+    expect(screen.getByTestId('picker-minute-wheel')).toBeTruthy();
   });
 
   it('selects date and time inside DatePickerSheet for HEAT and submits in eventAt', async () => {
@@ -262,17 +265,14 @@ describe('RecordEventModal', () => {
     const h = syncHarness({ handler });
     await openModal(h, { initialEventKey: 'HEAT' });
 
-    await waitFor(() => expect(screen.getByTestId('date-choice-custom')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('date-choice-custom'));
+    await waitFor(() => expect(screen.getByTestId('date-picker-trigger')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('date-picker-trigger'));
     await waitFor(() => expect(screen.getByTestId('picker-time-section')).toBeTruthy());
 
-    // Adjust time inside DatePickerSheet and apply
-    const beforeNow = new Date();
-    const expectedHour = (beforeNow.getHours() + 1) % 24;
-    const expectedMinute = (beforeNow.getMinutes() + 1) % 60;
-
-    await fireEvent.press(screen.getByTestId('picker-hour-plus'));
-    await fireEvent.press(screen.getByTestId('picker-minute-plus'));
+    // Select 04:25 PM via wheel items + PM pill
+    await fireEvent.press(screen.getByTestId('picker-hour-item-4'));
+    await fireEvent.press(screen.getByTestId('picker-minute-item-25'));
+    await fireEvent.press(screen.getByTestId('picker-pm'));
     await fireEvent.press(screen.getByTestId('picker-apply'));
 
     await waitFor(() => expect(screen.queryByTestId('event-date-picker-sheet')).toBeNull());
@@ -282,8 +282,8 @@ describe('RecordEventModal', () => {
     await waitFor(() => expect(capturedBody).not.toBeNull());
     const payload = capturedBody as { eventAt: string };
     const submitted = new Date(payload.eventAt);
-    expect(submitted.getHours()).toBe(expectedHour);
-    expect(submitted.getMinutes()).toBe(expectedMinute);
+    expect(submitted.getHours()).toBe(16);
+    expect(submitted.getMinutes()).toBe(25);
   });
 
   it('does not render time controls inside DatePickerSheet for non-time events like WEIGHT', async () => {
@@ -291,9 +291,9 @@ describe('RecordEventModal', () => {
     await openModal(h, { initialEventKey: 'WEIGHT' });
 
     await waitFor(() => expect(screen.getByTestId('input-weight-kg')).toBeTruthy());
-    expect(screen.queryByTestId('event-time-section')).toBeNull();
+    expect(screen.getByTestId('date-picker-trigger')).toBeTruthy();
 
-    await fireEvent.press(screen.getByTestId('date-choice-custom'));
+    await fireEvent.press(screen.getByTestId('date-picker-trigger'));
     await waitFor(() => expect(screen.getByTestId('event-date-picker-sheet')).toBeTruthy());
     expect(screen.queryByTestId('picker-time-section')).toBeNull();
   });
