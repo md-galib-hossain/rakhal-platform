@@ -71,7 +71,7 @@ async function openModal(
 }
 
 describe('LogMilkModal', () => {
-  it('renders header, date trigger, session pills, and opens date picker', async () => {
+  it('renders header, date trigger, session pills, tank switcher fallback, and opens date picker', async () => {
     const h = syncHarness();
     await openModal(h);
 
@@ -82,12 +82,14 @@ describe('LogMilkModal', () => {
     expect(screen.getByTestId('log-milk-session-noon')).toBeTruthy();
     expect(screen.getByTestId('log-milk-session-evening')).toBeTruthy();
     expect(screen.getByTestId('log-milk-session-night')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-tank-btn')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Select Milk Tank');
 
     await fireEvent.press(screen.getByTestId('log-milk-date-trigger'));
     await waitFor(() => expect(screen.getByTestId('log-milk-date-picker')).toBeTruthy());
   });
 
-  it('prefills existing yield from /milk/log and updates input when switching sessions', async () => {
+  it('prefills existing yield, tank name, and yield dots when switching sessions', async () => {
     const handler: Handler = (url, _body, method) => {
       if (url.endsWith('/auth/refresh')) return sessionReply(1);
       if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
@@ -95,7 +97,11 @@ describe('LogMilkModal', () => {
       if (method === 'GET' && url.includes('/milk/log')) {
         return ok({
           sessionConfig: { morning: true, noon: true, evening: true, night: true },
-          tanks: [{ id: 'tank-1', tankType: 'SELLABLE', isPrimary: true }],
+          defaultTankId: 'tank-1',
+          tanks: [
+            { id: 'tank-1', name: 'Tank A', tankType: 'SELLABLE', isPrimary: true },
+            { id: 'tank-2', name: 'Tank B', tankType: 'SELLABLE', isPrimary: false },
+          ],
           entries: [
             {
               cattleId: 'c1',
@@ -103,6 +109,9 @@ describe('LogMilkModal', () => {
               log: {
                 morningL: 8.5,
                 eveningL: 6.0,
+                tankIds: {
+                  EVENING: 'tank-2',
+                },
                 updatedAt: {
                   MORNING: '2026-12-01T06:00:00.000Z',
                 },
@@ -117,16 +126,20 @@ describe('LogMilkModal', () => {
     const h = syncHarness({ handler });
     await openModal(h);
 
-    await waitFor(() => expect(screen.getByText('✓ 8.5 L')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toMatch(/^Tank /));
 
     await fireEvent.press(screen.getByTestId('log-milk-session-morning'));
     expect(screen.getByTestId('log-milk-yield-input').props.value).toBe('8.5');
+    expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Tank A');
 
     await fireEvent.press(screen.getByTestId('log-milk-session-noon'));
     expect(screen.getByTestId('log-milk-yield-input').props.value).toBe('');
+    expect(screen.getByTestId('log-milk-session-dot-morning')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-session-dot-evening')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('log-milk-session-evening'));
     expect(screen.getByTestId('log-milk-yield-input').props.value).toBe('6');
+    expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Tank B');
   });
 
   it('validates yield > 0 and shows error without submitting', async () => {
@@ -171,7 +184,7 @@ describe('LogMilkModal', () => {
       if (method === 'GET' && url.includes('/milk/log')) {
         return ok({
           sessionConfig: { morning: true, noon: true, evening: true, night: true },
-          tanks: [{ id: 'tank-primary', tankType: 'SELLABLE', isPrimary: true }],
+          tanks: [{ id: 'tank-primary', name: 'Primary Tank', tankType: 'SELLABLE', isPrimary: true }],
           entries: [
             {
               cattleId: 'c1',
@@ -195,7 +208,7 @@ describe('LogMilkModal', () => {
     const h = syncHarness({ handler });
     await openModal(h, { onSuccess, onClose });
 
-    await waitFor(() => expect(screen.getByText('✓ 7 L')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Primary Tank'));
 
     await fireEvent.press(screen.getByTestId('log-milk-session-morning'));
     await fireEvent.changeText(screen.getByTestId('log-milk-yield-input'), '9.25');
@@ -215,6 +228,63 @@ describe('LogMilkModal', () => {
           yieldL: 9.25,
           baseUpdatedAt: '2026-12-01T06:00:00.000Z',
           tankId: 'tank-primary',
+        },
+      ],
+    });
+  });
+
+  it('switches tank via TankSelectorSheet and submits the newly selected tankId', async () => {
+    const capturedPosts: Array<{ url: string; body: unknown }> = [];
+    const handler: Handler = (url, body, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+      if (method === 'GET' && url.includes('/milk/log')) {
+        return ok({
+          sessionConfig: { morning: true, noon: true, evening: true, night: true },
+          defaultTankId: 'tank-1',
+          tanks: [
+            { id: 'tank-1', name: 'Milk Tank 1', tankType: 'SELLABLE', isPrimary: true, totalCapacityL: 500 },
+            { id: 'tank-2', name: 'Chiller B', tankType: 'SELLABLE', isPrimary: false, totalCapacityL: 300 },
+          ],
+          entries: [],
+        });
+      }
+      if (method === 'POST' && url.endsWith('/milk/log')) {
+        capturedPosts.push({ url, body });
+        return ok({ ok: true });
+      }
+      return ok({ ok: true });
+    };
+
+    const onSuccess = jest.fn();
+    const onClose = jest.fn();
+    const h = syncHarness({ handler });
+    await openModal(h, { onSuccess, onClose });
+
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Milk Tank 1'));
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-noon'));
+    await fireEvent.press(screen.getByTestId('log-milk-tank-btn'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-selector')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('tank-option-tank-2'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Chiller B'));
+
+    await fireEvent.changeText(screen.getByTestId('log-milk-yield-input'), '5.5');
+    await fireEvent.press(screen.getByTestId('log-milk-save'));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(capturedPosts.length).toBeGreaterThanOrEqual(1));
+    const post = capturedPosts[0]!;
+    expect(post.body).toEqual({
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      session: 'NOON',
+      entries: [
+        {
+          cattleId: 'c1',
+          yieldL: 5.5,
+          tankId: 'tank-2',
         },
       ],
     });

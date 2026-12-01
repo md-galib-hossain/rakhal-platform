@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
@@ -13,6 +14,10 @@ import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx
 import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
+import { DropletIcon } from '../../milk/DropletIcon.tsx';
+import { MoonIcon, SunCloudIcon, SunIcon } from '../../milk/MilkCustomIcons.tsx';
+import { TankIcon } from '../../milk/TankIcon.tsx';
+import { TankSelectorSheet, type MilkTankOption } from '../../milk/TankSelectorSheet.tsx';
 import {
   DEFAULT_SESSIONS,
   SESSION_LABEL_KEYS,
@@ -23,7 +28,7 @@ import { useSync } from '../../offline/SyncProvider.tsx';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
-import { CalendarIcon, ChevronRightIcon, DropletsIcon } from '../CattleIcons.tsx';
+import { CalendarIcon, ChevronRightIcon } from '../CattleIcons.tsx';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
 
 export interface LogMilkModalProps {
@@ -42,14 +47,19 @@ interface MilkLogApiResponse {
     evening?: boolean;
     night?: boolean;
   };
+  defaultTankId?: string;
   tanks?: Array<{
     id?: string;
+    name?: string;
     tankType?: string;
+    totalCapacityL?: number | null;
+    currentVolumeL?: number | null;
     isPrimary?: boolean;
   }>;
   entries?: Array<{
     cattleId?: string;
     tankId?: string;
+    tankName?: string;
     log?: {
       morningL?: number | null;
       noonL?: number | null;
@@ -57,6 +67,7 @@ interface MilkLogApiResponse {
       nightL?: number | null;
       updatedAt?: Record<string, string>;
       tankIds?: Record<string, string>;
+      tankNames?: Record<string, string>;
     };
   }>;
 }
@@ -125,7 +136,10 @@ export function LogMilkModal({
   const [sessionYields, setSessionYields] = useState<Partial<Record<MilkSession, number>>>({});
   const [baseUpdatedAtMap, setBaseUpdatedAtMap] = useState<Partial<Record<MilkSession, string>>>({});
   const [tankIdMap, setTankIdMap] = useState<Partial<Record<MilkSession, string>>>({});
+  const [tankNameMap, setTankNameMap] = useState<Partial<Record<MilkSession, string>>>({});
+  const [tanks, setTanks] = useState<MilkTankOption[]>([]);
   const [defaultTankId, setDefaultTankId] = useState<string | null>(null);
+  const [tankSheetOpen, setTankSheetOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -138,7 +152,10 @@ export function LogMilkModal({
     setSessionYields({});
     setBaseUpdatedAtMap({});
     setTankIdMap({});
+    setTankNameMap({});
+    setTanks([]);
     setDefaultTankId(null);
+    setTankSheetOpen(false);
     setError(null);
     setDatePickerOpen(false);
   }, [visible]);
@@ -156,7 +173,29 @@ export function LogMilkModal({
         const data = res.data;
         const sessions = parseConfiguredSessions(data);
         setConfiguredSessions(sessions);
-        setDefaultTankId(pickDefaultTankId(data.tanks, Boolean(detail.hasMilkHold)));
+
+        const parsedTanks: MilkTankOption[] = Array.isArray(data.tanks)
+          ? data.tanks
+              .filter(
+                (tk): tk is NonNullable<typeof tk> & { id: string } =>
+                  typeof tk?.id === 'string' && tk.id.length > 0,
+              )
+              .map((tk) => ({
+                id: tk.id,
+                name: typeof tk.name === 'string' && tk.name.trim().length > 0 ? tk.name : tk.id,
+                tankType: typeof tk.tankType === 'string' ? tk.tankType : 'SELLABLE',
+                totalCapacityL: typeof tk.totalCapacityL === 'number' ? tk.totalCapacityL : null,
+                currentVolumeL: typeof tk.currentVolumeL === 'number' ? tk.currentVolumeL : null,
+                isPrimary: Boolean(tk.isPrimary),
+              }))
+          : [];
+        setTanks(parsedTanks);
+
+        const resolvedDefaultTankId =
+          !detail.hasMilkHold && typeof data.defaultTankId === 'string' && data.defaultTankId.length > 0
+            ? data.defaultTankId
+            : pickDefaultTankId(data.tanks, Boolean(detail.hasMilkHold));
+        setDefaultTankId(resolvedDefaultTankId);
 
         const nextSession = sessions.includes(session)
           ? session
@@ -172,6 +211,7 @@ export function LogMilkModal({
         const nextYields: Partial<Record<MilkSession, number>> = {};
         const nextUpdatedAt: Partial<Record<MilkSession, string>> = {};
         const nextTankIds: Partial<Record<MilkSession, string>> = {};
+        const nextTankNames: Partial<Record<MilkSession, string>> = {};
 
         const log = entry?.log;
         if (log && typeof log === 'object') {
@@ -188,12 +228,17 @@ export function LogMilkModal({
             if (typeof tId === 'string' && tId.length > 0) {
               nextTankIds[s] = tId;
             }
+            const tName = log.tankNames?.[s] ?? entry?.tankName;
+            if (typeof tName === 'string' && tName.length > 0) {
+              nextTankNames[s] = tName;
+            }
           }
         }
 
         setSessionYields(nextYields);
         setBaseUpdatedAtMap(nextUpdatedAt);
         setTankIdMap(nextTankIds);
+        setTankNameMap(nextTankNames);
 
         const prefill = nextYields[nextSession];
         setYieldText(prefill !== undefined ? String(prefill) : '');
@@ -210,6 +255,7 @@ export function LogMilkModal({
   const handleClose = () => {
     if (submitting) return;
     setDatePickerOpen(false);
+    setTankSheetOpen(false);
     setError(null);
     onClose();
   };
@@ -275,6 +321,36 @@ export function LogMilkModal({
   };
 
   const animalLabel = detail.name || detail.tagNumber;
+  const activeTankId = tankIdMap[session] ?? defaultTankId;
+  const matchedTank = activeTankId ? tanks.find((tk) => tk.id === activeTankId) : undefined;
+  const selectedTankName = matchedTank?.name ?? tankNameMap[session] ?? t('milk.selectTank');
+
+  const renderSessionIcon = (s: MilkSession, isSelected: boolean) => {
+    if (isSelected) {
+      const activeColor = colors.primaryForeground;
+      switch (s) {
+        case 'MORNING':
+          return <SunIcon size={16} color={activeColor} />;
+        case 'NOON':
+          return <SunIcon size={16} color={activeColor} />;
+        case 'EVENING':
+          return <SunCloudIcon size={16} color={activeColor} />;
+        case 'NIGHT':
+          return <MoonIcon size={16} color={activeColor} />;
+      }
+    }
+
+    switch (s) {
+      case 'MORNING':
+        return <SunIcon size={16} color={colors.sessionMorning} />;
+      case 'NOON':
+        return <SunIcon size={16} color={colors.sessionNoon} />;
+      case 'EVENING':
+        return <SunCloudIcon size={16} color={colors.sessionEvening} />;
+      case 'NIGHT':
+        return <MoonIcon size={16} color={colors.sessionNight} />;
+    }
+  };
 
   return (
     <>
@@ -402,10 +478,10 @@ export function LogMilkModal({
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                 {t('milk.session.selector')}
               </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
                 {configuredSessions.map((s) => {
                   const isSelected = session === s;
-                  const existingYield = sessionYields[s];
+                  const hasYield = sessionYields[s] !== undefined;
                   return (
                     <PressableSurface
                       key={s}
@@ -415,39 +491,44 @@ export function LogMilkModal({
                       testID={`log-milk-session-${s.toLowerCase()}`}
                       onPress={() => handleSelectSession(s)}
                       style={{
+                        flex: 1,
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 6,
-                        minHeight: 44,
-                        paddingHorizontal: 14,
-                        paddingVertical: 8,
-                        borderRadius: radius.md,
+                        justifyContent: 'center',
+                        paddingVertical: 7,
+                        paddingHorizontal: 4,
+                        borderRadius: radius.full,
+                        backgroundColor: isSelected ? colors.primary : colors.card,
                         borderWidth: 1,
                         borderColor: isSelected ? colors.primary : colors.border,
-                        backgroundColor: isSelected ? colors.primary : colors.card,
+                        minHeight: 38,
+                        gap: 4,
+                        position: 'relative',
                       }}
                     >
+                      {renderSessionIcon(s, isSelected)}
                       <Text
-                        role="body"
+                        role="caption"
                         style={{
-                          fontWeight: isSelected ? '700' : '500',
+                          fontSize: 12,
+                          fontWeight: isSelected ? '700' : '600',
                           color: isSelected ? colors.primaryForeground : colors.foreground,
                         }}
+                        numberOfLines={1}
                       >
                         {t(SESSION_LABEL_KEYS[s])}
                       </Text>
-                      {existingYield !== undefined ? (
-                        <Text
-                          role="caption"
+
+                      {hasYield && !isSelected ? (
+                        <View
+                          testID={`log-milk-session-dot-${s.toLowerCase()}`}
                           style={{
-                            fontWeight: '700',
-                            color: isSelected ? colors.primaryForeground : colors.primary,
+                            width: 6,
+                            height: 6,
+                            borderRadius: radius.full,
+                            backgroundColor: colors.primary,
                           }}
-                        >
-                          {`✓ ${format.numberSafe(existingYield, {
-                            fractionDigits: Number.isInteger(existingYield) ? 0 : 1,
-                          })} ${t('milk.unit')}`}
-                        </Text>
+                        />
                       ) : null}
                     </PressableSurface>
                   );
@@ -455,47 +536,109 @@ export function LogMilkModal({
               </View>
             </View>
 
-            {/* Numeric Milk Yield Input */}
+            {/* Side-by-Side Yield Input + Tank Switcher */}
             <View style={{ gap: 6 }}>
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                 {t('cattle.logMilk.yieldLabel')}
               </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  minHeight: 48,
-                  paddingHorizontal: 14,
-                  gap: 10,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: error ? colors.destructive : colors.inputBorder,
-                  backgroundColor: detail.hasMilkHold ? colors.muted : colors.card,
-                }}
-              >
-                <DropletsIcon size={18} color={detail.hasMilkHold ? colors.mutedForeground : colors.primary} />
-                <TextInput
-                  value={yieldText}
-                  onChangeText={handleYieldChange}
-                  keyboardType="decimal-pad"
-                  inputMode="decimal"
-                  placeholder="0.0"
-                  placeholderTextColor={colors.mutedForeground}
-                  editable={!detail.hasMilkHold && !submitting}
-                  accessibilityLabel={`${t('cattle.logMilk.yieldLabel')}, ${t('milk.unit')}`}
-                  testID="log-milk-yield-input"
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {/* Yield Input Pill with Droplet */}
+                <View
                   style={{
-                    flex: 1,
-                    minHeight: 46,
-                    fontSize: 16,
-                    fontWeight: '600',
-                    color: colors.foreground,
-                    paddingVertical: 8,
+                    flex: 1.2,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    borderWidth: 1,
+                    borderColor: error ? colors.destructive : colors.border,
+                    borderRadius: radius.md,
+                    backgroundColor: detail.hasMilkHold ? colors.muted : colors.card,
+                    paddingHorizontal: 12,
+                    minHeight: 48,
+                    opacity: detail.hasMilkHold ? 0.6 : 1,
+                    gap: 6,
                   }}
-                />
-                <Text role="body" style={{ fontWeight: '700', color: colors.mutedForeground }}>
-                  {t('milk.unit')}
-                </Text>
+                >
+                  <DropletIcon
+                    size={16}
+                    color={detail.hasMilkHold ? colors.mutedForeground : colors.primary}
+                  />
+                  <TextInput
+                    value={yieldText}
+                    onChangeText={handleYieldChange}
+                    keyboardType="decimal-pad"
+                    inputMode="decimal"
+                    placeholder="0.0"
+                    placeholderTextColor={colors.mutedForeground}
+                    editable={!detail.hasMilkHold && !submitting}
+                    accessibilityLabel={`${t('cattle.logMilk.yieldLabel')}, ${t('cattle.unit.litre')}`}
+                    testID="log-milk-yield-input"
+                    style={{
+                      flex: 1,
+                      color: colors.foreground,
+                      fontSize: 15,
+                      fontWeight: '700',
+                      paddingVertical: 6,
+                    }}
+                  />
+                  <Text role="caption" color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }}>
+                    {t('cattle.unit.litre')}
+                  </Text>
+                </View>
+
+                {/* Milk Tank Selector Chip */}
+                <PressableSurface
+                  accessibilityRole="button"
+                  accessibilityLabel={`${selectedTankName}, ${t('milk.selectTank')}`}
+                  pressedStyle="overlay"
+                  disabled={Boolean(detail.hasMilkHold) || submitting}
+                  onPress={() => {
+                    if (tanks.length > 0) {
+                      setTankSheetOpen(true);
+                    }
+                  }}
+                  testID="log-milk-tank-btn"
+                  style={{
+                    flex: 1.3,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 12,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: detail.hasMilkHold ? colors.destructiveTint : colors.border,
+                    backgroundColor: detail.hasMilkHold ? colors.destructiveTint : colors.card,
+                    minHeight: 48,
+                    opacity: detail.hasMilkHold ? 0.7 : 1,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+                    <TankIcon
+                      size={15}
+                      color={detail.hasMilkHold ? colors.destructive : colors.primary}
+                    />
+                    <Text
+                      role="caption"
+                      color={detail.hasMilkHold ? 'destructiveText' : 'foreground'}
+                      style={{ fontSize: 12, fontWeight: '600' }}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      testID="log-milk-tank-name"
+                    >
+                      {selectedTankName}
+                    </Text>
+                  </View>
+                  {!detail.hasMilkHold ? (
+                    <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
+                      <Path
+                        d="M6 9L12 15L18 9"
+                        stroke={colors.mutedForeground}
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                  ) : null}
+                </PressableSurface>
               </View>
             </View>
           </ScrollView>
@@ -549,6 +692,17 @@ export function LogMilkModal({
           }
         }}
         testID="log-milk-date-picker"
+      />
+
+      <TankSelectorSheet
+        visible={tankSheetOpen}
+        onClose={() => setTankSheetOpen(false)}
+        tanks={tanks}
+        selectedTankId={activeTankId}
+        onSelectTank={(tankId) => {
+          setTankIdMap((prev) => ({ ...prev, [session]: tankId }));
+        }}
+        testID="log-milk-tank-selector"
       />
     </>
   );
