@@ -39,7 +39,11 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
   const isPregnant = detail.reproductiveStatus === 'PREGNANT';
   const dim = detail.dim ?? repro?.dim ?? null;
 
-  const lastMilk = detail.overview?.recent_milk_records?.[detail.overview.recent_milk_records.length - 1];
+  const milkRecords = detail.overview?.recent_milk_records;
+  const lastMilk =
+    milkRecords && milkRecords.length > 0
+      ? milkRecords.reduce((latest, r) => (r.date >= latest.date ? r : latest))
+      : undefined;
   const lastWeight = detail.overview?.weight_history?.[detail.overview.weight_history.length - 1];
   const weightKg = detail.lastWeightKg ?? lastWeight?.weight_kg ?? null;
   const bcs = detail.overview?.bcs_records?.[detail.overview.bcs_records.length - 1]?.score ?? null;
@@ -57,10 +61,10 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
   const cells: StatCell[] = [];
 
   const milkValue =
-    detail.avgDailyYield7d != null
-      ? `${format.numberSafe(detail.avgDailyYield7d, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
-      : lastMilk?.total_l != null
-        ? `${format.numberSafe(lastMilk.total_l, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
+    lastMilk?.total_l != null
+      ? `${format.numberSafe(lastMilk.total_l, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
+      : detail.avgDailyYield7d != null
+        ? `${format.numberSafe(detail.avgDailyYield7d, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
         : '—';
 
   const weightValue = weightKg != null ? `${format.numberSafe(weightKg)} ${t('cattle.unit.kg')}` : '—';
