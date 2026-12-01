@@ -268,4 +268,67 @@ describe('DatePickerSheet', () => {
     expect(confirmedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     view.unmount();
   });
+
+  it('renders time selector when showTime is true in single mode and calls onConfirmDateTime', async () => {
+    const onConfirmSingle = jest.fn();
+    const onConfirmDateTime = jest.fn();
+    const onClose = jest.fn();
+
+    const view = await mount(
+      withSafeFrame(
+        <DatePickerSheet
+          visible={true}
+          onClose={onClose}
+          mode="single"
+          value="2026-12-01"
+          showTime={true}
+          hour={9}
+          minute={5}
+          onConfirmSingle={onConfirmSingle}
+          onConfirmDateTime={onConfirmDateTime}
+        />,
+      ),
+      { locale: 'en' },
+    );
+
+    expect(screen.getByTestId('picker-time-section')).toBeTruthy();
+    expect(screen.getByTestId('picker-hour-value')).toBeTruthy();
+    expect(screen.getByTestId('picker-minute-value')).toBeTruthy();
+    expect(screen.getByText(/09:05 AM/)).toBeTruthy();
+
+    // Increment hour (9 -> 10), increment minute (5 -> 6), switch to PM (10 -> 22)
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-hour-plus'));
+      fireEvent.press(screen.getByTestId('picker-minute-plus'));
+      fireEvent.press(screen.getByTestId('picker-pm'));
+    });
+
+    expect(screen.getByText(/10:06 PM/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-apply'));
+    });
+
+    expect(onConfirmSingle).toHaveBeenCalledWith('2026-12-01');
+    expect(onConfirmDateTime).toHaveBeenCalledWith('2026-12-01', 22, 6);
+    expect(onClose).toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('does not render time selector when showTime is omitted', async () => {
+    const view = await mount(
+      withSafeFrame(
+        <DatePickerSheet
+          visible={true}
+          onClose={jest.fn()}
+          mode="single"
+          value="2026-12-01"
+        />,
+      ),
+      { locale: 'en' },
+    );
+
+    expect(screen.queryByTestId('picker-time-section')).toBeNull();
+    view.unmount();
+  });
 });

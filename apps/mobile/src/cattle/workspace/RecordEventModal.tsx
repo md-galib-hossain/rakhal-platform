@@ -252,12 +252,6 @@ export function RecordEventModal({
     currentEventKey === 'SERVICE' ||
     currentEventKey === 'CALVING';
 
-  const adjustTimeMinutes = (delta: number) => {
-    const total = (eventHour * 60 + eventMinute + delta + 1440) % 1440;
-    setEventHour(Math.floor(total / 60));
-    setEventMinute(total % 60);
-  };
-
   const formatTimeDisplay = (hour: number, minute: number): string => {
     const period = hour >= 12 ? 'PM' : 'AM';
     const h12 = hour % 12 === 0 ? 12 : hour % 12;
@@ -691,7 +685,9 @@ export function RecordEventModal({
                       ? t('cattle.eventForm.today')
                       : choice === 'yesterday'
                         ? t('cattle.eventForm.yesterday')
-                        : customDate;
+                        : showTime
+                          ? `${customDate} · ${formatTimeDisplay(eventHour, eventMinute)}`
+                          : customDate;
                   return (
                     <PressableSurface
                       key={choice}
@@ -730,133 +726,6 @@ export function RecordEventModal({
                 })}
               </View>
             </View>
-
-            {/* Time of Event (Heat, AI/Service, Calving) */}
-            {showTime ? (
-              <View style={{ gap: 8 }} testID="event-time-section">
-                <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                  {t('cattle.eventForm.time')}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <PressableSurface
-                    accessibilityRole="button"
-                    pressedStyle="overlay"
-                    testID="time-minus-15"
-                    onPress={() => adjustTimeMinutes(-15)}
-                    style={{
-                      minHeight: 44,
-                      minWidth: 64,
-                      paddingHorizontal: 12,
-                      borderRadius: radius.md,
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text role="caption" style={{ fontWeight: '700', color: colors.foreground }}>
-                      {t('cattle.eventForm.time.minus15')}
-                    </Text>
-                  </PressableSurface>
-
-                  <View
-                    testID="time-display"
-                    style={{
-                      flex: 1,
-                      minHeight: 44,
-                      borderRadius: radius.md,
-                      backgroundColor: colors.muted,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      paddingHorizontal: 12,
-                    }}
-                  >
-                    <Text role="body" style={{ fontWeight: '700', color: colors.foreground }}>
-                      {formatTimeDisplay(eventHour, eventMinute)}
-                    </Text>
-                  </View>
-
-                  <PressableSurface
-                    accessibilityRole="button"
-                    pressedStyle="overlay"
-                    testID="time-plus-15"
-                    onPress={() => adjustTimeMinutes(15)}
-                    style={{
-                      minHeight: 44,
-                      minWidth: 64,
-                      paddingHorizontal: 12,
-                      borderRadius: radius.md,
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text role="caption" style={{ fontWeight: '700', color: colors.foreground }}>
-                      {t('cattle.eventForm.time.plus15')}
-                    </Text>
-                  </PressableSurface>
-                </View>
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {(
-                    [
-                      { key: 'now', label: t('cattle.eventForm.time.now'), hour: null, minute: null },
-                      { key: 'morning', label: t('cattle.eventForm.time.morning'), hour: 6, minute: 0 },
-                      { key: 'noon', label: t('cattle.eventForm.time.noon'), hour: 12, minute: 0 },
-                      { key: 'evening', label: t('cattle.eventForm.time.evening'), hour: 18, minute: 0 },
-                    ] as const
-                  ).map((preset) => {
-                    const isPresetActive =
-                      preset.hour !== null &&
-                      eventHour === preset.hour &&
-                      eventMinute === preset.minute;
-                    return (
-                      <PressableSurface
-                        key={preset.key}
-                        accessibilityRole="button"
-                        pressedStyle="overlay"
-                        testID={`time-preset-${preset.key}`}
-                        onPress={() => {
-                          if (preset.hour === null) {
-                            const now = new Date();
-                            setEventHour(now.getHours());
-                            setEventMinute(now.getMinutes());
-                          } else {
-                            setEventHour(preset.hour);
-                            setEventMinute(preset.minute);
-                          }
-                        }}
-                        style={{
-                          minHeight: 44,
-                          paddingHorizontal: 10,
-                          borderRadius: radius.md,
-                          backgroundColor: isPresetActive ? colors.primary : colors.card,
-                          borderWidth: 1,
-                          borderColor: isPresetActive ? colors.primary : colors.border,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Text
-                          role="caption"
-                          style={{
-                            fontWeight: '600',
-                            color: isPresetActive ? colors.primaryForeground : colors.foreground,
-                          }}
-                        >
-                          {preset.label}
-                        </Text>
-                      </PressableSurface>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
 
             {/* Event Specific Fields */}
 
@@ -1977,11 +1846,22 @@ export function RecordEventModal({
         mode="single"
         value={customDate}
         maxDate={farmDayKey(Date.now())}
+        showTime={showTime}
+        hour={eventHour}
+        minute={eventMinute}
         onConfirmSingle={(picked) => {
+          if (!showTime && picked) {
+            setCustomDate(picked);
+            setDateChoice('custom');
+          }
+        }}
+        onConfirmDateTime={(picked, h, m) => {
           if (picked) {
             setCustomDate(picked);
             setDateChoice('custom');
           }
+          setEventHour(h);
+          setEventMinute(m);
         }}
         testID="event-date-picker-sheet"
       />
