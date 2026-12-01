@@ -516,6 +516,8 @@ export function RecordEventModal({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            testID="category-filter-scroll"
+            style={{ flexGrow: 0, flexShrink: 0 }}
             contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
           >
             {categories.map((cat) => {

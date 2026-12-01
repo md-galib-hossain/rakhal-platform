@@ -75,6 +75,10 @@ describe('RecordEventModal', () => {
     await openModal(h);
 
     expect(screen.getByText('Record Event')).toBeTruthy();
+    expect(screen.getByTestId('category-filter-scroll').props.style).toEqual({
+      flexGrow: 0,
+      flexShrink: 0,
+    });
     expect(screen.getByTestId('category-chip-all')).toBeTruthy();
     expect(screen.getByTestId('event-option-calving')).toBeTruthy();
 
