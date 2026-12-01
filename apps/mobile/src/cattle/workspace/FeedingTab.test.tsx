@@ -383,10 +383,11 @@ describe('FeedingTab', () => {
     expect(screen.getByText('Net offered (DM)')).toBeTruthy();
     expect(screen.getByTestId('feed-intake-trend-chart-expected-line')).toBeTruthy();
 
-    // Null-safe gap: index 1 is unlogged so no bar rendered; index 0 and 2 have bars
-    expect(screen.getByTestId('feed-intake-trend-chart-bar-0')).toBeTruthy();
-    expect(screen.queryByTestId('feed-intake-trend-chart-bar-1')).toBeNull();
-    expect(screen.getByTestId('feed-intake-trend-chart-bar-2')).toBeTruthy();
+    // Null-safe gap: index 1 is unlogged so muted baseline ring rendered; index 0 and 2 have logged dots
+    expect(screen.getByTestId('feed-intake-trend-chart-dot-0')).toBeTruthy();
+    expect(screen.queryByTestId('feed-intake-trend-chart-dot-1')).toBeNull();
+    expect(screen.getByTestId('feed-intake-trend-chart-unlogged-1')).toBeTruthy();
+    expect(screen.getByTestId('feed-intake-trend-chart-dot-2')).toBeTruthy();
 
     // Tapping unlogged day shows Not logged (—), never 0
     await fireEvent.press(screen.getByTestId('feed-intake-trend-chart-point-1'));

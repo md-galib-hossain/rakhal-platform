@@ -681,42 +681,5 @@ describe('OverviewTab Milk Production 7-day chart', () => {
     expect(within(milkCard).getByTestId('milk-trend-chart')).toBeTruthy();
     expect(within(milkCard).getByTestId('milk-trend-chart-empty')).toBeTruthy();
     expect(within(milkCard).getByText('No milk recorded in the last 7 days')).toBeTruthy();
-    expect(within(milkCard).queryByTestId('milk-card-feed-summary')).toBeNull();
-  });
-
-  it('renders compact 1-row Feed (DM) summary footer in Milk Card when feedIntakeTrend has logged data', async () => {
-    const h = syncHarness();
-    const today = todayIso();
-    const yesterday = addDaysIso(today, -1);
-    const twoDaysAgo = addDaysIso(today, -2);
-
-    const detail = makeDetail({
-      feedIntakeTrend: {
-        cattleId: 'c-repro-1',
-        days: 7,
-        expectedDmKg: 14,
-        points: [
-          { date: twoDaysAgo, offeredKg: 22, refusalKg: 0, netAsFedKg: 22, actualDmKg: 11.0, isLogged: true },
-          { date: yesterday, offeredKg: null, refusalKg: null, netAsFedKg: null, actualDmKg: null, isLogged: false },
-          { date: today, offeredKg: 25, refusalKg: 0, netAsFedKg: 25, actualDmKg: 12.4, isLogged: true },
-        ],
-      },
-    });
-
-    await mount(
-      <h.Tree>
-        <OverviewTab
-          detail={detail}
-          onRecordEvent={jest.fn()}
-          onSeeAllTimeline={jest.fn()}
-          onLogMilk={jest.fn()}
-        />
-      </h.Tree>,
-    );
-
-    const milkCard = screen.getByTestId('card-milk');
-    const summaryStrip = within(milkCard).getByTestId('milk-card-feed-summary');
-    expect(summaryStrip).toBeTruthy();
-    expect(within(summaryStrip).getByText('Feed (DM): Today 12.4 kg · 7d avg 11.7 kg')).toBeTruthy();
   });
 });

@@ -19,8 +19,6 @@ import { useRecorderNames } from "@/features/events/components/timeline/use-reco
 import type { EventKey } from "@/features/events/types";
 import type { TimelineEvent, TimelineEventType } from "@/features/events/timeline-model";
 import { useCattleHealthSummary, useCattleOverview, useCattleReproductionSummary } from "../../../hooks/use-cattle-detail-tabs";
-import { useCattleFeedIntakeTrend } from "@/features/feed/hooks/use-feed";
-import { formatTrendValue, summarizeFeedIntakeTrend } from "@/features/feed/intake-trend-model";
 import type { CattleDetail } from "../../../types";
 import { buildReproductionTimeline, calvingsShown, milkFigures, overviewCards, weightTrend } from "./overview-model";
 import { ReproEventDetailDialog } from "./repro-event-detail-dialog";
@@ -260,10 +258,7 @@ function MilkCard({ cattle, onView }: Common) {
   const t = useTranslations("events.workspace.overview.milk");
   const today = todayLocalIso();
   const query = useCattleOverview(cattle.id);
-  const feedTrendQuery = useCattleFeedIntakeTrend(cattle.id, true);
   const fig = milkFigures(query.data?.recent_milk_records ?? [], today);
-  const feedSummary = summarizeFeedIntakeTrend(feedTrendQuery.data, today);
-  const hasLoggedFeed = Boolean(feedTrendQuery.data?.points.some((p) => p.is_logged));
   const dry = cattle.productionStatus === "DRY";
   return (
     <OverviewCard title={t("title")} onView={onView}>
@@ -298,20 +293,6 @@ function MilkCard({ cattle, onView }: Common) {
           </div>
           <Bars values={fig.series.slice(-7)} />
           <p className="text-xs text-muted-foreground">{t("weekTotal", { value: Math.round(fig.weekTotal * 10) / 10 })}</p>
-          {hasLoggedFeed ? (
-            <p className="border-t border-border pt-2 text-xs tabular-nums text-muted-foreground">
-              {t("feedSummary", {
-                today:
-                  feedSummary.todayDmKg != null
-                    ? t("feedKg", { value: formatTrendValue(feedSummary.todayDmKg) })
-                    : "—",
-                avg:
-                  feedSummary.avg7dDmKg != null
-                    ? t("feedKg", { value: formatTrendValue(feedSummary.avg7dDmKg) })
-                    : "—",
-              })}
-            </p>
-          ) : null}
         </>
       )}
     </OverviewCard>

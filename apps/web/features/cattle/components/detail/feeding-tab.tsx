@@ -2,7 +2,7 @@
 
 import { WS_CARD } from "../workspace/workspace-grid";
 import { DrillCard, DrillStat, DrillStats } from "../workspace/drill/drill-template";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { Utensils, Wheat } from "lucide-react";
@@ -28,6 +28,7 @@ import {
   formatTrendValue,
   summarizeFeedIntakeTrend,
 } from "@/features/feed/intake-trend-model";
+import { buildAreaChartGeometry } from "@/features/feed/intake-trend-chart";
 import { LogDistributionDialog } from "@/features/feed/components/log-distribution-dialog";
 import { CattleProgramCard } from "@/features/feed/components/plans/cattle-program-card";
 import { RequirementOverrideCard } from "./requirement-override-card";
@@ -222,10 +223,21 @@ function CalfFeedingSections({ cattleId }: { cattleId: string }) {
  * calf-rearing feeding sections (Colostrum/Milk & Feeding/Starter Feed), reused as-is from the calf
  * module, stacked as cards under section headings instead of separate top-level tabs.
  */
+const FEED_CHART_WIDTH = 640;
+const FEED_CHART_HEIGHT = 204;
+const MILK_CHART_HEIGHT = 108;
+const CHART_PADDING = { top: 14, right: 16, bottom: 28, left: 42 };
+const MILK_PADDING = { top: 12, right: 16, bottom: 20, left: 42 };
+
 function FeedIntakeTrendCard({ cattleId }: { cattleId: string }) {
   const t = useTranslations("cattle.detail.feeding");
   const format = useFormatter();
+  const baseId = useId();
+  const feedGradId = `${baseId}-feed-area`;
+  const milkGradId = `${baseId}-milk-area`;
   const [metric, setMetric] = useState<"dm" | "asFed">("dm");
+  const [showMilk, setShowMilk] = useState(true);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const trendQuery = useCattleFeedIntakeTrend(cattleId, true);
   const overviewQuery = useCattleOverview(cattleId);
 
@@ -244,43 +256,115 @@ function FeedIntakeTrendCard({ cattleId }: { cattleId: string }) {
   const rows = data ? buildFeedIntakeTrendRows(data, milkRecords) : [];
   const todayValue = metric === "dm" ? summary.todayDmKg : summary.todayAsFedKg;
   const avgValue = metric === "dm" ? summary.avg7dDmKg : summary.avg7dAsFedKg;
-  const maxBarValue = rows.reduce((max, row) => {
-    const val = metric === "dm" ? row.actualDmKg : row.netAsFedKg;
-    const target = metric === "dm" ? row.expectedDmKg : 0;
-    return Math.max(max, val ?? 0, target ?? 0);
-  }, 1);
+
+  const feedValues = rows.map((row) =>
+    row.isLogged ? (metric === "dm" ? row.actualDmKg : row.netAsFedKg) : null,
+  );
+  const targetDm = metric === "dm" ? (data?.expected_dm_kg ?? null) : null;
+  const feedGeom = buildAreaChartGeometry({
+    values: feedValues,
+    width: FEED_CHART_WIDTH,
+    height: FEED_CHART_HEIGHT,
+    padding: CHART_PADDING,
+    targetValue: targetDm,
+  });
+
+  const milkValues = rows.map((row) => row.milkL);
+  const milkGeom =
+    hasMilk && showMilk
+      ? buildAreaChartGeometry({
+          values: milkValues,
+          width: FEED_CHART_WIDTH,
+          height: MILK_CHART_HEIGHT,
+          padding: MILK_PADDING,
+        })
+      : null;
+
+  let defaultActiveIdx = -1;
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    if (rows[i].isLogged) {
+      defaultActiveIdx = i;
+      break;
+    }
+  }
+  if (defaultActiveIdx === -1 && rows.length > 0) {
+    defaultActiveIdx = rows.length - 1;
+  }
+  const activeIdx =
+    selectedIndex != null && selectedIndex >= 0 && selectedIndex < rows.length
+      ? selectedIndex
+      : defaultActiveIdx;
+  const activeRow = activeIdx >= 0 ? rows[activeIdx] : null;
+  const activeFeedVal =
+    activeRow && activeRow.isLogged
+      ? metric === "dm"
+        ? activeRow.actualDmKg
+        : activeRow.netAsFedKg
+      : null;
+
+  const formatDay = (iso: string) =>
+    format.dateTime(new Date(`${iso}T00:00:00`), { day: "numeric", month: "short" });
+
+  const colWidth =
+    rows.length > 1
+      ? (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right) / (rows.length - 1)
+      : FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
 
   return (
     <DrillCard
       title={t("intakeTrend.title")}
       action={
-        <div
-          className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5"
-          role="group"
-          aria-label={t("intakeTrend.title")}
-        >
-          <button
-            type="button"
-            aria-pressed={metric === "dm"}
-            onClick={() => setMetric("dm")}
-            className={cn(
-              "min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors",
-              metric === "dm" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasMilk ? (
+            <button
+              type="button"
+              aria-pressed={showMilk}
+              onClick={() => setShowMilk((prev) => !prev)}
+              className={cn(
+                "inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                showMilk
+                  ? "border-chart-3/40 bg-chart-3/10 text-foreground"
+                  : "border-border bg-muted/40 text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span
+                className={cn(
+                  "size-2 rounded-full",
+                  showMilk ? "bg-chart-3" : "bg-muted-foreground/50",
+                )}
+                aria-hidden
+              />
+              {t("intakeTrend.milkColumn")}
+            </button>
+          ) : null}
+          <div
+            className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5"
+            role="group"
+            aria-label={t("intakeTrend.title")}
           >
-            {t("intakeTrend.toggleDm")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={metric === "asFed"}
-            onClick={() => setMetric("asFed")}
-            className={cn(
-              "min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors",
-              metric === "asFed" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t("intakeTrend.toggleAsFed")}
-          </button>
+            <button
+              type="button"
+              aria-pressed={metric === "dm"}
+              onClick={() => setMetric("dm")}
+              className={cn(
+                "min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors",
+                metric === "dm" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t("intakeTrend.toggleDm")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={metric === "asFed"}
+              onClick={() => setMetric("asFed")}
+              className={cn(
+                "min-h-8 rounded-md px-2.5 text-xs font-medium transition-colors",
+                metric === "asFed" ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t("intakeTrend.toggleAsFed")}
+            </button>
+          </div>
         </div>
       }
     >
@@ -317,67 +401,320 @@ function FeedIntakeTrendCard({ cattleId }: { cattleId: string }) {
             ) : null}
           </DrillStats>
 
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">{t("intakeTrend.dateColumn")}</th>
-                  <th className="py-2 pr-3 font-medium">
-                    {metric === "dm" ? t("intakeTrend.netOfferedDm") : t("intakeTrend.netOfferedAsFed")}
-                  </th>
-                  {metric === "dm" ? (
-                    <th className="py-2 pr-3 text-right font-medium">{t("intakeTrend.targetDm")}</th>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 rounded-full bg-primary" aria-hidden />
+              {metric === "dm" ? t("intakeTrend.netOfferedDm") : t("intakeTrend.netOfferedAsFed")}
+            </span>
+            {metric === "dm" && data.expected_dm_kg != null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 border-t-2 border-dashed border-muted-foreground" aria-hidden />
+                {t("intakeTrend.targetDm")}
+              </span>
+            ) : null}
+            {hasMilk && showMilk ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-0.5 w-3.5 rounded-full bg-chart-3" aria-hidden />
+                {t("intakeTrend.milkColumn")}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <svg
+              viewBox={`0 0 ${FEED_CHART_WIDTH} ${FEED_CHART_HEIGHT}`}
+              className="h-auto w-full select-none overflow-visible"
+              role="img"
+              aria-label={t("intakeTrend.title")}
+            >
+              <defs>
+                <linearGradient id={feedGradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.24} />
+                  <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+
+              {feedGeom.yTicks.map((tick) => {
+                const plotH = FEED_CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
+                const yPos = CHART_PADDING.top + plotH - (tick / feedGeom.yMax) * plotH;
+                return (
+                  <g key={tick}>
+                    <line
+                      x1={CHART_PADDING.left}
+                      x2={FEED_CHART_WIDTH - CHART_PADDING.right}
+                      y1={yPos}
+                      y2={yPos}
+                      stroke="var(--border)"
+                      strokeDasharray={tick === 0 ? undefined : "3 3"}
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={CHART_PADDING.left - 8}
+                      y={yPos + 4}
+                      textAnchor="end"
+                      className="fill-muted-foreground text-[11px] tabular-nums"
+                    >
+                      {tick}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {feedGeom.targetY != null ? (
+                <line
+                  x1={CHART_PADDING.left}
+                  x2={FEED_CHART_WIDTH - CHART_PADDING.right}
+                  y1={feedGeom.targetY}
+                  y2={feedGeom.targetY}
+                  stroke="var(--muted-foreground)"
+                  strokeDasharray="5 4"
+                  strokeWidth={1.5}
+                />
+              ) : null}
+
+              {activeIdx >= 0 ? (
+                <line
+                  x1={
+                    rows.length <= 1
+                      ? CHART_PADDING.left + (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right) / 2
+                      : CHART_PADDING.left +
+                        (activeIdx / (rows.length - 1)) *
+                          (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right)
+                  }
+                  x2={
+                    rows.length <= 1
+                      ? CHART_PADDING.left + (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right) / 2
+                      : CHART_PADDING.left +
+                        (activeIdx / (rows.length - 1)) *
+                          (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right)
+                  }
+                  y1={CHART_PADDING.top}
+                  y2={feedGeom.yBase}
+                  stroke="var(--border)"
+                  strokeWidth={1.5}
+                />
+              ) : null}
+
+              {feedGeom.segments.map((seg, segIdx) => (
+                <g key={segIdx}>
+                  {seg.areaPath ? <path d={seg.areaPath} fill={`url(#${feedGradId})`} /> : null}
+                  {seg.linePath ? (
+                    <path
+                      d={seg.linePath}
+                      fill="none"
+                      stroke="var(--primary)"
+                      strokeWidth={2.25}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
                   ) : null}
-                  {hasMilk ? (
-                    <th className="py-2 text-right font-medium">{t("intakeTrend.milkColumn")}</th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((row) => {
-                  const val = metric === "dm" ? row.actualDmKg : row.netAsFedKg;
-                  const pct = val != null ? Math.min(100, Math.max(4, (val / maxBarValue) * 100)) : 0;
+                </g>
+              ))}
+
+              {feedGeom.points.map((pt, idx) =>
+                pt ? (
+                  <g key={rows[idx].date}>
+                    {idx === activeIdx ? (
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={8}
+                        fill="var(--primary)"
+                        fillOpacity={0.14}
+                      />
+                    ) : null}
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={idx === activeIdx ? 5 : 4}
+                      fill="var(--card)"
+                      stroke="var(--primary)"
+                      strokeWidth={2}
+                    />
+                  </g>
+                ) : null,
+              )}
+
+              {rows.map((row, idx) => {
+                const xPos =
+                  rows.length <= 1
+                    ? CHART_PADDING.left + (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right) / 2
+                    : CHART_PADDING.left +
+                      (idx / (rows.length - 1)) *
+                        (FEED_CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right);
+                const val = row.isLogged ? (metric === "dm" ? row.actualDmKg : row.netAsFedKg) : null;
+                const dayLabel = formatDay(row.date);
+                const valText =
+                  val != null
+                    ? t("kgValue", { value: formatTrendValue(val) })
+                    : t("intakeTrend.unlogged");
+                return (
+                  <g key={row.date}>
+                    <text
+                      x={xPos}
+                      y={FEED_CHART_HEIGHT - 6}
+                      textAnchor="middle"
+                      className={cn(
+                        "text-[11px] tabular-nums",
+                        idx === activeIdx ? "fill-foreground font-medium" : "fill-muted-foreground",
+                      )}
+                    >
+                      {dayLabel}
+                    </text>
+                    <rect
+                      x={xPos - colWidth / 2}
+                      y={CHART_PADDING.top}
+                      width={colWidth}
+                      height={FEED_CHART_HEIGHT - CHART_PADDING.top}
+                      fill="transparent"
+                      className="cursor-pointer outline-none"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${dayLabel}: ${valText}`}
+                      aria-pressed={idx === activeIdx}
+                      onMouseEnter={() => setSelectedIndex(idx)}
+                      onFocus={() => setSelectedIndex(idx)}
+                      onClick={() => setSelectedIndex(idx)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedIndex(idx);
+                        }
+                      }}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {milkGeom ? (
+              <svg
+                viewBox={`0 0 ${FEED_CHART_WIDTH} ${MILK_CHART_HEIGHT}`}
+                className="h-auto w-full select-none overflow-visible"
+                role="img"
+                aria-label={t("intakeTrend.milkColumn")}
+              >
+                <defs>
+                  <linearGradient id={milkGradId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--chart-3)" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="var(--chart-3)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+
+                {milkGeom.yTicks.map((tick) => {
+                  const plotH = MILK_CHART_HEIGHT - MILK_PADDING.top - MILK_PADDING.bottom;
+                  const yPos = MILK_PADDING.top + plotH - (tick / milkGeom.yMax) * plotH;
                   return (
-                    <tr key={row.date}>
-                      <td className="whitespace-nowrap py-2 pr-3 text-muted-foreground">
-                        {format.dateTime(new Date(`${row.date}T00:00:00`), { day: "numeric", month: "short" })}
-                      </td>
-                      <td className="py-2 pr-3">
-                        {!row.isLogged || val == null ? (
-                          <span className="text-muted-foreground tabular-nums" aria-label={t("intakeTrend.unlogged")}>
-                            —
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <span className="min-w-[56px] font-medium tabular-nums text-foreground">
-                              {t("kgValue", { value: formatTrendValue(val) })}
-                            </span>
-                            <span className="hidden h-2 flex-1 overflow-hidden rounded-full bg-muted sm:block" aria-hidden>
-                              <span
-                                className="block h-full rounded-full bg-primary/70"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                      {metric === "dm" ? (
-                        <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-muted-foreground">
-                          {row.expectedDmKg != null
-                            ? t("kgValue", { value: formatTrendValue(row.expectedDmKg) })
-                            : "—"}
-                        </td>
-                      ) : null}
-                      {hasMilk ? (
-                        <td className="whitespace-nowrap py-2 text-right tabular-nums text-foreground">
-                          {row.milkL != null ? formatTrendValue(row.milkL) : "—"}
-                        </td>
-                      ) : null}
-                    </tr>
+                    <g key={tick}>
+                      <line
+                        x1={MILK_PADDING.left}
+                        x2={FEED_CHART_WIDTH - MILK_PADDING.right}
+                        y1={yPos}
+                        y2={yPos}
+                        stroke="var(--border)"
+                        strokeDasharray={tick === 0 ? undefined : "3 3"}
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={MILK_PADDING.left - 8}
+                        y={yPos + 4}
+                        textAnchor="end"
+                        className="fill-muted-foreground text-[11px] tabular-nums"
+                      >
+                        {tick}
+                      </text>
+                    </g>
                   );
                 })}
-              </tbody>
-            </table>
+
+                {activeIdx >= 0 ? (
+                  <line
+                    x1={
+                      rows.length <= 1
+                        ? MILK_PADDING.left + (FEED_CHART_WIDTH - MILK_PADDING.left - MILK_PADDING.right) / 2
+                        : MILK_PADDING.left +
+                          (activeIdx / (rows.length - 1)) *
+                            (FEED_CHART_WIDTH - MILK_PADDING.left - MILK_PADDING.right)
+                    }
+                    x2={
+                      rows.length <= 1
+                        ? MILK_PADDING.left + (FEED_CHART_WIDTH - MILK_PADDING.left - MILK_PADDING.right) / 2
+                        : MILK_PADDING.left +
+                          (activeIdx / (rows.length - 1)) *
+                            (FEED_CHART_WIDTH - MILK_PADDING.left - MILK_PADDING.right)
+                    }
+                    y1={MILK_PADDING.top}
+                    y2={milkGeom.yBase}
+                    stroke="var(--border)"
+                    strokeWidth={1.5}
+                  />
+                ) : null}
+
+                {milkGeom.segments.map((seg, segIdx) => (
+                  <g key={segIdx}>
+                    {seg.areaPath ? <path d={seg.areaPath} fill={`url(#${milkGradId})`} /> : null}
+                    {seg.linePath ? (
+                      <path
+                        d={seg.linePath}
+                        fill="none"
+                        stroke="var(--chart-3)"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ) : null}
+                  </g>
+                ))}
+
+                {milkGeom.points.map((pt, idx) =>
+                  pt ? (
+                    <circle
+                      key={rows[idx].date}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={idx === activeIdx ? 4.5 : 3.5}
+                      fill="var(--card)"
+                      stroke="var(--chart-3)"
+                      strokeWidth={2}
+                    />
+                  ) : null,
+                )}
+              </svg>
+            ) : null}
+
+            {activeRow ? (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                <span className="font-medium text-foreground">{formatDay(activeRow.date)}</span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+                  <span className="text-muted-foreground">
+                    {metric === "dm" ? t("intakeTrend.netOfferedDm") : t("intakeTrend.netOfferedAsFed")}:{" "}
+                    <strong className="font-medium text-foreground">
+                      {activeFeedVal != null
+                        ? t("kgValue", { value: formatTrendValue(activeFeedVal) })
+                        : t("intakeTrend.unlogged")}
+                    </strong>
+                  </span>
+                  {metric === "dm" && activeRow.expectedDmKg != null ? (
+                    <span className="text-muted-foreground">
+                      {t("intakeTrend.targetDm")}:{" "}
+                      <strong className="font-medium text-foreground">
+                        {t("kgValue", { value: formatTrendValue(activeRow.expectedDmKg) })}
+                      </strong>
+                    </span>
+                  ) : null}
+                  {hasMilk ? (
+                    <span className="text-muted-foreground">
+                      {t("intakeTrend.milkColumn")}:{" "}
+                      <strong className="font-medium text-foreground">
+                        {activeRow.milkL != null
+                          ? t("lValue", { value: formatTrendValue(activeRow.milkL) })
+                          : "—"}
+                      </strong>
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

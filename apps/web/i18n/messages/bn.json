@@ -1529,6 +1529,7 @@
         "expectedDmi": "প্রত্যাশিত",
         "actualDmi": "প্রকৃত (আজ)",
         "kgValue": "{value} কেজি",
+        "lValue": "{value} লি.",
         "deltaPct": "{value}%",
         "noDmi": "এখনো কোনো খাওয়ানোর তথ্য নেই",
         "noDmiDescription": "আজ এই গরুর জন্য কোনো খাওয়ানো লগ করা হয়নি।",

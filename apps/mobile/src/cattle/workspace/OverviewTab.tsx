@@ -25,7 +25,6 @@ import { radius, type ColorTokens } from '../../theme/tokens.ts';
 import {
   buildReproductionTimeline,
   calvingsShown,
-  feedIntakeSummary,
   milkFigures,
   overviewCards,
   parseLocalDayMs,
@@ -511,40 +510,6 @@ export function OverviewTab({
                 value: format.numberSafe(milkData.weekTotal, { fractionDigits: 1 }),
               })}
             </Text>
-
-            {(() => {
-              const feedSummary = feedIntakeSummary(detail.feedIntakeTrend, today);
-              if (!feedSummary.hasData) return null;
-              const todayStr =
-                feedSummary.todayDmKg !== null
-                  ? t('cattle.workspace.overview.feedDmKg', {
-                      value: format.numberSafe(feedSummary.todayDmKg, { fractionDigits: 1 }),
-                    })
-                  : '—';
-              const avgStr =
-                feedSummary.avg7dDmKg !== null
-                  ? t('cattle.workspace.overview.feedDmKg', {
-                      value: format.numberSafe(feedSummary.avg7dDmKg, { fractionDigits: 1 }),
-                    })
-                  : '—';
-              return (
-                <View
-                  testID="milk-card-feed-summary"
-                  style={{
-                    backgroundColor: colors.muted,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: radius.sm,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                  }}
-                >
-                  <Text role="caption" weight="semibold" color="mutedForeground" style={{ fontVariant: ['tabular-nums'] }}>
-                    {t('cattle.workspace.overview.feedDmSummary', { today: todayStr, avg: avgStr })}
-                  </Text>
-                </View>
-              );
-            })()}
           </View>
         </Card>
       ) : null}

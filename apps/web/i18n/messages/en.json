@@ -1529,6 +1529,7 @@
         "expectedDmi": "Expected",
         "actualDmi": "Actual (today)",
         "kgValue": "{value} kg",
+        "lValue": "{value} L",
         "deltaPct": "{value}%",
         "noDmi": "No feeding data yet",
         "noDmiDescription": "No feeding logged for this cow today.",
