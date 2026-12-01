@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { ok, sessionReply, type Handler } from '../../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../../test-utils/mount.tsx';
@@ -285,6 +286,164 @@ describe('LogMilkModal', () => {
           cattleId: 'c1',
           yieldL: 5.5,
           tankId: 'tank-2',
+        },
+      ],
+    });
+  });
+
+  it('loads tanks from /inventory/milk-tanks when /milk/log has no tanks field, switches tank, and submits chosen tankId', async () => {
+    const capturedPosts: Array<{ url: string; body: unknown }> = [];
+    const handler: Handler = (url, body, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+      if (method === 'GET' && url.includes('/milk/log')) {
+        return ok({
+          entries: [],
+        });
+      }
+      if (method === 'GET' && url.includes('/inventory/milk-tanks')) {
+        return ok({
+          items: [
+            { id: 'tank-deleted', name: 'Old Tank', tankType: 'SELLABLE', isPrimary: false, deletedAt: '2026-01-01T00:00:00Z' },
+            { id: 'tank-1', name: 'Main Chiller', tankType: 'SELLABLE', isPrimary: true, totalCapacityL: 500 },
+            { id: 'tank-2', name: 'Reserve Can', tankType: 'SELLABLE', isPrimary: false, totalCapacityL: 200 },
+          ],
+        });
+      }
+      if (method === 'POST' && url.endsWith('/milk/log')) {
+        capturedPosts.push({ url, body });
+        return ok({ ok: true });
+      }
+      return ok({ ok: true });
+    };
+
+    const onSuccess = jest.fn();
+    const onClose = jest.fn();
+    const h = syncHarness({ handler });
+    await openModal(h, { onSuccess, onClose });
+
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Main Chiller'));
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-evening'));
+    await fireEvent.press(screen.getByTestId('log-milk-tank-btn'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-selector')).toBeTruthy());
+
+    expect(screen.queryByTestId('tank-option-tank-deleted')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('tank-option-tank-2'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Reserve Can'));
+
+    await fireEvent.changeText(screen.getByTestId('log-milk-yield-input'), '7.25');
+    await fireEvent.press(screen.getByTestId('log-milk-save'));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(capturedPosts.length).toBeGreaterThanOrEqual(1));
+    const post = capturedPosts[0]!;
+    expect(post.body).toEqual({
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      session: 'EVENING',
+      entries: [
+        {
+          cattleId: 'c1',
+          yieldL: 7.25,
+          tankId: 'tank-2',
+        },
+      ],
+    });
+  });
+
+  it('loads tanks from sync.readCache(milkTanks) and sessionConfig from cache when /milk/log has no tanks and /inventory/milk-tanks fails', async () => {
+    const capturedPosts: Array<{ url: string; body: unknown }> = [];
+    const handler: Handler = (url, body, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+      if (method === 'GET' && url.includes('/milk/log')) {
+        return ok({ entries: [] });
+      }
+      if (method === 'GET' && url.includes('/inventory/milk-tanks')) {
+        return { status: 500, body: { message: 'Server error' } };
+      }
+      if (method === 'POST' && url.endsWith('/milk/log')) {
+        capturedPosts.push({ url, body });
+        return ok({ ok: true });
+      }
+      return ok({ ok: true });
+    };
+
+    const h = syncHarness({ handler });
+    const onSuccess = jest.fn();
+    const onClose = jest.fn();
+    let setModalVisible!: (v: boolean) => void;
+    function Wrapper() {
+      const [vis, setVis] = useState(false);
+      setModalVisible = setVis;
+      return (
+        <h.Tree>
+          <LogMilkModal visible={vis} detail={mockDetail} onClose={onClose} onSuccess={onSuccess} />
+        </h.Tree>
+      );
+    }
+    await mount(<Wrapper />);
+
+    await waitFor(() => expect(h.sync().ready).toBe(true));
+
+    await h.db.run(
+      'INSERT INTO cache_rows (farm_id, entity, id, search, data) VALUES (?, ?, ?, ?, ?)',
+      [
+        'farm-1',
+        'milkTanks',
+        'cache-tank-1',
+        'cached primary',
+        JSON.stringify({ id: 'cache-tank-1', name: 'Cached Primary', tankType: 'SELLABLE', isPrimary: true }),
+      ],
+    );
+    await h.db.run(
+      'INSERT INTO cache_rows (farm_id, entity, id, search, data) VALUES (?, ?, ?, ?, ?)',
+      [
+        'farm-1',
+        'milkTanks',
+        'cache-tank-2',
+        'cached secondary',
+        JSON.stringify({ id: 'cache-tank-2', name: 'Cached Secondary', tankType: 'SELLABLE', isPrimary: false }),
+      ],
+    );
+    await h.db.run('INSERT INTO meta (key, value) VALUES (?, ?)', [
+      'session_config:farm-1',
+      JSON.stringify({ morning: true, noon: false, evening: true, night: false }),
+    ]);
+
+    await act(async () => {
+      setModalVisible(true);
+    });
+
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Cached Primary'));
+    expect(screen.getByTestId('log-milk-session-morning')).toBeTruthy();
+    expect(screen.getByTestId('log-milk-session-evening')).toBeTruthy();
+    expect(screen.queryByTestId('log-milk-session-noon')).toBeNull();
+    expect(screen.queryByTestId('log-milk-session-night')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('log-milk-session-morning'));
+    await fireEvent.press(screen.getByTestId('log-milk-tank-btn'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-selector')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('tank-option-cache-tank-2'));
+    await waitFor(() => expect(screen.getByTestId('log-milk-tank-name').props.children).toBe('Cached Secondary'));
+
+    await fireEvent.changeText(screen.getByTestId('log-milk-yield-input'), '11');
+    await fireEvent.press(screen.getByTestId('log-milk-save'));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(capturedPosts.length).toBeGreaterThanOrEqual(1));
+    expect(capturedPosts[0]!.body).toEqual({
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      session: 'MORNING',
+      entries: [
+        {
+          cattleId: 'c1',
+          yieldL: 11,
+          tankId: 'cache-tank-2',
         },
       ],
     });
