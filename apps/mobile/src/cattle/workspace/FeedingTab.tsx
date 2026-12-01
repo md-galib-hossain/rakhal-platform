@@ -13,10 +13,11 @@
  *    - Collapsible "How this is calculated" & "Override history"
  * Strictly ADR-007 compliant (zero drop shadows, 1px borders, >= 48dp touch targets).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Switch, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
+import { FeedIntakeTrendChart } from '../../components/charts/FeedIntakeTrendChart.tsx';
 import { Card } from '../../components/display/Card.tsx';
 import { StatusBadge, type StatusTone } from '../../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../../components/feedback/ConfirmSheet.tsx';
@@ -31,7 +32,9 @@ import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius, spacing } from '../../theme/tokens.ts';
 import {
+  milkFigures,
   parseRequirementOverrideHistory,
+  todayIso,
   type CattleDetail,
   type FeedRequirementBreakdown,
   type FeedRequirementProfile,
@@ -189,6 +192,10 @@ export function FeedingTab({ detail, onRefreshFeeding, testID = 'tab-feeding' }:
   const program = detail.feedProgram ?? null;
   const ration = detail.resolvedRation ?? null;
   const dmi = detail.dmiComparison ?? null;
+  const milkData = useMemo(
+    () => milkFigures(detail.overview?.recent_milk_records ?? [], todayIso()),
+    [detail.overview?.recent_milk_records],
+  );
 
   return (
     <View testID={testID} style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 12 }}>
@@ -258,6 +265,21 @@ export function FeedingTab({ detail, onRefreshFeeding, testID = 'tab-feeding' }:
               </View>
             </View>
           )}
+        </View>
+      </Card>
+
+      {/* Section 1b: 7-Day Feed Intake Trend Card */}
+      <Card testID="card-feed-intake-trend">
+        <View style={{ gap: 12 }}>
+          <Text role="title" style={{ fontWeight: '700' }}>
+            {t('cattle.workspace.feeding.trend.title')}
+          </Text>
+          <FeedIntakeTrendChart
+            trend={detail.feedIntakeTrend}
+            milkDays={milkData.days}
+            hasMilkData={milkData.hasData}
+            testID="feed-intake-trend-chart"
+          />
         </View>
       </Card>
 

@@ -54,6 +54,7 @@ import { FeedGridQueryDto } from '../dto/feed-grid-query.dto';
 import { SaveFeedDraftDto } from '../dto/save-feed-draft.dto';
 import { ConfirmFeedDraftDto } from '../dto/confirm-feed-draft.dto';
 import { FeedCattleHistoryQueryDto } from '../dto/feed-cattle-history-query.dto';
+import { FeedIntakeTrendQueryDto } from '../dto/feed-intake-trend-query.dto';
 import { VoidFeedCattleItemDto } from '../dto/void-feed-cattle-item.dto';
 import { FeedFeedingGridService } from '../../application/services/feed-feeding-grid.service';
 import { FeedPlanService } from '../../application/services/feed-plan.service';
@@ -76,6 +77,7 @@ import {
   FeedEfficiencyDto,
   FeedIngredientOverrideResponseDto,
   FeedIngredientResponseDto,
+  FeedIntakeTrendResponseDto,
   FeedStockDetailResponseDto,
   FeedStockResponseDto,
   ResetOverrideResponseDto,
@@ -480,6 +482,18 @@ export class FeedController {
     @Query('date') date?: string,
   ) {
     return this.distributions.getDmiComparison(farmId, cattleId, date);
+  }
+
+  /** Daily dry-matter & as-fed intake trend for a cow over the trailing N days. */
+  @Get('cattle/:cattleId/intake-trend')
+  @RequirePermission('feed.read')
+  @ApiEnvelopeResponse(FeedIntakeTrendResponseDto)
+  intakeTrend(
+    @CurrentFarmId() farmId: string,
+    @Param('cattleId') cattleId: string,
+    @Query() query: FeedIntakeTrendQueryDto,
+  ) {
+    return this.distributions.getIntakeTrend(farmId, cattleId, query.days);
   }
 
   // ---- Feed distribution (§12.5) -----------------------------------------

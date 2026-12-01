@@ -1715,6 +1715,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feed/cattle/{cattleId}/intake-trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FeedController_intakeTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/feed/cattle/{cattleId}/program": {
         parameters: {
             query?: never;
@@ -8469,6 +8485,20 @@ export interface components {
             rakhal_price_per_kg: number;
             source_ref: string | null;
         };
+        FeedIntakeTrendPointDto: {
+            actual_dm_kg: number | null;
+            date: string;
+            is_logged: boolean;
+            net_as_fed_kg: number | null;
+            offered_kg: number | null;
+            refusal_kg: number | null;
+        };
+        FeedIntakeTrendResponseDto: {
+            cattle_id: string;
+            days: number;
+            expected_dm_kg: number | null;
+            points: components["schemas"]["FeedIntakeTrendPointDto"][];
+        };
         FeedItemBatchDto: {
             batchCode: string | null;
             costPerUnit: number;
@@ -14126,7 +14156,10 @@ export interface operations {
     CattleController_finance: {
         parameters: {
             query?: {
+                allTime?: boolean;
+                from?: string;
                 period?: string;
+                to?: string;
             };
             header?: never;
             path: {
@@ -14897,6 +14930,33 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["FeedDmiComparisonDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    FeedController_intakeTrend: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                cattleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FeedIntakeTrendResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };

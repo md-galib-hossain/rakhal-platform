@@ -713,6 +713,158 @@ export class FeedDistributionService {
   }
 
   /**
+   * Daily dry-matter & as-fed intake trend for one cow over the trailing `days` farm calendar days
+   * (ending today in the farm's timezone). Unlogged days return `null` intake fields with
+   * `is_logged: false` so charts never confuse "no data" with `0 kg`.
+   */
+  async getIntakeTrend(farmId: string, cattleId: string, days = 7) {
+    const cattle = await this.prisma.cattle.findFirst({
+      where: { id: cattleId, farmId },
+      select: { id: true },
+    });
+    if (!cattle) throw new NotFoundException('Cattle not found');
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const today = await this.clock.todayStart(farmId);
+    const windowStart = new Date(today.getTime() - (days - 1) * DAY_MS);
+    const windowEnd = new Date(today.getTime() + DAY_MS);
+    const dateFilter = { gte: windowStart, lt: windowEnd };
+
+    const [gridItems, legacyDistributions, expectedDmKg] = await Promise.all([
+      this.prisma.feedDistributionCattleItem.findMany({
+        where: {
+          cattleId,
+          voidedAt: null,
+          distribution: { farmId, distributedAt: dateFilter, voidedAt: null },
+        },
+        select: {
+          offeredKg: true,
+          refusalKg: true,
+          dmPct: true,
+          distribution: { select: { distributedAt: true } },
+        },
+      }),
+      this.prisma.feedDistribution.findMany({
+        where: {
+          farmId,
+          cattleId,
+          distributedAt: dateFilter,
+          voidedAt: null,
+          sourceType: { not: 'FEEDING_GRID' },
+        },
+        select: {
+          distributedAt: true,
+          items: { select: { actualKg: true, refusalKg: true, dmPct: true } },
+        },
+      }),
+      this.resolveExpectedDmKg(farmId, cattleId),
+    ]);
+
+    type DayBucket = {
+      offeredKg: number;
+      refusalKg: number;
+      netAsFedKg: number;
+      actualDmKg: number;
+    };
+    const byDay = new Map<string, DayBucket>();
+    const addEntry = (
+      dayIso: string,
+      offered: number,
+      refusal: number | null,
+      dmPct: number | null,
+    ) => {
+      const ref = refusal ?? 0;
+      const net = Math.max(0, offered - ref);
+      const dm = dmPct == null ? 0 : net * (dmPct / 100);
+      const bucket = byDay.get(dayIso) ?? {
+        offeredKg: 0,
+        refusalKg: 0,
+        netAsFedKg: 0,
+        actualDmKg: 0,
+      };
+      bucket.offeredKg += offered;
+      bucket.refusalKg += ref;
+      bucket.netAsFedKg += net;
+      bucket.actualDmKg += dm;
+      byDay.set(dayIso, bucket);
+    };
+
+    for (const item of gridItems) {
+      const dayIso = item.distribution.distributedAt.toISOString().slice(0, 10);
+      addEntry(dayIso, item.offeredKg, item.refusalKg, item.dmPct);
+    }
+    for (const dist of legacyDistributions) {
+      const dayIso = dist.distributedAt.toISOString().slice(0, 10);
+      for (const item of dist.items) {
+        addEntry(dayIso, item.actualKg, item.refusalKg, item.dmPct);
+      }
+    }
+
+    const points = Array.from(
+      { length: days },
+      (
+        _,
+        i,
+      ): {
+        date: string;
+        offered_kg: number | null;
+        refusal_kg: number | null;
+        net_as_fed_kg: number | null;
+        actual_dm_kg: number | null;
+        is_logged: boolean;
+      } => {
+        const date = new Date(windowStart.getTime() + i * DAY_MS)
+          .toISOString()
+          .slice(0, 10);
+        const bucket = byDay.get(date);
+        if (!bucket) {
+          return {
+            date,
+            offered_kg: null,
+            refusal_kg: null,
+            net_as_fed_kg: null,
+            actual_dm_kg: null,
+            is_logged: false,
+          };
+        }
+        return {
+          date,
+          offered_kg: round2(bucket.offeredKg),
+          refusal_kg: round2(bucket.refusalKg),
+          net_as_fed_kg: round2(bucket.netAsFedKg),
+          actual_dm_kg: round2(bucket.actualDmKg),
+          is_logged: true,
+        };
+      },
+    );
+
+    return {
+      cattle_id: cattleId,
+      days,
+      expected_dm_kg: expectedDmKg,
+      points,
+    };
+  }
+
+  private async resolveExpectedDmKg(
+    farmId: string,
+    cattleId: string,
+  ): Promise<number | null> {
+    try {
+      const reqResult = await this.feedRequirements.calc(farmId, { cattleId });
+      if (
+        'requirements' in reqResult &&
+        typeof reqResult.requirements.dm_kg === 'number'
+      ) {
+        return round2(reqResult.requirements.dm_kg);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Farm-wide feed cost summary (2026-08-13, user request — "Feed cost/cow, cost/litre...
    * on main Dashboard or Reports"). Per-cow allocation already exists for a single lactation
    * via `lactation-economics.service.ts`'s `computeAllocatedFeedCost` (kept where it is —

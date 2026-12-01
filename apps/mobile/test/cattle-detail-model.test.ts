@@ -4,11 +4,13 @@ import {
   buildPhaseBar,
   buildReproductionTimeline,
   calvingsShown,
+  feedIntakeSummary,
   milkFigures,
   overviewCards,
   parseCowTasks,
   parseCattleFeedProgram,
   parseDmiComparison,
+  parseFeedIntakeTrend,
   parseFeedRequirement,
   parseFeedRequirementDetail,
   parseResolvedRation,
@@ -656,4 +658,88 @@ test('parseCattleFeedProgram, parseResolvedRation, and parseDmiComparison parse 
   assert.equal(dmi.expected_dmi_kg, 15.2);
   assert.equal(dmi.actual_dmi_kg, 13.1);
   assert.equal(dmi.delta_pct, -13.8);
+});
+
+test('parseFeedIntakeTrend parses snake_case response and handles invalid payloads', () => {
+  assert.equal(parseFeedIntakeTrend(null), null);
+  assert.equal(parseFeedIntakeTrend({ days: 7, points: [] }), null);
+
+  const parsed = parseFeedIntakeTrend({
+    cattle_id: 'c-1',
+    days: 7,
+    expected_dm_kg: 14.5,
+    points: [
+      {
+        date: '2026-11-25T00:00:00.000Z',
+        offered_kg: 28,
+        refusal_kg: 2,
+        net_as_fed_kg: 26,
+        actual_dm_kg: 13.2,
+        is_logged: true,
+      },
+      {
+        date: '2026-11-26',
+        offered_kg: null,
+        refusal_kg: null,
+        net_as_fed_kg: null,
+        actual_dm_kg: null,
+        is_logged: false,
+      },
+    ],
+  });
+
+  assert.ok(parsed);
+  assert.equal(parsed.cattleId, 'c-1');
+  assert.equal(parsed.days, 7);
+  assert.equal(parsed.expectedDmKg, 14.5);
+  assert.equal(parsed.points.length, 2);
+  assert.deepEqual(parsed.points[0], {
+    date: '2026-11-25',
+    offeredKg: 28,
+    refusalKg: 2,
+    netAsFedKg: 26,
+    actualDmKg: 13.2,
+    isLogged: true,
+  });
+  assert.equal(parsed.points[1]?.isLogged, false);
+  assert.equal(parsed.points[1]?.actualDmKg, null);
+});
+
+test('feedIntakeSummary averages only isLogged === true days and never treats unlogged days as 0', () => {
+  const trend = parseFeedIntakeTrend({
+    cattle_id: 'c-1',
+    days: 7,
+    expected_dm_kg: 14,
+    points: [
+      { date: '2026-11-25', offered_kg: 20, refusal_kg: 0, net_as_fed_kg: 20, actual_dm_kg: 10, is_logged: true },
+      { date: '2026-11-26', offered_kg: null, refusal_kg: null, net_as_fed_kg: null, actual_dm_kg: null, is_logged: false },
+      { date: '2026-11-27', offered_kg: 30, refusal_kg: 0, net_as_fed_kg: 30, actual_dm_kg: 14, is_logged: true },
+      { date: '2026-11-28', offered_kg: null, refusal_kg: null, net_as_fed_kg: null, actual_dm_kg: null, is_logged: false },
+    ],
+  });
+
+  // Today is unlogged: todayDmKg is null, avg7dDmKg = (10 + 14) / 2 = 12 (not 24 / 4 = 6)
+  const summaryUnloggedToday = feedIntakeSummary(trend, '2026-11-28');
+  assert.equal(summaryUnloggedToday.hasData, true);
+  assert.equal(summaryUnloggedToday.todayDmKg, null);
+  assert.equal(summaryUnloggedToday.avg7dDmKg, 12);
+  assert.equal(summaryUnloggedToday.todayNetAsFedKg, null);
+  assert.equal(summaryUnloggedToday.avg7dNetAsFedKg, 25);
+
+  // Today is logged: todayDmKg = 14
+  const summaryLoggedToday = feedIntakeSummary(trend, '2026-11-27');
+  assert.equal(summaryLoggedToday.hasData, true);
+  assert.equal(summaryLoggedToday.todayDmKg, 14);
+  assert.equal(summaryLoggedToday.avg7dDmKg, 12);
+
+  // Empty / all unlogged -> hasData is false
+  const emptyTrend = parseFeedIntakeTrend({
+    cattle_id: 'c-1',
+    days: 7,
+    expected_dm_kg: 14,
+    points: [
+      { date: '2026-11-28', offered_kg: null, refusal_kg: null, net_as_fed_kg: null, actual_dm_kg: null, is_logged: false },
+    ],
+  });
+  assert.equal(feedIntakeSummary(emptyTrend, '2026-11-28').hasData, false);
 });

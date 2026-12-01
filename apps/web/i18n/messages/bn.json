@@ -1531,7 +1531,22 @@
         "kgValue": "{value} কেজি",
         "deltaPct": "{value}%",
         "noDmi": "এখনো কোনো খাওয়ানোর তথ্য নেই",
-        "noDmiDescription": "আজ এই গরুর জন্য কোনো খাওয়ানো লগ করা হয়নি।"
+        "noDmiDescription": "আজ এই গরুর জন্য কোনো খাওয়ানো লগ করা হয়নি।",
+        "intakeTrend": {
+          "title": "৭ দিনের খাবার সরবরাহের ধারা",
+          "toggleDm": "DM (কেজি)",
+          "toggleAsFed": "অ্যাজ-ফেড (কেজি)",
+          "dateColumn": "তারিখ",
+          "netOfferedDm": "নিট সরবরাহ (DM)",
+          "netOfferedAsFed": "নিট সরবরাহ (অ্যাজ-ফেড)",
+          "targetDm": "লক্ষ্যমাত্রা (DM)",
+          "milkColumn": "দুধ (লি.)",
+          "todayLabel": "আজ",
+          "avg7Label": "৭ দিনের গড়",
+          "unlogged": "লগ করা হয়নি",
+          "emptyTitle": "গত ৭ দিনে কোনো খাবার লগ নেই",
+          "emptyDescription": "৭ দিনের ধারা দেখতে ফিডিং গ্রিডে দৈনিক খাবার লগ করুন।"
+        }
       },
       "performance": {
         "error": "ওভারভিউ লোড করা যায়নি।",
@@ -9304,7 +9319,9 @@
           "notMilked": "এখনও দুধ দোহানো হয়নি",
           "avg7": "৭ দিনের গড়",
           "perDay": "লি/দিন",
-          "weekTotal": "গত ৭ দিনের মোট: {value} লি"
+          "weekTotal": "গত ৭ দিনের মোট: {value} লি",
+          "feedSummary": "খাবার (DM): আজ {today} · ৭ দিনের গড় {avg}",
+          "feedKg": "{value} কেজি"
         },
         "health": {
           "title": "স্বাস্থ্য",

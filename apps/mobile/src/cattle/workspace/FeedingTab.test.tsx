@@ -341,5 +341,92 @@ describe('FeedingTab', () => {
     expect(screen.getByText('No active ration assigned')).toBeTruthy();
     expect(screen.getByText('No DMI data recorded yet')).toBeTruthy();
     expect(screen.queryByTestId('manual-override-switch')).toBeNull();
+    expect(screen.getByTestId('card-feed-intake-trend')).toBeTruthy();
+    expect(screen.getByTestId('feed-intake-trend-chart-empty')).toBeTruthy();
+  });
+
+  it('renders 7-day feed intake trend with DM/As-Fed toggle, null-safe gaps, and optional + Milk (L) comparison', async () => {
+    const h = syncHarness({ handler: makeHandler(['cattle.read', 'feed.read']) });
+    const detail = makeDetail({
+      overview: {
+        aqr_score: 84,
+        avg_daily_yield_7d: 18,
+        last_weight_kg: 480,
+        recent_milk_records: [
+          { date: '2026-11-25', morning_l: 9, noon_l: 0, evening_l: 8, night_l: 0, total_l: 17 },
+          { date: '2026-11-27', morning_l: 10, noon_l: 0, evening_l: 9, night_l: 0, total_l: 19 },
+        ],
+        weight_history: [],
+        bcs_records: [],
+      },
+      feedIntakeTrend: {
+        cattleId: 'c-1',
+        days: 7,
+        expectedDmKg: 14.5,
+        points: [
+          { date: '2026-11-25', offeredKg: 26, refusalKg: 2, netAsFedKg: 24, actualDmKg: 12.6, isLogged: true },
+          { date: '2026-11-26', offeredKg: null, refusalKg: null, netAsFedKg: null, actualDmKg: null, isLogged: false },
+          { date: '2026-11-27', offeredKg: 29, refusalKg: 1, netAsFedKg: 28, actualDmKg: 14.1, isLogged: true },
+        ],
+      },
+    });
+
+    await mount(
+      <h.Tree>
+        <FeedingTab detail={detail} />
+      </h.Tree>,
+    );
+    await waitFor(() => expect(h.sync().ready).toBe(true));
+
+    expect(screen.getByTestId('card-feed-intake-trend')).toBeTruthy();
+    expect(screen.getByTestId('feed-intake-trend-chart')).toBeTruthy();
+    expect(screen.getByText('Net offered (DM)')).toBeTruthy();
+    expect(screen.getByTestId('feed-intake-trend-chart-expected-line')).toBeTruthy();
+
+    // Null-safe gap: index 1 is unlogged so no bar rendered; index 0 and 2 have bars
+    expect(screen.getByTestId('feed-intake-trend-chart-bar-0')).toBeTruthy();
+    expect(screen.queryByTestId('feed-intake-trend-chart-bar-1')).toBeNull();
+    expect(screen.getByTestId('feed-intake-trend-chart-bar-2')).toBeTruthy();
+
+    // Tapping unlogged day shows Not logged (—), never 0
+    await fireEvent.press(screen.getByTestId('feed-intake-trend-chart-point-1'));
+    expect(screen.getByTestId('feed-intake-trend-chart-selected-pill')).toBeTruthy();
+    expect(screen.getByText(/Not logged \(—\)/)).toBeTruthy();
+
+    // Switch to As-Fed (kg)
+    await fireEvent.press(screen.getByTestId('feed-intake-trend-chart-toggle-as-fed'));
+    expect(screen.getByText('Net offered (As-fed)')).toBeTruthy();
+    expect(screen.queryByTestId('feed-intake-trend-chart-expected-line')).toBeNull();
+
+    // Toggle + Milk (L) comparison band
+    await fireEvent.press(screen.getByTestId('feed-intake-trend-chart-toggle-milk'));
+    expect(screen.getByTestId('feed-intake-trend-chart-milk-band')).toBeTruthy();
+  });
+
+  it('renders 7-day feed intake trend for bulls without + Milk (L) toggle', async () => {
+    const h = syncHarness({ handler: makeHandler(['cattle.read', 'feed.read']) });
+    const detail = makeDetail({
+      gender: 'MALE',
+      animalCategory: 'BULL',
+      overview: null,
+      feedIntakeTrend: {
+        cattleId: 'c-bull-1',
+        days: 7,
+        expectedDmKg: 11,
+        points: [
+          { date: '2026-11-27', offeredKg: 22, refusalKg: 0, netAsFedKg: 22, actualDmKg: 10.5, isLogged: true },
+        ],
+      },
+    });
+
+    await mount(
+      <h.Tree>
+        <FeedingTab detail={detail} />
+      </h.Tree>,
+    );
+    await waitFor(() => expect(h.sync().ready).toBe(true));
+
+    expect(screen.getByTestId('card-feed-intake-trend')).toBeTruthy();
+    expect(screen.queryByTestId('feed-intake-trend-chart-toggle-milk')).toBeNull();
   });
 });

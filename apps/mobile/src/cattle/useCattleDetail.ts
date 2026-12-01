@@ -14,6 +14,7 @@ import {
   parseCattleFeedProgram,
   parseCowTasks,
   parseDmiComparison,
+  parseFeedIntakeTrend,
   parseFeedRequirement,
   parseFeedRequirementDetail,
   parseFinance,
@@ -182,6 +183,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             programRes,
             rationRes,
             dmiRes,
+            intakeTrendRes,
             teamRes,
           ] = await Promise.allSettled([
             isFemale ? client.get<unknown>(`/cattle/${encId}/reproduction-summary`) : Promise.resolve(null),
@@ -197,6 +199,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             client.get<unknown>(`/feed/cattle/${encId}/program`),
             client.get<unknown>(`/feed/cattle/${encId}/resolved-ration`),
             client.get<unknown>(`/feed/cattle/${encId}/dmi`),
+            client.get<unknown>(`/feed/cattle/${encId}/intake-trend?days=7`),
             canReadTeam
               ? client.get<{ members?: { id: string; name?: string | null; status?: string }[] }>('/settings/team')
               : Promise.resolve(null),
@@ -242,6 +245,8 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
           const feedProgram = programRes.status === 'fulfilled' ? parseCattleFeedProgram(programRes.value.data) : null;
           const resolvedRation = rationRes.status === 'fulfilled' ? parseResolvedRation(rationRes.value.data) : null;
           const dmiComparison = dmiRes.status === 'fulfilled' ? parseDmiComparison(dmiRes.value.data) : null;
+          const feedIntakeTrend =
+            intakeTrendRes.status === 'fulfilled' ? parseFeedIntakeTrend(intakeTrendRes.value.data) : null;
 
           const hasMilkHold =
             Boolean(health?.safetyWithdrawalWarning) ||
@@ -263,6 +268,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             feedProgram,
             resolvedRation,
             dmiComparison,
+            feedIntakeTrend,
           };
 
           setState({ phase: 'ready', detail, source: 'online', notice: null });
@@ -322,11 +328,12 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
   const refreshFeeding = useCallback(async () => {
     if (!id) return;
     const encId = encodeURIComponent(id);
-    const [feedRes, programRes, rationRes, dmiRes] = await Promise.allSettled([
+    const [feedRes, programRes, rationRes, dmiRes, intakeTrendRes] = await Promise.allSettled([
       client.get<unknown>(`/feed/cattle/${encId}/requirement-override`),
       client.get<unknown>(`/feed/cattle/${encId}/program`),
       client.get<unknown>(`/feed/cattle/${encId}/resolved-ration`),
       client.get<unknown>(`/feed/cattle/${encId}/dmi`),
+      client.get<unknown>(`/feed/cattle/${encId}/intake-trend?days=7`),
     ]);
     setState((prev) => {
       if (prev.phase !== 'ready') return prev;
@@ -346,6 +353,10 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             rationRes.status === 'fulfilled' ? parseResolvedRation(rationRes.value.data) : prev.detail.resolvedRation,
           dmiComparison:
             dmiRes.status === 'fulfilled' ? parseDmiComparison(dmiRes.value.data) : prev.detail.dmiComparison,
+          feedIntakeTrend:
+            intakeTrendRes.status === 'fulfilled'
+              ? parseFeedIntakeTrend(intakeTrendRes.value.data)
+              : prev.detail.feedIntakeTrend,
         },
       };
     });

@@ -241,6 +241,22 @@ export interface DmiComparisonInfo {
   match_level: 'INDIVIDUAL' | 'GROUP' | 'HERD' | null;
 }
 
+export interface FeedIntakeTrendPoint {
+  date: string;
+  offeredKg: number | null;
+  refusalKg: number | null;
+  netAsFedKg: number | null;
+  actualDmKg: number | null;
+  isLogged: boolean;
+}
+
+export interface FeedIntakeTrendData {
+  cattleId: string;
+  days: number;
+  expectedDmKg: number | null;
+  points: FeedIntakeTrendPoint[];
+}
+
 // ---- Timeline Types ----
 export type EventProvenance = 'RECORDED' | 'HISTORICAL';
 
@@ -405,6 +421,7 @@ export interface CattleDetail {
   feedProgram?: CattleFeedProgram | null;
   resolvedRation?: ResolvedRationInfo | null;
   dmiComparison?: DmiComparisonInfo | null;
+  feedIntakeTrend?: FeedIntakeTrendData | null;
   timelineEvents?: TimelineEventItem[];
   upcomingEvents?: UpcomingEventItem[];
   tasks?: CowTaskItem[];
@@ -952,6 +969,37 @@ export function parseDmiComparison(raw: unknown): DmiComparisonInfo | null {
   };
 }
 
+export function parseFeedIntakeTrend(raw: unknown): FeedIntakeTrendData | null {
+  const r = rec(raw);
+  if (!r) return null;
+  const cattleId = str(r.cattle_id) ?? str(r.cattleId);
+  if (!cattleId) return null;
+  const days = num(r.days) ?? 7;
+  const expectedDmKg = num(r.expected_dm_kg) ?? num(r.expectedDmKg);
+  const points: FeedIntakeTrendPoint[] = [];
+  for (const item of arr(r.points)) {
+    const p = rec(item);
+    if (!p) continue;
+    const rawDate = str(p.date);
+    if (!rawDate) continue;
+    const isLogged =
+      typeof p.is_logged === 'boolean'
+        ? p.is_logged
+        : typeof p.isLogged === 'boolean'
+          ? p.isLogged
+          : false;
+    points.push({
+      date: rawDate.slice(0, 10),
+      offeredKg: num(p.offered_kg) ?? num(p.offeredKg),
+      refusalKg: num(p.refusal_kg) ?? num(p.refusalKg),
+      netAsFedKg: num(p.net_as_fed_kg) ?? num(p.netAsFedKg),
+      actualDmKg: num(p.actual_dm_kg) ?? num(p.actualDmKg),
+      isLogged,
+    });
+  }
+  return { cattleId, days, expectedDmKg, points };
+}
+
 export function parseTimelineEvents(raw: unknown): TimelineEventItem[] {
   const data = rec(raw)?.items ?? raw;
   return arr(data).map((item) => {
@@ -1346,6 +1394,56 @@ export function milkFigures(records: { date: string; total_l: number }[], today:
     today: byDate.get(normToday) ?? null,
     weekTotal,
     hasData: records.length > 0,
+  };
+}
+
+export interface FeedIntakeSummary {
+  todayDmKg: number | null;
+  avg7dDmKg: number | null;
+  todayNetAsFedKg: number | null;
+  avg7dNetAsFedKg: number | null;
+  hasData: boolean;
+}
+
+/**
+ * Summarize 7-day feed intake, averaging ONLY days where `isLogged === true`
+ * so unlogged days are never treated as 0.
+ */
+export function feedIntakeSummary(
+  trend: FeedIntakeTrendData | null | undefined,
+  today: string,
+): FeedIntakeSummary {
+  if (!trend || trend.points.length === 0) {
+    return {
+      todayDmKg: null,
+      avg7dDmKg: null,
+      todayNetAsFedKg: null,
+      avg7dNetAsFedKg: null,
+      hasData: false,
+    };
+  }
+  const normToday = today.slice(0, 10);
+  const logged = trend.points.filter((p) => p.isLogged);
+  const todayPoint = logged.find((p) => p.date.slice(0, 10) === normToday) ?? null;
+
+  const dmVals = logged
+    .map((p) => p.actualDmKg)
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  const asFedVals = logged
+    .map((p) => p.netAsFedKg)
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+
+  const avg7dDmKg =
+    dmVals.length > 0 ? dmVals.reduce((acc, v) => acc + v, 0) / dmVals.length : null;
+  const avg7dNetAsFedKg =
+    asFedVals.length > 0 ? asFedVals.reduce((acc, v) => acc + v, 0) / asFedVals.length : null;
+
+  return {
+    todayDmKg: todayPoint?.actualDmKg ?? null,
+    avg7dDmKg,
+    todayNetAsFedKg: todayPoint?.netAsFedKg ?? null,
+    avg7dNetAsFedKg,
+    hasData: logged.length > 0 && (avg7dDmKg !== null || avg7dNetAsFedKg !== null),
   };
 }
 

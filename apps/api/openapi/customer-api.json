@@ -9609,6 +9609,68 @@
         ],
         "type": "object"
       },
+      "FeedIntakeTrendPointDto": {
+        "properties": {
+          "actual_dm_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          },
+          "is_logged": {
+            "type": "boolean"
+          },
+          "net_as_fed_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "offered_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "refusal_kg": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "offered_kg",
+          "refusal_kg",
+          "net_as_fed_kg",
+          "actual_dm_kg",
+          "is_logged"
+        ],
+        "type": "object"
+      },
+      "FeedIntakeTrendResponseDto": {
+        "properties": {
+          "cattle_id": {
+            "type": "string"
+          },
+          "days": {
+            "type": "number"
+          },
+          "expected_dm_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FeedIntakeTrendPointDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cattle_id",
+          "days",
+          "expected_dm_kg",
+          "points"
+        ],
+        "type": "object"
+      },
       "FeedItemBatchDto": {
         "properties": {
           "batchCode": {
@@ -29317,6 +29379,66 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedDmiComparisonDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Feed"
+        ]
+      }
+    },
+    "/api/v1/feed/cattle/{cattleId}/intake-trend": {
+      "get": {
+        "operationId": "FeedController_intakeTrend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cattleId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "maximum": 30,
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FeedIntakeTrendResponseDto"
                     },
                     "success": {
                       "enum": [

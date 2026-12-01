@@ -1531,7 +1531,22 @@
         "kgValue": "{value} kg",
         "deltaPct": "{value}%",
         "noDmi": "No feeding data yet",
-        "noDmiDescription": "No feeding logged for this cow today."
+        "noDmiDescription": "No feeding logged for this cow today.",
+        "intakeTrend": {
+          "title": "7-Day Feed Intake Trend",
+          "toggleDm": "DM (kg)",
+          "toggleAsFed": "As-Fed (kg)",
+          "dateColumn": "Date",
+          "netOfferedDm": "Net offered (DM)",
+          "netOfferedAsFed": "Net offered (As-fed)",
+          "targetDm": "Target (DM)",
+          "milkColumn": "Milk (L)",
+          "todayLabel": "Today",
+          "avg7Label": "7d avg",
+          "unlogged": "Not logged",
+          "emptyTitle": "No 7-day feed logs yet",
+          "emptyDescription": "Log daily feeding in the Feeding Grid to see the 7-day intake trend."
+        }
       },
       "performance": {
         "error": "Could not load the overview.",
@@ -9304,7 +9319,9 @@
           "notMilked": "not milked yet",
           "avg7": "7-day average",
           "perDay": "L/day",
-          "weekTotal": "Last 7 days total: {value} L"
+          "weekTotal": "Last 7 days total: {value} L",
+          "feedSummary": "Feed (DM): Today {today} · 7d avg {avg}",
+          "feedKg": "{value} kg"
         },
         "health": {
           "title": "Health",
