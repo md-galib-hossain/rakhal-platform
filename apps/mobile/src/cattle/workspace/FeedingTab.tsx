@@ -1,140 +1,839 @@
 /**
  * FeedingTab: Tab 3 of the Animal Workspace.
- * Renders:
- * 1. Nutrition requirements summary
- * 2. Intake & Energy table (Dry matter DMI, ME, NEL, Energy density)
- * 3. Protein table (Crude protein CP, Protein share, RDP, RUP)
- * Strictly zero drop shadows (ADR-007 compliant).
+ * Matches web's Feeding tab:
+ * 1. Nutrition Requirement Card (Calculated / Manual switch, 5-section 16-nutrient profile,
+ *    collapsible calculation breakdown, collapsible override history, manual editor sheet & turn-off confirm)
+ * 2. Feeding Program Card (active plan, via badge, conflict warning, lines)
+ * 3. Assigned Ration Card (concentration name, cost/day, match_level badge)
+ * 4. Dry Matter Intake (DMI) Card (Expected vs Actual DMI + delta_pct)
+ * Strictly ADR-007 compliant (zero drop shadows, 1px borders, >= 48dp touch targets).
  */
-import { View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Switch, View } from 'react-native';
+import { useAuth } from '../../auth/AuthProvider.tsx';
+import { Button } from '../../components/actions/Button.tsx';
 import { Card } from '../../components/display/Card.tsx';
+import { StatusBadge, type StatusTone } from '../../components/display/StatusBadge.tsx';
+import { ConfirmSheet } from '../../components/feedback/ConfirmSheet.tsx';
+import { useOptionalToast } from '../../components/feedback/Toast.tsx';
+import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
+import type { MessageKey } from '../../i18n/messages.ts';
 import { useFormat } from '../../i18n/useFormat.ts';
+import { can } from '../../permissions/can.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
-import { type ColorTokens } from '../../theme/tokens.ts';
-import type { CattleDetail } from '../cattle-detail-model.ts';
-import { categoryKey } from '../cattle-model.ts';
-import { WheatIcon } from '../CattleIcons.tsx';
+import { radius, spacing } from '../../theme/tokens.ts';
+import {
+  parseRequirementOverrideHistory,
+  type CattleDetail,
+  type FeedRequirementBreakdown,
+  type RequirementOverrideRow,
+} from '../cattle-detail-model.ts';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ClockIcon,
+  SparklesIcon,
+  WheatIcon,
+} from '../CattleIcons.tsx';
+import {
+  diffPct,
+  fmtNutrient,
+  formatChangePct,
+  PROFILE_SECTIONS,
+} from './requirement-profile.ts';
+import { RequirementOverrideSheet } from './RequirementOverrideSheet.tsx';
 
 export interface FeedingTabProps {
   detail: CattleDetail;
+  onRefreshFeeding?: () => void;
   testID?: string;
 }
 
-export function FeedingTab({ detail, testID = 'tab-feeding' }: FeedingTabProps) {
+const MATCH_LEVEL_KEYS: Record<'INDIVIDUAL' | 'GROUP' | 'HERD', MessageKey> = {
+  INDIVIDUAL: 'cattle.workspace.feeding.matchLevel.individual',
+  GROUP: 'cattle.workspace.feeding.matchLevel.group',
+  HERD: 'cattle.workspace.feeding.matchLevel.herd',
+};
+
+const END_REASON_KEYS: Record<'REPLACED' | 'TURNED_OFF', MessageKey> = {
+  REPLACED: 'cattle.workspace.feeding.history.end.replaced',
+  TURNED_OFF: 'cattle.workspace.feeding.history.end.turnedOff',
+};
+
+const BREAKDOWN_PART_KEYS: Record<string, MessageKey> = {
+  lactation: 'cattle.workspace.feeding.breakdown.part.lactation',
+  pregnancy: 'cattle.workspace.feeding.breakdown.part.pregnancy',
+  heiferGrowth: 'cattle.workspace.feeding.breakdown.part.heiferGrowth',
+  bcsAdjustment: 'cattle.workspace.feeding.breakdown.part.bcsAdjustment',
+  maintenance: 'cattle.workspace.feeding.breakdown.part.maintenance',
+  milk: 'cattle.workspace.feeding.breakdown.part.milk',
+};
+
+function formatIsoDate(format: ReturnType<typeof useFormat>, iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? format.dateSafe(ms) : iso.slice(0, 10);
+}
+
+function matchLevelTone(level: 'INDIVIDUAL' | 'GROUP' | 'HERD' | null | undefined): StatusTone {
+  if (level === 'INDIVIDUAL') return 'success';
+  if (level === 'GROUP') return 'info';
+  return 'neutral';
+}
+
+export function FeedingTab({ detail, onRefreshFeeding, testID = 'tab-feeding' }: FeedingTabProps) {
   const { colors } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
+  const { client, permissions } = useAuth();
+  const toast = useOptionalToast();
 
-  const req = detail.feedRequirement;
+  const canUpdateFeed = can(permissions, 'feed.update');
+
+  const reqDetail = detail.feedRequirementDetail;
+  const isManual = reqDetail?.resolved.source === 'MANUAL';
+  const calculated = reqDetail?.calculated ?? detail.feedRequirement ?? null;
+  const manualProfile = isManual ? reqDetail?.resolved.requirements ?? null : null;
+  const activeRow = reqDetail?.active ?? null;
+  const manualInfo = reqDetail?.resolved.manual ?? null;
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [confirmOffOpen, setConfirmOffOpen] = useState(false);
+  const [turningOff, setTurningOff] = useState(false);
+
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyRows, setHistoryRows] = useState<RequirementOverrideRow[] | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(false);
+    try {
+      const res = await client.get<unknown>(
+        `/feed/cattle/${encodeURIComponent(detail.id)}/requirement-overrides?limit=10`,
+      );
+      setHistoryRows(parseRequirementOverrideHistory(res.data));
+    } catch {
+      setHistoryError(true);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [client, detail.id]);
+
+  const handleToggleHistory = () => {
+    const next = !historyOpen;
+    setHistoryOpen(next);
+    if (next && historyRows === null && !historyLoading) {
+      void loadHistory();
+    }
+  };
+
+  const handleSwitchChange = (checked: boolean) => {
+    if (checked) {
+      setEditorOpen(true);
+    } else if (isManual) {
+      setConfirmOffOpen(true);
+    }
+  };
+
+  const handleConfirmTurnOff = async () => {
+    setTurningOff(true);
+    try {
+      await client.delete(`/feed/cattle/${encodeURIComponent(detail.id)}/requirement-override`);
+      toast?.show({ message: t('cattle.workspace.feeding.turnedOffToast') });
+      setConfirmOffOpen(false);
+      setHistoryRows(null);
+      onRefreshFeeding?.();
+    } catch {
+      toast?.show({ message: t('cattle.workspace.feeding.genericError'), tone: 'error' });
+    } finally {
+      setTurningOff(false);
+    }
+  };
+
+  const program = detail.feedProgram ?? null;
+  const ration = detail.resolvedRation ?? null;
+  const dmi = detail.dmiComparison ?? null;
 
   return (
     <View testID={testID} style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 12 }}>
-      {/* 1. Nutrition Overview Summary */}
-      <Card testID="card-feeding-summary">
-        <View style={{ gap: 10 }}>
+      {/* Section 1: Nutrition Requirement Card */}
+      <Card testID="card-nutrition-requirement">
+        <View style={{ gap: 14 }}>
+          {/* Header: Icon + Title + Mode Badge + Manual Switch */}
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.successTint,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <SparklesIcon size={16} color={colors.primary} />
+              </View>
+              <Text role="title" style={{ fontWeight: '700', flexShrink: 1 }}>
+                {t('cattle.workspace.feeding.nutritionTitle')}
+              </Text>
+              <StatusBadge
+                testID="badge-requirement-mode"
+                tone={isManual ? 'warning' : 'info'}
+                label={t(isManual ? 'cattle.workspace.feeding.mode.manual' : 'cattle.workspace.feeding.mode.calculated')}
+              />
+            </View>
+
+            {canUpdateFeed && calculated ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  minHeight: 48,
+                  paddingHorizontal: 12,
+                  borderRadius: radius.full,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.muted,
+                }}
+              >
+                <Text role="label" style={{ fontWeight: '600' }}>
+                  {t('cattle.workspace.feeding.mode.manual')}
+                </Text>
+                <Text role="caption" color={isManual ? 'warningText' : 'mutedForeground'} style={{ fontWeight: '700' }}>
+                  {t(isManual ? 'cattle.workspace.feeding.mode.on' : 'cattle.workspace.feeding.mode.off')}
+                </Text>
+                <Switch
+                  testID="manual-override-switch"
+                  accessibilityLabel={t('cattle.workspace.feeding.mode.manual')}
+                  value={isManual}
+                  onValueChange={handleSwitchChange}
+                  trackColor={{ false: colors.border, true: colors.warning }}
+                  thumbColor={colors.card}
+                />
+              </View>
+            ) : null}
+          </View>
+
+          {!calculated ? (
+            <Text role="body" color="mutedForeground">
+              {t('cattle.workspace.feeding.noRequirements')}
+            </Text>
+          ) : (
+            <>
+              {/* Status Banner */}
+              {isManual ? (
+                <View
+                  testID="banner-manual-status"
+                  style={{
+                    gap: 8,
+                    padding: 12,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: colors.warningEdge,
+                    backgroundColor: colors.warningTint,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text role="label" style={{ fontWeight: '700', color: colors.foreground }}>
+                        {t('cattle.workspace.feeding.status.manual')}
+                      </Text>
+                      {activeRow?.set_by_name && activeRow.effective_from ? (
+                        <Text role="caption" color="foreground">
+                          {t('cattle.workspace.feeding.status.manualBy', {
+                            name: activeRow.set_by_name,
+                            date: formatIsoDate(format, activeRow.effective_from),
+                          })}
+                        </Text>
+                      ) : activeRow?.effective_from ? (
+                        <Text role="caption" color="foreground">
+                          {t('cattle.workspace.feeding.status.manualDate', {
+                            date: formatIsoDate(format, activeRow.effective_from),
+                          })}
+                        </Text>
+                      ) : null}
+                      {(manualInfo?.note ?? activeRow?.note) ? (
+                        <Text role="caption" color="foreground">
+                          {t('cattle.workspace.feeding.status.note', {
+                            note: (manualInfo?.note ?? activeRow?.note)!,
+                          })}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    {canUpdateFeed ? (
+                      <Button
+                        testID="btn-edit-override"
+                        variant="secondary"
+                        size="md"
+                        fullWidth={false}
+                        label={t('cattle.workspace.feeding.edit')}
+                        onPress={() => setEditorOpen(true)}
+                      />
+                    ) : null}
+                  </View>
+
+                  {manualInfo?.stale ? (
+                    <View
+                      testID="banner-stale-warning"
+                      style={{
+                        padding: 8,
+                        borderRadius: radius.sm,
+                        borderWidth: 1,
+                        borderColor: colors.warningEdge,
+                        backgroundColor: colors.card,
+                      }}
+                    >
+                      <Text role="caption" color="warningText" style={{ fontWeight: '600' }}>
+                        {manualInfo.animal_type_changed
+                          ? t('cattle.workspace.feeding.stale.type')
+                          : t('cattle.workspace.feeding.stale.drift', {
+                              pct: Math.round(
+                                Math.max(manualInfo.drift.dm_pct, manualInfo.drift.cp_pct, manualInfo.drift.me_pct),
+                              ),
+                            })}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : (
+                <View
+                  testID="banner-calculated-status"
+                  style={{
+                    gap: 4,
+                    padding: 12,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.muted,
+                  }}
+                >
+                  <Text role="label" style={{ fontWeight: '700' }}>
+                    {t('cattle.workspace.feeding.status.calculated')}
+                  </Text>
+                  <Text role="caption" color="mutedForeground">
+                    {t('cattle.workspace.feeding.status.calculatedSummary', {
+                      dm: fmtNutrient(calculated.dm_kg),
+                      cp: fmtNutrient(calculated.cp_kg),
+                      me: fmtNutrient(calculated.me_mj),
+                    })}
+                  </Text>
+                </View>
+              )}
+
+              {/* Full 5-section Nutrient Profile */}
+              <View style={{ gap: 12 }}>
+                {PROFILE_SECTIONS.map((section) => (
+                  <View key={section.key} testID={`section-nutrition-${section.key}`} style={{ gap: 6 }}>
+                    <Text role="caption" color="mutedForeground" style={{ fontWeight: '700', textTransform: 'uppercase' }}>
+                      {t(section.titleKey)}
+                    </Text>
+
+                    <View
+                      style={{
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.card,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {section.rows.map((row, idx) => {
+                        const calcVal = calculated[row.reqKey];
+                        const manualVal = manualProfile ? manualProfile[row.reqKey] : undefined;
+                        const diff = isManual ? diffPct(manualVal, calcVal) : null;
+                        const changeLabel = formatChangePct(diff);
+                        const isLast = idx === section.rows.length - 1;
+
+                        return (
+                          <View
+                            key={row.reqKey}
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 10,
+                              borderBottomWidth: isLast ? 0 : 1,
+                              borderBottomColor: colors.border,
+                              gap: 4,
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                                <Text role="body" style={{ fontWeight: '500' }}>
+                                  {t(row.labelKey)}
+                                </Text>
+                                <Text role="caption" color="mutedForeground">
+                                  ({row.unit})
+                                </Text>
+                                {row.kind === 'derived' ? (
+                                  <StatusBadge tone="neutral" label={t('cattle.workspace.feeding.derived')} />
+                                ) : null}
+                              </View>
+
+                              <Text role="body" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+                                {fmtNutrient(isManual ? manualVal : calcVal)} {row.unit}
+                              </Text>
+                            </View>
+
+                            {isManual ? (
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                                <Text role="caption" color="mutedForeground">
+                                  {t('cattle.workspace.feeding.col.calculated')}: {fmtNutrient(calcVal)} {row.unit}
+                                </Text>
+                                {changeLabel ? (
+                                  <StatusBadge
+                                    tone={diff !== null && Math.abs(diff) > 20 ? 'warning' : 'neutral'}
+                                    label={changeLabel}
+                                  />
+                                ) : null}
+                              </View>
+                            ) : null}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {/* Collapsible "How this is calculated" (Calculated mode only) */}
+              {!isManual && calculated.breakdown ? (
+                <BreakdownSection
+                  breakdown={calculated.breakdown}
+                  open={breakdownOpen}
+                  onToggle={() => setBreakdownOpen((o) => !o)}
+                />
+              ) : null}
+            </>
+          )}
+
+          {/* Collapsible Override History */}
+          <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
+            <PressableSurface
+              testID="btn-toggle-history"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: historyOpen }}
+              pressedStyle="overlay"
+              onPress={handleToggleHistory}
+              style={{
+                minHeight: 48,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 8,
+                borderRadius: radius.md,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ClockIcon size={16} color={colors.primary} />
+                <Text role="label" style={{ fontWeight: '600' }}>
+                  {t('cattle.workspace.feeding.history.toggle')}
+                </Text>
+              </View>
+              {historyOpen ? (
+                <ChevronUpIcon size={16} color={colors.mutedForeground} />
+              ) : (
+                <ChevronDownIcon size={16} color={colors.mutedForeground} />
+              )}
+            </PressableSurface>
+
+            {historyOpen ? (
+              <View testID="section-override-history" style={{ gap: 8, paddingTop: 8 }}>
+                {historyLoading ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : historyError ? (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    label={t('cattle.workspace.feeding.history.loadError')}
+                    onPress={() => {
+                      void loadHistory();
+                    }}
+                  />
+                ) : !historyRows || historyRows.length === 0 ? (
+                  <Text role="caption" color="mutedForeground" style={{ paddingHorizontal: 8 }}>
+                    {t('cattle.workspace.feeding.history.empty')}
+                  </Text>
+                ) : (
+                  historyRows.map((item) => (
+                    <View
+                      key={item.id}
+                      style={{
+                        padding: 10,
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.muted,
+                        gap: 4,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <Text role="caption" style={{ fontWeight: '600', flex: 1 }}>
+                          {formatIsoDate(format, item.effective_from)} –{' '}
+                          {item.effective_to
+                            ? formatIsoDate(format, item.effective_to)
+                            : t('cattle.workspace.feeding.history.now')}
+                        </Text>
+                        <StatusBadge
+                          tone={item.effective_to ? 'neutral' : 'warning'}
+                          label={
+                            item.end_reason
+                              ? t(END_REASON_KEYS[item.end_reason])
+                              : t('cattle.workspace.feeding.history.current')
+                          }
+                        />
+                      </View>
+                      <Text role="caption" color="foreground" style={{ fontVariant: ['tabular-nums'] }}>
+                        {t('cattle.workspace.feeding.status.calculatedSummary', {
+                          dm: fmtNutrient(item.dm_kg),
+                          cp: fmtNutrient(item.cp_kg),
+                          me: fmtNutrient(item.me_mj),
+                        })}
+                      </Text>
+                      {item.note ? (
+                        <Text role="caption" color="mutedForeground">
+                          {item.note}
+                        </Text>
+                      ) : null}
+                      {item.set_by_name ? (
+                        <Text role="caption" color="mutedForeground">
+                          {t('cattle.workspace.feeding.history.setBy', { name: item.set_by_name })}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))
+                )}
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Card>
+
+      {/* Section 2: Feeding Program Card */}
+      <Card testID="card-feeding-program">
+        <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <WheatIcon size={18} color={colors.accentTeal} />
             <Text role="title" style={{ fontWeight: '700' }}>
-              {t('cattle.workspace.feeding.nutritionTitle')}
+              {t('cattle.workspace.feeding.program.title')}
             </Text>
           </View>
-          <Text role="body" style={{ color: colors.mutedForeground }}>
-            {detail.animalCategory && categoryKey(detail.animalCategory) ? t(categoryKey(detail.animalCategory)!) : ''}{' '}
-            {t('cattle.workspace.tabs.feeding')}
+
+          {!program ? (
+            <Text role="body" color="mutedForeground">
+              {t('cattle.workspace.feeding.program.empty')}
+            </Text>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Text role="body" style={{ fontWeight: '700', flex: 1 }}>
+                  {program.plan_name}
+                </Text>
+                <StatusBadge
+                  testID="badge-program-via"
+                  tone={matchLevelTone(program.via)}
+                  label={t(MATCH_LEVEL_KEYS[program.via])}
+                />
+              </View>
+
+              {program.conflict ? (
+                <View
+                  style={{
+                    padding: 8,
+                    borderRadius: radius.sm,
+                    borderWidth: 1,
+                    borderColor: colors.warningEdge,
+                    backgroundColor: colors.warningTint,
+                  }}
+                >
+                  <Text role="caption" color="warningText" style={{ fontWeight: '600' }}>
+                    {t('cattle.workspace.feeding.program.conflict')}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View
+                style={{
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  overflow: 'hidden',
+                }}
+              >
+                {program.lines.map((line, idx) => (
+                  <View
+                    key={line.line_id}
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderBottomWidth: idx === program.lines.length - 1 ? 0 : 1,
+                      borderBottomColor: colors.border,
+                    }}
+                  >
+                    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                      <Text role="body" style={{ fontWeight: '500' }}>
+                        {line.name}
+                      </Text>
+                      {!line.stock_ok ? (
+                        <Text role="caption" color="destructive" style={{ fontWeight: '600' }}>
+                          · {t('cattle.workspace.feeding.program.noStock')}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text role="body" color="mutedForeground" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+                      {t('cattle.workspace.feeding.program.kgPerDay', { kg: fmtNutrient(line.kg_per_day) })}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+        </View>
+      </Card>
+
+      {/* Section 3: Assigned Ration Card */}
+      <Card testID="card-assigned-ration">
+        <View style={{ gap: 12 }}>
+          <Text role="title" style={{ fontWeight: '700' }}>
+            {t('cattle.workspace.feeding.ration.title')}
           </Text>
-        </View>
-      </Card>
 
-      {/* 2. Intake & Energy Table */}
-      <Card testID="card-intake-energy">
-        <View style={{ gap: 12 }}>
-          <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 10 }}>
-            <Text role="title" style={{ fontWeight: '700' }}>
-              {t('cattle.workspace.feeding.intakeEnergy')}
+          {!ration?.concentration ? (
+            <Text role="body" color="mutedForeground">
+              {t('cattle.workspace.feeding.ration.empty')}
             </Text>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <NutrientRow
-              label={t('cattle.workspace.feeding.dmi')}
-              value={req?.dm_kg != null ? `${format.numberSafe(req.dm_kg, { fractionDigits: 1 })} ${t('cattle.unit.kg')}` : '—'}
-              colors={colors}
-            />
-            <NutrientRow
-              label={t('cattle.workspace.feeding.me')}
-              value={req?.me_mj != null ? `${format.numberSafe(req.me_mj, { fractionDigits: 1 })} MJ` : '—'}
-              colors={colors}
-            />
-            <NutrientRow
-              label={t('cattle.workspace.feeding.nel')}
-              value={req?.ne_mcal != null ? `${format.numberSafe(req.ne_mcal, { fractionDigits: 1 })} Mcal` : '—'}
-              colors={colors}
-            />
-            <NutrientRow
-              label={t('cattle.workspace.feeding.density')}
-              value={req?.energy_density_mj_per_kg_dm != null ? `${format.numberSafe(req.energy_density_mj_per_kg_dm, { fractionDigits: 1 })} MJ/kg DM` : '—'}
-              colors={colors}
-            />
-          </View>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text role="body" style={{ fontWeight: '700' }}>
+                  {ration.concentration.name}
+                </Text>
+                <Text role="caption" color="mutedForeground" style={{ fontVariant: ['tabular-nums'] }}>
+                  {t('cattle.workspace.feeding.ration.costPerDay', {
+                    value: ration.concentration.total_cost_tk.toFixed(2),
+                  })}
+                </Text>
+              </View>
+              {ration.match_level ? (
+                <StatusBadge
+                  testID="badge-ration-match"
+                  tone={matchLevelTone(ration.match_level)}
+                  label={t(MATCH_LEVEL_KEYS[ration.match_level])}
+                />
+              ) : null}
+            </View>
+          )}
         </View>
       </Card>
 
-      {/* 3. Protein Table */}
-      <Card testID="card-protein">
+      {/* Section 4: Dry Matter Intake (DMI) Card */}
+      <Card testID="card-dmi">
         <View style={{ gap: 12 }}>
-          <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 10 }}>
-            <Text role="title" style={{ fontWeight: '700' }}>
-              {t('cattle.workspace.feeding.protein')}
-            </Text>
-          </View>
+          <Text role="title" style={{ fontWeight: '700' }}>
+            {t('cattle.workspace.feeding.dmi.title')}
+          </Text>
 
-          <View style={{ gap: 8 }}>
-            <NutrientRow
-              label={t('cattle.workspace.feeding.cp')}
-              value={req?.cp_kg != null ? `${format.numberSafe(req.cp_kg, { fractionDigits: 2 })} ${t('cattle.unit.kg')}` : '—'}
-              colors={colors}
-            />
-            <NutrientRow
-              label={t('cattle.workspace.feeding.proteinShare')}
-              value={req?.cp_pct_of_dm != null ? `${format.numberSafe(req.cp_pct_of_dm, { fractionDigits: 1 })}%` : '—'}
-              colors={colors}
-            />
-            <NutrientRow
-              label={t('cattle.workspace.feeding.rdp')}
-              value={req?.rdp_pct != null ? `${format.numberSafe(req.rdp_pct, { fractionDigits: 1 })}%` : '—'}
-              colors={colors}
-            />
-            <NutrientRow
-              label={t('cattle.workspace.feeding.rup')}
-              value={req?.rup_pct != null ? `${format.numberSafe(req.rup_pct, { fractionDigits: 1 })}%` : '—'}
-              colors={colors}
-            />
-          </View>
+          {!dmi ? (
+            <Text role="body" color="mutedForeground">
+              {t('cattle.workspace.feeding.dmi.empty')}
+            </Text>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View
+                testID="tile-dmi-expected"
+                style={{
+                  flex: 1,
+                  padding: 12,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.muted,
+                  gap: 4,
+                }}
+              >
+                <Text role="caption" color="mutedForeground">
+                  {t('cattle.workspace.feeding.dmi.expected')}
+                </Text>
+                <Text role="title" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+                  {t('cattle.workspace.feeding.dmi.kgValue', { value: dmi.expected_dmi_kg.toFixed(1) })}
+                </Text>
+              </View>
+
+              <View
+                testID="tile-dmi-actual"
+                style={{
+                  flex: 1,
+                  padding: 12,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.muted,
+                  gap: 4,
+                }}
+              >
+                <Text role="caption" color="mutedForeground">
+                  {t('cattle.workspace.feeding.dmi.actual')}
+                </Text>
+                <Text role="title" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+                  {dmi.actual_dmi_kg != null
+                    ? t('cattle.workspace.feeding.dmi.kgValue', { value: dmi.actual_dmi_kg.toFixed(1) })
+                    : '—'}
+                </Text>
+                {dmi.delta_pct != null ? (
+                  <Text
+                    testID="text-dmi-delta"
+                    role="caption"
+                    color={Math.abs(dmi.delta_pct) > 10 ? 'destructive' : 'mutedForeground'}
+                    style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}
+                  >
+                    {formatChangePct(dmi.delta_pct)}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          )}
         </View>
       </Card>
+
+      {/* Manual Override Editor Sheet */}
+      {calculated ? (
+        <RequirementOverrideSheet
+          visible={editorOpen}
+          cattleId={detail.id}
+          calculated={calculated}
+          baseRow={activeRow ?? reqDetail?.last ?? null}
+          resolvedRequirements={manualProfile}
+          initialNote={activeRow?.note ?? manualInfo?.note ?? null}
+          onClose={() => setEditorOpen(false)}
+          onSaved={() => {
+            setHistoryRows(null);
+            onRefreshFeeding?.();
+          }}
+        />
+      ) : null}
+
+      {/* Turn Off Manual Confirmation Sheet */}
+      <ConfirmSheet
+        visible={confirmOffOpen}
+        title={t('cattle.workspace.feeding.turnOffTitle')}
+        message={t('cattle.workspace.feeding.turnOffDescription')}
+        confirmLabel={t('cattle.workspace.feeding.turnOffConfirm')}
+        loading={turningOff}
+        onConfirm={() => {
+          void handleConfirmTurnOff();
+        }}
+        onCancel={() => setConfirmOffOpen(false)}
+      />
     </View>
   );
 }
 
-function NutrientRow({ label, value, colors }: { label: string; value: string; colors: ColorTokens }) {
+function BreakdownSection({
+  breakdown,
+  open,
+  onToggle,
+}: {
+  breakdown: FeedRequirementBreakdown;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { colors } = useTheme();
+  const { t } = useLocale();
+  const groups = [
+    ['dm', breakdown.dm, 'kg'],
+    ['me', breakdown.me, 'MJ'],
+    ['cp', breakdown.cp, 'kg'],
+  ] as const;
+
+  const hasEntries = groups.some(([, parts]) => Object.keys(parts).length > 0);
+  if (!hasEntries) return null;
+
   return (
     <View
       style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingVertical: 6,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.card,
+        overflow: 'hidden',
       }}
     >
-      <Text role="body" style={{ color: colors.foreground }}>
-        {label}
-      </Text>
-      <Text role="body" style={{ fontWeight: '600' }}>
-        {value}
-      </Text>
+      <PressableSurface
+        testID="btn-toggle-breakdown"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        pressedStyle="overlay"
+        onPress={onToggle}
+        style={{
+          minHeight: 48,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 12,
+        }}
+      >
+        <Text role="label" style={{ fontWeight: '600' }}>
+          {t('cattle.workspace.feeding.breakdown.toggle')}
+        </Text>
+        {open ? (
+          <ChevronUpIcon size={16} color={colors.mutedForeground} />
+        ) : (
+          <ChevronDownIcon size={16} color={colors.mutedForeground} />
+        )}
+      </PressableSurface>
+
+      {open ? (
+        <View testID="section-breakdown-details" style={{ gap: spacing.sm, padding: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+          {groups.map(([key, parts, unit]) => {
+            const entries = Object.entries(parts);
+            if (entries.length === 0) return null;
+            return (
+              <View
+                key={key}
+                style={{
+                  gap: 6,
+                  padding: 10,
+                  borderRadius: radius.sm,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.muted,
+                }}
+              >
+                <Text role="caption" style={{ fontWeight: '700' }}>
+                  {t(`cattle.workspace.feeding.breakdown.group.${key}`)}
+                </Text>
+                {entries.map(([part, value]) => (
+                  <View key={part} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <Text role="caption" color="mutedForeground">
+                      {BREAKDOWN_PART_KEYS[part] ? t(BREAKDOWN_PART_KEYS[part]) : part}
+                    </Text>
+                    <Text role="caption" style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+                      {fmtNutrient(value)} {unit}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }

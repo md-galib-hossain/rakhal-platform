@@ -7,7 +7,11 @@ import {
   milkFigures,
   overviewCards,
   parseCowTasks,
+  parseCattleFeedProgram,
+  parseDmiComparison,
   parseFeedRequirement,
+  parseFeedRequirementDetail,
+  parseResolvedRation,
   taskDueDayDiff,
   cleanTaskDetails,
   userInitials,
@@ -516,4 +520,131 @@ test('parseCowTasks parses GET /tasks payload and pure task helpers work', () =>
   assert.equal(taskDueDayDiff('2026-12-02T09:00:00.000Z', '2026-12-01'), 1);
   assert.equal(taskDueDayDiff('2026-11-29T09:00:00.000Z', '2026-12-01'), -2);
   assert.equal(taskDueDayDiff('2026-12-01T09:00:00.000Z', '2026-12-01'), 0);
+});
+
+test('parseFeedRequirementDetail preserves all 16 nutrients, breakdown, and manual state', () => {
+  const fullProfile = {
+    dm_kg: 15,
+    me_mj: 150,
+    ne_mcal: 24,
+    energy_density_mj_per_kg_dm: 10,
+    cp_kg: 2.25,
+    cp_pct_of_dm: 15,
+    rdp_pct: 64,
+    rup_pct: 36,
+    ndf_kg: 4.5,
+    ndf_max_kg: 5.5,
+    adf_kg: 3.1,
+    fat_kg: 0.6,
+    tdn_kg: 10.2,
+    calcium_kg: 0.09,
+    phosphorus_kg: 0.05,
+    ca_p_ratio_target: 1.8,
+    breakdown: {
+      dm: { lactation: 12, pregnancy: 1, heiferGrowth: 0, bcsAdjustment: 2 },
+      me: { maintenance: 50, milk: 90, pregnancy: 10, heiferGrowth: 0 },
+      cp: { maintenance: 0.6, milk: 1.45, pregnancy: 0.2, heiferGrowth: 0 },
+    },
+  };
+
+  const detail = parseFeedRequirementDetail({
+    active: {
+      id: 'ov-1',
+      cattle_id: 'c-1',
+      dm_kg: 16,
+      cp_kg: 2.5,
+      me_mj: 160,
+      ndf_kg: 4.8,
+      ndf_max_kg: 5.8,
+      adf_kg: 3.2,
+      fat_kg: 0.65,
+      tdn_kg: 10.5,
+      calcium_kg: 0.1,
+      phosphorus_kg: 0.05,
+      rdp_pct: 65,
+      rup_pct: 35,
+      note: 'High yielder',
+      dynamic_snapshot: { dm_kg: 15, cp_kg: 2.25, me_mj: 150, animal_type: 'LACTATING' },
+      effective_from: '2026-11-20T00:00:00.000Z',
+      effective_to: null,
+      end_reason: null,
+      set_by: 'u-1',
+      set_by_name: 'Karim',
+      ended_by: null,
+      ended_by_name: null,
+    },
+    resolved: {
+      cattle_id: 'c-1',
+      source: 'MANUAL',
+      inputs: { weight_kg: 480 },
+      requirements: { ...fullProfile, dm_kg: 16, cp_kg: 2.5, me_mj: 160 },
+      dynamic_requirements: fullProfile,
+      manual: {
+        override_id: 'ov-1',
+        set_at: '2026-11-20T00:00:00.000Z',
+        set_by: 'u-1',
+        note: 'High yielder',
+        stale: true,
+        drift: { dm_pct: 12, cp_pct: 8, me_pct: 5 },
+        animal_type_changed: false,
+      },
+    },
+    calculated: fullProfile,
+    last: null,
+  });
+
+  assert.ok(detail);
+  assert.equal(detail.resolved.source, 'MANUAL');
+  assert.equal(detail.resolved.inputs.weight_kg, 480);
+  assert.equal(detail.resolved.requirements.dm_kg, 16);
+  assert.equal(detail.calculated.ndf_kg, 4.5);
+  assert.equal(detail.calculated.ca_p_ratio_target, 1.8);
+  assert.equal(detail.calculated.breakdown?.dm.lactation, 12);
+  assert.equal(detail.active?.set_by_name, 'Karim');
+  assert.equal(detail.resolved.manual?.stale, true);
+  assert.equal(detail.resolved.manual?.drift.dm_pct, 12);
+});
+
+test('parseCattleFeedProgram, parseResolvedRation, and parseDmiComparison parse feeding cards', () => {
+  const program = parseCattleFeedProgram({
+    program: {
+      assignment_id: 'a-1',
+      plan_id: 'p-1',
+      plan_name: 'Early Lactation Plan',
+      kind: 'CUSTOM',
+      via: 'GROUP',
+      group_id: 'g-1',
+      conflict: true,
+      lines: [
+        { line_id: 'l-1', line_type: 'INGREDIENT', name: 'Napier Grass', kg_per_day: 25, stock_ok: true },
+        { line_id: 'l-2', line_type: 'CONCENTRATE', name: 'Dairy Mix', kg_per_day: 6.5, stock_ok: false },
+      ],
+    },
+  });
+  assert.ok(program);
+  assert.equal(program.plan_name, 'Early Lactation Plan');
+  assert.equal(program.via, 'GROUP');
+  assert.equal(program.conflict, true);
+  assert.equal(program.lines.length, 2);
+  assert.equal(program.lines[1]?.stock_ok, false);
+
+  const ration = parseResolvedRation({
+    match_level: 'INDIVIDUAL',
+    concentration: { id: 'conc-1', name: 'High Yield TMR', totals: { total_cost_tk: 420.5 } },
+  });
+  assert.ok(ration);
+  assert.equal(ration.match_level, 'INDIVIDUAL');
+  assert.equal(ration.concentration?.name, 'High Yield TMR');
+  assert.equal(ration.concentration?.total_cost_tk, 420.5);
+
+  const dmi = parseDmiComparison({
+    expected_dmi_kg: 15.2,
+    actual_dmi_kg: 13.1,
+    delta_pct: -13.8,
+    match_level: 'HERD',
+  });
+  assert.ok(dmi);
+  assert.equal(dmi.expected_dmi_kg, 15.2);
+  assert.equal(dmi.actual_dmi_kg, 13.1);
+  assert.equal(dmi.delta_pct, -13.8);
 });

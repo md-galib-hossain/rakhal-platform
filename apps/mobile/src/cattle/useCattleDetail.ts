@@ -11,14 +11,18 @@ import { can } from '../permissions/can.ts';
 import { toCattleItem } from './cattle-model.ts';
 import {
   fromCacheItem,
+  parseCattleFeedProgram,
   parseCowTasks,
+  parseDmiComparison,
   parseFeedRequirement,
+  parseFeedRequirementDetail,
   parseFinance,
   parseHealthSummary,
   parseOverview,
   parsePedigree,
   parseProfile,
   parseReproductionSummary,
+  parseResolvedRation,
   parseTimelineEvents,
   parseUpcomingEvents,
   type CattleDetail,
@@ -51,6 +55,7 @@ export interface UseCattleDetailResult {
   lastSyncedAt: number | null;
   reload(): void;
   refreshTasks(): Promise<void>;
+  refreshFeeding(): Promise<void>;
 }
 
 export function useCattleDetail(id: string): UseCattleDetailResult {
@@ -158,22 +163,37 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
 
           // In parallel, load secondary workspace tab queries
           const isFemale = parsed.gender === 'FEMALE';
-          const [reproRes, healthRes, pedigreeRes, financeRes, eventsRes, upcomingRes, tasksRes, feedRes, teamRes] =
-            await Promise.allSettled([
-              isFemale ? client.get<unknown>(`/cattle/${encId}/reproduction-summary`) : Promise.resolve(null),
-              client.get<unknown>(`/cattle/${encId}/health-summary`),
-              client.get<unknown>(`/cattle/${encId}/pedigree`),
-              client.get<unknown>(`/cattle/${encId}/finance`),
-              client.get<unknown>(`/cattle/${encId}/events?limit=30`),
-              client.get<unknown>(`/cattle/${encId}/upcoming-events?limit=10`),
-              canReadTasks
-                ? client.get<unknown>(`/tasks?cattleId=${encId}&status=PENDING,IN_PROGRESS,BLOCKED&sortOrder=asc&limit=20`)
-                : Promise.resolve(null),
-              client.get<unknown>(`/feed/cattle/${encId}/requirement-override`),
-              canReadTeam
-                ? client.get<{ members?: { id: string; name?: string | null; status?: string }[] }>('/settings/team')
-                : Promise.resolve(null),
-            ]);
+          const [
+            reproRes,
+            healthRes,
+            pedigreeRes,
+            financeRes,
+            eventsRes,
+            upcomingRes,
+            tasksRes,
+            feedRes,
+            programRes,
+            rationRes,
+            dmiRes,
+            teamRes,
+          ] = await Promise.allSettled([
+            isFemale ? client.get<unknown>(`/cattle/${encId}/reproduction-summary`) : Promise.resolve(null),
+            client.get<unknown>(`/cattle/${encId}/health-summary`),
+            client.get<unknown>(`/cattle/${encId}/pedigree`),
+            client.get<unknown>(`/cattle/${encId}/finance`),
+            client.get<unknown>(`/cattle/${encId}/events?limit=30`),
+            client.get<unknown>(`/cattle/${encId}/upcoming-events?limit=10`),
+            canReadTasks
+              ? client.get<unknown>(`/tasks?cattleId=${encId}&status=PENDING,IN_PROGRESS,BLOCKED&sortOrder=asc&limit=20`)
+              : Promise.resolve(null),
+            client.get<unknown>(`/feed/cattle/${encId}/requirement-override`),
+            client.get<unknown>(`/feed/cattle/${encId}/program`),
+            client.get<unknown>(`/feed/cattle/${encId}/resolved-ration`),
+            client.get<unknown>(`/feed/cattle/${encId}/dmi`),
+            canReadTeam
+              ? client.get<{ members?: { id: string; name?: string | null; status?: string }[] }>('/settings/team')
+              : Promise.resolve(null),
+          ]);
 
           if (cancelled) return;
 
@@ -210,6 +230,11 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
               ? parseCowTasks(tasksRes.value.data)
               : (cached.current?.tasks ?? []);
           const feedRequirement = feedRes.status === 'fulfilled' ? parseFeedRequirement(feedRes.value.data) : null;
+          const feedRequirementDetail =
+            feedRes.status === 'fulfilled' ? parseFeedRequirementDetail(feedRes.value.data) : null;
+          const feedProgram = programRes.status === 'fulfilled' ? parseCattleFeedProgram(programRes.value.data) : null;
+          const resolvedRation = rationRes.status === 'fulfilled' ? parseResolvedRation(rationRes.value.data) : null;
+          const dmiComparison = dmiRes.status === 'fulfilled' ? parseDmiComparison(dmiRes.value.data) : null;
 
           const hasMilkHold =
             Boolean(health?.safetyWithdrawalWarning) ||
@@ -227,6 +252,10 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             upcomingEvents,
             tasks,
             feedRequirement,
+            feedRequirementDetail,
+            feedProgram,
+            resolvedRation,
+            dmiComparison,
           };
 
           setState({ phase: 'ready', detail, source: 'online', notice: null });
@@ -283,5 +312,37 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     }
   }, [canReadTasks, client, id]);
 
-  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload, refreshTasks };
+  const refreshFeeding = useCallback(async () => {
+    if (!id) return;
+    const encId = encodeURIComponent(id);
+    const [feedRes, programRes, rationRes, dmiRes] = await Promise.allSettled([
+      client.get<unknown>(`/feed/cattle/${encId}/requirement-override`),
+      client.get<unknown>(`/feed/cattle/${encId}/program`),
+      client.get<unknown>(`/feed/cattle/${encId}/resolved-ration`),
+      client.get<unknown>(`/feed/cattle/${encId}/dmi`),
+    ]);
+    setState((prev) => {
+      if (prev.phase !== 'ready') return prev;
+      return {
+        ...prev,
+        detail: {
+          ...prev.detail,
+          feedRequirement:
+            feedRes.status === 'fulfilled' ? parseFeedRequirement(feedRes.value.data) : prev.detail.feedRequirement,
+          feedRequirementDetail:
+            feedRes.status === 'fulfilled'
+              ? parseFeedRequirementDetail(feedRes.value.data)
+              : prev.detail.feedRequirementDetail,
+          feedProgram:
+            programRes.status === 'fulfilled' ? parseCattleFeedProgram(programRes.value.data) : prev.detail.feedProgram,
+          resolvedRation:
+            rationRes.status === 'fulfilled' ? parseResolvedRation(rationRes.value.data) : prev.detail.resolvedRation,
+          dmiComparison:
+            dmiRes.status === 'fulfilled' ? parseDmiComparison(dmiRes.value.data) : prev.detail.dmiComparison,
+        },
+      };
+    });
+  }, [client, id]);
+
+  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload, refreshTasks, refreshFeeding };
 }

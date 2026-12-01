@@ -128,6 +128,12 @@ export interface FinanceData {
 }
 
 // ---- Feed Requirement Types ----
+export interface FeedRequirementBreakdown {
+  dm: Record<string, number>;
+  me: Record<string, number>;
+  cp: Record<string, number>;
+}
+
 export interface FeedRequirementProfile {
   dm_kg: number;
   cp_kg: number;
@@ -137,6 +143,102 @@ export interface FeedRequirementProfile {
   cp_pct_of_dm: number;
   rdp_pct: number;
   rup_pct: number;
+  ndf_kg: number;
+  ndf_max_kg: number;
+  adf_kg: number;
+  fat_kg: number;
+  tdn_kg: number;
+  calcium_kg: number | null;
+  phosphorus_kg: number | null;
+  ca_p_ratio_target: number;
+  breakdown?: FeedRequirementBreakdown | null;
+}
+
+export interface RequirementOverrideRow {
+  id: string;
+  cattle_id: string;
+  dm_kg: number;
+  cp_kg: number;
+  me_mj: number;
+  ndf_kg: number | null;
+  ndf_max_kg: number | null;
+  adf_kg: number | null;
+  fat_kg: number | null;
+  tdn_kg: number | null;
+  calcium_kg: number | null;
+  phosphorus_kg: number | null;
+  rdp_pct: number | null;
+  rup_pct: number | null;
+  note: string | null;
+  dynamic_snapshot: { dm_kg: number; cp_kg: number; me_mj: number; animal_type: string | null };
+  effective_from: string;
+  effective_to: string | null;
+  end_reason: 'REPLACED' | 'TURNED_OFF' | null;
+  set_by: string | null;
+  set_by_name: string | null;
+  ended_by: string | null;
+  ended_by_name: string | null;
+}
+
+export interface ManualRequirementInfo {
+  override_id: string | null;
+  set_at: string | null;
+  set_by: string | null;
+  note: string | null;
+  stale: boolean;
+  drift: { dm_pct: number; cp_pct: number; me_pct: number };
+  animal_type_changed: boolean;
+}
+
+export interface ResolvedCowRequirement {
+  cattle_id: string;
+  source: 'MANUAL' | 'CALCULATED';
+  inputs: { weight_kg: number };
+  requirements: FeedRequirementProfile;
+  dynamic_requirements: FeedRequirementProfile | null;
+  manual: ManualRequirementInfo | null;
+}
+
+export interface FeedRequirementDetail {
+  active: RequirementOverrideRow | null;
+  resolved: ResolvedCowRequirement;
+  calculated: FeedRequirementProfile;
+  last: RequirementOverrideRow | null;
+}
+
+export interface FeedProgramLine {
+  line_id: string;
+  line_type: string;
+  name: string;
+  kg_per_day: number;
+  stock_ok: boolean;
+}
+
+export interface CattleFeedProgram {
+  assignment_id: string;
+  plan_id: string;
+  plan_name: string;
+  kind: string;
+  via: 'INDIVIDUAL' | 'GROUP' | 'HERD';
+  group_id: string | null;
+  conflict: boolean;
+  lines: FeedProgramLine[];
+}
+
+export interface ResolvedRationInfo {
+  match_level: 'INDIVIDUAL' | 'GROUP' | 'HERD' | null;
+  concentration: {
+    id: string;
+    name: string;
+    total_cost_tk: number;
+  } | null;
+}
+
+export interface DmiComparisonInfo {
+  expected_dmi_kg: number;
+  actual_dmi_kg: number | null;
+  delta_pct: number | null;
+  match_level: 'INDIVIDUAL' | 'GROUP' | 'HERD' | null;
 }
 
 // ---- Timeline Types ----
@@ -299,6 +401,10 @@ export interface CattleDetail {
   pedigree?: PedigreeData | null;
   finance?: FinanceData | null;
   feedRequirement?: FeedRequirementProfile | null;
+  feedRequirementDetail?: FeedRequirementDetail | null;
+  feedProgram?: CattleFeedProgram | null;
+  resolvedRation?: ResolvedRationInfo | null;
+  dmiComparison?: DmiComparisonInfo | null;
   timelineEvents?: TimelineEventItem[];
   upcomingEvents?: UpcomingEventItem[];
   tasks?: CowTaskItem[];
@@ -615,13 +721,29 @@ export function parseFinance(raw: unknown): FinanceData | null {
   };
 }
 
-export function parseFeedRequirement(raw: unknown): FeedRequirementProfile | null {
-  const r = rec(raw);
-  if (!r) return null;
-  // May be wrapped in { resolved: { requirements: ... } } or directly { requirements: ... }
-  const reqObj = rec(rec(r.resolved)?.requirements) ?? rec(r.requirements) ?? rec(r.calculated) ?? r;
-  if (!reqObj || typeof reqObj.dm_kg !== 'number') return null;
+function parseBreakdownGroup(raw: unknown): Record<string, number> {
+  const obj = rec(raw);
+  if (!obj) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    const n = num(v);
+    if (n !== null) out[k] = n;
+  }
+  return out;
+}
 
+function parseBreakdown(raw: unknown): FeedRequirementBreakdown | null {
+  const b = rec(raw);
+  if (!b) return null;
+  return {
+    dm: parseBreakdownGroup(b.dm),
+    me: parseBreakdownGroup(b.me),
+    cp: parseBreakdownGroup(b.cp),
+  };
+}
+
+function parseRequirementProfileObj(reqObj: Record<string, unknown>): FeedRequirementProfile | null {
+  if (typeof reqObj.dm_kg !== 'number') return null;
   return {
     dm_kg: num(reqObj.dm_kg) ?? 0,
     cp_kg: num(reqObj.cp_kg) ?? 0,
@@ -631,6 +753,202 @@ export function parseFeedRequirement(raw: unknown): FeedRequirementProfile | nul
     cp_pct_of_dm: num(reqObj.cp_pct_of_dm) ?? 0,
     rdp_pct: num(reqObj.rdp_pct) ?? 0,
     rup_pct: num(reqObj.rup_pct) ?? 0,
+    ndf_kg: num(reqObj.ndf_kg) ?? 0,
+    ndf_max_kg: num(reqObj.ndf_max_kg) ?? 0,
+    adf_kg: num(reqObj.adf_kg) ?? 0,
+    fat_kg: num(reqObj.fat_kg) ?? 0,
+    tdn_kg: num(reqObj.tdn_kg) ?? 0,
+    calcium_kg: num(reqObj.calcium_kg),
+    phosphorus_kg: num(reqObj.phosphorus_kg),
+    ca_p_ratio_target: num(reqObj.ca_p_ratio_target) ?? 0,
+    breakdown: parseBreakdown(reqObj.breakdown),
+  };
+}
+
+export function parseRequirementOverrideRow(raw: unknown): RequirementOverrideRow | null {
+  const r = rec(raw);
+  const id = r ? str(r.id) : null;
+  if (!r || !id) return null;
+  const snap = rec(r.dynamic_snapshot);
+  const endReasonRaw = str(r.end_reason);
+  const end_reason = endReasonRaw === 'REPLACED' || endReasonRaw === 'TURNED_OFF' ? endReasonRaw : null;
+  return {
+    id,
+    cattle_id: str(r.cattle_id) ?? '',
+    dm_kg: num(r.dm_kg) ?? 0,
+    cp_kg: num(r.cp_kg) ?? 0,
+    me_mj: num(r.me_mj) ?? 0,
+    ndf_kg: num(r.ndf_kg),
+    ndf_max_kg: num(r.ndf_max_kg),
+    adf_kg: num(r.adf_kg),
+    fat_kg: num(r.fat_kg),
+    tdn_kg: num(r.tdn_kg),
+    calcium_kg: num(r.calcium_kg),
+    phosphorus_kg: num(r.phosphorus_kg),
+    rdp_pct: num(r.rdp_pct),
+    rup_pct: num(r.rup_pct),
+    note: str(r.note),
+    dynamic_snapshot: {
+      dm_kg: num(snap?.dm_kg) ?? 0,
+      cp_kg: num(snap?.cp_kg) ?? 0,
+      me_mj: num(snap?.me_mj) ?? 0,
+      animal_type: str(snap?.animal_type),
+    },
+    effective_from: str(r.effective_from) ?? '',
+    effective_to: str(r.effective_to),
+    end_reason,
+    set_by: str(r.set_by),
+    set_by_name: str(r.set_by_name),
+    ended_by: str(r.ended_by),
+    ended_by_name: str(r.ended_by_name),
+  };
+}
+
+export function parseFeedRequirement(raw: unknown): FeedRequirementProfile | null {
+  const r = rec(raw);
+  if (!r) return null;
+  // May be wrapped in { resolved: { requirements: ... } } or directly { requirements: ... }
+  const reqObj = rec(rec(r.resolved)?.requirements) ?? rec(r.requirements) ?? rec(r.calculated) ?? r;
+  if (!reqObj) return null;
+  return parseRequirementProfileObj(reqObj);
+}
+
+export function parseFeedRequirementDetail(raw: unknown): FeedRequirementDetail | null {
+  const r = rec(raw);
+  if (!r) return null;
+  const resolvedObj = rec(r.resolved);
+  const reqObj = resolvedObj ? rec(resolvedObj.requirements) : null;
+  const resolvedReq = reqObj ? parseRequirementProfileObj(reqObj) : null;
+  if (!resolvedObj || !resolvedReq) return null;
+
+  const rawSource = str(resolvedObj.source)?.toUpperCase();
+  const source: 'MANUAL' | 'CALCULATED' = rawSource === 'MANUAL' ? 'MANUAL' : 'CALCULATED';
+  const dynReqObj = rec(resolvedObj.dynamic_requirements);
+  const dynamic_requirements = dynReqObj ? parseRequirementProfileObj(dynReqObj) : null;
+
+  const calcObj = rec(r.calculated);
+  const calculated =
+    (calcObj ? parseRequirementProfileObj(calcObj) : null) ??
+    (source === 'MANUAL' ? dynamic_requirements : resolvedReq) ??
+    resolvedReq;
+
+  const inputsObj = rec(resolvedObj.inputs);
+  const manualObj = rec(resolvedObj.manual);
+  const driftObj = rec(manualObj?.drift);
+  const manual: ManualRequirementInfo | null = manualObj
+    ? {
+        override_id: str(manualObj.override_id),
+        set_at: str(manualObj.set_at),
+        set_by: str(manualObj.set_by),
+        note: str(manualObj.note),
+        stale: bool(manualObj.stale),
+        drift: {
+          dm_pct: num(driftObj?.dm_pct) ?? 0,
+          cp_pct: num(driftObj?.cp_pct) ?? 0,
+          me_pct: num(driftObj?.me_pct) ?? 0,
+        },
+        animal_type_changed: bool(manualObj.animal_type_changed),
+      }
+    : null;
+
+  return {
+    active: parseRequirementOverrideRow(r.active),
+    resolved: {
+      cattle_id: str(resolvedObj.cattle_id) ?? '',
+      source,
+      inputs: { weight_kg: num(inputsObj?.weight_kg) ?? 0 },
+      requirements: resolvedReq,
+      dynamic_requirements,
+      manual,
+    },
+    calculated,
+    last: parseRequirementOverrideRow(r.last),
+  };
+}
+
+export function parseRequirementOverrideHistory(raw: unknown): RequirementOverrideRow[] {
+  const r = rec(raw);
+  const items = r?.items ?? r?.data ?? raw;
+  return arr(items)
+    .map(parseRequirementOverrideRow)
+    .filter((row): row is RequirementOverrideRow => row !== null);
+}
+
+function parseMatchLevel(v: unknown): 'INDIVIDUAL' | 'GROUP' | 'HERD' | null {
+  const s = str(v)?.toUpperCase();
+  if (s === 'INDIVIDUAL' || s === 'GROUP' || s === 'HERD') return s;
+  return null;
+}
+
+export function parseCattleFeedProgram(raw: unknown): CattleFeedProgram | null {
+  const r = rec(raw);
+  if (!r) return null;
+  const p = rec(r.program);
+  if (!p) return null;
+  const assignment_id = str(p.assignment_id);
+  const plan_id = str(p.plan_id);
+  const plan_name = str(p.plan_name);
+  if (!assignment_id || !plan_id || !plan_name) return null;
+  const via = parseMatchLevel(p.via) ?? 'HERD';
+  const lines: FeedProgramLine[] = arr(p.lines)
+    .map((item): FeedProgramLine | null => {
+      const l = rec(item);
+      if (!l) return null;
+      const line_id = str(l.line_id);
+      const name = str(l.name);
+      if (!line_id || !name) return null;
+      return {
+        line_id,
+        line_type: str(l.line_type) ?? 'INGREDIENT',
+        name,
+        kg_per_day: num(l.kg_per_day) ?? 0,
+        stock_ok: typeof l.stock_ok === 'boolean' ? l.stock_ok : true,
+      };
+    })
+    .filter((l): l is FeedProgramLine => l !== null);
+
+  return {
+    assignment_id,
+    plan_id,
+    plan_name,
+    kind: str(p.kind) ?? 'CUSTOM',
+    via,
+    group_id: str(p.group_id),
+    conflict: bool(p.conflict),
+    lines,
+  };
+}
+
+export function parseResolvedRation(raw: unknown): ResolvedRationInfo | null {
+  const r = rec(raw);
+  if (!r) return null;
+  const conc = rec(r.concentration);
+  const concId = conc ? str(conc.id) : null;
+  const concName = conc ? str(conc.name) : null;
+  const totals = conc ? rec(conc.totals) : null;
+  return {
+    match_level: parseMatchLevel(r.match_level),
+    concentration:
+      concId && concName
+        ? {
+            id: concId,
+            name: concName,
+            total_cost_tk: num(totals?.total_cost_tk) ?? 0,
+          }
+        : null,
+  };
+}
+
+export function parseDmiComparison(raw: unknown): DmiComparisonInfo | null {
+  const r = rec(raw);
+  if (!r) return null;
+  const expected = num(r.expected_dmi_kg);
+  if (expected === null) return null;
+  return {
+    expected_dmi_kg: expected,
+    actual_dmi_kg: num(r.actual_dmi_kg),
+    delta_pct: num(r.delta_pct),
+    match_level: parseMatchLevel(r.match_level),
   };
 }
 
