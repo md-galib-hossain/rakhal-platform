@@ -28,6 +28,24 @@ export interface ShedFilterOption {
 export type MilkStatusFilter = 'all' | 'milking' | 'withheld';
 export type MilkScreenTab = 'collection' | 'analytics';
 
+function parseActiveSessions(cfg: unknown): MilkSession[] {
+  if (Array.isArray(cfg)) {
+    return cfg.filter(
+      (s): s is MilkSession => s === 'MORNING' || s === 'NOON' || s === 'EVENING' || s === 'NIGHT',
+    );
+  }
+  if (cfg && typeof cfg === 'object') {
+    const rec = cfg as Record<string, unknown>;
+    const active: MilkSession[] = [];
+    if (rec.morning) active.push('MORNING');
+    if (rec.noon) active.push('NOON');
+    if (rec.evening) active.push('EVENING');
+    if (rec.night) active.push('NIGHT');
+    return active;
+  }
+  return [];
+}
+
 export function useMilkScreen() {
   const sync = useSync();
   const { ready, snapshot } = sync;
@@ -46,6 +64,7 @@ export function useMilkScreen() {
   const [rawCows, setRawCows] = useState<Record<string, unknown>[]>([]);
   const [rawMilkLogs, setRawMilkLogs] = useState<Record<string, unknown>[]>([]);
   const [outboxRows, setOutboxRows] = useState<OutboxRow[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const isSavingRef = useRef(false);
@@ -69,12 +88,17 @@ export function useMilkScreen() {
   >({});
 
   const lastSaveLocalId = useRef<string | null>(null);
+  const prevDateRef = useRef(date);
 
-  // Reset yieldOverrides when date changes
+  // Reset yieldOverrides and stale logs when date changes
   useEffect(() => {
     setYieldOverrides({});
     setMultiYieldOverrides({});
     setTankOverrides({});
+    if (prevDateRef.current !== date) {
+      prevDateRef.current = date;
+      setRawMilkLogs([]);
+    }
   }, [date]);
 
   // Query calendar days for the active month
@@ -139,53 +163,48 @@ export function useMilkScreen() {
     });
 
     void sync.readSessionConfig().then((cfg) => {
-      if (!cfg) return;
-      const active: MilkSession[] = [];
-      if (cfg.morning) active.push('MORNING');
-      if (cfg.noon) active.push('NOON');
-      if (cfg.evening) active.push('EVENING');
-      if (cfg.night) active.push('NIGHT');
+      const active = parseActiveSessions(cfg);
       if (active.length > 0) {
         setConfiguredSessions(active);
-        if (!active.includes(session)) {
-          setSession(defaultSessionByClock(new Date(), active));
-        }
+        setSession((prev) => (active.includes(prev) ? prev : defaultSessionByClock(new Date(), active)));
       }
     });
   }, [ready]);
 
-  // Load cached cattle, milk logs, and outbox rows
+  // Load cached cattle, milk logs (today only), and outbox rows
   const reloadData = useCallback(() => {
     if (!ready) return;
 
     void sync.readCache('cattle').then(setRawCows);
-    void sync.readCache('milkLog').then((cachedLogs) => {
-      setRawMilkLogs((prev) => {
-        if (!cachedLogs || cachedLogs.length === 0) return prev;
-        const merged = [...cachedLogs];
-        for (const prevItem of prev) {
-          const idx = merged.findIndex((m) => m.cattleId === prevItem.cattleId);
-          if (idx >= 0) {
-            const mergedItem = merged[idx]!;
-            const mergedLog = (mergedItem.log as Record<string, unknown>) || {};
-            const prevLog = (prevItem.log as Record<string, unknown>) || {};
-            merged[idx] = {
-              ...mergedItem,
-              log: {
-                ...mergedLog,
-                morningL: prevLog.morningL ?? mergedLog.morningL,
-                noonL: prevLog.noonL ?? mergedLog.noonL,
-                eveningL: prevLog.eveningL ?? mergedLog.eveningL,
-                nightL: prevLog.nightL ?? mergedLog.nightL,
-              },
-            };
-          } else {
-            merged.push(prevItem);
+    if (date === toIsoDateString()) {
+      void sync.readCache('milkLog').then((cachedLogs) => {
+        setRawMilkLogs((prev) => {
+          if (!cachedLogs || cachedLogs.length === 0) return prev;
+          const merged = [...cachedLogs];
+          for (const prevItem of prev) {
+            const idx = merged.findIndex((m) => m.cattleId === prevItem.cattleId);
+            if (idx >= 0) {
+              const mergedItem = merged[idx]!;
+              const mergedLog = (mergedItem.log as Record<string, unknown>) || {};
+              const prevLog = (prevItem.log as Record<string, unknown>) || {};
+              merged[idx] = {
+                ...mergedItem,
+                log: {
+                  ...mergedLog,
+                  morningL: prevLog.morningL ?? mergedLog.morningL,
+                  noonL: prevLog.noonL ?? mergedLog.noonL,
+                  eveningL: prevLog.eveningL ?? mergedLog.eveningL,
+                  nightL: prevLog.nightL ?? mergedLog.nightL,
+                },
+              };
+            } else {
+              merged.push(prevItem);
+            }
           }
-        }
-        return merged;
+          return merged;
+        });
       });
-    });
+    }
     void sync.list().then((rows) => {
       setOutboxRows(rows);
       const saves = rows.filter((r) => r.endpoint === 'milk.saveLog' && r.status !== 'done');
@@ -193,7 +212,53 @@ export function useMilkScreen() {
         lastSaveLocalId.current = saves[saves.length - 1]!.localId;
       }
     });
-  }, [ready, sync]);
+  }, [ready, sync, date]);
+
+  // Fetch milk logs for the selected date (today uses cache + online refresh; other dates fetch online)
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const isToday = date === toIsoDateString();
+
+    if (!isToday) {
+      setRawMilkLogs([]);
+    }
+    setIsLoadingLogs(true);
+
+    void client
+      .get<{
+        entries?: Record<string, unknown>[];
+        sessionConfig?: Record<string, unknown> | string[];
+      }>('/milk/log', {
+        query: { date },
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const entries = res.data?.entries;
+        if (Array.isArray(entries)) {
+          setRawMilkLogs(entries);
+        } else if (!isToday) {
+          setRawMilkLogs([]);
+        }
+        const active = parseActiveSessions(res.data?.sessionConfig);
+        if (active.length > 0) {
+          setConfiguredSessions(active);
+          setSession((prev) => (active.includes(prev) ? prev : defaultSessionByClock(new Date(), active)));
+        }
+      })
+      .catch(() => {
+        // Safe offline fallback: today keeps cached milkLog; non-today keeps empty rawMilkLogs + outbox rows
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingLogs(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client, date, ready, snapshot.lastSyncedAt]);
 
   const isInitialSyncMount = useRef(true);
 
@@ -1053,6 +1118,7 @@ export function useMilkScreen() {
     setSelectedTankId,
     calendarDays,
     isSessionSubmitted,
+    isLoadingLogs,
     isSubmitting,
     isSaving,
     updateYield,
