@@ -26,6 +26,7 @@ export interface AreaLineChartProps {
   data: readonly AreaLineChartPoint[];
   incomeLabel: string;
   costLabel: string;
+  netLabel?: string;
   emptyText: string;
   formatMoney: (amount: number) => string;
   incomeColor?: string;
@@ -82,6 +83,7 @@ export function AreaLineChart({
   data,
   incomeLabel,
   costLabel,
+  netLabel = 'Net',
   emptyText,
   formatMoney,
   incomeColor,
@@ -219,23 +221,28 @@ export function AreaLineChart({
           </View>
         </View>
 
-        {selectedPoint !== null && (
-          <View
-            testID={testID ? `${testID}-selected-pill` : undefined}
-            style={{
-              backgroundColor: colors.muted,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: radius.md,
-              paddingHorizontal: 10,
-              paddingVertical: 4,
-            }}
-          >
-            <Text role="caption" weight="semibold" color="foreground">
-              {`${selectedPoint.label}: ${incomeLabel} ${formatMoney(selectedPoint.income)} · ${costLabel} ${formatMoney(selectedPoint.cost)}`}
-            </Text>
-          </View>
-        )}
+        {selectedPoint !== null && (() => {
+          const net = selectedPoint.income - selectedPoint.cost;
+          const netSign = net >= 0 ? '+' : '-';
+          const netText = `${netSign}${formatMoney(Math.abs(net))}`;
+          return (
+            <View
+              testID={testID ? `${testID}-selected-pill` : undefined}
+              style={{
+                backgroundColor: colors.muted,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: radius.md,
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+              }}
+            >
+              <Text role="caption" weight="semibold" color="foreground">
+                {`${selectedPoint.label}: ${incomeLabel} ${formatMoney(selectedPoint.income)} · ${costLabel} ${formatMoney(selectedPoint.cost)} · ${netLabel}: ${netText}`}
+              </Text>
+            </View>
+          );
+        })()}
       </View>
 
       {/* Chart Area: Y-Axis + SVG + Interactive Touch Columns */}
@@ -374,12 +381,14 @@ export function AreaLineChart({
           >
             {data.map((point, index) => {
               const isSelected = activeIndex === index;
+              const pointNet = point.income - point.cost;
+              const pointNetText = `${pointNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(pointNet))}`;
               return (
                 <PressableSurface
                   key={`col-${point.label}-${index}`}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={`${point.label}: ${incomeLabel} ${formatMoney(point.income)}, ${costLabel} ${formatMoney(point.cost)}`}
+                  accessibilityLabel={`${point.label}: ${incomeLabel} ${formatMoney(point.income)}, ${costLabel} ${formatMoney(point.cost)}, ${netLabel} ${pointNetText}`}
                   pressedStyle="overlay"
                   testID={testID ? `${testID}-point-${index}` : undefined}
                   onPress={() => setSelectedIndex((prev) => (prev === index ? null : index))}

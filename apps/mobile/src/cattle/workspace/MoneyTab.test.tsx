@@ -71,6 +71,12 @@ describe('MoneyTab', () => {
     await open();
 
     expect(screen.getByTestId('tab-money')).toBeTruthy();
+    expect(screen.getByTestId('profitability-ratio-badge')).toBeTruthy();
+    expect(screen.getByTestId('money-scope-footnote')).toBeTruthy();
+    expect(screen.getByTestId('card-income-vs-expense')).toBeTruthy();
+    expect(screen.getByTestId('paired-bar-income')).toBeTruthy();
+    expect(screen.getByTestId('paired-bar-expense')).toBeTruthy();
+    expect(screen.getByTestId('paired-bar-legend')).toBeTruthy();
     expect(screen.getByTestId('card-monthly-chart')).toBeTruthy();
     expect(screen.getByTestId('money-monthly-chart-empty')).toBeTruthy();
     expect(screen.getByTestId('card-expense-breakdown')).toBeTruthy();
@@ -110,13 +116,81 @@ describe('MoneyTab', () => {
       fireEvent.press(screen.getByTestId('money-monthly-chart-point-1'));
     });
     const pill = screen.getByTestId('money-monthly-chart-selected-pill');
-    expect(pill).toHaveTextContent('Nov: Income ৳18,500 · Cost ৳9,200');
+    expect(pill).toHaveTextContent('Nov: Income ৳18,500 · Cost ৳9,200 · Net: +৳9,300');
 
     // Tapping the same point again clears selection
     await act(async () => {
       fireEvent.press(screen.getByTestId('money-monthly-chart-point-1'));
     });
     expect(screen.queryByTestId('money-monthly-chart-selected-pill')).toBeNull();
+  });
+
+  it('shows negative Net profit in AreaLineChart selected-pill when cost exceeds income', async () => {
+    const detailWithLoss: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        monthly_chart: [{ month: '2026-10', income: 5000, cost: 7200 }],
+      },
+    };
+    await open(detailWithLoss);
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-monthly-chart-point-0'));
+    });
+    expect(screen.getByTestId('money-monthly-chart-selected-pill')).toHaveTextContent(
+      'Oct: Income ৳5,000 · Cost ৳7,200 · Net: -৳2,200',
+    );
+  });
+
+  it('computes Cost-Recovery Ratio safely (1.5x when both > 0, — when income or cost is 0)', async () => {
+    const ratioDetail: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        total_income: 15000,
+        total_cost: 10000,
+        net_profit: 5000,
+      },
+    };
+    await open(ratioDetail);
+    expect(screen.getByTestId('profitability-ratio-badge')).toHaveTextContent(/1\.5x/);
+
+    const zeroCostDetail: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        total_income: 15000,
+        total_cost: 0,
+        net_profit: 15000,
+      },
+    };
+    await open(zeroCostDetail);
+    expect(screen.getByTestId('profitability-ratio-badge')).toHaveTextContent(/—/);
+
+    const zeroIncomeDetail: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        total_income: 0,
+        total_cost: 8000,
+        net_profit: -8000,
+      },
+    };
+    await open(zeroIncomeDetail);
+    expect(screen.getByTestId('profitability-ratio-badge')).toHaveTextContent(/—/);
+  });
+
+  it('renders shared-scale paired comparison bar with Income and Cost categories', async () => {
+    await open();
+
+    const legend = screen.getByTestId('paired-bar-legend');
+    expect(legend).toHaveTextContent(/Milk Sales: ৳18,500/);
+    expect(legend).toHaveTextContent(/Calf Sales: ৳0/);
+    expect(legend).toHaveTextContent(/Feed: ৳6,000/);
+    expect(legend).toHaveTextContent(/Health & Vet: ৳1,200/);
+    expect(legend).toHaveTextContent(/Breeding \/ AI: ৳1,000/);
+    expect(legend).toHaveTextContent(/Other expenses: ৳1,000/);
   });
 
   it('renders DonutChart breakdown legends and handles zero totals gracefully', async () => {

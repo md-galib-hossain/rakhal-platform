@@ -73,19 +73,16 @@ export interface CattleFinanceTotals {
  * checking for a `JournalTransaction` whose `reversalOfId` points at this
  * expense's own posting (`sourceType: 'EXPENSE', sourceId: expense.id`).
  */
-async function sumUnreversedExpense(
+/**
+ * Excludes expenses that have a `JournalTransaction` reversal (`reversalOfId`
+ * pointing at the expense's original `EXPENSE` journal posting).
+ */
+export async function filterUnreversedExpenses<T extends { id: string }>(
   prisma: PrismaService,
   farmId: string,
-  cattleId: string,
-  category: ExpenseCategory,
-  start: Date,
-  end: Date,
-): Promise<number> {
-  const rows = await prisma.expense.findMany({
-    where: { farmId, cattleId, category, expenseDate: { gte: start, lt: end } },
-    select: { id: true, amount: true },
-  });
-  if (rows.length === 0) return 0;
+  rows: T[],
+): Promise<T[]> {
+  if (rows.length === 0) return [];
 
   // `reverseJournal` copies the original's `sourceType`/`sourceId` onto the
   // reversal row too (`journal.service.ts`'s own `reverseWithClient`), so
@@ -101,6 +98,8 @@ async function sumUnreversedExpense(
     },
     select: { id: true, sourceId: true },
   });
+  if (journalTxns.length === 0) return rows;
+
   const journalIdByExpenseId = new Map(
     journalTxns.map((j) => [j.sourceId, j.id]),
   );
@@ -111,10 +110,31 @@ async function sumUnreversedExpense(
   const reversedJournalIds = new Set(
     reversals.map((r) => r.reversalOfId as string),
   );
-  const unreversed = rows.filter((e) => {
+  return rows.filter((e) => {
     const journalId = journalIdByExpenseId.get(e.id);
     return !journalId || !reversedJournalIds.has(journalId);
   });
+}
+
+async function sumUnreversedExpense(
+  prisma: PrismaService,
+  farmId: string,
+  cattleId: string,
+  category: ExpenseCategory,
+  start: Date,
+  end: Date,
+): Promise<number> {
+  const rows = await prisma.expense.findMany({
+    where: {
+      farmId,
+      cattleId,
+      category,
+      voidedAt: null,
+      expenseDate: { gte: start, lt: end },
+    },
+    select: { id: true, amount: true },
+  });
+  const unreversed = await filterUnreversedExpenses(prisma, farmId, rows);
   return unreversed.reduce((sum, e) => sum + Number(e.amount), 0);
 }
 
@@ -133,13 +153,21 @@ async function sumFeedCost(
   start: Date,
   end: Date,
 ): Promise<number> {
+  const where = {
+    cattleId,
+    voidedAt: null,
+    costTk: { not: null },
+    distribution: { farmId, distributedAt: { gte: start, lt: end } },
+  };
+  if (typeof prisma.feedDistributionCattleItem.aggregate === 'function') {
+    const agg = await prisma.feedDistributionCattleItem.aggregate({
+      where,
+      _sum: { costTk: true },
+    });
+    return agg._sum.costTk ?? 0;
+  }
   const rows = await prisma.feedDistributionCattleItem.findMany({
-    where: {
-      cattleId,
-      voidedAt: null,
-      costTk: { not: null },
-      distribution: { farmId, distributedAt: { gte: start, lt: end } },
-    },
+    where,
     select: { costTk: true },
   });
   return rows.reduce((sum, r) => sum + (r.costTk ?? 0), 0);
@@ -215,12 +243,20 @@ export async function sumSaleableMilkLitres(
   end: Date,
 ): Promise<number> {
   if (!prisma.milkLogEntry) return 0;
+  const where = {
+    cattleId,
+    disposition: MilkDisposition.SALEABLE,
+    logDate: { gte: start, lt: end },
+  };
+  if (typeof prisma.milkLogEntry.aggregate === 'function') {
+    const agg = await prisma.milkLogEntry.aggregate({
+      where,
+      _sum: { yieldL: true },
+    });
+    return agg._sum.yieldL ?? 0;
+  }
   const rows = await prisma.milkLogEntry.findMany({
-    where: {
-      cattleId,
-      disposition: MilkDisposition.SALEABLE,
-      logDate: { gte: start, lt: end },
-    },
+    where,
     select: { yieldL: true },
   });
   return rows.reduce((sum, r) => sum + r.yieldL, 0);
@@ -232,55 +268,52 @@ export async function computeCattleFinance(
   cattleId: string,
   start: Date,
   end: Date,
+  options?: { effectiveMilkRate?: number | Promise<number> },
 ): Promise<CattleFinanceTotals> {
-  const [
-    animalSaleLines,
-    breedingCost,
-    healthCost,
-    feedCost,
-    saleableLitres,
-  ] = await Promise.all([
-    // Real FK join for animal-sale revenue (RAKHAL-339/345) — no string match.
-    prisma.animalSaleLine.findMany({
-      where: {
-        cattleId,
-        saleLine: {
-          sale: {
-            farmId,
-            status: SaleStatus.CONFIRMED,
-            saleDate: { gte: start, lt: end },
+  const [animalSaleLines, breedingCost, healthCost, feedCost, saleableLitres] =
+    await Promise.all([
+      // Real FK join for animal-sale revenue (RAKHAL-339/345) — no string match.
+      prisma.animalSaleLine.findMany({
+        where: {
+          cattleId,
+          saleLine: {
+            sale: {
+              farmId,
+              status: SaleStatus.CONFIRMED,
+              saleDate: { gte: start, lt: end },
+            },
           },
         },
-      },
-      select: { saleLine: { select: { totalAmount: true } } },
-    }),
-    sumUnreversedExpense(
-      prisma,
-      farmId,
-      cattleId,
-      ExpenseCategory.BREEDING,
-      start,
-      end,
-    ),
-    sumUnreversedExpense(
-      prisma,
-      farmId,
-      cattleId,
-      ExpenseCategory.HEALTH,
-      start,
-      end,
-    ),
-    sumFeedCost(prisma, farmId, cattleId, start, end),
-    sumSaleableMilkLitres(prisma, cattleId, start, end),
-  ]);
+        select: { saleLine: { select: { totalAmount: true } } },
+      }),
+      sumUnreversedExpense(
+        prisma,
+        farmId,
+        cattleId,
+        ExpenseCategory.BREEDING,
+        start,
+        end,
+      ),
+      sumUnreversedExpense(
+        prisma,
+        farmId,
+        cattleId,
+        ExpenseCategory.HEALTH,
+        start,
+        end,
+      ),
+      sumFeedCost(prisma, farmId, cattleId, start, end),
+      sumSaleableMilkLitres(prisma, cattleId, start, end),
+    ]);
 
   const effectiveRate =
     saleableLitres > 0
-      ? await resolveEffectiveMilkRate(prisma, farmId, end)
+      ? options?.effectiveMilkRate !== undefined
+        ? await options.effectiveMilkRate
+        : await resolveEffectiveMilkRate(prisma, farmId, end)
       : 0;
 
-  const milkRevenue =
-    Math.round(saleableLitres * effectiveRate * 100) / 100;
+  const milkRevenue = Math.round(saleableLitres * effectiveRate * 100) / 100;
 
   let totalIncome = milkRevenue;
   const income = { milk_sales: milkRevenue, calf_sales: 0 };

@@ -60,9 +60,11 @@ export interface UseCattleDetailResult {
   state: CattleDetailState;
   /** When the offline cache was last filled (for the "last updated" note). */
   lastSyncedAt: number | null;
+  financeLoading: boolean;
   reload(): void;
   refreshTasks(): Promise<void>;
   refreshFeeding(): Promise<void>;
+  ensureFinanceLoaded(): Promise<void>;
   refreshFinance(params: FinanceQueryParams): Promise<void>;
 }
 
@@ -70,6 +72,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
   const { client, user, permissions } = useAuth();
   const canReadTeam = can(permissions, 'team.read');
   const canReadTasks = can(permissions, 'task.read');
+  const canReadFinance = can(permissions, 'finance.read');
   const sync = useSync();
   const readRow = useRef(sync.readCacheRow);
   readRow.current = sync.readCacheRow;
@@ -79,9 +82,11 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
 
   const [state, setState] = useState<CattleDetailState>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [financeLoading, setFinanceLoading] = useState(false);
   const cached = useRef<CattleDetail | null>(null);
   const live = useRef(false);
   const failure = useRef<'offline' | 'failed' | null>(null);
+  const financeStatusRef = useRef<'idle' | 'loading' | 'loaded'>('idle');
 
   // Cache: shown at once (no spinner on a known animal), unless live data already arrived.
   useEffect(() => {
@@ -122,6 +127,8 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     const now = Date.now();
     live.current = false;
     failure.current = null;
+    financeStatusRef.current = 'idle';
+    setFinanceLoading(false);
     if (!id) {
       setState({ phase: 'notFound' });
       return undefined;
@@ -175,7 +182,6 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             reproRes,
             healthRes,
             pedigreeRes,
-            financeRes,
             eventsRes,
             upcomingRes,
             tasksRes,
@@ -189,7 +195,6 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             isFemale ? client.get<unknown>(`/cattle/${encId}/reproduction-summary`) : Promise.resolve(null),
             client.get<unknown>(`/cattle/${encId}/health-summary`),
             client.get<unknown>(`/cattle/${encId}/pedigree`),
-            client.get<unknown>(`/cattle/${encId}/finance`),
             client.get<unknown>(`/cattle/${encId}/events?limit=30`),
             client.get<unknown>(`/cattle/${encId}/upcoming-events?limit=10`),
             canReadTasks
@@ -228,7 +233,6 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             reproRes.status === 'fulfilled' && reproRes.value ? parseReproductionSummary(reproRes.value.data) : null;
           const health = healthRes.status === 'fulfilled' ? parseHealthSummary(healthRes.value.data) : null;
           const pedigree = pedigreeRes.status === 'fulfilled' ? parsePedigree(pedigreeRes.value.data) : null;
-          const finance = financeRes.status === 'fulfilled' ? parseFinance(financeRes.value.data) : null;
           const rawTimelineEvents = eventsRes.status === 'fulfilled' ? parseTimelineEvents(eventsRes.value.data) : [];
           const timelineEvents = rawTimelineEvents.map((ev) => ({
             ...ev,
@@ -259,7 +263,6 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
             reproduction,
             health,
             pedigree,
-            finance,
             timelineEvents,
             upcomingEvents,
             tasks,
@@ -362,9 +365,34 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     });
   }, [client, id]);
 
+  const ensureFinanceLoaded = useCallback(async () => {
+    if (!id || !canReadFinance) return;
+    if (financeStatusRef.current !== 'idle') return;
+    financeStatusRef.current = 'loading';
+    setFinanceLoading(true);
+    const encId = encodeURIComponent(id);
+    try {
+      const res = await client.get<unknown>(`/cattle/${encId}/finance`);
+      const finance = parseFinance(res.data);
+      if (finance) {
+        setState((prev) =>
+          prev.phase === 'ready' && prev.detail.id === id
+            ? { ...prev, detail: { ...prev.detail, finance } }
+            : prev,
+        );
+      }
+    } catch {
+      // Keep existing finance state on failure
+    } finally {
+      financeStatusRef.current = 'loaded';
+      setFinanceLoading(false);
+    }
+  }, [canReadFinance, client, id]);
+
   const refreshFinance = useCallback(
     async (params: FinanceQueryParams) => {
-      if (!id) return;
+      if (!id || !canReadFinance) return;
+      financeStatusRef.current = 'loaded';
       const encId = encodeURIComponent(id);
       const query: Record<string, string | boolean | undefined> = {};
       if (params.allTime) {
@@ -386,8 +414,17 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
         // Keep existing finance data on failure
       }
     },
-    [client, id],
+    [canReadFinance, client, id],
   );
 
-  return { state, lastSyncedAt: sync.snapshot.lastSyncedAt, reload, refreshTasks, refreshFeeding, refreshFinance };
+  return {
+    state,
+    lastSyncedAt: sync.snapshot.lastSyncedAt,
+    financeLoading,
+    reload,
+    refreshTasks,
+    refreshFeeding,
+    ensureFinanceLoaded,
+    refreshFinance,
+  };
 }

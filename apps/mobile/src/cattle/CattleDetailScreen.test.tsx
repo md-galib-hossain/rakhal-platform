@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { fail, ok, sessionReply, type Handler, type Reply } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
@@ -22,10 +22,7 @@ beforeEach(() => {
   router.replace.mockClear();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
 });
-afterEach(() => {
-  cleanup();
-  restoreMount();
-});
+afterEach(restoreMount);
 
 const row = {
   id: 'c1',
@@ -194,6 +191,56 @@ describe('CattleDetailScreen', () => {
         group: 'COW',
       },
     });
+  });
+
+  it('hides Money tab and never fetches /finance for workers without finance.read', async () => {
+    const requestedUrls: string[] = [];
+    const base = server({});
+    const h = syncHarness({
+      handler: (url, body, method) => {
+        requestedUrls.push(url);
+        if (url.endsWith('/auth/me')) return ok({ permissions: ['cattle.read', 'cattle.write'] });
+        return base(url, body, method);
+      },
+    });
+    await open(h);
+    await waitFor(() => expect(screen.getByTestId('section-switcher')).toBeTruthy());
+
+    expect(screen.queryByTestId('switcher-tab-money')).toBeNull();
+    expect(requestedUrls.some((u) => u.includes('/finance'))).toBe(false);
+  });
+
+  it('lazy-loads /finance only when the Money tab is opened', async () => {
+    const requestedUrls: string[] = [];
+    const base = server({});
+    const h = syncHarness({
+      handler: (url, body, method) => {
+        requestedUrls.push(url);
+        if (url.includes('/cattle/c1/finance')) {
+          return ok({
+            period: '2026-11',
+            total_income: 15000,
+            total_cost: 10000,
+            net_profit: 5000,
+            expense_breakdown: { feed: 7000, health: 1500, breeding: 1000, others: 500 },
+            income_breakdown: { milk_sales: 15000, calf_sales: 0 },
+            monthly_chart: [],
+          });
+        }
+        return base(url, body, method);
+      },
+    });
+    await open(h);
+    await waitFor(() => expect(screen.getByTestId('section-switcher')).toBeTruthy());
+
+    // Overview load must NOT fetch /finance
+    expect(requestedUrls.some((u) => u.includes('/finance'))).toBe(false);
+
+    // Opening Money tab triggers lazy-load of /finance
+    fireEvent.press(screen.getByTestId('switcher-tab-money'));
+    await waitFor(() => expect(screen.getByTestId('tab-money')).toBeTruthy());
+    await waitFor(() => expect(requestedUrls.filter((u) => u.includes('/finance')).length).toBe(1));
+    await waitFor(() => expect(screen.getByTestId('profitability-ratio-badge')).toHaveTextContent(/1\.5x/));
   });
 
   it('Back goes back; with no history it goes to the cattle list', async () => {

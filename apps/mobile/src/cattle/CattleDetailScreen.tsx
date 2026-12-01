@@ -12,9 +12,11 @@
  * 7. Action Modals: RecordEventModal, EditAnimalProfileModal, SingleDisposeModal, SingleDeleteModal
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../auth/AuthProvider.tsx';
+import { can } from '../permissions/can.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -70,8 +72,11 @@ function DetailContent({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
+  const { permissions } = useAuth();
+  const canSeeMoney = can(permissions, 'finance.read');
 
-  const { state, lastSyncedAt, reload, refreshTasks, refreshFeeding, refreshFinance } = useCattleDetail(id);
+  const { state, lastSyncedAt, financeLoading, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
+    useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
   const [recordEventOpen, setRecordEventOpen] = useState(false);
@@ -87,6 +92,12 @@ function DetailContent({ id }: { id: string }) {
   const handleInnerScrollActiveChange = useCallback((active: boolean) => {
     setOuterScrollEnabled(!active);
   }, []);
+
+  useEffect(() => {
+    if (canSeeMoney && activeSection === 'money' && state.phase === 'ready') {
+      void ensureFinanceLoaded();
+    }
+  }, [canSeeMoney, activeSection, state.phase, ensureFinanceLoaded]);
 
   const time = lastSyncedAt === null ? '—' : format.dateTimeSafe(lastSyncedAt);
 
@@ -346,6 +357,7 @@ function DetailContent({ id }: { id: string }) {
         <SectionSwitcher
           currentSection={activeSection}
           onSelectSection={setActiveSection}
+          canSeeMoney={canSeeMoney}
         />
 
         {/* 4. Active Tab Content */}
@@ -386,8 +398,8 @@ function DetailContent({ id }: { id: string }) {
           />
         ) : null}
 
-        {activeSection === 'money' ? (
-          <MoneyTab detail={detail} onChangeFinanceRange={refreshFinance} />
+        {canSeeMoney && activeSection === 'money' ? (
+          <MoneyTab detail={detail} onChangeFinanceRange={refreshFinance} financeLoading={financeLoading} />
         ) : null}
       </ScrollView>
 

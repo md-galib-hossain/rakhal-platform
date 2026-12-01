@@ -169,6 +169,54 @@ export function MoneyTab({
 
   const expenseTotal = (expenses.feed || 0) + (expenses.health || 0) + (expenses.breeding || 0) + (expenses.others || 0);
   const incomeTotal = (income.milk_sales || 0) + (income.calf_sales || 0);
+  const sharedBarMax = Math.max(totalIncome, totalCost, incomeTotal, expenseTotal, 0);
+
+  const hasValidRatio = totalIncome > 0 && totalCost > 0 && Number.isFinite(totalIncome / totalCost);
+  const ratioValue = hasValidRatio ? totalIncome / totalCost : null;
+  const ratioText = ratioValue !== null ? `${applyDigits(ratioValue.toFixed(1), digits)}x` : '—';
+
+  const pairedIncomeSegments = useMemo(
+    () => [
+      {
+        key: 'milk_sales',
+        label: t('cattle.workspace.money.milkSales'),
+        value: income.milk_sales || 0,
+        color: colors.primary,
+      },
+      {
+        key: 'calf_sales',
+        label: t('cattle.workspace.money.calfSales'),
+        value: income.calf_sales || 0,
+        color: colors.info,
+      },
+    ],
+    [t, income.milk_sales, income.calf_sales, colors.primary, colors.info],
+  );
+
+  const pairedExpenseSegments = useMemo(
+    () => [
+      { key: 'feed', label: t('cattle.workspace.money.feed'), value: expenses.feed || 0, color: colors.accentPurple },
+      {
+        key: 'health',
+        label: t('cattle.workspace.money.health'),
+        value: expenses.health || 0,
+        color: colors.destructive,
+      },
+      {
+        key: 'breeding',
+        label: t('cattle.workspace.money.breeding'),
+        value: expenses.breeding || 0,
+        color: colors.warning,
+      },
+      {
+        key: 'others',
+        label: t('cattle.workspace.money.others'),
+        value: expenses.others || 0,
+        color: colors.mutedForeground,
+      },
+    ],
+    [t, expenses.feed, expenses.health, expenses.breeding, expenses.others, colors],
+  );
 
   const monthlyChartData = useMemo(
     () =>
@@ -250,6 +298,69 @@ export function MoneyTab({
             {format.moneySafe(netProfit)}
           </Text>
         </Card>
+      </View>
+
+      {/* 1b. Cost-Recovery Ratio Badge & Scope Footnote */}
+      <View style={{ gap: 6 }}>
+        <View
+          testID="profitability-ratio-badge"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: radius.md,
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          <Text role="caption" weight="semibold" color="mutedForeground" style={{ flexShrink: 1 }}>
+            {t('cattle.workspace.money.costRecoveryRatio')}
+          </Text>
+          <View
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 3,
+              borderRadius: radius.full,
+              borderWidth: 1,
+              backgroundColor:
+                ratioValue === null
+                  ? colors.muted
+                  : ratioValue >= 1
+                    ? colors.successTint
+                    : colors.warningTint,
+              borderColor:
+                ratioValue === null
+                  ? colors.border
+                  : ratioValue >= 1
+                    ? colors.primaryEdge
+                    : colors.warningEdge,
+            }}
+          >
+            <Text
+              role="caption"
+              weight="semibold"
+              style={{
+                fontWeight: '700',
+                color:
+                  ratioValue === null
+                    ? colors.mutedForeground
+                    : ratioValue >= 1
+                      ? colors.primaryText
+                      : colors.warningText,
+              }}
+            >
+              {ratioText}
+            </Text>
+          </View>
+        </View>
+        <Text testID="money-scope-footnote" role="caption" color="mutedForeground">
+          {t('cattle.workspace.money.scopeFootnote')}
+        </Text>
       </View>
 
       {/* 2. Quick Range Shortcut Chips */}
@@ -351,6 +462,154 @@ export function MoneyTab({
         testID="money-date-picker-sheet"
       />
 
+      {/* 3b. Income vs Expenses (Shared Scale) */}
+      <Card testID="card-income-vs-expense">
+        <View style={{ gap: 14 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+              paddingBottom: 10,
+            }}
+          >
+            <Text role="title" style={{ fontWeight: '700' }}>
+              {t('cattle.workspace.money.incomeVsExpenses')}
+            </Text>
+          </View>
+
+          {/* Bar 1: Income */}
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+              <Text role="caption" weight="semibold" color="mutedForeground">
+                {t('cattle.workspace.money.totalIncome')}
+              </Text>
+              <Text role="body" weight="semibold" style={{ fontWeight: '700', color: colors.primaryText }}>
+                {format.moneySafe(totalIncome)}
+              </Text>
+            </View>
+            <View
+              testID="paired-bar-income"
+              style={{
+                width: '100%',
+                height: 14,
+                borderRadius: radius.full,
+                backgroundColor: colors.muted,
+                borderWidth: 1,
+                borderColor: colors.border,
+                overflow: 'hidden',
+                flexDirection: 'row',
+              }}
+            >
+              {sharedBarMax > 0 && incomeTotal > 0
+                ? pairedIncomeSegments.map((seg) =>
+                    seg.value > 0 ? (
+                      <View
+                        key={seg.key}
+                        style={{
+                          width: `${(seg.value / sharedBarMax) * 100}%`,
+                          height: '100%',
+                          backgroundColor: seg.color,
+                        }}
+                      />
+                    ) : null,
+                  )
+                : sharedBarMax > 0 && totalIncome > 0 ? (
+                    <View
+                      style={{
+                        width: `${(totalIncome / sharedBarMax) * 100}%`,
+                        height: '100%',
+                        backgroundColor: colors.primary,
+                      }}
+                    />
+                  ) : null}
+            </View>
+          </View>
+
+          {/* Bar 2: Expenses */}
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+              <Text role="caption" weight="semibold" color="mutedForeground">
+                {t('cattle.workspace.money.totalCost')}
+              </Text>
+              <Text role="body" weight="semibold" style={{ fontWeight: '700', color: colors.destructiveText }}>
+                {format.moneySafe(totalCost)}
+              </Text>
+            </View>
+            <View
+              testID="paired-bar-expense"
+              style={{
+                width: '100%',
+                height: 14,
+                borderRadius: radius.full,
+                backgroundColor: colors.muted,
+                borderWidth: 1,
+                borderColor: colors.border,
+                overflow: 'hidden',
+                flexDirection: 'row',
+              }}
+            >
+              {sharedBarMax > 0 && expenseTotal > 0
+                ? pairedExpenseSegments.map((seg) =>
+                    seg.value > 0 ? (
+                      <View
+                        key={seg.key}
+                        style={{
+                          width: `${(seg.value / sharedBarMax) * 100}%`,
+                          height: '100%',
+                          backgroundColor: seg.color,
+                        }}
+                      />
+                    ) : null,
+                  )
+                : sharedBarMax > 0 && totalCost > 0 ? (
+                    <View
+                      style={{
+                        width: `${(totalCost / sharedBarMax) * 100}%`,
+                        height: '100%',
+                        backgroundColor: colors.mutedForeground,
+                      }}
+                    />
+                  ) : null}
+            </View>
+          </View>
+
+          {/* Wrapping Category Legend */}
+          <View
+            testID="paired-bar-legend"
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: 10,
+              paddingTop: 4,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
+            {[...pairedIncomeSegments, ...pairedExpenseSegments].map((seg) => (
+              <View
+                key={`legend-${seg.key}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
+              >
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: radius.full,
+                    backgroundColor: seg.color,
+                  }}
+                />
+                <Text role="caption" color="mutedForeground" style={{ flexShrink: 1 }}>
+                  {`${seg.label}: ${format.moneySafe(seg.value)}`}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </Card>
+
       {/* 4. 6-Month Income vs Cost Trend */}
       <Card testID="card-monthly-chart">
         <View style={{ gap: 12 }}>
@@ -373,6 +632,7 @@ export function MoneyTab({
             data={monthlyChartData}
             incomeLabel={t('cattle.workspace.money.incomeLabel')}
             costLabel={t('cattle.workspace.money.costLabel')}
+            netLabel={t('cattle.workspace.money.netLabel')}
             emptyText={t('cattle.workspace.money.chartEmpty')}
             formatMoney={format.moneySafe}
             incomeColor={colors.primary}
