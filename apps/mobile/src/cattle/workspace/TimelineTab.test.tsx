@@ -217,7 +217,7 @@ describe('TimelineTab', () => {
     await waitFor(() => expect(screen.queryByTestId('timeline-detail-group-badge')).toBeNull());
   });
 
-  it('toggles voided by pressing the row, shows up to 2 preview metric pills, and uses SAFE_PLACEHOLDER for invalid dates', async () => {
+  it('toggles voided by pressing the row, keeps cards clean without metric pill clutter, and uses SAFE_PLACEHOLDER for invalid dates', async () => {
     const today = todayIso();
     const events: TimelineEventItem[] = [
       {
@@ -225,10 +225,10 @@ describe('TimelineTab', () => {
         type: 'BREEDING',
         eventAt: `${today}T11:20:00.000Z`,
         title: 'AI Service',
-        notes: null,
+        notes: 'Routine check',
         group: 'REPRODUCTION',
         recordedById: null,
-        recordedByName: null,
+        recordedByName: 'Dr. Karim',
         status: 'ACTIVE',
         detail: {
           method: 'AI',
@@ -256,9 +256,11 @@ describe('TimelineTab', () => {
       </h.Tree>,
     );
 
-    // Up to 2 preview metric pills (method + sireName, shedName omitted on card)
-    expect(screen.getByText('AI')).toBeTruthy();
-    expect(screen.getByText('Bahadur')).toBeTruthy();
+    // Card shows title, notes, and recordedBy without metric pill clutter
+    expect(screen.getByText('AI Service')).toBeTruthy();
+    expect(screen.getByText('Routine check')).toBeTruthy();
+    expect(screen.getByText('Dr. Karim')).toBeTruthy();
+    expect(screen.queryByText('Bahadur')).toBeNull();
     expect(screen.queryByText('Shed A')).toBeNull();
 
     // Tapping anywhere on the "Show voided" row toggles voided events
@@ -268,5 +270,48 @@ describe('TimelineTab', () => {
     // Invalid date falls back to SAFE_PLACEHOLDER ('—'), never 'unknown'
     expect(screen.queryByText('unknown')).toBeNull();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('formats event detail fields with proper labels and units in TimelineEventDetailSheet', async () => {
+    const today = todayIso();
+    const events: TimelineEventItem[] = [
+      {
+        id: 'ev-weight-1',
+        type: 'WEIGHT',
+        eventAt: `${today}T08:15:00.000Z`,
+        title: 'Monthly Weighing',
+        notes: 'Steady gain',
+        group: 'GROWTH',
+        recordedById: 'u-1',
+        recordedByName: 'Rahim',
+        status: 'ACTIVE',
+        detail: {
+          weightKg: 442,
+          bcs: 3.5,
+          temperature: 101.5,
+          yieldL: 18.5,
+        },
+      },
+    ];
+
+    const h = syncHarness();
+    await mount(
+      <h.Tree>
+        <TimelineTab detail={makeDetail(events)} />
+      </h.Tree>,
+    );
+
+    fireEvent.press(screen.getByTestId('timeline-event-ev-weight-1'));
+    await waitFor(() => expect(screen.getByTestId('timeline-event-detail-sheet')).toBeTruthy());
+
+    const sheet = screen.getByTestId('timeline-event-detail-sheet');
+    expect(within(sheet).getByText('Weight')).toBeTruthy();
+    expect(within(sheet).getByText('442 kg')).toBeTruthy();
+    expect(within(sheet).getByText('BCS Score')).toBeTruthy();
+    expect(within(sheet).getByText('3.5')).toBeTruthy();
+    expect(within(sheet).getByText('Temperature')).toBeTruthy();
+    expect(within(sheet).getByText('101.5°')).toBeTruthy();
+    expect(within(sheet).getByText('Milk Yield')).toBeTruthy();
+    expect(within(sheet).getByText('18.5 L')).toBeTruthy();
   });
 });

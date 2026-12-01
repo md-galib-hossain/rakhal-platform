@@ -75,28 +75,91 @@ export function getTimelineGroupVisual(group: TimelineEventItem['group']): Timel
 const ENUM_LABEL_KEYS: Record<string, MessageKey> = {
   VISUAL: 'cattle.workspace.overview.reproTimeline.enum.visual',
   SENSOR: 'cattle.workspace.overview.reproTimeline.enum.sensor',
+  COLLAR: 'cattle.workspace.overview.reproTimeline.enum.collar',
+  PEDOMETER: 'cattle.workspace.overview.reproTimeline.enum.pedometer',
+  ACTIVITY_MONITOR: 'cattle.workspace.overview.reproTimeline.enum.activityMonitor',
+  CHALK: 'cattle.workspace.overview.reproTimeline.enum.chalk',
+  TAIL_PAINT: 'cattle.workspace.overview.reproTimeline.enum.tailPaint',
+  OTHER: 'cattle.workspace.overview.reproTimeline.enum.other',
   PALPATION: 'cattle.workspace.overview.reproTimeline.enum.palpation',
   RECTAL_PALPATION: 'cattle.workspace.overview.reproTimeline.enum.rectalPalpation',
   ULTRASOUND: 'cattle.workspace.overview.reproTimeline.enum.ultrasound',
+  BLOOD_TEST: 'cattle.workspace.overview.reproTimeline.enum.bloodTest',
+  MILK_TEST: 'cattle.workspace.overview.reproTimeline.enum.milkTest',
   AI: 'cattle.workspace.overview.reproTimeline.enum.ai',
   NATURAL: 'cattle.workspace.overview.reproTimeline.enum.natural',
   FARM_INVENTORY: 'cattle.workspace.overview.reproTimeline.enum.farmInventory',
   TECHNICIAN_SUPPLIED: 'cattle.workspace.overview.reproTimeline.enum.technicianSupplied',
+  OWN_BULL: 'cattle.workspace.overview.reproTimeline.enum.ownBull',
+  EXTERNAL: 'cattle.workspace.overview.reproTimeline.enum.external',
   CONVENTIONAL: 'cattle.workspace.overview.reproTimeline.enum.conventional',
   SEXED: 'cattle.workspace.overview.reproTimeline.enum.sexed',
+  PENDING_CHECK: 'cattle.workspace.overview.reproTimeline.enum.pendingCheck',
   CONFIRMED_PREGNANT: 'cattle.workspace.overview.reproTimeline.enum.confirmedPregnant',
   PREGNANT: 'cattle.workspace.overview.reproTimeline.enum.pregnant',
   NOT_PREGNANT: 'cattle.workspace.overview.reproTimeline.enum.notPregnant',
   OPEN: 'cattle.workspace.overview.reproTimeline.enum.open',
+  CANCELLED: 'cattle.workspace.overview.reproTimeline.enum.cancelled',
+  INCONCLUSIVE: 'cattle.workspace.overview.reproTimeline.enum.inconclusive',
   CASH: 'cattle.workspace.overview.reproTimeline.enum.cash',
   MOBILE_BANKING: 'cattle.workspace.overview.reproTimeline.enum.mobileBanking',
   BANK_TRANSFER: 'cattle.workspace.overview.reproTimeline.enum.bankTransfer',
+  CREDIT: 'cattle.workspace.overview.reproTimeline.enum.credit',
+  FREE: 'cattle.workspace.overview.reproTimeline.enum.free',
   EASY: 'cattle.workspace.overview.reproTimeline.enum.easy',
   UNASSISTED: 'cattle.workspace.overview.reproTimeline.enum.unassisted',
   ASSISTED: 'cattle.workspace.overview.reproTimeline.enum.assisted',
   DIFFICULT: 'cattle.workspace.overview.reproTimeline.enum.difficult',
+  DYSTOCIA: 'cattle.workspace.overview.reproTimeline.enum.dystocia',
+  CAESAREAN: 'cattle.workspace.overview.reproTimeline.enum.caesarean',
+  C_SECTION: 'cattle.workspace.overview.reproTimeline.enum.cSection',
   FEMALE: 'cattle.workspace.overview.reproTimeline.enum.female',
   MALE: 'cattle.workspace.overview.reproTimeline.enum.male',
+  MIXED: 'cattle.workspace.overview.reproTimeline.enum.mixed',
+  END_OF_LACTATION: 'cattle.workspace.overview.reproTimeline.enum.endOfLactation',
+  SCHEDULED: 'cattle.workspace.overview.reproTimeline.enum.scheduled',
+  LOW_YIELD: 'cattle.workspace.overview.reproTimeline.enum.lowYield',
+  HEALTH: 'cattle.workspace.overview.reproTimeline.enum.health',
+  MASTITIS: 'cattle.workspace.overview.reproTimeline.enum.mastitis',
+};
+
+const DETAIL_FIELD_LABEL_KEYS: Record<string, MessageKey> = {
+  weightKg: 'cattle.workspace.timeline.field.weight',
+  weight: 'cattle.workspace.timeline.field.weight',
+  bcs: 'cattle.workspace.timeline.field.bcsScore',
+  score: 'cattle.workspace.timeline.field.bcsScore',
+  temperature: 'cattle.workspace.timeline.field.temperature',
+  temp: 'cattle.workspace.timeline.field.temperature',
+  yieldL: 'cattle.workspace.timeline.field.milkYield',
+  milkL: 'cattle.workspace.timeline.field.milkYield',
+  method: 'cattle.workspace.overview.reproTimeline.field.method',
+  breedingMethod: 'cattle.workspace.timeline.field.breedingMethod',
+  detectionMethod: 'cattle.workspace.overview.reproTimeline.field.detectionMethod',
+  sireName: 'cattle.workspace.overview.reproTimeline.field.sire',
+  inseminator: 'cattle.workspace.overview.reproTimeline.field.inseminator',
+  result: 'cattle.workspace.overview.reproTimeline.field.result',
+  diagnosis: 'cattle.workspace.timeline.field.diagnosis',
+  treatment: 'cattle.workspace.timeline.field.treatment',
+  vaccine: 'cattle.workspace.timeline.field.vaccine',
+  dosage: 'cattle.workspace.timeline.field.dosage',
+  shedName: 'cattle.workspace.timeline.field.shed',
+  fromShed: 'cattle.workspace.timeline.field.fromShed',
+  toShed: 'cattle.workspace.timeline.field.toShed',
+  reason: 'cattle.workspace.overview.reproTimeline.field.reason',
+  dryOffReason: 'cattle.workspace.overview.reproTimeline.field.reason',
+  calvingEase: 'cattle.workspace.overview.reproTimeline.field.calvingEase',
+  calfGender: 'cattle.workspace.overview.reproTimeline.field.calfGender',
+  calfCount: 'cattle.workspace.overview.reproTimeline.field.calfCount',
+  calfTag: 'cattle.workspace.overview.reproTimeline.field.calfTag',
+  cost: 'cattle.workspace.timeline.field.cost',
+  serviceCost: 'cattle.workspace.overview.reproTimeline.field.serviceCost',
+  paymentMethod: 'cattle.workspace.overview.reproTimeline.field.paymentMethod',
+  semenSource: 'cattle.workspace.overview.reproTimeline.field.semenSource',
+  semenType: 'cattle.workspace.overview.reproTimeline.field.semenType',
+  gestationDays: 'cattle.workspace.overview.reproTimeline.field.gestationDays',
+  expectedCalvingDate: 'cattle.workspace.overview.reproTimeline.field.expectedCalving',
+  medicine: 'cattle.workspace.timeline.field.medicine',
+  withdrawalDays: 'cattle.workspace.timeline.field.withdrawalDays',
 };
 
 const SKIP_DETAIL_KEYS = new Set([
@@ -123,7 +186,9 @@ function formatScalarValue(val: unknown, t: TranslateFn, format: Formatters): st
     return t(val ? 'cattle.workspace.timeline.yes' : 'cattle.workspace.timeline.no');
   }
   if (typeof val === 'number') {
-    return Number.isFinite(val) ? format.numberSafe(val) : null;
+    return Number.isFinite(val)
+      ? format.numberSafe(val, { fractionDigits: Number.isInteger(val) ? 0 : 2 })
+      : null;
   }
   if (typeof val === 'string') {
     const trimmed = val.trim();
@@ -151,6 +216,38 @@ interface DetailField {
   value: string;
 }
 
+function formatFieldValue(
+  key: string,
+  raw: unknown,
+  t: TranslateFn,
+  format: Formatters,
+): string | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const formattedNum = format.numberSafe(raw, {
+      fractionDigits: Number.isInteger(raw) ? 0 : 2,
+    });
+    if (key === 'weightKg' || key === 'weight') return `${formattedNum} kg`;
+    if (key === 'temperature' || key === 'temp') return `${formattedNum}°`;
+    if (key === 'yieldL' || key === 'milkL') return `${formattedNum} L`;
+    if (key === 'gestationDays' || key === 'withdrawalDays') {
+      return t('cattle.workspace.overview.reproTimeline.value.days', { days: formattedNum });
+    }
+    return formattedNum;
+  }
+
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (/^[A-Z0-9_]+$/i.test(trimmed) && (trimmed.includes('_') || trimmed === trimmed.toUpperCase())) {
+      const norm = trimmed.toUpperCase().replace(/[\s-]+/g, '_');
+      const enumKey = ENUM_LABEL_KEYS[norm];
+      if (enumKey) return t(enumKey);
+    }
+  }
+
+  return formatScalarValue(raw, t, format);
+}
+
 function extractTimelineDetailFields(
   event: TimelineEventItem,
   t: TranslateFn,
@@ -174,17 +271,32 @@ function extractTimelineDetailFields(
         .filter((v): v is string => v !== null);
       if (items.length > 0) formatted = items.join(', ');
     } else {
-      formatted = formatScalarValue(raw, t, format);
+      formatted = formatFieldValue(key, raw, t, format);
     }
 
     if (formatted !== null) {
-      fields.push({ key, label: humanize(key), value: formatted });
+      const labelKey = DETAIL_FIELD_LABEL_KEYS[key];
+      fields.push({
+        key,
+        label: labelKey ? t(labelKey) : humanize(key),
+        value: formatted,
+      });
     }
   }
   return fields;
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  label,
+  value,
+  dividerColor,
+  isLast = false,
+}: {
+  label: string;
+  value: string;
+  dividerColor: string;
+  isLast?: boolean;
+}) {
   return (
     <View
       style={{
@@ -192,7 +304,9 @@ function DetailRow({ label, value }: { label: string; value: string }) {
         justifyContent: 'space-between',
         alignItems: 'flex-start',
         gap: spacing.md,
-        paddingVertical: 6,
+        paddingVertical: 10,
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: dividerColor,
       }}
     >
       <Text role="caption" color="mutedForeground" style={{ flexShrink: 0 }}>
@@ -278,7 +392,7 @@ function TimelineEventDetailContent({
             justifyContent: 'center',
           }}
         >
-          <EventKindIcon kind={event.type} size={18} color={colors[visual.icon]} />
+          <EventKindIcon kind={event.type} group={event.group} size={18} color={colors[visual.icon]} />
         </View>
         <View style={{ flex: 1, minWidth: 140 }}>
           <SheetTitle>{title}</SheetTitle>
@@ -305,17 +419,50 @@ function TimelineEventDetailContent({
           borderRadius: radius.md,
           backgroundColor: colors.card,
           paddingHorizontal: spacing.md,
-          paddingVertical: spacing.xs,
         }}
       >
-        <DetailRow label={t('cattle.workspace.overview.reproTimeline.dateTimeLabel')} value={dateTimeLabel} />
+        <DetailRow
+          label={t('cattle.workspace.overview.reproTimeline.dateTimeLabel')}
+          value={dateTimeLabel}
+          dividerColor={colors.border}
+          isLast={!event.recordedByName}
+        />
         {event.recordedByName ? (
-          <DetailRow label={t('cattle.workspace.overview.reproTimeline.recordedByLabel')} value={event.recordedByName} />
+          <DetailRow
+            label={t('cattle.workspace.overview.reproTimeline.recordedByLabel')}
+            value={event.recordedByName}
+            dividerColor={colors.border}
+            isLast
+          />
         ) : null}
-        {fields.map((f) => (
-          <DetailRow key={f.key} label={f.label} value={f.value} />
-        ))}
       </View>
+
+      {fields.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <Text role="caption" weight="semibold" color="mutedForeground">
+            {t('cattle.workspace.timeline.detailTitle')}
+          </Text>
+          <View
+            style={{
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: radius.md,
+              backgroundColor: colors.card,
+              paddingHorizontal: spacing.md,
+            }}
+          >
+            {fields.map((f, idx) => (
+              <DetailRow
+                key={f.key}
+                label={f.label}
+                value={f.value}
+                dividerColor={colors.border}
+                isLast={idx === fields.length - 1}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {findingsItems.length > 0 ? (
         <View
@@ -325,7 +472,7 @@ function TimelineEventDetailContent({
             borderRadius: radius.md,
             backgroundColor: colors.muted,
             padding: spacing.md,
-            gap: 4,
+            gap: 6,
           }}
         >
           <Text role="caption" weight="semibold" color="mutedForeground">
@@ -347,7 +494,7 @@ function TimelineEventDetailContent({
             borderRadius: radius.md,
             backgroundColor: colors.muted,
             padding: spacing.md,
-            gap: 4,
+            gap: 6,
           }}
         >
           <Text role="caption" weight="semibold" color="mutedForeground">

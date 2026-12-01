@@ -14,7 +14,7 @@ import { PressableSurface } from '../../components/internal/PressableSurface.tsx
 import { useReduceMotion } from '../../components/internal/useReduceMotion.ts';
 import { Text } from '../../components/primitives/Text.tsx';
 import { SAFE_PLACEHOLDER } from '../../i18n/formatters.ts';
-import { useFormat, type Formatters } from '../../i18n/useFormat.ts';
+import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius, spacing } from '../../theme/tokens.ts';
@@ -26,7 +26,7 @@ import {
   type CattleDetail,
   type TimelineEventItem,
 } from '../cattle-detail-model.ts';
-import { ChevronRightIcon, EventKindIcon } from '../CattleIcons.tsx';
+import { EventKindIcon } from '../CattleIcons.tsx';
 import { getTimelineGroupVisual, TimelineEventDetailSheet } from './TimelineEventDetailSheet.tsx';
 
 export interface TimelineTabProps {
@@ -42,15 +42,6 @@ interface TimelineSection {
   items: Array<{ event: TimelineEventItem; globalIndex: number }>;
 }
 
-const PREVIEW_METRIC_KEYS = [
-  'weightKg',
-  'method',
-  'sireName',
-  'temperature',
-  'vaccine',
-  'shedName',
-] as const;
-
 function localDateKey(iso: string, farmDay: (input: Date | number) => string): string {
   const ms = Date.parse(iso);
   if (Number.isFinite(ms)) {
@@ -58,36 +49,6 @@ function localDateKey(iso: string, farmDay: (input: Date | number) => string): s
   }
   const prefix = iso.slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(prefix) ? prefix : '';
-}
-
-function extractPreviewMetrics(event: TimelineEventItem, format: Formatters): string[] {
-  const merged: Record<string, unknown> = {
-    ...(event.payload ?? {}),
-    ...(event.data ?? {}),
-    ...(event.detail ?? {}),
-  };
-
-  const pills: string[] = [];
-  for (const key of PREVIEW_METRIC_KEYS) {
-    if (pills.length >= 2) break;
-    const raw = merged[key];
-    if (raw === null || raw === undefined) continue;
-
-    if (typeof raw === 'number' && Number.isFinite(raw)) {
-      if (key === 'weightKg') {
-        pills.push(`${format.numberSafe(raw)} kg`);
-      } else if (key === 'temperature') {
-        pills.push(`${format.numberSafe(raw)}°`);
-      } else {
-        pills.push(format.numberSafe(raw));
-      }
-    } else if (typeof raw === 'string') {
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      pills.push(/^[A-Z0-9_]+$/.test(trimmed) && trimmed.includes('_') ? humanize(trimmed) : trimmed);
-    }
-  }
-  return pills;
 }
 
 function TimelineSegmentConnector({ color, testID }: { color: string; testID: string }) {
@@ -311,8 +272,6 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
             justifyContent: 'space-between',
             paddingVertical: 8,
             paddingHorizontal: 2,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.border,
           }}
         >
           <Text role="body" style={{ color: colors.mutedForeground }}>
@@ -341,43 +300,17 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
         <View testID="timeline-vertical-list" style={{ gap: spacing.sm }}>
           {sections.map((section, sectionIdx) => (
             <View key={`${section.dateKey || 'invalid'}-${sectionIdx}`} style={{ gap: spacing.xs }}>
-              {/* Editorial Date Header */}
+              {/* Clean Date Header */}
               <View
                 testID={`timeline-date-${section.dateKey || sectionIdx}`}
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  marginTop: sectionIdx === 0 ? 0 : 6,
+                  marginTop: 12,
                   marginBottom: 4,
                 }}
               >
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: radius.full,
-                    backgroundColor: colors.primary,
-                  }}
-                />
-                <Text role="caption" weight="semibold" color="foreground">
+                <Text role="caption" weight="semibold" color="mutedForeground">
                   {section.label}
                 </Text>
-                <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-                <View
-                  style={{
-                    backgroundColor: colors.muted,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: radius.full,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2,
-                  }}
-                >
-                  <Text role="caption" weight="semibold" color="mutedForeground">
-                    {format.numberSafe(section.items.length)}
-                  </Text>
-                </View>
               </View>
 
               {section.items.map(({ event, globalIndex }) => {
@@ -387,7 +320,6 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
                 const title = event.title?.trim() ? event.title : humanize(event.type);
                 const eventMs = Date.parse(event.eventAt);
                 const timeText = Number.isFinite(eventMs) ? format.timeSafe(eventMs) : SAFE_PLACEHOLDER;
-                const previewMetrics = extractPreviewMetrics(event, format);
 
                 return (
                   <AnimatedTimelineRow
@@ -397,9 +329,9 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
                     reduceMotion={reduceMotion}
                   >
                     {({ onPressIn, onPressOut }) => (
-                      <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm }}>
                         {/* Left rail: 36x36 category-colored node + dynamic-height dashed SVG connector */}
-                        <View style={{ width: 40, alignItems: 'center' }}>
+                        <View style={{ width: 36, alignItems: 'center' }}>
                           <View
                             style={{
                               width: 36,
@@ -413,7 +345,12 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
                               opacity: isVoided ? 0.6 : 1,
                             }}
                           >
-                            <EventKindIcon kind={event.type} size={17} color={colors[visual.icon]} />
+                            <EventKindIcon
+                              kind={event.type}
+                              group={event.group}
+                              size={17}
+                              color={colors[visual.icon]}
+                            />
                           </View>
                           {hasNext ? (
                             <TimelineSegmentConnector
@@ -422,17 +359,6 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
                             />
                           ) : null}
                         </View>
-
-                        {/* Subtle horizontal tick anchoring card to its node */}
-                        <View
-                          style={{
-                            width: 8,
-                            height: 1.5,
-                            backgroundColor: colors.border,
-                            marginTop: 17,
-                            opacity: isVoided ? 0.5 : 0.85,
-                          }}
-                        />
 
                         {/* Right card */}
                         <View style={{ flex: 1, minWidth: 0, paddingBottom: hasNext ? spacing.sm : 0 }}>
@@ -453,79 +379,37 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
                               padding: spacing.md,
                             }}
                           >
-                            <View style={{ gap: 6, opacity: isVoided ? 0.6 : 1 }}>
-                              {/* Top meta row: category label + time only + chevron */}
+                            <View style={{ gap: 4, opacity: isVoided ? 0.6 : 1 }}>
+                              {/* Top row: Title on left + Time & optional Voided badge on right */}
                               <View
                                 style={{
                                   flexDirection: 'row',
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
-                                  gap: spacing.xs,
-                                }}
-                              >
-                                <Text
-                                  role="caption"
-                                  weight="semibold"
-                                  style={{ color: colors[visual.icon] }}
-                                  numberOfLines={1}
-                                >
-                                  {t(visual.labelKey)}
-                                </Text>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                  <Text role="caption" color="mutedForeground">
-                                    {timeText}
-                                  </Text>
-                                  <ChevronRightIcon size={14} color={colors.mutedForeground} />
-                                </View>
-                              </View>
-
-                              {/* Title row */}
-                              <View
-                                style={{
-                                  flexDirection: 'row',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  gap: spacing.xs,
-                                  flexWrap: 'wrap',
+                                  gap: spacing.sm,
                                 }}
                               >
                                 <Text
                                   role="body"
                                   color="cardForeground"
-                                  style={{ flex: 1, minWidth: 120, fontSize: 15, fontWeight: '700' }}
+                                  style={{ flex: 1, minWidth: 100, fontSize: 15, fontWeight: '700' }}
                                   numberOfLines={1}
                                 >
                                   {title}
                                 </Text>
-                                {isVoided ? (
-                                  <StatusBadge
-                                    tone="destructive"
-                                    label={t('cattle.workspace.timeline.voidedBadge')}
-                                    testID={`timeline-voided-badge-${event.id || globalIndex}`}
-                                  />
-                                ) : null}
-                              </View>
-
-                              {/* Rich preview: up to 2 compact metric pills */}
-                              {previewMetrics.length > 0 ? (
-                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                                  {previewMetrics.map((metric, idx) => (
-                                    <View
-                                      key={`${metric}-${idx}`}
-                                      style={{
-                                        backgroundColor: colors.muted,
-                                        borderRadius: radius.sm,
-                                        paddingHorizontal: 8,
-                                        paddingVertical: 3,
-                                      }}
-                                    >
-                                      <Text role="caption" color="mutedForeground" numberOfLines={1}>
-                                        {metric}
-                                      </Text>
-                                    </View>
-                                  ))}
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                  {isVoided ? (
+                                    <StatusBadge
+                                      tone="destructive"
+                                      label={t('cattle.workspace.timeline.voidedBadge')}
+                                      testID={`timeline-voided-badge-${event.id || globalIndex}`}
+                                    />
+                                  ) : null}
+                                  <Text role="caption" color="mutedForeground">
+                                    {timeText}
+                                  </Text>
                                 </View>
-                              ) : null}
+                              </View>
 
                               {/* Notes preview */}
                               {event.notes ? (
@@ -536,17 +420,9 @@ export function TimelineTab({ detail, testID = 'tab-timeline' }: TimelineTabProp
 
                               {/* Footer: author attribution only if recordedByName exists */}
                               {event.recordedByName ? (
-                                <View
-                                  style={{
-                                    flexDirection: 'row',
-                                    alignItems: 'center',
-                                    paddingTop: 2,
-                                  }}
-                                >
-                                  <Text role="caption" color="mutedForeground" numberOfLines={1}>
-                                    {event.recordedByName}
-                                  </Text>
-                                </View>
+                                <Text role="caption" color="mutedForeground" numberOfLines={1} style={{ paddingTop: 2 }}>
+                                  {event.recordedByName}
+                                </Text>
                               ) : null}
                             </View>
                           </PressableSurface>
