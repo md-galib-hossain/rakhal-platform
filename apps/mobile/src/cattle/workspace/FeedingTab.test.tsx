@@ -155,8 +155,17 @@ describe('FeedingTab', () => {
     await waitFor(() => expect(h.sync().ready).toBe(true));
 
     expect(screen.getByTestId('tab-feeding')).toBeTruthy();
+    expect(screen.queryByTestId('badge-requirement-mode')).toBeNull();
     expect(screen.getByTestId('banner-calculated-status')).toBeTruthy();
-    expect(screen.getByTestId('section-nutrition-intake')).toBeTruthy();
+    expect(screen.getByTestId('hero-nutrition-summary')).toBeTruthy();
+    expect(screen.getByTestId('hero-tile-dm')).toBeTruthy();
+    expect(screen.getByTestId('hero-tile-cp')).toBeTruthy();
+    expect(screen.getByTestId('hero-tile-me')).toBeTruthy();
+
+    // Full 16-nutrient profile is collapsed by default and expands on toggle
+    expect(screen.queryByTestId('section-nutrition-intake')).toBeNull();
+    await fireEvent.press(screen.getByTestId('btn-toggle-full-profile'));
+    await waitFor(() => expect(screen.getByTestId('section-nutrition-intake')).toBeTruthy());
     expect(screen.getByTestId('section-nutrition-protein')).toBeTruthy();
     expect(screen.getByTestId('section-nutrition-fibre')).toBeTruthy();
     expect(screen.getByTestId('section-nutrition-digestible')).toBeTruthy();
@@ -185,7 +194,7 @@ describe('FeedingTab', () => {
     expect(screen.getByText('-14%')).toBeTruthy();
   });
 
-  it('toggling Manual ON opens override sheet and submits PUT', async () => {
+  it('toggling Manual ON opens inline override editor (no modal) and submits PUT', async () => {
     let putBody: unknown = null;
     const onRefreshFeeding = jest.fn();
 
@@ -207,7 +216,22 @@ describe('FeedingTab', () => {
     await waitFor(() => expect(h.sync().ready).toBe(true));
 
     await fireEvent(screen.getByTestId('manual-override-switch'), 'valueChange', true);
-    await waitFor(() => expect(screen.getByTestId('override-input-dmKg')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('inline-override-editor')).toBeTruthy());
+    expect(screen.queryByTestId('requirement-override-sheet')).toBeNull();
+    expect(screen.getByTestId('override-input-dmKg')).toBeTruthy();
+    expect(screen.getByTestId('override-input-cpKg')).toBeTruthy();
+    expect(screen.getByTestId('override-input-meMj')).toBeTruthy();
+
+    // Cancel closes inline editor without saving
+    await fireEvent.press(screen.getByTestId('override-cancel-btn'));
+    await waitFor(() => expect(screen.queryByTestId('inline-override-editor')).toBeNull());
+
+    // Re-open, expand more nutrients, edit DM + note, and save
+    await fireEvent(screen.getByTestId('manual-override-switch'), 'valueChange', true);
+    await waitFor(() => expect(screen.getByTestId('inline-override-editor')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('btn-toggle-more-nutrients'));
+    await waitFor(() => expect(screen.getByTestId('override-input-ndfKg')).toBeTruthy());
 
     await fireEvent.changeText(screen.getByTestId('override-input-dmKg'), '16');
     await fireEvent.changeText(screen.getByTestId('override-input-note'), 'Dry period');
