@@ -102,6 +102,26 @@ export interface TodayTasksPulse {
   overdueCount: number;
 }
 
+export interface WeatherSnapshot {
+  tempC: number | null;
+  humidityPct: number | null;
+}
+
+export interface Milk7DaySeries {
+  days: number[];
+  total7d: number;
+  todayLitres: number;
+  avgDaily: number;
+  deltaPct: number | null;
+}
+
+export interface TopPendingTask {
+  id: string;
+  name: string;
+  dueAt: string;
+  isOverdue: boolean;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -406,4 +426,154 @@ export function computeTodayTasksPulse(
     pendingToday: totalToday - completedToday,
     overdueCount,
   };
+}
+
+/** Parse an optional `/dashboard/weather` response; returns null if missing or invalid. */
+export function parseWeatherSnapshot(raw: unknown): WeatherSnapshot | null {
+  const rec = asRecord(raw);
+  if (!rec) return null;
+  const tempC =
+    asNullableNum(rec.tempC) ??
+    asNullableNum(rec.temperatureC) ??
+    asNullableNum(rec.temperature) ??
+    asNullableNum(rec.temp);
+  const humidityPct =
+    asNullableNum(rec.humidityPct) ??
+    asNullableNum(rec.humidity) ??
+    asNullableNum(rec.rh);
+  if (tempC === null && humidityPct === null) return null;
+  return {
+    tempC: tempC !== null ? Math.round(tempC) : null,
+    humidityPct: humidityPct !== null ? Math.round(humidityPct) : null,
+  };
+}
+
+function rowMilkYield(row: Record<string, unknown>): number {
+  const log = asRecord(row.log);
+  if (log) {
+    const sessions = [
+      asNullableNum(log.morningL),
+      asNullableNum(log.noonL),
+      asNullableNum(log.eveningL),
+      asNullableNum(log.nightL),
+    ];
+    if (sessions.some((v) => v !== null)) {
+      let sum = 0;
+      for (const v of sessions) {
+        if (v !== null && v > 0) sum += v;
+      }
+      return sum;
+    }
+    const totalL = asNullableNum(log.totalL);
+    if (totalL !== null && totalL > 0) return totalL;
+  }
+  const direct = asNullableNum(row.totalL) ?? asNullableNum(row.yieldL);
+  return direct !== null && direct > 0 ? direct : 0;
+}
+
+function shiftIsoDay(isoDay: string, deltaDays: number): string {
+  const parts = isoDay.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return isoDay;
+  const ms = Date.UTC(parts[0]!, parts[1]! - 1, parts[2]! + deltaDays);
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Compute a 7-day milk series (oldest -> today) from SQLite `milkLog` rows.
+ * - If rows carry explicit `date` / `milkDate` fields, buckets them into the 7 days ending at `todayIso`.
+ * - Otherwise (standard daily `milkLog` cache from `pull.ts`), uses today's `log` for day 6,
+ *   `prevDayYieldL` (or `avgYield7d`) for day 5, and `avgYield7d` for days 0..4.
+ */
+export function compute7DayMilkSeries(
+  milkLogRows: readonly Record<string, unknown>[],
+  todayIso: string,
+): Milk7DaySeries {
+  const dayKeys = Array.from({ length: 7 }, (_, i) => shiftIsoDay(todayIso, i - 6));
+  const hasExplicitDates = milkLogRows.some((r) => asStr(r.date ?? r.milkDate) !== null);
+
+  let days: number[];
+  if (hasExplicitDates) {
+    const buckets = new Map<string, number>(dayKeys.map((k) => [k, 0]));
+    for (const row of milkLogRows) {
+      const rawDate = asStr(row.date ?? rDateFallback(row));
+      if (!rawDate) continue;
+      const key = rawDate.slice(0, 10);
+      if (buckets.has(key)) {
+        buckets.set(key, (buckets.get(key) ?? 0) + rowMilkYield(row));
+      }
+    }
+    days = dayKeys.map((k) => Math.round((buckets.get(k) ?? 0) * 10) / 10);
+  } else {
+    let todaySum = 0;
+    let prevDaySum = 0;
+    let avgSum = 0;
+    for (const row of milkLogRows) {
+      todaySum += rowMilkYield(row);
+      const avg7d = asNullableNum(row.avgYield7d);
+      const prevDay = asNullableNum(row.prevDayYieldL);
+      const safeAvg = avg7d !== null && avg7d > 0 ? avg7d : 0;
+      const safePrev = prevDay !== null && prevDay >= 0 ? prevDay : safeAvg;
+      avgSum += safeAvg;
+      prevDaySum += safePrev;
+    }
+    const prior = Math.round(avgSum * 10) / 10;
+    const yesterday = Math.round(prevDaySum * 10) / 10;
+    const today = Math.round(todaySum * 10) / 10;
+    days = [prior, prior, prior, prior, prior, yesterday, today];
+  }
+
+  const total7d = Math.round(days.reduce((a, b) => a + b, 0) * 10) / 10;
+  const todayLitres = days[6] ?? 0;
+  const avgDaily = Math.round((total7d / 7) * 10) / 10;
+  const prevSixSum = days.slice(0, 6).reduce((a, b) => a + b, 0);
+  const prevSixAvg = prevSixSum / 6;
+  const deltaPct =
+    prevSixAvg > 0 ? Math.round(((todayLitres - prevSixAvg) / prevSixAvg) * 1000) / 10 : null;
+
+  return {
+    days,
+    total7d,
+    todayLitres,
+    avgDaily,
+    deltaPct,
+  };
+}
+
+function rDateFallback(row: Record<string, unknown>): unknown {
+  return row.milkDate ?? null;
+}
+
+/** Return the highest-priority pending task (overdue first, then today/upcoming by dueAt). */
+export function getTopPendingTask(
+  taskRows: readonly Record<string, unknown>[],
+  todayIso: string,
+): TopPendingTask | null {
+  const candidates: TopPendingTask[] = [];
+  for (const row of taskRows) {
+    const id = asStr(row.id);
+    const name = asStr(row.name) ?? asStr(row.reference);
+    const dueAt = asStr(row.dueAt);
+    if (!id || !name || !dueAt) continue;
+
+    const status = asStr(row.status)?.toUpperCase();
+    const isCompleted = status === 'COMPLETED' || status === 'DONE' || status === 'CANCELLED' || asStr(row.completedAt) !== null;
+    if (isCompleted) continue;
+
+    const dueDate = dueAt.slice(0, 10);
+    candidates.push({
+      id,
+      name,
+      dueAt,
+      isOverdue: dueDate < todayIso,
+    });
+  }
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+    return a.dueAt.localeCompare(b.dueAt);
+  });
+
+  return candidates[0] ?? null;
 }

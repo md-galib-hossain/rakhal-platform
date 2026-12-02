@@ -75,6 +75,21 @@ const financialPayload = {
   profit: { current: 75000, previous: 60000, changePct: 25 },
 };
 
+const weatherPayload = {
+  tempC: 29,
+  humidityPct: 68,
+};
+
+const taskRows = [
+  {
+    id: 't1',
+    name: 'Morning Vaccination',
+    status: 'PENDING',
+    dueAt: '2026-12-02T09:00:00Z',
+    completedAt: null,
+  },
+];
+
 function makeServer(permissions: string[] = ['*']): Handler {
   return (url, _body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
@@ -83,6 +98,8 @@ function makeServer(permissions: string[] = ['*']): Handler {
     if (method === 'GET' && /\/cattle(\?|$)/.test(url)) return ok(cattleRows);
     if (method === 'GET' && url.includes('/dashboard/herd-status')) return ok(herdStatusPayload);
     if (method === 'GET' && url.includes('/dashboard/financial-snapshot')) return ok(financialPayload);
+    if (method === 'GET' && url.includes('/dashboard/weather')) return ok(weatherPayload);
+    if (method === 'GET' && url.includes('/tasks')) return ok(taskRows);
     if (method === 'GET' && url.includes('/milk/log')) {
       return ok({
         entries: [
@@ -90,6 +107,8 @@ function makeServer(permissions: string[] = ['*']): Handler {
             cattleId: 'c1',
             tag: 'BD-001',
             name: 'Rupa',
+            avgYield7d: 12,
+            prevDayYieldL: 12,
             log: { morningL: 8.5, eveningL: 6.5 },
           },
         ],
@@ -101,7 +120,7 @@ function makeServer(permissions: string[] = ['*']): Handler {
 }
 
 describe('HomeScreen', () => {
-  it('renders farm greeting, hero total, disposed summary, categories, states, pulse, and financial snapshot', async () => {
+  it('renders header, banner weather + total + disposed, quick overview, tasks, milk summary sparkline, farm activity, and states', async () => {
     const h = syncHarness({ handler: makeServer(['*']) });
     const view = await mount(
       <h.Tree>
@@ -110,25 +129,44 @@ describe('HomeScreen', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
+    expect(screen.getByTestId('home-brand-logo')).toBeTruthy();
     expect(screen.getByTestId('home-farm-title')).toHaveTextContent('Green Valley Dairy');
     expect(screen.getByTestId('sync-pill')).toBeTruthy();
-    expect(screen.getByTestId('home-disposed-summary')).toHaveTextContent(/Disposed: 4/);
-    expect(screen.getByTestId('home-disposed-summary')).toHaveTextContent(/Sold 2/);
+    expect(screen.getByTestId('home-notifications-btn')).toBeTruthy();
+    expect(screen.getByTestId('home-profile-btn')).toBeTruthy();
+
+    await waitFor(() => expect(screen.getByTestId('home-banner-weather')).toHaveTextContent(/29°C · 68% RH/));
+    expect(screen.getByTestId('home-disposed-summary')).toHaveTextContent(/4 Disposed/);
+
+    // Quick Overview: 5 categories + Milk Today (no Total Cattle duplicate)
     expect(screen.getByTestId('home-category-COW')).toBeTruthy();
+    expect(screen.getByTestId('home-category-HEIFER')).toBeTruthy();
     expect(screen.getByTestId('home-category-BULL')).toBeTruthy();
+    expect(screen.getByTestId('home-category-CALF')).toBeTruthy();
+    expect(screen.getByTestId('home-category-STEER')).toBeTruthy();
+    expect(screen.getByTestId('home-pulse-milk')).toHaveTextContent(/15 L/);
+
+    // Today's Tasks
+    expect(screen.getByTestId('home-todays-tasks')).toBeTruthy();
+    expect(screen.getByTestId('home-top-task-title')).toHaveTextContent('Morning Vaccination');
+
+    // Milk Summary (7-day total + sparkline) & Farm Activity
+    expect(screen.getByTestId('home-milk-7d-total')).toHaveTextContent(/87 L/);
+    expect(screen.getByTestId('home-milk-sparkline')).toBeTruthy();
+    expect(screen.getByTestId('home-farm-activity')).toBeTruthy();
+
+    await waitFor(() => expect(screen.getByTestId('home-finance-net')).toHaveTextContent(/৳75,000/));
+
+    // Livestock State: 9 tiles
     expect(screen.getByTestId('home-state-sick')).toBeTruthy();
     expect(screen.getByTestId('home-state-inseminated')).toBeTruthy();
     expect(screen.getByTestId('home-state-repeatBreeder')).toBeTruthy();
     expect(screen.getByTestId('home-state-fattening')).toBeTruthy();
-    expect(screen.getByTestId('home-pulse-milk')).toHaveTextContent(/15 L/);
 
-    await waitFor(() => expect(screen.getByTestId('home-finance-income')).toHaveTextContent('৳1,20,000'));
-    expect(screen.getByTestId('home-finance-expense')).toHaveTextContent('৳45,000');
-    expect(screen.getByTestId('home-finance-net')).toHaveTextContent('৳75,000');
     view.unmount();
   });
 
-  it('navigates to /cattle with filter param when tapping hero, category, and state tiles', async () => {
+  it('navigates to /cattle, /milk, and /tasks when tapping tiles and buttons', async () => {
     const h = syncHarness({ handler: makeServer(['*']) });
     const view = await mount(
       <h.Tree>
@@ -144,13 +182,20 @@ describe('HomeScreen', () => {
     fireEvent.press(screen.getByTestId('home-category-BULL'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/cattle', params: { filter: 'BULL' } });
 
+    fireEvent.press(screen.getByTestId('home-pulse-milk'));
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/milk');
+
+    fireEvent.press(screen.getByTestId('home-top-task-view-btn'));
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/tasks');
+
     fireEvent.press(screen.getByTestId('home-state-inseminated'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/cattle', params: { filter: 'INSEMINATED' } });
-    await waitFor(() => expect(screen.getByTestId('home-finance-income')).toBeTruthy());
+
+    await waitFor(() => expect(screen.getByTestId('home-finance-net')).toHaveTextContent(/৳75,000/));
     view.unmount();
   });
 
-  it('hides Financial Snapshot when user lacks finance.read or dashboard.read', async () => {
+  it('hides Financial Snapshot row when user lacks finance.read or dashboard.read', async () => {
     const h = syncHarness({ handler: makeServer(['cattle.read', 'milk.read']) });
     const view = await mount(
       <h.Tree>
@@ -160,6 +205,7 @@ describe('HomeScreen', () => {
 
     await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
     expect(screen.queryByTestId('home-financial-snapshot')).toBeNull();
+    expect(screen.getByTestId('home-activity-pending-tasks')).toBeTruthy();
     view.unmount();
   });
 });

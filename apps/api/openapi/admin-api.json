@@ -7512,6 +7512,28 @@
         ],
         "type": "object"
       },
+      "DashboardWeatherResponseDto": {
+        "properties": {
+          "humidityPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "tempC": {
+            "nullable": true,
+            "type": "number"
+          },
+          "weatherCode": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "tempC",
+          "humidityPct",
+          "weatherCode"
+        ],
+        "type": "object"
+      },
       "DeleteRoleResponseDto": {
         "properties": {
           "deleted": {

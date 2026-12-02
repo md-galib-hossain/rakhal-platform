@@ -1683,6 +1683,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardController_weather"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/farms": {
         parameters: {
             query?: never;
@@ -7997,6 +8013,11 @@ export interface components {
             inseminated: number;
             open: number;
             pregnant: number;
+        };
+        DashboardWeatherResponseDto: {
+            humidityPct: number | null;
+            tempC: number | null;
+            weatherCode: number | null;
         };
         DeleteRoleResponseDto: {
             deleted: boolean;
@@ -14906,6 +14927,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    DashboardController_weather: {
+        parameters: {
+            query?: {
+                /** @description Latitude (defaults to 23.8103 for Dhaka, Bangladesh) */
+                lat?: number;
+                /** @description Longitude (defaults to 90.4125 for Dhaka, Bangladesh) */
+                lon?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DashboardWeatherResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
