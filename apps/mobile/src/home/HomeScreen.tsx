@@ -38,7 +38,6 @@ import { Text } from '../components/primitives/Text.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { CheckCircleIcon, SunIcon } from '../milk/MilkCustomIcons.tsx';
-import { SyncStatusPill } from '../offline/SyncStatusPill.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -412,43 +411,32 @@ export function HomeScreen() {
       testID="screen-home"
       style={{ flex: 1, backgroundColor: colors.card }}
       contentContainerStyle={{
-        padding: tokens.spacing.lg,
-        gap: tokens.spacing.lg,
+        paddingHorizontal: tokens.spacing.lg,
+        paddingTop: tokens.spacing.xs,
+        gap: tokens.spacing.md,
         paddingBottom: tokens.spacing.xxxl,
       }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={colors.primary} />}
     >
-      {/* Greeting Row + Compact Sync Status */}
-      <View
-        testID="home-header-section"
-        style={{
-          flexDirection: isLargeFont ? 'column' : 'row',
-          alignItems: isLargeFont ? 'flex-start' : 'center',
-          justifyContent: 'space-between',
-          gap: tokens.spacing.sm,
-        }}
-      >
-        <View style={{ flex: isLargeFont ? undefined : 1, gap: 2 }}>
-          <Text role="label" color="mutedForeground">
-            {t('home.greetingSalutation')}
-          </Text>
-          <Text role="h2" color="foreground" numberOfLines={2} testID="home-user-greeting">
-            {displayName}
-          </Text>
-          <Text role="caption" color="mutedForeground" numberOfLines={2}>
-            {t('home.greetingSubtitle')}
-          </Text>
-        </View>
-
-        <SyncStatusPill />
+      {/* Greeting Row */}
+      <View testID="home-header-section" style={{ gap: 2 }}>
+        <Text role="label" color="mutedForeground">
+          {t('home.greetingSalutation')}
+        </Text>
+        <Text role="h2" color="foreground" numberOfLines={2} testID="home-user-greeting">
+          {displayName}
+        </Text>
+        <Text role="caption" color="mutedForeground" numberOfLines={2}>
+          {t('home.greetingSubtitle')}
+        </Text>
       </View>
 
-      {/* Raw Wavy Banner (home-banner.png): no box, no border, no background, no overlay effect */}
+      {/* Raw Wavy Banner (home-banner.png, tight-cropped 1013x304): no box, no border, no background, no overlay effect */}
       <View testID="home-hero-banner">
         <ImageBackground
           source={HOME_BANNER}
           resizeMode="contain"
-          style={{ width: '100%', aspectRatio: 1024 / 371, justifyContent: 'center' }}
+          style={{ width: '100%', aspectRatio: 1013 / 304, justifyContent: 'center' }}
         >
           <Pressable
             accessibilityRole="button"

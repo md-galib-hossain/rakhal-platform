@@ -130,7 +130,6 @@ describe('HomeScreen', () => {
 
     await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
     expect(screen.getByTestId('home-user-greeting')).toBeTruthy();
-    expect(screen.getByTestId('sync-pill')).toBeTruthy();
     expect(screen.getByTestId('home-hero-banner')).toBeTruthy();
     expect(screen.queryByTestId('home-brand-logo')).toBeNull();
     expect(screen.queryByTestId('home-farm-title')).toBeNull();
