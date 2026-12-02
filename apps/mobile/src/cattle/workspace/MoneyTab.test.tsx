@@ -255,7 +255,7 @@ describe('MoneyTab', () => {
     await open(detailWithAllZeroMonths);
 
     expect(screen.getByTestId('money-net-profit-chart-empty')).toBeTruthy();
-    expect(screen.getByTestId('net-profit-profitable-pill')).toHaveTextContent('0/2 mo profitable');
+    expect(screen.queryByTestId('net-profit-profitable-pill')).toBeNull();
     expect(screen.getByTestId('net-profit-total-pill')).toHaveTextContent('6m Net: ৳0');
   });
 
@@ -272,7 +272,7 @@ describe('MoneyTab', () => {
     };
     await open(detailWithNetLoss);
 
-    expect(screen.getByTestId('net-profit-profitable-pill')).toHaveTextContent('0/2 mo profitable');
+    expect(screen.queryByTestId('net-profit-profitable-pill')).toBeNull();
     expect(screen.getByTestId('net-profit-total-pill')).toHaveTextContent('6m Net: -৳5,000');
   });
 
