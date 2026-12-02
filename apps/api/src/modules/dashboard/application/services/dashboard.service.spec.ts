@@ -658,4 +658,134 @@ describe('DashboardService — priorities (grouped cattle rows)', () => {
       expect(milk.overview).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('weather', () => {
+    const originalFetch = global.fetch;
+    let fetchMock: jest.Mock;
+    let weatherCache: { get: jest.Mock; set: jest.Mock };
+
+    beforeEach(() => {
+      fetchMock = jest.fn();
+      global.fetch = fetchMock as unknown as typeof fetch;
+      weatherCache = {
+        get: jest.fn().mockResolvedValue(undefined),
+        set: jest.fn().mockResolvedValue(undefined),
+      };
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    const makeWeatherService = () =>
+      new DashboardService(
+        prisma as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        weatherCache as never,
+        { setContext: jest.fn().mockReturnThis(), warn: jest.fn() } as never,
+      );
+
+    it('returns cached weather without calling fetch when cache hits', async () => {
+      const cached = { tempC: 28.4, humidityPct: 65, weatherCode: 2 };
+      weatherCache.get.mockResolvedValue(cached);
+
+      const service = makeWeatherService();
+      const result = await service.weather('farm-1');
+
+      expect(result).toEqual(cached);
+      expect(weatherCache.get).toHaveBeenCalledWith(
+        'dashboard:weather:23.8103:90.4125',
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('fetches Open-Meteo with Dhaka defaults and caches for 1800s', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          current: {
+            temperature_2m: 29.1,
+            relative_humidity_2m: 71,
+            weather_code: 1,
+          },
+        }),
+      });
+
+      const service = makeWeatherService();
+      const result = await service.weather('farm-1');
+
+      expect(result).toEqual({
+        tempC: 29.1,
+        humidityPct: 71,
+        weatherCode: 1,
+      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.open-meteo.com/v1/forecast?latitude=23.8103&longitude=90.4125&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FDhaka',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(weatherCache.set).toHaveBeenCalledWith(
+        'dashboard:weather:23.8103:90.4125',
+        { tempC: 29.1, humidityPct: 71, weatherCode: 1 },
+        1800,
+      );
+    });
+
+    it('uses custom lat and lon when provided', async () => {
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          current: {
+            temperature_2m: 26.5,
+            relative_humidity_2m: 80,
+            weather_code: 61,
+          },
+        }),
+      });
+
+      const service = makeWeatherService();
+      const result = await service.weather('farm-1', 22.3569, 91.7832);
+
+      expect(result).toEqual({
+        tempC: 26.5,
+        humidityPct: 80,
+        weatherCode: 61,
+      });
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://api.open-meteo.com/v1/forecast?latitude=22.3569&longitude=91.7832&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FDhaka',
+        expect.any(Object),
+      );
+      expect(weatherCache.set).toHaveBeenCalledWith(
+        'dashboard:weather:22.3569:91.7832',
+        { tempC: 26.5, humidityPct: 80, weatherCode: 61 },
+        1800,
+      );
+    });
+
+    it('degrades gracefully to nulls on network or non-ok errors without caching', async () => {
+      fetchMock.mockRejectedValue(new Error('network timeout'));
+
+      const service = makeWeatherService();
+      const networkErrResult = await service.weather('farm-1');
+      expect(networkErrResult).toEqual({
+        tempC: null,
+        humidityPct: null,
+        weatherCode: null,
+      });
+      expect(weatherCache.set).not.toHaveBeenCalled();
+
+      fetchMock.mockResolvedValue({ ok: false, status: 503 });
+      const httpErrResult = await service.weather('farm-1');
+      expect(httpErrResult).toEqual({
+        tempC: null,
+        humidityPct: null,
+        weatherCode: null,
+      });
+      expect(weatherCache.set).not.toHaveBeenCalled();
+    });
+  });
 });

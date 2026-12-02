@@ -262,6 +262,82 @@ export class DashboardService {
     return this.feedDistribution.getFarmFeedCostSummary(farmId, 7);
   }
 
+  /**
+   * Current weather for the Mobile Home hero banner via Open-Meteo.
+   * Cached per-coordinate in Redis for 30 minutes; gracefully degrades to nulls
+   * on any network, timeout, or parse error.
+   */
+  async weather(
+    _farmId: string,
+    lat = 23.8103,
+    lon = 90.4125,
+  ): Promise<{
+    tempC: number | null;
+    humidityPct: number | null;
+    weatherCode: number | null;
+  }> {
+    const empty = { tempC: null, humidityPct: null, weatherCode: null };
+    const cacheKey = `dashboard:weather:${lat}:${lon}`;
+
+    const cached = await this.cache?.get<{
+      tempC: number | null;
+      humidityPct: number | null;
+      weatherCode: number | null;
+    }>(cacheKey);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FDhaka`;
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!response.ok) {
+        return empty;
+      }
+
+      const payload = (await response.json()) as {
+        current?: {
+          temperature_2m?: unknown;
+          relative_humidity_2m?: unknown;
+          weather_code?: unknown;
+        };
+      };
+      const current = payload?.current;
+      const result = {
+        tempC:
+          typeof current?.temperature_2m === 'number'
+            ? current.temperature_2m
+            : null,
+        humidityPct:
+          typeof current?.relative_humidity_2m === 'number'
+            ? current.relative_humidity_2m
+            : null,
+        weatherCode:
+          typeof current?.weather_code === 'number'
+            ? current.weather_code
+            : null,
+      };
+
+      if (
+        result.tempC !== null ||
+        result.humidityPct !== null ||
+        result.weatherCode !== null
+      ) {
+        await this.cache?.set(cacheKey, result, 1800);
+      }
+      return result;
+    } catch (error) {
+      this.log.warn('Weather fetch failed', {
+        lat,
+        lon,
+        error: String(error),
+      });
+      return empty;
+    }
+  }
+
   // ---- Headline KPI bar (§7.2) --------------------------------------------
 
   async kpis(farmId: string) {

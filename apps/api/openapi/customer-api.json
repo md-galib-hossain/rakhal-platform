@@ -7512,6 +7512,28 @@
         ],
         "type": "object"
       },
+      "DashboardWeatherResponseDto": {
+        "properties": {
+          "humidityPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "tempC": {
+            "nullable": true,
+            "type": "number"
+          },
+          "weatherCode": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "tempC",
+          "humidityPct",
+          "weatherCode"
+        ],
+        "type": "object"
+      },
       "DeleteRoleResponseDto": {
         "properties": {
           "deleted": {
@@ -29481,6 +29503,72 @@
         "parameters": [],
         "responses": {
           "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/weather": {
+      "get": {
+        "operationId": "DashboardController_weather",
+        "parameters": [
+          {
+            "description": "Latitude (defaults to 23.8103 for Dhaka, Bangladesh)",
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "default": 23.8103,
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Longitude (defaults to 90.4125 for Dhaka, Bangladesh)",
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "default": 90.4125,
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DashboardWeatherResponseDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": ""
           }
         },

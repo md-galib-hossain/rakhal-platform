@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  compute7DayMilkSeries,
   computeHomeHerdCounts,
   computeTodayMilkPulse,
   computeTodayTasksPulse,
+  getTopPendingTask,
   parseFinancialSnapshot,
   parseHerdStatusSnapshot,
+  parseWeatherSnapshot,
 } from '../src/home/home-model.ts';
 import { parseCategoryFilter } from '../src/cattle/cattle-model.ts';
 import { migrate } from '../src/offline/migrations.ts';
@@ -221,4 +224,74 @@ test('sync engine stores /dashboard/herd-status snapshot and ignores 403 without
   await engine.kick({ pull: true });
   assert.deepEqual(await readHerdStatusSnapshot(db, 'f1'), SAMPLE_SNAPSHOT);
   engine.stop();
+});
+
+test('compute7DayMilkSeries computes 7-day series and deltaPct from daily milkLog rows', () => {
+  const series = compute7DayMilkSeries(
+    [
+      { cattleId: 'c1', avgYield7d: 10, prevDayYieldL: 10, log: { morningL: 7, eveningL: 5 } },
+      { cattleId: 'c2', avgYield7d: 5, prevDayYieldL: 5, log: { morningL: 3 } },
+    ],
+    '2026-12-02',
+  );
+
+  assert.deepEqual(series.days, [15, 15, 15, 15, 15, 15, 15]);
+  assert.equal(series.total7d, 105);
+  assert.equal(series.todayLitres, 15);
+  assert.equal(series.avgDaily, 15);
+  assert.equal(series.deltaPct, 0);
+
+  const growthSeries = compute7DayMilkSeries(
+    [{ cattleId: 'c1', avgYield7d: 10, prevDayYieldL: 10, log: { morningL: 6, eveningL: 6 } }],
+    '2026-12-02',
+  );
+  assert.deepEqual(growthSeries.days, [10, 10, 10, 10, 10, 10, 12]);
+  assert.equal(growthSeries.total7d, 72);
+  assert.equal(growthSeries.deltaPct, 20);
+});
+
+test('compute7DayMilkSeries buckets explicit date-tagged milkLog rows over 7 days', () => {
+  const series = compute7DayMilkSeries(
+    [
+      { date: '2026-11-26', totalL: 10 },
+      { date: '2026-11-30', totalL: 20 },
+      { date: '2026-12-02', log: { morningL: 12, eveningL: 8 } },
+    ],
+    '2026-12-02',
+  );
+
+  assert.deepEqual(series.days, [10, 0, 0, 0, 20, 0, 20]);
+  assert.equal(series.total7d, 50);
+  assert.equal(series.todayLitres, 20);
+  assert.equal(series.deltaPct, 300);
+});
+
+test('parseWeatherSnapshot parses temperature and humidity and rejects malformed input', () => {
+  assert.deepEqual(parseWeatherSnapshot({ tempC: 29.4, humidityPct: 68.2 }), { tempC: 29, humidityPct: 68 });
+  assert.deepEqual(parseWeatherSnapshot({ temperature: 31 }), { tempC: 31, humidityPct: null });
+  assert.equal(parseWeatherSnapshot({}), null);
+  assert.equal(parseWeatherSnapshot(null), null);
+});
+
+test('getTopPendingTask prioritizes overdue tasks then earliest due pending task', () => {
+  const top = getTopPendingTask(
+    [
+      { id: 't1', name: 'Done task', dueAt: '2026-12-01T08:00:00Z', status: 'COMPLETED', completedAt: '2026-12-01T09:00:00Z' },
+      { id: 't2', name: 'Today afternoon', dueAt: '2026-12-02T16:00:00Z', status: 'PENDING', completedAt: null },
+      { id: 't3', name: 'Overdue vaccination', dueAt: '2026-12-01T10:00:00Z', status: 'PENDING', completedAt: null },
+    ],
+    '2026-12-02',
+  );
+
+  assert.deepEqual(top, {
+    id: 't3',
+    name: 'Overdue vaccination',
+    dueAt: '2026-12-01T10:00:00Z',
+    isOverdue: true,
+  });
+
+  assert.equal(
+    getTopPendingTask([{ id: 't1', name: 'Done', dueAt: '2026-12-02T09:00:00Z', status: 'DONE' }], '2026-12-02'),
+    null,
+  );
 });
