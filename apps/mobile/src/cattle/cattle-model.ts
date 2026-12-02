@@ -216,11 +216,14 @@ export const CATTLE_CATEGORY_CHIP_KEYS = [
   'ALL',
   'COW',
   'HEIFER',
+  'BULL',
   'CALF',
+  'STEER',
   'WEANED',
   'MALE',
   'FEMALE',
   'PREGNANT',
+  'INSEMINATED',
   'MILKING',
   'DRY',
   'FRESH',
@@ -230,6 +233,15 @@ export const CATTLE_CATEGORY_CHIP_KEYS = [
 
 export type CattleCategoryChipKey = (typeof CATTLE_CATEGORY_CHIP_KEYS)[number];
 
+/** Parse a URL query filter param (e.g. from `/cattle?filter=MILKING`) into a known chip key, or null. */
+export function parseCategoryFilter(raw: string | null | undefined): CattleCategoryChipKey | null {
+  if (!raw) return null;
+  const upper = raw.trim().toUpperCase();
+  return (CATTLE_CATEGORY_CHIP_KEYS as readonly string[]).includes(upper)
+    ? (upper as CattleCategoryChipKey)
+    : null;
+}
+
 export function matchesCategoryChip(item: CattleListItem, key: CattleCategoryChipKey): boolean {
   switch (key) {
     case 'ALL':
@@ -238,8 +250,12 @@ export function matchesCategoryChip(item: CattleListItem, key: CattleCategoryChi
       return item.animalCategory === 'COW';
     case 'HEIFER':
       return item.animalCategory === 'HEIFER';
+    case 'BULL':
+      return item.animalCategory === 'BULL';
     case 'CALF':
       return item.animalCategory === 'CALF';
+    case 'STEER':
+      return item.animalCategory === 'STEER';
     case 'WEANED':
       return item.animalCategory === 'WEANED';
     case 'MALE':
@@ -248,6 +264,8 @@ export function matchesCategoryChip(item: CattleListItem, key: CattleCategoryChi
       return item.gender === 'FEMALE';
     case 'PREGNANT':
       return item.reproductiveStatus === 'PREGNANT';
+    case 'INSEMINATED':
+      return item.reproductiveStatus === 'BRED_AWAITING_CONFIRMATION';
     case 'MILKING':
       return item.productionStatus === 'MILKING';
     case 'DRY':
@@ -264,15 +282,18 @@ export function matchesCategoryChip(item: CattleListItem, key: CattleCategoryChi
 }
 
 export function computeCategoryCounts(items: readonly CattleListItem[]): Record<CattleCategoryChipKey, number> {
-  const counts = {
+  const counts: Record<CattleCategoryChipKey, number> = {
     ALL: 0,
     COW: 0,
     HEIFER: 0,
+    BULL: 0,
     CALF: 0,
+    STEER: 0,
     WEANED: 0,
     MALE: 0,
     FEMALE: 0,
     PREGNANT: 0,
+    INSEMINATED: 0,
     MILKING: 0,
     DRY: 0,
     FRESH: 0,

@@ -8,6 +8,7 @@ import { HealthModule } from '../health/health.module';
 import { FarmSettingsModule } from '../farm-settings/farm-settings.module';
 import { FeedModule } from '../feed/feed.module';
 import { FinanceV2AccountsModule } from '../finance-v2/accounts/finance-v2-accounts.module';
+import { AnimalEventsModule } from '../animal-events/animal-events.module';
 import { DashboardService } from './application/services/dashboard.service';
 import { DashboardController } from './presentation/controllers/dashboard.controller';
 
@@ -33,6 +34,7 @@ import { DashboardController } from './presentation/controllers/dashboard.contro
     FarmSettingsModule,
     FeedModule,
     FinanceV2AccountsModule,
+    AnimalEventsModule,
   ],
   controllers: [DashboardController],
   providers: [DashboardService],

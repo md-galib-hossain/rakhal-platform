@@ -7327,6 +7327,191 @@
         ],
         "type": "object"
       },
+      "DashboardCalvesBreakdownDto": {
+        "properties": {
+          "newborn_0_7": {
+            "type": "number"
+          },
+          "post_weaning_90plus": {
+            "type": "number"
+          },
+          "pre_weaning_60_90": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "young_7_60": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "newborn_0_7",
+          "young_7_60",
+          "pre_weaning_60_90",
+          "post_weaning_90plus"
+        ],
+        "type": "object"
+      },
+      "DashboardCategoryBreakdownDto": {
+        "properties": {
+          "bull": {
+            "type": "number"
+          },
+          "calf": {
+            "type": "number"
+          },
+          "cow": {
+            "type": "number"
+          },
+          "heifer": {
+            "type": "number"
+          },
+          "steer": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "calf",
+          "heifer",
+          "cow",
+          "bull",
+          "steer"
+        ],
+        "type": "object"
+      },
+      "DashboardDisposedBreakdownDto": {
+        "properties": {
+          "culled": {
+            "type": "number"
+          },
+          "deceased": {
+            "type": "number"
+          },
+          "sold": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "sold",
+          "culled",
+          "deceased"
+        ],
+        "type": "object"
+      },
+      "DashboardHealthBreakdownDto": {
+        "properties": {
+          "healthy": {
+            "type": "number"
+          },
+          "inTreatment": {
+            "type": "number"
+          },
+          "sick": {
+            "type": "number"
+          },
+          "withholding": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "healthy",
+          "sick",
+          "inTreatment",
+          "withholding"
+        ],
+        "type": "object"
+      },
+      "DashboardHerdStatusResponseDto": {
+        "properties": {
+          "calves": {
+            "$ref": "#/components/schemas/DashboardCalvesBreakdownDto"
+          },
+          "categoryBreakdown": {
+            "$ref": "#/components/schemas/DashboardCategoryBreakdownDto"
+          },
+          "disposedBreakdown": {
+            "$ref": "#/components/schemas/DashboardDisposedBreakdownDto"
+          },
+          "fatteningCount": {
+            "type": "number"
+          },
+          "healthBreakdown": {
+            "$ref": "#/components/schemas/DashboardHealthBreakdownDto"
+          },
+          "productionBreakdown": {
+            "$ref": "#/components/schemas/DashboardProductionBreakdownDto"
+          },
+          "repeatBreederCount": {
+            "type": "number"
+          },
+          "reproductiveBreakdown": {
+            "$ref": "#/components/schemas/DashboardReproductiveBreakdownDto"
+          },
+          "totalActive": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "totalActive",
+          "productionBreakdown",
+          "categoryBreakdown",
+          "reproductiveBreakdown",
+          "healthBreakdown",
+          "calves",
+          "disposedBreakdown",
+          "fatteningCount",
+          "repeatBreederCount"
+        ],
+        "type": "object"
+      },
+      "DashboardProductionBreakdownDto": {
+        "properties": {
+          "dry": {
+            "type": "number"
+          },
+          "fresh": {
+            "type": "number"
+          },
+          "milking": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "milking",
+          "dry",
+          "fresh"
+        ],
+        "type": "object"
+      },
+      "DashboardReproductiveBreakdownDto": {
+        "properties": {
+          "dryPeriod": {
+            "type": "number"
+          },
+          "inseminated": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          },
+          "pregnant": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open",
+          "inseminated",
+          "pregnant",
+          "dryPeriod"
+        ],
+        "type": "object"
+      },
       "DeleteRoleResponseDto": {
         "properties": {
           "deleted": {

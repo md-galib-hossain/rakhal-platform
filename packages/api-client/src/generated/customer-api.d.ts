@@ -7950,6 +7950,54 @@ export interface components {
             /** @description Cursor of the first item on this page (null when empty). */
             startCursor: string | null;
         };
+        DashboardCalvesBreakdownDto: {
+            newborn_0_7: number;
+            post_weaning_90plus: number;
+            pre_weaning_60_90: number;
+            total: number;
+            young_7_60: number;
+        };
+        DashboardCategoryBreakdownDto: {
+            bull: number;
+            calf: number;
+            cow: number;
+            heifer: number;
+            steer: number;
+        };
+        DashboardDisposedBreakdownDto: {
+            culled: number;
+            deceased: number;
+            sold: number;
+            total: number;
+        };
+        DashboardHealthBreakdownDto: {
+            healthy: number;
+            inTreatment: number;
+            sick: number;
+            withholding: number;
+        };
+        DashboardHerdStatusResponseDto: {
+            calves: components["schemas"]["DashboardCalvesBreakdownDto"];
+            categoryBreakdown: components["schemas"]["DashboardCategoryBreakdownDto"];
+            disposedBreakdown: components["schemas"]["DashboardDisposedBreakdownDto"];
+            fatteningCount: number;
+            healthBreakdown: components["schemas"]["DashboardHealthBreakdownDto"];
+            productionBreakdown: components["schemas"]["DashboardProductionBreakdownDto"];
+            repeatBreederCount: number;
+            reproductiveBreakdown: components["schemas"]["DashboardReproductiveBreakdownDto"];
+            totalActive: number;
+        };
+        DashboardProductionBreakdownDto: {
+            dry: number;
+            fresh: number;
+            milking: number;
+        };
+        DashboardReproductiveBreakdownDto: {
+            dryPeriod: number;
+            inseminated: number;
+            open: number;
+            pregnant: number;
+        };
         DeleteRoleResponseDto: {
             deleted: boolean;
             id: string;
@@ -14726,7 +14774,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DashboardHerdStatusResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
