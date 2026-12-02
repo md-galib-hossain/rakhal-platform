@@ -35,12 +35,18 @@ describe("bulk-model", () => {
     expect(r.invalid).toEqual(["c"]);
   });
 
-  it("builds one body per 100 animals with only that chunk's values", () => {
+  it("builds one body per 100 animals with only that chunk's values and respects time", () => {
     const ids = Array.from({ length: 101 }, (_, i) => `id${i}`);
     const values = Object.fromEntries(ids.map((id) => [id, { weightKg: 300 }]));
-    const bodies = buildBulkBodies(FORM_DEFS.WEIGHT!, { notes: " hi " }, { date: "2026-10-01", historical: true }, ids, values);
+    const bodies = buildBulkBodies(FORM_DEFS.WEIGHT!, { notes: " hi " }, { date: "2026-10-01", time: "08:45", historical: true }, ids, values);
     expect(bodies).toHaveLength(2);
-    expect(bodies[0]).toMatchObject({ type: "WEIGHT", provenance: "HISTORICAL", notes: "hi", mode: "skipIneligible" });
+    expect(bodies[0]).toMatchObject({
+      type: "WEIGHT",
+      eventAt: new Date("2026-10-01T08:45:00").toISOString(),
+      provenance: "HISTORICAL",
+      notes: "hi",
+      mode: "skipIneligible",
+    });
     expect(Object.keys(bodies[1].values ?? {})).toEqual(["id100"]);
   });
 
@@ -52,10 +58,13 @@ describe("bulk-model", () => {
     expect(s.skipped.map((r) => r.reason)).toEqual(["VALUES_MISSING"]);
   });
 
-  it("includes HOOF_TRIM, DEHORN, CASTRATE, MOVE, SELL, DEATH, CULL in bulkEvents when permitted", () => {
+  it("includes bulk-feasible events and excludes single-only events in bulkEvents when permitted", () => {
     const keys = bulkEvents(() => true).map((d) => d.key);
-    for (const k of ["HOOF_TRIM", "DEHORN", "CASTRATE", "MOVE", "SELL", "DEATH", "CULL", "VACCINATION", "DEWORMING", "WEIGHT", "BCS", "PREG_CHECK"] as const) {
+    for (const k of ["HOOF_TRIM", "DEHORN", "CASTRATE", "MOVE", "SELL", "CULL", "VACCINATION", "DEWORMING", "TREATMENT", "WEIGHT", "BCS", "PREG_CHECK", "DRY_OFF", "WEAN", "ENTER_FATTENING", "LEAVE_FATTENING", "NOTE"] as const) {
       expect(keys).toContain(k);
+    }
+    for (const k of ["CALVING", "ABORTION", "HEAT", "SERVICE", "ILLNESS", "DEATH"] as const) {
+      expect(keys).not.toContain(k);
     }
   });
 });

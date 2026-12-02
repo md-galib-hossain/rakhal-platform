@@ -16,6 +16,8 @@ import { useAnimalGroups, useCattleInfiniteList, useSheds } from "@/features/cat
 import type { AnimalCategory, CattleListFilters, CattleListItem } from "@/features/cattle/types";
 
 const CATEGORIES: AnimalCategory[] = ["COW", "HEIFER", "CALF", "BULL", "STEER"];
+const SMART_STATUS_FILTERS = ["all", "sick", "inseminated", "pregnant", "milking", "open", "calves"] as const;
+type SmartStatusFilter = (typeof SMART_STATUS_FILTERS)[number];
 
 const SELECT_CLS =
   "h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -42,6 +44,7 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
   const [shedId, setShedId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [category, setCategory] = useState<AnimalCategory | "">("");
+  const [statusFilter, setStatusFilter] = useState<SmartStatusFilter>("all");
   const [selected, setSelected] = useState<Record<string, CattleListItem>>({});
   const [selectingAll, setSelectingAll] = useState(false);
 
@@ -54,7 +57,17 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
     search: debouncedSearch || undefined,
     shedId: shedId || undefined,
     animalGroupId: groupId || undefined,
-    animalCategory: category || undefined,
+    animalCategory: statusFilter === "calves" ? "CALF" : category || undefined,
+    healthStatus: statusFilter === "sick" ? "SICK" : undefined,
+    reproductiveStatus:
+      statusFilter === "inseminated"
+        ? "BRED_AWAITING_CONFIRMATION"
+        : statusFilter === "pregnant"
+          ? "PREGNANT"
+          : statusFilter === "open"
+            ? "OPEN"
+            : undefined,
+    productionStatus: statusFilter === "milking" ? "MILKING" : undefined,
     status: "ACTIVE",
   };
 
@@ -72,7 +85,13 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
       setShedId("");
       setGroupId("");
       setCategory("");
+      setStatusFilter("all");
     }
+  }
+
+  function selectStatusChip(next: SmartStatusFilter) {
+    setStatusFilter(next);
+    if (next === "calves") setCategory("");
   }
 
   function toggleOne(item: CattleListItem) {
@@ -171,7 +190,10 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
             <select
               aria-label={t("categoryFilter")}
               value={category}
-              onChange={(e) => setCategory((e.target.value as AnimalCategory) || "")}
+              onChange={(e) => {
+                setCategory((e.target.value as AnimalCategory) || "");
+                if (statusFilter === "calves") setStatusFilter("all");
+              }}
               className={SELECT_CLS}
             >
               <option value="">{t("allCategories")}</option>
@@ -181,6 +203,28 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
                 </option>
               ))}
             </select>
+          </div>
+
+          <div role="group" aria-label={t("statusFilter")} className="flex flex-wrap gap-1.5">
+            {SMART_STATUS_FILTERS.map((chip) => {
+              const active = statusFilter === chip;
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => selectStatusChip(chip)}
+                  className={cn(
+                    "min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary bg-primary/10 font-semibold text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {t(`status.${chip}`)}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-0.5">

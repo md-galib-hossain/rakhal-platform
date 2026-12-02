@@ -91,6 +91,7 @@ export function BulkEventSheet({
     setStep("pick");
     setEventKey(null);
     setDate(today);
+    setTime(nowTime());
     setValues({});
     setGrid({});
     setErrors({});
@@ -224,7 +225,7 @@ export function BulkEventSheet({
           {step === "form" && shared && split ? (
             <>
               <p className="text-sm text-muted-foreground">{t("validFor", { valid: split.valid.length, total: animals.length })}</p>
-              <WhenField date={date} time={time} showTime={Boolean(shared.showTime)} today={today} onDateChange={setDate} onTimeChange={setTime} />
+              <WhenField date={date} time={time} showTime today={today} onDateChange={setDate} onTimeChange={setTime} />
               {shared.fields.map((field) => (
                 <FieldRenderer
                   key={field.name}

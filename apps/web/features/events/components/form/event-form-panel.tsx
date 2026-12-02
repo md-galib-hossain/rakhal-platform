@@ -193,6 +193,7 @@ export function EventFormPanel({
       else toast.success(message);
       if (another) {
         setNeedsCondition(false);
+        setTime(nowTime());
         setValues(defaultValues(def));
         setErrors({});
         setToggles({});
@@ -319,7 +320,7 @@ export function EventFormPanel({
           ) : null}
           {/* Same card idiom as the workspace's WS_CARD (white, 1px border, 16px radius, no shadow). */}
           <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-none @min-[480px]:p-5">
-            <WhenField date={date} time={time} showTime={Boolean(def.showTime)} today={today} onDateChange={setDate} onTimeChange={setTime} />
+            <WhenField date={date} time={time} showTime today={today} onDateChange={setDate} onTimeChange={setTime} />
 
             {required.map((field) => (
               <FieldRenderer key={field.name} {...fieldProps(field)} />

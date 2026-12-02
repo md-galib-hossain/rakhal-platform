@@ -1473,9 +1473,21 @@ export const en = {
   'events.bulk.pregResult': 'Pregnancy Result',
   'events.bulk.pregPositive': 'Pregnant',
   'events.bulk.pregNegative': 'Open / Not Pregnant',
+  'events.bulk.pregOpen': 'Open',
   'events.bulk.pregInconclusive': 'Inconclusive',
   'events.bulk.shedLabel': 'Target Shed',
   'events.bulk.noExtraFields': 'Event date and optional notes will be recorded for all selected animals.',
+  'events.singleAnimalOnly': 'Single animal',
+  'events.picker.status.all': 'All',
+  'events.picker.status.sick': 'Sick',
+  'events.picker.status.inseminated': 'Inseminated',
+  'events.picker.status.pregnant': 'Pregnant',
+  'events.picker.status.milking': 'Milking',
+  'events.picker.status.open': 'Open',
+  'events.picker.status.calf': 'Calf',
+  'events.picker.status.male': 'Male',
+  'events.picker.autoFiltered': 'Auto-filtered',
+  'events.picker.showAll': 'All',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -2932,9 +2944,21 @@ export const bn: Record<MessageKey, string> = {
   'events.bulk.pregResult': 'গর্ভধারণের ফলাফল',
   'events.bulk.pregPositive': 'গর্ভবতী',
   'events.bulk.pregNegative': 'খালি',
+  'events.bulk.pregOpen': 'খালি',
   'events.bulk.pregInconclusive': 'অনিশ্চিত',
   'events.bulk.shedLabel': 'লক্ষ্য শেড',
   'events.bulk.noExtraFields': 'নির্বাচিত সব গরুর জন্য ইভেন্টের তারিখ ও নোট সংরক্ষণ করা হবে।',
+  'events.singleAnimalOnly': 'একক গরু',
+  'events.picker.status.all': 'সব',
+  'events.picker.status.sick': 'অসুস্থ',
+  'events.picker.status.inseminated': 'বীজ দেওয়া',
+  'events.picker.status.pregnant': 'গর্ভবতী',
+  'events.picker.status.milking': 'দুধাল',
+  'events.picker.status.open': 'খালি',
+  'events.picker.status.calf': 'বাছুর',
+  'events.picker.status.male': 'পুরুষ',
+  'events.picker.autoFiltered': 'স্বয়ংক্রিয়ভাবে বাছাইকৃত',
+  'events.picker.showAll': 'সব',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };

@@ -44,6 +44,7 @@ const cows = [
     productionStatus: 'DRY',
     healthStatus: 'HEALTHY',
     animalCategory: 'COW',
+    reproductiveStatus: 'PREGNANT',
     groupIds: [],
   },
 ];
@@ -115,9 +116,13 @@ describe('EventsScreen', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('screen-events')).toBeTruthy());
+    expect(screen.queryByText('Events Hub')).toBeNull();
     expect(screen.getByTestId('events-tab-record')).toBeTruthy();
     expect(screen.getByTestId('events-tab-history')).toBeTruthy();
     expect(screen.getByTestId('events-pick-animal-first')).toBeTruthy();
+
+    expect(screen.getByTestId('events-single-badge-CALVING')).toBeTruthy();
+    expect(screen.queryByTestId('events-single-badge-VACCINATION')).toBeNull();
 
     expect(screen.getByTestId('events-group-HEALTH')).toBeTruthy();
     expect(screen.getByTestId('events-group-REPRODUCTION')).toBeTruthy();
@@ -182,6 +187,10 @@ describe('EventsScreen', () => {
     fireEvent.press(screen.getByTestId('animal-picker-continue'));
 
     await waitFor(() => expect(screen.getByTestId('bulk-event-modal')).toBeTruthy());
+    expect(screen.queryByTestId('bulk-event-type-CALVING')).toBeNull();
+    expect(screen.getByTestId('bulk-date-picker-trigger')).toBeTruthy();
+    expect(screen.getByTestId('bulk-per-animal-input-c1')).toBeTruthy();
+    expect(screen.getByTestId('bulk-per-animal-input-c2')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('bulk-weight-input'), '320');
     await waitFor(() => expect(screen.getByTestId('bulk-weight-input').props.value).toBe('320'));
 
@@ -242,5 +251,34 @@ describe('EventsScreen', () => {
     fireEvent.press(screen.getByTestId('events-history-row-ev-1'));
     expect(pushSpy).toHaveBeenCalledWith('/cattle/c1');
     pushSpy.mockRestore();
+  });
+
+  it('auto-filters AnimalPickerModal for single-only CALVING and opens RecordEventModal on 1 tap', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-CALVING')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-catalogue-CALVING'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-modal')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('animal-picker-auto-filter-hint')).toBeTruthy());
+
+    // c2 is PREGNANT, c1 is not -> only c2 is visible initially
+    expect(screen.getByTestId('animal-picker-row-c2')).toBeTruthy();
+    expect(screen.queryByTestId('animal-picker-row-c1')).toBeNull();
+
+    // 1-tap All override reveals c1 too
+    fireEvent.press(screen.getByTestId('animal-picker-override-all'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+
+    // Single-select mode: tapping a row immediately opens RecordEventModal with date+time trigger
+    fireEvent.press(screen.getByTestId('animal-picker-row-c2'));
+    await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
+    expect(screen.getByTestId('date-picker-trigger')).toBeTruthy();
   });
 });

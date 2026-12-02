@@ -9076,7 +9076,17 @@
       "loading": "Loading animals…",
       "error": "Could not load animals.",
       "retry": "Retry",
-      "noAnimals": "No matching animals found."
+      "noAnimals": "No matching animals found.",
+      "statusFilter": "Quick status filters",
+      "status": {
+        "all": "All",
+        "sick": "Sick",
+        "inseminated": "Inseminated",
+        "pregnant": "Pregnant",
+        "milking": "Milking",
+        "open": "Open",
+        "calves": "Calves"
+      }
     },
     "bulk": {
       "title": "Record for many animals",
