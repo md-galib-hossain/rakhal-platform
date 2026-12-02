@@ -11,6 +11,7 @@ import type { OutboxRow } from '../offline/outbox.ts';
 import {
   DEFAULT_SESSIONS,
   defaultSessionByClock,
+  parseActiveSessions,
   toIsoDateString,
   type MilkCowRow,
   type MilkCowSessionEntry,
@@ -27,24 +28,6 @@ export interface ShedFilterOption {
 
 export type MilkStatusFilter = 'all' | 'milking' | 'withheld';
 export type MilkScreenTab = 'collection' | 'analytics';
-
-function parseActiveSessions(cfg: unknown): MilkSession[] {
-  if (Array.isArray(cfg)) {
-    return cfg.filter(
-      (s): s is MilkSession => s === 'MORNING' || s === 'NOON' || s === 'EVENING' || s === 'NIGHT',
-    );
-  }
-  if (cfg && typeof cfg === 'object') {
-    const rec = cfg as Record<string, unknown>;
-    const active: MilkSession[] = [];
-    if (rec.morning) active.push('MORNING');
-    if (rec.noon) active.push('NOON');
-    if (rec.evening) active.push('EVENING');
-    if (rec.night) active.push('NIGHT');
-    return active;
-  }
-  return [];
-}
 
 export function useMilkScreen() {
   const sync = useSync();
@@ -573,16 +556,28 @@ export function useMilkScreen() {
     return rows.length > 0 && rows.every((r) => r.isSubmitted);
   }, [rows]);
 
-  // Update configured sessions
+  // Update configured sessions (optimistic UI update, persist to server + offline cache, revert on error)
   const updateConfiguredSessions = useCallback(
-    (newSessions: MilkSession[]) => {
+    async (newSessions: MilkSession[]) => {
       if (newSessions.length === 0) return;
+      const prevConfigured = configuredSessions;
+      const prevSession = session;
       setConfiguredSessions(newSessions);
       if (!newSessions.includes(session)) {
         setSession(newSessions[0]!);
       }
+      try {
+        await client.patch('/settings/modules/milk-sessions', {
+          active_sessions: newSessions.map((s) => s.toLowerCase()),
+        });
+        await sync.writeSessionConfig(newSessions);
+      } catch {
+        setConfiguredSessions(prevConfigured);
+        setSession(prevSession);
+        toast.show({ message: t('more.milkSessions.saveFailed'), tone: 'error' });
+      }
     },
-    [session],
+    [client, configuredSessions, session, sync, t, toast],
   );
 
   const changeDay = useCallback((delta: number) => {

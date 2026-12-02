@@ -134,3 +134,21 @@ export interface ServiceProvider {
 export interface ServiceProviderListResult {
   service_providers: ServiceProvider[];
 }
+
+export const MILK_SESSION_KEYS = ["morning", "noon", "evening", "night"] as const;
+export type MilkSessionKey = (typeof MILK_SESSION_KEYS)[number];
+
+/** `GET /settings/modules` (`WorkspaceSettingsService#mapModules`). */
+export interface ModuleSettings {
+  milk: {
+    active_sessions: MilkSessionKey[];
+  };
+}
+
+export interface UpdateMilkSessionsInput {
+  active_sessions: MilkSessionKey[];
+}
+
+export interface UpdateMilkSessionsResponse {
+  active_sessions: MilkSessionKey[];
+}

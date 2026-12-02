@@ -301,6 +301,20 @@ export async function readSessionConfig(db: SqlDb, farmId: string): Promise<Reco
   return rows[0] ? (JSON.parse(rows[0].value) as Record<string, unknown>) : null;
 }
 
+export async function writeSessionConfig(db: SqlDb, farmId: string, sessions: readonly string[]): Promise<void> {
+  const normalized = new Set(sessions.map((s) => s.toUpperCase()));
+  const payload = {
+    morning: normalized.has('MORNING'),
+    noon: normalized.has('NOON'),
+    evening: normalized.has('EVENING'),
+    night: normalized.has('NIGHT'),
+  };
+  await db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
+    sessionConfigKey(farmId),
+    JSON.stringify(payload),
+  ]);
+}
+
 export function pulledAtKey(farmId: string, entity: CacheEntity): string {
   return `pulled_at:${farmId}:${entity}`;
 }

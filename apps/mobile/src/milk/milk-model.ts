@@ -7,6 +7,25 @@ export type MilkSession = 'MORNING' | 'NOON' | 'EVENING' | 'NIGHT';
 
 export const DEFAULT_SESSIONS: readonly MilkSession[] = ['MORNING', 'NOON', 'EVENING', 'NIGHT'];
 
+/** Parse active milking sessions from either an array of session names or `{ morning, noon, evening, night }` flags. */
+export function parseActiveSessions(cfg: unknown): MilkSession[] {
+  if (Array.isArray(cfg)) {
+    return cfg
+      .map((s) => (typeof s === 'string' ? s.toUpperCase() : ''))
+      .filter((s): s is MilkSession => s === 'MORNING' || s === 'NOON' || s === 'EVENING' || s === 'NIGHT');
+  }
+  if (cfg && typeof cfg === 'object') {
+    const rec = cfg as Record<string, unknown>;
+    const active: MilkSession[] = [];
+    if (rec.morning) active.push('MORNING');
+    if (rec.noon) active.push('NOON');
+    if (rec.evening) active.push('EVENING');
+    if (rec.night) active.push('NIGHT');
+    return active;
+  }
+  return [];
+}
+
 export const SESSION_ACCENTS: Record<MilkSession, 'sessionMorning' | 'sessionNoon' | 'sessionEvening' | 'sessionNight'> = {
   MORNING: 'sessionMorning',
   NOON: 'sessionNoon',

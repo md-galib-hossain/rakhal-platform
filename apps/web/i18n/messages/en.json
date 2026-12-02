@@ -7407,6 +7407,20 @@
         "deactivateConfirmBody": "This supplier will be hidden from new records but existing history is kept.",
         "loadError": "Could not load suppliers.",
         "genericError": "Something went wrong. Please try again."
+      },
+      "milkSessions": {
+        "title": "Milking Sessions",
+        "description": "Choose which milking sessions are active for your farm. At least one session must remain active.",
+        "morning": "Morning",
+        "noon": "Noon",
+        "evening": "Evening",
+        "night": "Night",
+        "minOneHint": "At least one milking session must stay active.",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "savedToast": "Milking sessions updated.",
+        "saveError": "Could not update milking sessions.",
+        "loadError": "Could not load milking session settings."
       }
     },
     "roles": {
