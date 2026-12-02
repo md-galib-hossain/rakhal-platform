@@ -281,4 +281,57 @@ describe('EventsScreen', () => {
     await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
     expect(screen.getByTestId('date-picker-trigger')).toBeTruthy();
   });
+
+  it('filters AnimalPickerModal via compact Status, Shed, and Group dropdown bar and shows row metadata', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-VACCINATION')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-catalogue-VACCINATION'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-filter-bar')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    expect(screen.getByText('Cow · North Shed · Milking')).toBeTruthy();
+    expect(screen.getByText('Cow · South Shed · Dry')).toBeTruthy();
+
+    // Open Status dropdown -> select Pregnant -> only c2 remains
+    fireEvent.press(screen.getByTestId('animal-picker-filter-status'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-dropdown-status')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-status-PREGNANT'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c2')).toBeTruthy());
+    expect(screen.queryByTestId('animal-picker-row-c1')).toBeNull();
+    expect(screen.getByText('Status: Pregnant')).toBeTruthy();
+
+    // Reset Status to All -> both return
+    fireEvent.press(screen.getByTestId('animal-picker-filter-status'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-status-ALL')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-status-ALL'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+
+    // Open Shed dropdown -> select North Shed -> only c1 remains
+    fireEvent.press(screen.getByTestId('animal-picker-filter-shed'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-dropdown-shed')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-shed-s1'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    expect(screen.queryByTestId('animal-picker-row-c2')).toBeNull();
+    expect(screen.getByText('North Shed')).toBeTruthy();
+
+    // Reset Shed -> Open Group dropdown -> select Milking Herd -> only c1 remains
+    fireEvent.press(screen.getByTestId('animal-picker-filter-shed'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-shed-ALL')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-shed-ALL'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('animal-picker-filter-group'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-dropdown-group')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-group-g1'));
+    await waitFor(() => expect(screen.queryByTestId('animal-picker-dropdown-group')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    expect(screen.queryByTestId('animal-picker-row-c2')).toBeNull();
+  });
 });

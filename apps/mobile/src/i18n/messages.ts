@@ -1488,6 +1488,10 @@ export const en = {
   'events.picker.status.male': 'Male',
   'events.picker.autoFiltered': 'Auto-filtered',
   'events.picker.showAll': 'All',
+  'events.picker.filter.status': 'Status',
+  'events.picker.filter.shed': 'Shed',
+  'events.picker.filter.group': 'Group',
+  'events.picker.reset': 'Reset',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -2959,6 +2963,10 @@ export const bn: Record<MessageKey, string> = {
   'events.picker.status.male': 'পুরুষ',
   'events.picker.autoFiltered': 'স্বয়ংক্রিয়ভাবে বাছাইকৃত',
   'events.picker.showAll': 'সব',
+  'events.picker.filter.status': 'স্ট্যাটাস',
+  'events.picker.filter.shed': 'শেড',
+  'events.picker.filter.group': 'গ্রুপ',
+  'events.picker.reset': 'রিসেট',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };

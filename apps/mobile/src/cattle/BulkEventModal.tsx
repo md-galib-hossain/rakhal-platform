@@ -451,7 +451,8 @@ export function BulkEventModal({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 4, gap: 8 }}
+            style={{ flexGrow: 0, flexShrink: 0 }}
+            contentContainerStyle={{ alignItems: 'center', paddingHorizontal: 4, paddingVertical: 4, gap: 8 }}
           >
             {BULK_EVENT_OPTIONS.map((opt) => {
               const active = eventType === opt.type;
