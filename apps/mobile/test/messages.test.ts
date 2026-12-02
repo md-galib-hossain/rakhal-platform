@@ -105,8 +105,8 @@ test('bindFormatters: number, date, dateTime, time and farmDay follow locale and
   const at = Date.UTC(2026, 10, 11, 18, 30); // 2026-11-12 00:30 in Dhaka
   assert.equal(f.date(at), '12 Nov, 2026');
   assert.equal(f.date(at, 'long'), '12 November, 2026');
-  assert.equal(f.dateTime(at), '12 Nov, 2026, 00:30');
-  assert.equal(f.time(at), '00:30');
+  assert.equal(f.dateTime(at), '12 Nov, 2026, 12:30 AM');
+  assert.equal(f.time(at), '12:30 AM');
   assert.equal(f.farmDay(at), '2026-11-12');
   assert.equal(g.farmDay(at), '2026-11-12');
   assert.ok(/[০-৯]/.test(g.date(at)));

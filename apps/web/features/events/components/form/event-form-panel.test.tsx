@@ -280,4 +280,19 @@ describe("health forms in the panel", () => {
     expect(screen.getByRole("link", { name: "Open Healthcare" })).toHaveAttribute("href", "/healthcare");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
+
+  it("shows the time picker on non-reproduction events and sends the picked time in eventAt", async () => {
+    renderForm("WEIGHT");
+    const timeInput = screen.getByLabelText("Time") as HTMLInputElement;
+    expect(timeInput).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Yesterday" }));
+    fireEvent.change(timeInput, { target: { value: "09:15" } });
+    fireEvent.change(screen.getByLabelText(/Weight/), { target: { value: "410" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    const { request } = mutateAsync.mock.calls[0][0] as { request: { eventAt: string } };
+    const sent = new Date(request.eventAt);
+    expect(sent.getHours()).toBe(9);
+    expect(sent.getMinutes()).toBe(15);
+  });
 });

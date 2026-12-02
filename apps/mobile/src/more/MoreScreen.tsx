@@ -1,16 +1,27 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { TasksIcon } from '../assets/icons/index.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
+import { Glyph } from '../components/internal/Glyph.tsx';
+import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Heading, Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
+import { MoonIcon, SunCloudIcon, SunIcon } from '../milk/MilkCustomIcons.tsx';
+import {
+  DEFAULT_SESSIONS,
+  parseActiveSessions,
+  SESSION_LABEL_KEYS,
+  type MilkSession,
+} from '../milk/milk-model.ts';
 import { describePill } from '../offline/describe-row.ts';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { SyncSheet } from '../offline/SyncSheet.tsx';
+import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 
@@ -22,12 +33,115 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 export function MoreScreen() {
   const { colors, tokens } = useTheme();
   const { t, locale, setLocale } = useLocale();
-  const { user, farmName, signOut } = useAuth();
+  const { user, farmName, permissions, client, signOut } = useAuth();
   const sync = useSync();
   const format = useFormat();
+  const canManageSessions = can(permissions, 'settings.milk-sessions-manage');
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [showSyncSheet, setShowSyncSheet] = useState(false);
+  const [savedSessions, setSavedSessions] = useState<MilkSession[]>(() => [...DEFAULT_SESSIONS]);
+  const [selectedSessions, setSelectedSessions] = useState<MilkSession[]>(() => [...DEFAULT_SESSIONS]);
+  const [savingSessions, setSavingSessions] = useState(false);
+  const [sessionsFeedback, setSessionsFeedback] = useState<{ type: 'saved' | 'error'; message: string } | null>(null);
+  const userEditedSessions = useRef(false);
+
+  useEffect(() => {
+    if (!canManageSessions || !sync.ready) return;
+    let cancelled = false;
+    void sync.readSessionConfig().then((cfg) => {
+      if (cancelled || userEditedSessions.current) return;
+      const active = parseActiveSessions(cfg);
+      if (active.length > 0) {
+        setSavedSessions(active);
+        setSelectedSessions(active);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageSessions, sync]);
+
+  useEffect(() => {
+    if (!canManageSessions) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await client.get<{ sessionConfig?: unknown }>('/milk/log');
+        if (cancelled || userEditedSessions.current) return;
+        const active = parseActiveSessions(res.data?.sessionConfig);
+        if (active.length > 0) {
+          setSavedSessions(active);
+          setSelectedSessions(active);
+        }
+      } catch {
+        // Offline or failed fetch: keep cached/default sessions without disrupting settings.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageSessions, client]);
+
+  function toggleSession(s: MilkSession) {
+    setSessionsFeedback(null);
+    setSelectedSessions((prev) => {
+      const isCurrentlyActive = prev.includes(s);
+      if (isCurrentlyActive) {
+        if (prev.length <= 1) {
+          setSessionsFeedback({ type: 'error', message: t('milk.sessionMinOne') });
+          return prev;
+        }
+        userEditedSessions.current = true;
+        return prev.filter((item) => item !== s);
+      }
+      userEditedSessions.current = true;
+      return DEFAULT_SESSIONS.filter((item) => item === s || prev.includes(item));
+    });
+  }
+
+  const isSessionsDirty =
+    selectedSessions.length !== savedSessions.length ||
+    selectedSessions.some((s, idx) => s !== savedSessions[idx]);
+
+  async function handleSaveSessions() {
+    setSessionsFeedback(null);
+    setSavingSessions(true);
+    try {
+      await client.patch('/settings/modules/milk-sessions', {
+        active_sessions: selectedSessions.map((s) => s.toLowerCase()),
+      });
+      await sync.writeSessionConfig(selectedSessions);
+      userEditedSessions.current = false;
+      setSavedSessions(selectedSessions);
+      setSessionsFeedback({ type: 'saved', message: t('more.milkSessions.saved') });
+    } catch {
+      setSessionsFeedback({ type: 'error', message: t('more.milkSessions.saveFailed') });
+    } finally {
+      setSavingSessions(false);
+    }
+  }
+
+  function renderSessionIcon(s: MilkSession, active: boolean) {
+    const iconColor = !active
+      ? colors.mutedForeground
+      : s === 'MORNING'
+        ? colors.sessionMorning
+        : s === 'NOON'
+          ? colors.sessionNoon
+          : s === 'EVENING'
+            ? colors.sessionEvening
+            : colors.accentIndigo;
+    switch (s) {
+      case 'MORNING':
+      case 'NOON':
+        return <SunIcon size={18} color={iconColor} />;
+      case 'EVENING':
+        return <SunCloudIcon size={18} color={iconColor} />;
+      case 'NIGHT':
+        return <MoonIcon size={18} color={iconColor} />;
+    }
+  }
 
   // Entries still on the phone (waiting, not sent, or needing review): signing out deletes them (ADR-006 section 8).
   const unsent = sync.snapshot.waiting + sync.snapshot.failed + sync.snapshot.conflict;
@@ -73,6 +187,41 @@ export function MoreScreen() {
       {farmName ? <Text color="mutedForeground">{farmName}</Text> : null}
       <Button label={t('home.changeFarm')} variant="secondary" onPress={() => router.push('/farm')} />
       <Button label={t('home.signOut')} variant="ghost" size="md" onPress={onSignOut} testID="sign-out" />
+
+      {can(permissions, 'task.read') ? (
+        <PressableSurface
+          accessibilityRole="button"
+          accessibilityLabel={t('nav.tasks')}
+          pressedStyle="overlay"
+          onPress={() => router.push('/tasks')}
+          testID="more-tasks-row"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingVertical: tokens.spacing.md,
+            paddingHorizontal: tokens.spacing.lg,
+            borderRadius: tokens.radius.lg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+            minHeight: tokens.touchTarget.min,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, flex: 1 }}>
+            <TasksIcon size={22} color={colors.foreground} />
+            <View style={{ flex: 1 }}>
+              <Text role="label" weight="semibold" color="foreground">
+                {t('nav.tasks')}
+              </Text>
+              <Text role="caption" color="mutedForeground">
+                {t('more.tasksDesc')}
+              </Text>
+            </View>
+          </View>
+          <Glyph name="chevronRight" size={16} color="mutedForeground" />
+        </PressableSurface>
+      ) : null}
 
       {/* Settings / Language Section */}
       <Card testID="more-language-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
@@ -141,6 +290,107 @@ export function MoreScreen() {
           </View>
         </View>
       </Card>
+
+      {/* Milking Sessions Configuration (gated by settings.milk-sessions-manage) */}
+      {canManageSessions ? (
+        <Card testID="more-milk-sessions-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
+          <Heading role="h2">{t('more.milkSessions.title')}</Heading>
+          <Text role="caption" color="mutedForeground">
+            {t('more.milkSessions.description')}
+          </Text>
+
+          <View style={{ gap: tokens.spacing.xs, marginTop: tokens.spacing.xs }}>
+            {DEFAULT_SESSIONS.map((s) => {
+              const isActive = selectedSessions.includes(s);
+              return (
+                <PressableSurface
+                  key={s}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={t(SESSION_LABEL_KEYS[s])}
+                  accessibilityState={{ checked: isActive }}
+                  pressedStyle="overlay"
+                  onPress={() => toggleSession(s)}
+                  testID={`more-milk-session-${s.toLowerCase()}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingVertical: tokens.spacing.sm,
+                    paddingHorizontal: tokens.spacing.md,
+                    borderRadius: tokens.radius.lg,
+                    borderWidth: 1,
+                    borderColor: isActive ? colors.primaryEdge : colors.border,
+                    backgroundColor: isActive ? colors.successTint : colors.card,
+                    minHeight: tokens.touchTarget.min,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+                    {renderSessionIcon(s, isActive)}
+                    <Text role="label" color={isActive ? 'foreground' : 'mutedForeground'}>
+                      {t(SESSION_LABEL_KEYS[s])}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: tokens.radius.sm,
+                      borderWidth: isActive ? 0 : 1.5,
+                      borderColor: isActive ? colors.primary : colors.inputBorder,
+                      backgroundColor: isActive ? colors.primary : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {isActive ? <Glyph name="check" size={16} color="primaryForeground" /> : null}
+                  </View>
+                </PressableSurface>
+              );
+            })}
+          </View>
+
+          {sessionsFeedback ? (
+            <View
+              testID="more-milk-sessions-feedback"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: tokens.spacing.xs,
+                padding: tokens.spacing.sm,
+                borderRadius: tokens.radius.md,
+                backgroundColor:
+                  sessionsFeedback.type === 'saved' ? colors.successTint : colors.destructiveTint,
+              }}
+            >
+              <Glyph
+                name={sessionsFeedback.type === 'saved' ? 'check' : 'exclamation'}
+                size={16}
+                color={sessionsFeedback.type === 'saved' ? 'primary' : 'destructive'}
+              />
+              <Text
+                role="caption"
+                color={sessionsFeedback.type === 'saved' ? 'foreground' : 'destructiveText'}
+                style={{ flexShrink: 1 }}
+              >
+                {sessionsFeedback.message}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={{ marginTop: tokens.spacing.xs }}>
+            <Button
+              label={t('milk.saveSessions')}
+              variant="primary"
+              size="md"
+              disabled={!isSessionsDirty || savingSessions}
+              loading={savingSessions}
+              onPress={() => void handleSaveSessions()}
+              testID="more-milk-sessions-save"
+            />
+          </View>
+        </Card>
+      ) : null}
 
       {/* Detailed Sync & Offline Status Section */}
       <Card testID="more-sync-section" padding="lg" style={{ gap: tokens.spacing.sm }}>

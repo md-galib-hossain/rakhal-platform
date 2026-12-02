@@ -6,36 +6,43 @@ import { Loader2 } from "lucide-react";
 import { CattlePicker } from "@/components/shared/cattle-picker";
 import { FormSheet } from "@rakhal/ui/shared/form-sheet";
 import { useCattleDetail } from "@/features/cattle/hooks/use-cattle";
+import { EventPicker } from "@/features/events/components/event-picker/event-picker";
 import { EventFormPanel } from "@/features/events/components/form/event-form-panel";
 import type { EventKey } from "@/features/events/types";
 
 export interface RecordEventLauncherProps {
-  /** Event to record once an animal is chosen; `null` keeps the chooser closed. */
+  /** Event to record once an animal is chosen; `null` opens EventPicker after picking an animal when `open` is true. */
   eventKey: EventKey | null;
+  /** Optional explicit open state for animal-first -> event-picker -> form flow (used on `/events`). */
+  open?: boolean;
   onClose: () => void;
 }
 
 /**
- * Animal-first entry for page-level "Report sickness" / "Record treatment" buttons: pick the animal, then the shared
- * event form opens right here. It does NOT open the animal workspace behind it (the old `?view=<id>&record=<key>` hop did,
- * which stacked a second modal under the form). Back returns to the chooser; Save closes everything.
+ * Animal-first entry for page-level "Report sickness" / "Record treatment" / "Record Event" buttons: pick the animal,
+ * then either open `EventPicker` (when `eventKey` is null) or jump straight to `EventFormPanel`. Back returns to the
+ * previous step; Save closes everything.
  */
-export function RecordEventLauncher({ eventKey, onClose }: RecordEventLauncherProps) {
+export function RecordEventLauncher({ eventKey, open, onClose }: RecordEventLauncherProps) {
   const t = useTranslations("events.launcher");
   const [cattleId, setCattleId] = useState<string | undefined>(undefined);
+  const [pickedKey, setPickedKey] = useState<EventKey | null>(null);
   const { data: cattle, isError } = useCattleDetail(cattleId);
   // Between picking an animal and its record arriving (1-2 s) the chooser stays up, locked, with a spinner.
   const loading = Boolean(cattleId) && !cattle && !isError;
+  const isOpen = open ?? eventKey !== null;
+  const activeEventKey = eventKey ?? pickedKey;
 
   const close = () => {
     setCattleId(undefined);
+    setPickedKey(null);
     onClose();
   };
 
   return (
     <>
       <FormSheet
-        open={eventKey !== null && (!cattleId || !cattle)}
+        open={isOpen && (!cattleId || !cattle)}
         onOpenChange={(next) => !next && close()}
         title={t("chooseAnimalTitle")}
         description={t("chooseAnimalHint")}
@@ -52,12 +59,25 @@ export function RecordEventLauncher({ eventKey, onClose }: RecordEventLauncherPr
           ) : null}
         </div>
       </FormSheet>
-      {eventKey && cattleId && cattle ? (
+      {isOpen && cattleId && cattle && !activeEventKey ? (
+        <EventPicker
+          open
+          onOpenChange={(next) => {
+            if (!next) setCattleId(undefined);
+          }}
+          animal={cattle}
+          onPick={(key) => setPickedKey(key)}
+        />
+      ) : null}
+      {isOpen && activeEventKey && cattleId && cattle ? (
         <EventFormPanel
-          key={`${eventKey}-${cattleId}`}
-          eventKey={eventKey}
+          key={`${activeEventKey}-${cattleId}`}
+          eventKey={activeEventKey}
           cattle={cattle}
-          onBack={() => setCattleId(undefined)}
+          onBack={() => {
+            if (eventKey) setCattleId(undefined);
+            else setPickedKey(null);
+          }}
           onDone={close}
         />
       ) : null}

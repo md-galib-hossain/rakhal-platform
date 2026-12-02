@@ -156,4 +156,30 @@ describe("catalogue integrity", () => {
       for (const chip of ANIMAL_CHIPS) expect(events.chip[chip], chip).toBeTruthy();
     }
   });
+  it("marks only the 6 domain single-only events as bulk: false and the 18 bulk-feasible events as bulk: true", () => {
+    const singleOnly = EVENT_CATALOGUE.filter((d) => !d.bulk).map((d) => d.key).sort();
+    const bulkFeasible = EVENT_CATALOGUE.filter((d) => d.bulk).map((d) => d.key).sort();
+    expect(singleOnly).toEqual(["ABORTION", "CALVING", "DEATH", "HEAT", "ILLNESS", "SERVICE"]);
+    expect(bulkFeasible).toHaveLength(18);
+    expect(bulkFeasible).toEqual([
+      "BCS",
+      "CASTRATE",
+      "CULL",
+      "DEHORN",
+      "DEWORMING",
+      "DRY_OFF",
+      "ENTER_FATTENING",
+      "HOOF_TRIM",
+      "LEAVE_FATTENING",
+      "MOVE",
+      "NOTE",
+      "PREG_CHECK",
+      "REMINDER",
+      "SELL",
+      "TREATMENT",
+      "VACCINATION",
+      "WEAN",
+      "WEIGHT",
+    ]);
+  });
 });

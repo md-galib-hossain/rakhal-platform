@@ -55,6 +55,6 @@ export function formatDoseWhen(dateTime: string, locale: Locale, todayLabel: str
       : diffDays === 1
         ? tomorrowLabel
         : new Intl.DateTimeFormat(locale === "bn" ? "bn-BD-u-nu-latn" : "en-US", { day: "numeric", month: "short" }).format(d);
-  const time = new Intl.DateTimeFormat(locale === "bn" ? "bn-BD-u-nu-latn" : "en-US", { hour: "numeric", minute: "2-digit" }).format(d);
+  const time = new Intl.DateTimeFormat(locale === "bn" ? "bn-BD-u-nu-latn" : "en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(d);
   return { day, time };
 }

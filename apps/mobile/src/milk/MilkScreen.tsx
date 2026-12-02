@@ -71,6 +71,7 @@ export function MilkScreenContent() {
   const format = useFormat();
   const { permissions } = useAuth();
   const canLog = can(permissions, 'milk.log');
+  const canManageSessions = can(permissions, 'settings.milk-sessions-manage');
 
   const {
     activeTab,
@@ -153,7 +154,7 @@ export function MilkScreenContent() {
             if (activeTabRef.current === 'collection') {
               setActiveTab('analytics');
             } else if (activeTabRef.current === 'analytics') {
-              router.push('/tasks');
+              router.push('/events');
             }
           } else if (gestureState.dx > 50) {
             if (activeTabRef.current === 'analytics') {
@@ -658,16 +659,18 @@ export function MilkScreenContent() {
         </View>
 
         {/* Hidden test-accessible trigger */}
-        <View style={{ height: 0, overflow: 'hidden' }}>
-          <PressableSurface
-            accessibilityRole="button"
-            pressedStyle="overlay"
-            onPress={() => setSessionConfigVisible(true)}
-            testID="milk-manage-sessions"
-          >
-            <Text>Sessions</Text>
-          </PressableSurface>
-        </View>
+        {canManageSessions ? (
+          <View style={{ height: 0, overflow: 'hidden' }}>
+            <PressableSurface
+              accessibilityRole="button"
+              pressedStyle="overlay"
+              onPress={() => setSessionConfigVisible(true)}
+              testID="milk-manage-sessions"
+            >
+              <Text>Sessions</Text>
+            </PressableSurface>
+          </View>
+        ) : null}
       </View>
     ),
     [
@@ -681,6 +684,7 @@ export function MilkScreenContent() {
       clearSearch,
       hasActiveFilters,
       renderSessionIcon,
+      canManageSessions,
     ],
   );
 
@@ -828,7 +832,7 @@ export function MilkScreenContent() {
         visible={sessionConfigVisible}
         onClose={() => setSessionConfigVisible(false)}
         configuredSessions={configuredSessions}
-        onSave={updateConfiguredSessions}
+        onSave={(s) => void updateConfiguredSessions(s)}
         testID="milk-session-config-sheet"
       />
 

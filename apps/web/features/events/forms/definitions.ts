@@ -191,6 +191,27 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
     fields: [{ name: "weaningWeightKg", kind: "number", detail: true, min: 10, max: 400, step: 0.5, unit: "kg" }, notes],
   },
   CASTRATE: { key: "CASTRATE", backendType: "CASTRATION", fields: [notes] },
+  HOOF_TRIM: { key: "HOOF_TRIM", backendType: "HOOF_TRIM", fields: [notes] },
+  DEHORN: { key: "DEHORN", backendType: "DEHORN", fields: [notes] },
+  SELL: {
+    key: "SELL",
+    backendType: "SOLD",
+    fields: [
+      { name: "reason", kind: "text" },
+      { name: "price", kind: "number", min: 0, step: 1, unit: "৳" },
+      notes,
+    ],
+  },
+  DEATH: {
+    key: "DEATH",
+    backendType: "DIED",
+    fields: [{ name: "reason", kind: "text" }, notes],
+  },
+  CULL: {
+    key: "CULL",
+    backendType: "CULLED",
+    fields: [{ name: "reason", kind: "text" }, notes],
+  },
   ENTER_FATTENING: { key: "ENTER_FATTENING", backendType: "ENTER_FATTENING", fields: [notes] },
   LEAVE_FATTENING: { key: "LEAVE_FATTENING", backendType: "LEAVE_FATTENING", fields: [notes] },
   MOVE: {
@@ -274,7 +295,7 @@ export function buildRequest(
   if (def.transform) payload = def.transform(payload);
   return {
     type: def.backendType,
-    eventAt: toEventAt(when.date, def.showTime ? when.time : undefined),
+    eventAt: toEventAt(when.date, when.time),
     provenance: when.historical ? "HISTORICAL" : "RECORDED",
     ...(notesValue ? { notes: notesValue } : {}),
     payload,

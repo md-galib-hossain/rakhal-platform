@@ -359,6 +359,23 @@ export class FeedDmiComparisonDto {
   program!: FeedProgramRefDto | null;
 }
 
+export class FeedIntakeTrendPointDto {
+  @ApiProperty() date!: string;
+  @ApiProperty(NULLABLE_NUMBER) offered_kg!: number | null;
+  @ApiProperty(NULLABLE_NUMBER) refusal_kg!: number | null;
+  @ApiProperty(NULLABLE_NUMBER) net_as_fed_kg!: number | null;
+  @ApiProperty(NULLABLE_NUMBER) actual_dm_kg!: number | null;
+  @ApiProperty() is_logged!: boolean;
+}
+
+export class FeedIntakeTrendResponseDto {
+  @ApiProperty() cattle_id!: string;
+  @ApiProperty() days!: number;
+  @ApiProperty(NULLABLE_NUMBER) expected_dm_kg!: number | null;
+  @ApiProperty({ type: () => [FeedIntakeTrendPointDto] })
+  points!: FeedIntakeTrendPointDto[];
+}
+
 export class FeedEfficiencyDto {
   @ApiProperty() distributions!: number;
   @ApiProperty() planned_kg!: number;
@@ -417,6 +434,7 @@ export type FeedShapeGuards = [
   Assert<Same<Ret<Dist, 'list'>, CursorPage<FeedDistributionListItemDto>>>,
   Assert<Same<Ret<Dist, 'getFarmFeedCostSummary'>, FeedCostSummaryDto>>,
   Assert<Same<Ret<Dist, 'getDmiComparison'>, FeedDmiComparisonDto>>,
+  Assert<Same<Ret<Dist, 'getIntakeTrend'>, FeedIntakeTrendResponseDto>>,
   Assert<Same<Ret<Dist, 'efficiency'>, FeedEfficiencyDto>>,
   // ingredients
   Assert<Same<Ret<Ingr, 'listMerged'>, FeedIngredientResponseDto[]>>,

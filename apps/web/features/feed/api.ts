@@ -23,6 +23,7 @@ import type {
   FeedDistribution,
   FeedDistributionSummary,
   FeedEfficiencyResult,
+  FeedIntakeTrendResponse,
   FeedCattleHistoryResult,
   FeedGridResult,
   RequirementSettingsResult,
@@ -288,5 +289,8 @@ export const feedApi = {
   },
   getCostSummary(days?: number): Promise<FeedCostSummary> {
     return apiFetch<FeedCostSummary>("/feed/cost-summary", { searchParams: days ? { days } : undefined });
+  },
+  intakeTrend(cattleId: string, days = 7): Promise<FeedIntakeTrendResponse> {
+    return apiFetch<FeedIntakeTrendResponse>(`/feed/cattle/${cattleId}/intake-trend?days=${days}`);
   },
 };

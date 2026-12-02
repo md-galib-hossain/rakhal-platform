@@ -329,4 +329,16 @@ describe('CattleList', () => {
     fireEvent.press(screen.getByTestId('bulk-cancel-btn'));
     await waitFor(() => expect(screen.queryByTestId('cattle-bulk-dock')).toBeNull());
   });
+
+  it('pre-filters the list when initialFilter is provided', async () => {
+    const h = syncHarness({ handler: server(cows) });
+    await mount(
+      <h.Tree>
+        <CattleList onSelect={jest.fn()} initialFilter="SICK" />
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('cattle-row-c2')).toBeTruthy());
+    expect(screen.queryByTestId('cattle-row-c1')).toBeNull();
+    expect(screen.queryByTestId('cattle-row-c3')).toBeNull();
+  });
 });

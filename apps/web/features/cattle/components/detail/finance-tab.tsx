@@ -2,6 +2,7 @@
 
 import { WS_CARD } from "../workspace/workspace-grid";
 import { DrillStat, DrillStats } from "../workspace/drill/drill-template";
+import { costRecoveryRatio, divergingProfitSummary, formatSignedNet } from "./finance-model";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -27,6 +28,11 @@ import { useCattleFinance } from "../../hooks/use-cattle-detail-tabs";
 const TrendChartInner = dynamic(() => import("./charts/trend-chart-inner"), {
   ssr: false,
   loading: () => <Skeleton className="h-[220px] w-full" />,
+});
+
+const DivergingProfitChartInner = dynamic(() => import("./charts/diverging-profit-chart-inner"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[200px] w-full" />,
 });
 
 // Container-query-safe: tiles wrap by available width, never by viewport (the workspace is a modal).
@@ -55,6 +61,7 @@ export function FinanceTab({ cattleId }: { cattleId: string }) {
         <CardSkeleton />
         <CardSkeleton />
         <CardSkeleton />
+        <CardSkeleton />
       </DrillStats>
     );
   }
@@ -71,6 +78,8 @@ export function FinanceTab({ cattleId }: { cattleId: string }) {
 
   const chartHasData = data.monthly_chart.some((m) => m.income > 0 || m.cost > 0);
   const nothingAtAll = incomeTotal === 0 && expenseTotal === 0 && !chartHasData && data.net_profit === 0;
+  const ratio = costRecoveryRatio(data.total_income, data.total_cost);
+  const profitSummary = divergingProfitSummary(data.monthly_chart);
 
   const monthNav = (
     <div className="flex items-center justify-between gap-2">
@@ -118,9 +127,51 @@ export function FinanceTab({ cattleId }: { cattleId: string }) {
         <DrillStat label={t("totalIncome")} value={<MoneyText amount={data.total_income} />} />
         <DrillStat label={t("totalCost")} value={<MoneyText amount={data.total_cost} />} />
         <DrillStat label={t("netProfit")} value={<MoneyText amount={data.net_profit} colorize />} />
+        <DrillStat
+          label={t("costRecoveryRatio")}
+          value={ratio !== null ? t("costRecoveryValue", { ratio: ratio.toFixed(1) }) : "—"}
+          muted={ratio === null}
+          tone={ratio !== null ? (ratio >= 1 ? "success" : "destructive") : undefined}
+        />
       </DrillStats>
 
       {monthNav}
+
+      {profitSummary.hasData ? (
+        <ChartCard
+          className="shadow-none"
+          title={t("netProfitChartTitle")}
+          legend={
+            <span className="text-xs text-muted-foreground">
+              {t("sixMonthNet")}:{" "}
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  profitSummary.totalNet > 0
+                    ? "text-success"
+                    : profitSummary.totalNet < 0
+                      ? "text-destructive"
+                      : "text-foreground",
+                )}
+              >
+                {formatSignedNet(profitSummary.totalNet, 0)}
+              </span>
+            </span>
+          }
+        >
+          <DivergingProfitChartInner
+            data={profitSummary.points}
+            incomeLabel={t("income")}
+            costLabel={t("cost")}
+            netLabel={t("net")}
+            marginLabel={t("margin")}
+          />
+        </ChartCard>
+      ) : (
+        <Card className={WS_CARD}>
+          <EmptyState icon={Wallet} title={t("chartEmpty")} className="py-8" />
+        </Card>
+      )}
 
       <div className={AUTO_FIT_CARDS}>
         <BreakdownCard title={t("expenseBreakdown")} entries={expenseEntries} total={expenseTotal} labelKey="expenseLabels" />
@@ -148,6 +199,7 @@ export function FinanceTab({ cattleId }: { cattleId: string }) {
           data={data.monthly_chart}
           xKey="month"
           valueFormatter={(v) => `৳${v.toLocaleString()}`}
+          netLabel={t("net")}
           series={[
             { key: "income", label: t("income"), color: "var(--success)" },
             { key: "cost", label: t("cost"), color: "var(--destructive)", variant: "line" },

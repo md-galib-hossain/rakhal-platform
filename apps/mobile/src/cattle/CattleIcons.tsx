@@ -342,27 +342,83 @@ export function LayersIcon({ size = 16, color = 'currentColor' }: IconProps) {
   );
 }
 
-export function EventKindIcon({ kind, size = 14, color }: { kind: string; size?: number; color?: string }) {
-  switch (kind) {
+export function EventKindIcon({
+  kind,
+  group,
+  size = 14,
+  color,
+}: {
+  kind: string;
+  group?: string;
+  size?: number;
+  color?: string;
+}) {
+  const normalizedKind = kind.trim().toUpperCase();
+  switch (normalizedKind) {
+    case 'WEIGHT':
+    case 'WEIGHING':
+    case 'BCS':
+      return <ScaleIcon size={size} color={color} />;
+    case 'HEAT':
+      return <HeartPulseIcon size={size} color={color} />;
+    case 'SERVICE':
+    case 'BREEDING':
+    case 'AI':
+      return <SparklesIcon size={size} color={color} />;
+    case 'PREG_CHECK':
+    case 'PREGNANCY_CHECK':
+      return <ClipboardCheckIcon size={size} color={color} />;
+    case 'HEALTH':
+    case 'SICKNESS':
+    case 'TREATMENT':
+    case 'VET_VISIT':
+    case 'CASE_OPENED':
+    case 'CASE_CLOSED':
     case 'HEALTH_STEP':
       return <StethoscopeIcon size={size} color={color} />;
     case 'PREVENTIVE_STEP':
     case 'VACCINATION':
     case 'DEWORMING':
       return <SyringeIcon size={size} color={color} />;
-    case 'PREGNANCY_CHECK':
-      return <ClipboardCheckIcon size={size} color={color} />;
-    case 'CALVING':
-      return <BabyIcon size={size} color={color} />;
+    case 'MILK':
+    case 'MILKING':
     case 'DRY_OFF':
       return <MilkIcon size={size} color={color} />;
+    case 'CALVING':
+      return <BabyIcon size={size} color={color} />;
+    case 'ABORTION':
+    case 'DISPOSAL':
     case 'WITHDRAWAL_END':
       return <ShieldCheckIcon size={size} color={color} />;
+    case 'MOVEMENT':
+    case 'SHED_MOVE':
+    case 'GROUP_MOVE':
+      return <UsersIcon size={size} color={color} />;
+    case 'FEED':
+    case 'FEEDING':
+      return <DropletsIcon size={size} color={color} />;
     case 'WEANING':
       return <CalendarClockIcon size={size} color={color} />;
+    case 'NOTE':
+    case 'REMARK':
+      return <FileTextIcon size={size} color={color} />;
     case 'TASK':
-    default:
       return <ClipboardCheckIcon size={size} color={color} />;
+    default: {
+      const normalizedGroup = group?.trim().toUpperCase();
+      switch (normalizedGroup) {
+        case 'REPRODUCTION':
+          return <SparklesIcon size={size} color={color} />;
+        case 'HEALTH':
+          return <StethoscopeIcon size={size} color={color} />;
+        case 'GROWTH':
+          return <ScaleIcon size={size} color={color} />;
+        case 'MOVEMENT':
+          return <UsersIcon size={size} color={color} />;
+        default:
+          return <ClipboardCheckIcon size={size} color={color} />;
+      }
+    }
   }
 }
 

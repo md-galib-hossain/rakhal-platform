@@ -5,6 +5,7 @@ export { FeedIcon } from './FeedIcon.tsx';
 export { HealthIcon } from './HealthIcon.tsx';
 export { MoreIcon } from './MoreIcon.tsx';
 export { HomeIcon } from './HomeIcon.tsx';
+export { EventsIcon } from './EventsIcon.tsx';
 export { TasksIcon } from './TasksIcon.tsx';
 export { NotificationIcon } from './NotificationIcon.tsx';
 export { AqrGaugeIcon } from './AqrGaugeIcon.tsx';

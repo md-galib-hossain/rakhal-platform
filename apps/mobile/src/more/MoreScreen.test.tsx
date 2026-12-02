@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import More from '../../app/(tabs)/more.tsx';
+import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 
@@ -11,8 +12,30 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() 
 
 afterEach(restoreMount);
 
-async function open(locale: 'en' | 'bn' = 'en') {
-  const h = syncHarness();
+async function open(
+  locale: 'en' | 'bn' = 'en',
+  options?: {
+    permissions?: string[];
+    sessionConfig?: Record<string, boolean>;
+  },
+) {
+  const perms = options?.permissions ?? ['*'];
+  const sessionConfig = options?.sessionConfig ?? {
+    morning: true,
+    noon: true,
+    evening: true,
+    night: true,
+  };
+  const handler: Handler = (url, _body, method) => {
+    if (url.endsWith('/auth/refresh')) return sessionReply(1);
+    if (url.endsWith('/auth/me')) return ok({ permissions: perms });
+    if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+    if (url.includes('/milk/log')) return ok({ sessionConfig, entries: [] });
+    if (url.includes('/settings/modules/milk-sessions') && method === 'PATCH') return ok({ ok: true });
+    if (method === 'GET') return ok([]);
+    return ok({ ok: true });
+  };
+  const h = syncHarness({ handler });
   await mount(
     <h.Tree>
       <More />
@@ -52,5 +75,81 @@ describe('MoreScreen: language settings', () => {
 
     expect(bnBtn.props.accessibilityState).toMatchObject({ selected: true });
     expect(enBtn.props.accessibilityState).toMatchObject({ selected: false });
+  });
+});
+
+describe('MoreScreen: milking sessions settings', () => {
+  it('shows 4 session checkboxes for owner and saves toggled selection via PATCH + offline cache', async () => {
+    const h = await open('en', {
+      permissions: ['*'],
+      sessionConfig: { morning: true, noon: false, evening: true, night: false },
+    });
+
+    await waitFor(() => expect(screen.getByTestId('more-milk-sessions-section')).toBeTruthy());
+
+    const morning = screen.getByTestId('more-milk-session-morning');
+    const noon = screen.getByTestId('more-milk-session-noon');
+    const evening = screen.getByTestId('more-milk-session-evening');
+    const night = screen.getByTestId('more-milk-session-night');
+    const saveBtn = screen.getByTestId('more-milk-sessions-save');
+
+    await waitFor(() => {
+      expect(morning.props.accessibilityState).toMatchObject({ checked: true });
+      expect(noon.props.accessibilityState).toMatchObject({ checked: false });
+      expect(evening.props.accessibilityState).toMatchObject({ checked: true });
+      expect(night.props.accessibilityState).toMatchObject({ checked: false });
+    });
+
+    // Save button disabled before any change
+    expect(saveBtn.props.accessibilityState).toMatchObject({ disabled: true });
+
+    // Enable noon and disable evening
+    await act(async () => {
+      fireEvent.press(noon);
+      fireEvent.press(evening);
+    });
+
+    expect(noon.props.accessibilityState).toMatchObject({ checked: true });
+    expect(evening.props.accessibilityState).toMatchObject({ checked: false });
+    expect(saveBtn.props.accessibilityState).toMatchObject({ disabled: false });
+
+    await act(async () => {
+      fireEvent.press(saveBtn);
+    });
+
+    await waitFor(() => {
+      const patch = h.writes().find((w) => w.url.endsWith('/settings/modules/milk-sessions') && w.method === 'PATCH');
+      expect(patch).toBeTruthy();
+      expect(patch?.body).toEqual({ active_sessions: ['morning', 'noon'] });
+      expect(screen.getByTestId('more-milk-sessions-feedback')).toBeTruthy();
+    });
+
+    const cached = await h.sync().readSessionConfig();
+    expect(cached).toEqual({ morning: true, noon: true, evening: false, night: false });
+  });
+
+  it('prevents unchecking the last remaining active session', async () => {
+    await open('en', {
+      permissions: ['settings.milk-sessions-manage'],
+      sessionConfig: { morning: true, noon: false, evening: false, night: false },
+    });
+
+    await waitFor(() => expect(screen.getByTestId('more-milk-sessions-section')).toBeTruthy());
+    const morning = screen.getByTestId('more-milk-session-morning');
+    await waitFor(() => expect(morning.props.accessibilityState).toMatchObject({ checked: true }));
+
+    await act(async () => {
+      fireEvent.press(morning);
+    });
+
+    expect(morning.props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByTestId('more-milk-sessions-feedback')).toBeTruthy();
+  });
+
+  it('hides milking sessions section for worker and manager without settings.milk-sessions-manage', async () => {
+    await open('en', { permissions: ['milk.read', 'milk.log', 'cattle.*'] });
+
+    await waitFor(() => expect(screen.getByTestId('more-language-section')).toBeTruthy());
+    expect(screen.queryByTestId('more-milk-sessions-section')).toBeNull();
   });
 });

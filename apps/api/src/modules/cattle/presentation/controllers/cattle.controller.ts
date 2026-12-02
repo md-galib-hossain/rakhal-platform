@@ -254,7 +254,7 @@ export class CattleController {
     @Param('id') id: string,
     @Query() query: CattleFinanceQueryDto,
   ) {
-    return this.detailService.cattleFinance(farmId, id, query.period);
+    return this.detailService.cattleFinance(farmId, id, query);
   }
 
   @Get(':id')

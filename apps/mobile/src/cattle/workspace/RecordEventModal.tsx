@@ -6,17 +6,26 @@
  */
 import { useEffect, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { Glyph } from '../../components/internal/Glyph.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
+import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
+import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
-import type { CattleDetail } from '../cattle-detail-model.ts';
-import { ArrowLeftIcon, EventKindIcon } from '../CattleIcons.tsx';
+import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
+import {
+  ArrowLeftIcon,
+  CalendarClockIcon,
+  CalendarIcon,
+  ChevronRightIcon,
+  EventKindIcon,
+} from '../CattleIcons.tsx';
 
 export interface RecordEventModalProps {
   visible: boolean;
@@ -108,7 +117,8 @@ export function RecordEventModal({
   testID = 'record-event-modal',
 }: RecordEventModalProps) {
   const { colors } = useTheme();
-  const { t, locale } = useLocale();
+  const { t, locale, digits } = useLocale();
+  const format = useFormat();
   const { client } = useAuth();
 
   const [customEventKey, setCustomEventKey] = useState<string | null>(null);
@@ -116,8 +126,10 @@ export function RecordEventModal({
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
   // Common Event Form State
-  const [dateChoice, setDateChoice] = useState<'today' | 'yesterday' | 'custom'>('today');
-  const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customDate, setCustomDate] = useState(() => farmDayKey(Date.now()));
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [eventHour, setEventHour] = useState<number>(() => new Date().getHours());
+  const [eventMinute, setEventMinute] = useState<number>(() => new Date().getMinutes());
   const [generalNotes, setGeneralNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,8 +225,11 @@ export function RecordEventModal({
   const [noteContent, setNoteContent] = useState('');
 
   const resetFormFields = () => {
-    setDateChoice('today');
-    setCustomDate(new Date().toISOString().slice(0, 10));
+    const now = new Date();
+    setCustomDate(farmDayKey(now.getTime()));
+    setDatePickerOpen(false);
+    setEventHour(now.getHours());
+    setEventMinute(now.getMinutes());
     setGeneralNotes('');
     setWeightKg('');
     setSireNameOrCode('');
@@ -238,26 +253,31 @@ export function RecordEventModal({
     onClose();
   };
 
+  const showTime = true;
+
+  const formatTimeDisplay = (hour: number, minute: number): string => {
+    const period = hour >= 12 ? t('picker.pm') : t('picker.am');
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    const hh = applyDigits(String(h12).padStart(2, '0'), digits);
+    const mm = applyDigits(String(minute).padStart(2, '0'), digits);
+    return `${hh}:${mm} ${period}`;
+  };
+
   const resolveEventDate = (): string => {
     const now = new Date();
-    if (dateChoice === 'today') {
-      return now.toISOString();
+    const [y, m, d] = customDate.split('-').map(Number);
+    const target =
+      y && m && d
+        ? new Date(y, m - 1, d)
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    if (showTime) {
+      target.setHours(eventHour, eventMinute, 0, 0);
+      return target.toISOString();
     }
-    if (dateChoice === 'yesterday') {
-      const y = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      return y.toISOString();
-    }
-    // Custom date: append current time
-    try {
-      const d = new Date(customDate);
-      if (!isNaN(d.getTime())) {
-        d.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
-        return d.toISOString();
-      }
-    } catch {
-      // fallback
-    }
-    return now.toISOString();
+
+    target.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0);
+    return target.toISOString();
   };
 
   const handleSubmit = async () => {
@@ -453,15 +473,17 @@ export function RecordEventModal({
   };
 
   return (
-    <SheetModal
-      visible={visible}
-      onRequestClose={handleClose}
-      heightFraction={currentEventKey ? 0.88 : 0.8}
-      testID={testID}
-    >
-      {/* 1. Event Picker View */}
-      {!currentEventKey ? (
-        <View style={{ gap: 14 }}>
+    <>
+      <SheetModal
+        visible={visible}
+        onRequestClose={handleClose}
+        scrollable={false}
+        maxHeightFraction={0.9}
+        testID={testID}
+      >
+        {/* 1. Event Picker View */}
+        {!currentEventKey ? (
+          <View style={{ flexShrink: 1, gap: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <SheetTitle>{t('cattle.workspace.recordEventTitle')}</SheetTitle>
             <PressableSurface
@@ -488,10 +510,9 @@ export function RecordEventModal({
           </Text>
 
           {/* Category Filter Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+          <View
+            testID="category-filter-scroll"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 4 }}
           >
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat.key;
@@ -505,6 +526,7 @@ export function RecordEventModal({
                   style={{
                     minHeight: 44,
                     paddingHorizontal: 12,
+                    paddingVertical: 8,
                     borderRadius: radius.full,
                     backgroundColor: isSelected ? colors.primary : colors.card,
                     borderWidth: 1,
@@ -525,10 +547,13 @@ export function RecordEventModal({
                 </PressableSurface>
               );
             })}
-          </ScrollView>
+          </View>
 
           {/* Event List */}
-          <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+          >
             {visibleOptions.map((opt) => (
               <PressableSurface
                 key={opt.key}
@@ -575,7 +600,7 @@ export function RecordEventModal({
         </View>
       ) : (
         /* 2. Specific Event Recording Form */
-        <View style={{ flex: 1, gap: 14 }}>
+        <View style={{ flexShrink: 1, gap: 14 }}>
           {/* Header with Back button and Event Title */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
             {!initialEventKey ? (
@@ -630,56 +655,51 @@ export function RecordEventModal({
 
           {/* Form Scrollable Content */}
           <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ gap: 16, paddingBottom: 24 }}
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Date Choice */}
+            {/* Date & Time Picker Trigger */}
             <View style={{ gap: 6 }}>
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                {t('cattle.eventForm.date')}
+                {t(showTime ? 'cattle.eventForm.dateTime' : 'cattle.eventForm.date')}
               </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {(['today', 'yesterday', 'custom'] as const).map((choice) => {
-                  const isSel = dateChoice === choice;
-                  const label =
-                    choice === 'today'
-                      ? t('cattle.eventForm.today')
-                      : choice === 'yesterday'
-                        ? t('cattle.eventForm.yesterday')
-                        : customDate;
-                  return (
-                    <PressableSurface
-                      key={choice}
-                      accessibilityRole="button"
-                      pressedStyle="overlay"
-                      testID={`date-choice-${choice}`}
-                      onPress={() => setDateChoice(choice)}
-                      style={{
-                        flex: 1,
-                        minHeight: 44,
-                        paddingHorizontal: 8,
-                        borderRadius: radius.md,
-                        backgroundColor: isSel ? colors.primary : colors.card,
-                        borderWidth: 1,
-                        borderColor: isSel ? colors.primary : colors.border,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Text
-                        role="caption"
-                        style={{
-                          fontWeight: '600',
-                          color: isSel ? colors.primaryForeground : colors.foreground,
-                        }}
-                      >
-                        {label}
-                      </Text>
-                    </PressableSurface>
-                  );
-                })}
-              </View>
+              <PressableSurface
+                accessibilityRole="button"
+                accessibilityLabel={t(showTime ? 'cattle.eventForm.dateTime' : 'cattle.eventForm.date')}
+                pressedStyle="overlay"
+                testID="date-picker-trigger"
+                onPress={() => setDatePickerOpen(true)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  minHeight: 48,
+                  paddingHorizontal: 14,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  {showTime ? (
+                    <CalendarClockIcon size={18} color={colors.primary} />
+                  ) : (
+                    <CalendarIcon size={18} color={colors.primary} />
+                  )}
+                  <Text
+                    role="body"
+                    style={{ fontWeight: '600', color: colors.foreground }}
+                    numberOfLines={1}
+                  >
+                    {showTime
+                      ? `${format.dateSafe(parseLocalDayMs(customDate))} · ${formatTimeDisplay(eventHour, eventMinute)}`
+                      : format.dateSafe(parseLocalDayMs(customDate))}
+                  </Text>
+                </View>
+                <ChevronRightIcon size={18} color={colors.mutedForeground} />
+              </PressableSurface>
             </View>
 
             {/* Event Specific Fields */}
@@ -782,7 +802,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.service.method')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'AI', label: t('cattle.eventForm.service.method.ai') },
@@ -799,9 +819,10 @@ export function RecordEventModal({
                           testID={`breeding-method-${m.id.toLowerCase()}`}
                           onPress={() => setBreedingMethod(m.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 8,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -832,7 +853,7 @@ export function RecordEventModal({
                     <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                       {t('cattle.eventForm.service.semenSource')}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       {(
                         [
                           { id: 'EXTERNAL', label: t('cattle.eventForm.service.semenSource.external') },
@@ -852,8 +873,10 @@ export function RecordEventModal({
                               setError(null);
                             }}
                             style={{
-                              flex: 1,
-                              minHeight: 38,
+                              flexGrow: 1,
+                              minHeight: 44,
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
                               borderRadius: radius.md,
                               backgroundColor: isSel ? colors.primary : colors.muted,
                               borderWidth: 1,
@@ -1085,7 +1108,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.pregCheck.result')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'PREGNANT', label: t('cattle.eventForm.pregCheck.result.pregnant') },
@@ -1102,9 +1125,10 @@ export function RecordEventModal({
                           testID={`preg-result-${r.id.toLowerCase()}`}
                           onPress={() => setPregResult(r.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 42,
-                            paddingHorizontal: 6,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1134,7 +1158,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.pregCheck.method')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'PALPATION', label: t('cattle.eventForm.pregCheck.method.palpation') },
@@ -1151,9 +1175,10 @@ export function RecordEventModal({
                           testID={`preg-method-${m.id.toLowerCase()}`}
                           onPress={() => setDiagnosisMethod(m.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 6,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1284,7 +1309,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.calving.ease')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'NORMAL', label: t('cattle.eventForm.calving.ease.normal') },
@@ -1301,9 +1326,10 @@ export function RecordEventModal({
                           testID={`calving-ease-${e.id.toLowerCase()}`}
                           onPress={() => setCalvingEase(e.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 6,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1368,7 +1394,7 @@ export function RecordEventModal({
                     <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                       {t('cattle.detail.gender')}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       {(['FEMALE', 'MALE'] as const).map((g) => {
                         const isSel = calfGender === g;
                         return (
@@ -1379,8 +1405,10 @@ export function RecordEventModal({
                             testID={`calf-gender-${g.toLowerCase()}`}
                             onPress={() => setCalfGender(g)}
                             style={{
-                              flex: 1,
-                              minHeight: 40,
+                              flexGrow: 1,
+                              minHeight: 44,
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
                               borderRadius: radius.md,
                               backgroundColor: isSel ? colors.primary : colors.muted,
                               borderWidth: 1,
@@ -1522,7 +1550,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.illness.severity')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((sev) => {
                       const isSel = severity === sev;
                       return (
@@ -1533,9 +1561,10 @@ export function RecordEventModal({
                           testID={`severity-${sev.toLowerCase()}`}
                           onPress={() => setSeverity(sev)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 4,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1710,6 +1739,8 @@ export function RecordEventModal({
                   numberOfLines={3}
                   testID="input-note-content"
                   style={{
+                    width: '100%',
+                    alignSelf: 'stretch',
                     minHeight: 80,
                     borderWidth: 1,
                     borderColor: colors.inputBorder,
@@ -1740,6 +1771,8 @@ export function RecordEventModal({
                   numberOfLines={2}
                   testID="input-event-notes"
                   style={{
+                    width: '100%',
+                    alignSelf: 'stretch',
                     minHeight: 60,
                     borderWidth: 1,
                     borderColor: colors.inputBorder,
@@ -1763,7 +1796,7 @@ export function RecordEventModal({
               paddingTop: 10,
               borderTopWidth: 1,
               borderTopColor: colors.border,
-              backgroundColor: colors.card,
+              backgroundColor: colors.popover,
             }}
           >
             <View style={{ flex: 1 }}>
@@ -1789,6 +1822,31 @@ export function RecordEventModal({
           </View>
         </View>
       )}
-    </SheetModal>
+      </SheetModal>
+
+      <DatePickerSheet
+        visible={datePickerOpen}
+        onClose={() => setDatePickerOpen(false)}
+        mode="single"
+        value={customDate}
+        maxDate={farmDayKey(Date.now())}
+        showTime={showTime}
+        hour={eventHour}
+        minute={eventMinute}
+        onConfirmSingle={(picked) => {
+          if (!showTime && picked) {
+            setCustomDate(picked);
+          }
+        }}
+        onConfirmDateTime={(picked, h, m) => {
+          if (picked) {
+            setCustomDate(picked);
+          }
+          setEventHour(h);
+          setEventMinute(m);
+        }}
+        testID="event-date-picker-sheet"
+      />
+    </>
   );
 }

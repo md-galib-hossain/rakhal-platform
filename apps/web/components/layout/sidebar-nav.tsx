@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronDown, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/lib/auth/permissions";
 import { useHasFeature } from "@/features/subscription/hooks/use-subscription-gates";
 import { navGroups, navItems, type NavGroupKey, type NavItem } from "./nav-items";
 
@@ -132,6 +133,7 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
 export function SidebarNav({ onNavigate }: SidebarNavProps) {
   const pathname = usePathname();
   const t = useTranslations("nav");
+  const can = useCan();
   const collapsed = useCollapsedGroups();
 
   useEffect(() => {
@@ -152,7 +154,9 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
   return (
     <nav className="flex flex-1 flex-col gap-3" aria-label={t("groupOverview")}>
       {navGroups.map((group) => {
-        const items = navItems.filter((item) => item.group === group.key);
+        const items = navItems.filter(
+          (item) => item.group === group.key && (!item.permission || can(item.permission as never)),
+        );
         if (items.length === 0) return null;
         const isCollapsed = collapsed.has(group.key);
         const listId = `sidebar-group-${group.key}`;

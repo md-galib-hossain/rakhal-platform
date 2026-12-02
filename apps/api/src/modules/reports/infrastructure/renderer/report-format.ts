@@ -160,7 +160,7 @@ export function daysBetweenInclusive(
   );
 }
 
-/** `19 May 2026, 10:32` in the farm timezone (falls back to UTC on a bad zone). */
+/** `19 May 2026 · 10:32 AM` in the farm timezone (falls back to UTC on a bad zone). */
 export function formatInstant(iso: string, timeZone: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -172,7 +172,7 @@ export function formatInstant(iso: string, timeZone: string): string {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: false,
+      hour12: true,
     })
       .format(d)
       .replace(',', ' ·');

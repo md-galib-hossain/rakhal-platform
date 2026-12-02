@@ -32,7 +32,11 @@ export function formatNumber(value: number, locale: Locale, options?: Intl.Numbe
 /** Medium date, e.g. "9 Jul, 2026" (en) / "৯ জুল, ২০২৬"-style but with Latin digits in bn. */
 export function formatDate(date: Date | string, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat(dateLocale[locale], options ?? { day: "numeric", month: "short", year: "numeric" }).format(d);
+  const resolved =
+    options && options.hour !== undefined && options.hour12 === undefined
+      ? { ...options, hour12: true }
+      : (options ?? { day: "numeric", month: "short", year: "numeric" });
+  return new Intl.DateTimeFormat(dateLocale[locale], resolved).format(d);
 }
 
 /** Medium date and time, e.g. "9 Jul, 2026, 8:00 AM" (en) / "৯ জুল, ২০২৬, 8:00 AM" (bn). */

@@ -296,9 +296,51 @@ export function sessionConfigKey(farmId: string): string {
   return `session_config:${farmId}`;
 }
 
+export function herdStatusKey(farmId: string): string {
+  return `herd_status:${farmId}`;
+}
+
+export async function readHerdStatusSnapshot(db: SqlDb, farmId: string): Promise<Record<string, unknown> | null> {
+  const rows = await db.all<{ value: string }>('SELECT value FROM meta WHERE key = ?', [herdStatusKey(farmId)]);
+  if (!rows[0]) return null;
+  try {
+    const parsed: unknown = JSON.parse(rows[0].value);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeHerdStatusSnapshot(
+  db: SqlDb,
+  farmId: string,
+  snapshot: Record<string, unknown>,
+): Promise<void> {
+  await db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
+    herdStatusKey(farmId),
+    JSON.stringify(snapshot),
+  ]);
+}
+
 export async function readSessionConfig(db: SqlDb, farmId: string): Promise<Record<string, unknown> | null> {
   const rows = await db.all<{ value: string }>('SELECT value FROM meta WHERE key = ?', [sessionConfigKey(farmId)]);
   return rows[0] ? (JSON.parse(rows[0].value) as Record<string, unknown>) : null;
+}
+
+export async function writeSessionConfig(db: SqlDb, farmId: string, sessions: readonly string[]): Promise<void> {
+  const normalized = new Set(sessions.map((s) => s.toUpperCase()));
+  const payload = {
+    morning: normalized.has('MORNING'),
+    noon: normalized.has('NOON'),
+    evening: normalized.has('EVENING'),
+    night: normalized.has('NIGHT'),
+  };
+  await db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
+    sessionConfigKey(farmId),
+    JSON.stringify(payload),
+  ]);
 }
 
 export function pulledAtKey(farmId: string, entity: CacheEntity): string {

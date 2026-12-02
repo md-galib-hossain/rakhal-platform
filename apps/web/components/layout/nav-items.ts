@@ -2,6 +2,7 @@ import {
   Activity,
   BarChart3,
   Beef,
+  CalendarClock,
   CalendarHeart,
   LayoutDashboard,
   ListChecks,
@@ -36,6 +37,8 @@ export interface NavItem {
   group: NavGroupKey;
   /** Gates visibility on the subscription plan (RFE-008 wires the real flag check). */
   premiumFlag?: string;
+  /** Optional permission (`resource.action`) required to see this nav item. */
+  permission?: string;
 }
 
 /** Ordered groups for the sidebar's grouped IA (2026-07-10 user design pass — replaces the flat
@@ -60,6 +63,7 @@ export const navGroups: { key: NavGroupKey; labelKey: string }[] = [
 export const navItems: NavItem[] = [
   { labelKey: "dashboard", href: "/dashboard", icon: LayoutDashboard, group: "overview" },
   { labelKey: "animals", href: "/animals", icon: Beef, group: "herdManagement" },
+  { labelKey: "events", href: "/events", icon: CalendarClock, group: "herdManagement", permission: "cattle.read" },
   { labelKey: "reproduction", href: "/reproduction", icon: CalendarHeart, group: "herdManagement" },
   { labelKey: "healthcare", href: "/healthcare", icon: Syringe, group: "herdManagement" },
   { labelKey: "milk", href: "/milk", icon: Milk, group: "production" },

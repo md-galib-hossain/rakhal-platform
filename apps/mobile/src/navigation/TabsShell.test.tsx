@@ -71,20 +71,20 @@ async function open(h: Handler, locale: 'en' | 'bn' = 'en') {
   return api;
 }
 
-const tabIds = () => ['home', 'cattle', 'milk', 'tasks', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
+const tabIds = () => ['home', 'cattle', 'milk', 'events', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
 
 describe('tabs shell', () => {
   it('owner (*) sees all five tabs in PRD order, Home selected', async () => {
     await open(handler(['*']));
-    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'tasks', 'more']));
+    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'events', 'more']));
     expect(screen.getByTestId('tab-home').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('tab-milk').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId('tab-list').props.accessibilityLabel).toBe('Main menu');
   });
 
-  it('a worker with only milk and task permissions sees no Cattle tab', async () => {
+  it('a worker with only milk and task permissions sees no Cattle or Events tab', async () => {
     await open(handler(['milk.read', 'milk.log', 'task.read']));
-    await waitFor(() => expect(tabIds()).toEqual(['home', 'milk', 'tasks', 'more']));
+    await waitFor(() => expect(tabIds()).toEqual(['home', 'milk', 'more']));
   });
 
   it('permissions unknown (offline, no cache): only Home and More, never a guess', async () => {
@@ -156,10 +156,10 @@ describe('last tab', () => {
   });
 
   it('does not redirect when the app was opened on another tab (deep link)', async () => {
-    mockPathname = '/tasks';
+    mockPathname = '/events';
     await AsyncStorage.setItem(LAST_TAB_KEY, '/milk');
     await open(handler(['*']));
-    await waitFor(() => expect(tabIds()).toContain('tasks'));
+    await waitFor(() => expect(tabIds()).toContain('events'));
     await act(async () => {
       await Promise.resolve();
     });
@@ -167,8 +167,8 @@ describe('last tab', () => {
   });
 
   it('saves the visited tab after the restore decision', async () => {
-    mockPathname = '/tasks';
+    mockPathname = '/events';
     await open(handler(['*']));
-    await waitFor(async () => expect(await AsyncStorage.getItem(LAST_TAB_KEY)).toBe('/tasks'));
+    await waitFor(async () => expect(await AsyncStorage.getItem(LAST_TAB_KEY)).toBe('/events'));
   });
 });

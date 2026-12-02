@@ -1,12 +1,15 @@
 "use client"; // forms + mutations + dialogs
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
-import { Can } from "@/lib/auth/permissions";
+import { Can, useCan } from "@/lib/auth/permissions";
 import { Button } from "@rakhal/ui/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@rakhal/ui/ui/card";
+import { Checkbox } from "@rakhal/ui/ui/checkbox";
+import { Label } from "@rakhal/ui/ui/label";
 import {
   Sheet,
   SheetContent,
@@ -23,23 +26,131 @@ import {
 } from "@rakhal/ui/ui/dropdown-menu";
 import { Skeleton } from "@rakhal/ui/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rakhal/ui/ui/table";
+import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { SupplierFormDialog } from "@/features/suppliers/components/supplier-form-dialog";
-import { useSuppliers } from "../hooks/use-workspace";
-import { useDeleteSupplier } from "../hooks/use-workspace-mutations";
-import type { Supplier } from "../types";
+import { useModuleSettings, useSuppliers } from "../hooks/use-workspace";
+import { useDeleteSupplier, useUpdateMilkSessions } from "../hooks/use-workspace-mutations";
+import { MILK_SESSION_KEYS, type MilkSessionKey, type Supplier } from "../types";
 
-/**
- * RFE-045b's remaining "Module settings" toggle editor (PRD §21.5) isn't built yet — this view
- * currently covers only the Suppliers CRUD half of the tab (RFE-045c, PRD §21.6), same reasoning
- * `workspace-settings-view.tsx` already documents for its own multi-ticket split.
- */
+function normalizeSessions(sessions: readonly string[] | undefined): MilkSessionKey[] {
+  const set = new Set((sessions ?? []).map((s) => s.toLowerCase()));
+  return MILK_SESSION_KEYS.filter((key) => set.has(key));
+}
+
+function sameSessionSet(a: readonly MilkSessionKey[], b: readonly MilkSessionKey[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((item) => setB.has(item));
+}
+
 export function ModulesSettingsView() {
   return (
     <div className="flex flex-col gap-10">
+      <MilkingSessionsSection />
       <SuppliersSection />
     </div>
+  );
+}
+
+function MilkingSessionsSection() {
+  const t = useTranslations("settings.modules.milkSessions");
+  const can = useCan();
+  const canManage = can("settings.milk-sessions-manage");
+  const modules = useModuleSettings(canManage);
+  const updateSessions = useUpdateMilkSessions();
+  const [draft, setDraft] = useState<MilkSessionKey[] | null>(null);
+
+  const serverSessions = useMemo(
+    () => normalizeSessions(modules.data?.milk.active_sessions),
+    [modules.data?.milk.active_sessions],
+  );
+
+  if (!canManage) {
+    return null;
+  }
+
+  if (modules.isLoading) {
+    return <CardSkeleton lines={4} />;
+  }
+
+  if (modules.isError) {
+    return <ErrorState description={t("loadError")} onRetry={() => void modules.refetch()} />;
+  }
+
+  const selected = draft ?? serverSessions;
+  const isDirty = draft !== null && !sameSessionSet(draft, serverSessions);
+  const isOnlyOneLeft = selected.length <= 1;
+
+  function handleToggle(session: MilkSessionKey, checked: boolean) {
+    if (!checked && selected.length <= 1) {
+      return;
+    }
+    const nextSet = new Set(selected);
+    if (checked) {
+      nextSet.add(session);
+    } else {
+      nextSet.delete(session);
+    }
+    setDraft(MILK_SESSION_KEYS.filter((key) => nextSet.has(key)));
+  }
+
+  async function handleSave() {
+    if (selected.length === 0) return;
+    try {
+      await updateSessions.mutateAsync({ active_sessions: selected });
+      setDraft(null);
+      toast.success(t("savedToast"));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("saveError"));
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("title")}</CardTitle>
+        <CardDescription>{t("description")}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {MILK_SESSION_KEYS.map((session) => {
+            const isChecked = selected.includes(session);
+            const isLockedLast = isChecked && isOnlyOneLeft;
+            const id = `milk-session-${session}`;
+            return (
+              <div
+                key={session}
+                className="flex items-center gap-3 rounded-md border border-border px-3 py-2.5"
+              >
+                <Checkbox
+                  id={id}
+                  checked={isChecked}
+                  disabled={isLockedLast || updateSessions.isPending}
+                  onCheckedChange={(checked) => handleToggle(session, checked === true)}
+                />
+                <Label htmlFor={id} className="flex-1 cursor-pointer text-sm font-medium">
+                  {t(session)}
+                </Label>
+              </div>
+            );
+          })}
+        </div>
+        {isOnlyOneLeft && (
+          <p className="text-xs text-muted-foreground">{t("minOneHint")}</p>
+        )}
+      </CardContent>
+      <CardFooter className="border-t border-border pt-4">
+        <Button
+          size="sm"
+          disabled={!isDirty || selected.length === 0 || updateSessions.isPending}
+          onClick={() => void handleSave()}
+        >
+          {updateSessions.isPending ? t("saving") : t("save")}
+        </Button>
+      </CardFooter>
+    </Card>
   );
 }
 

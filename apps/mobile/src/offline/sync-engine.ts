@@ -2,7 +2,7 @@ import { NetworkError } from '@rakhal/api-client';
 import { backoffDelayMs } from './backoff.ts';
 import { claimDatabase, clearLocalData } from './owner.ts';
 import { createOutbox, type EnqueueInput, type OutboxCounts, type OutboxRow } from './outbox.ts';
-import { buildPullSpecs, lastPulledAt, pullEntity, type ApiGetter } from './pull.ts';
+import { buildPullSpecs, lastPulledAt, pullEntity, writeHerdStatusSnapshot, type ApiGetter } from './pull.ts';
 import { sendRow, type ApiRequester } from './sender.ts';
 import type { SqlDb } from './sql-db.ts';
 
@@ -166,6 +166,15 @@ export function createSyncEngine(deps: EngineDeps) {
         partial = true;
         lastError = error instanceof Error ? error.message : 'Could not refresh';
       }
+    }
+    // Optional dashboard herd-status snapshot: 403 (workers without dashboard.read) or offline/transient errors never break sync.
+    try {
+      const res = await deps.api.get<Record<string, unknown>>('/dashboard/herd-status');
+      if (res.data && typeof res.data === 'object' && !Array.isArray(res.data)) {
+        await writeHerdStatusSnapshot(deps.db, farmId, res.data);
+      }
+    } catch {
+      // Best-effort enrichment only.
     }
     return partial ? 'partial' : 'ok';
   }

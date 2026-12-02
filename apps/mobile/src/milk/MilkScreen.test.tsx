@@ -6,6 +6,7 @@ import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { radius } from '../theme/tokens.ts';
+import { toIsoDateString } from './milk-model.ts';
 import { MilkScreen } from './MilkScreen.tsx';
 
 const mockPush = jest.fn();
@@ -477,11 +478,11 @@ describe('MilkScreen', () => {
       expect(screen.getByTestId('milk-tab-analytics').props.accessibilityState).toMatchObject({ selected: true });
     });
 
-    // 6. On 'analytics', swiping forward (dx < -50) navigates to /tasks
+    // 6. On 'analytics', swiping forward (dx < -50) navigates to /events
     await act(async () => {
       config.onPanResponderRelease?.(dummyEvent, { dx: -60, dy: 5 } as PanResponderGestureState);
     });
-    expect(mockPush).toHaveBeenCalledWith('/tasks');
+    expect(mockPush).toHaveBeenCalledWith('/events');
     mockPush.mockClear();
 
     // 7. On 'analytics', swiping backward (dx > 50) switches back to 'collection'
@@ -724,5 +725,101 @@ describe('MilkScreen', () => {
 
     // 3. Kajol must strictly remain 13.0 without temporary flicker back to 1.0
     expect(screen.getByTestId('milk-stepper-c2-input').props.value).toBe('13.0');
+  });
+
+  it('fetches GET /milk/log?date=<newDate> and updates animal milk yields when date changes via DatePickerSheet', async () => {
+    const today = new Date();
+    const todayStr = toIsoDateString(today);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = toIsoDateString(yesterday);
+
+    const requestedMilkLogUrls: string[] = [];
+
+    const yesterdayMilkLog = {
+      date: yesterdayStr,
+      sessionConfig: { morning: true, evening: true },
+      entries: [
+        {
+          cattleId: 'c1',
+          cattleTag: 'TAG-101',
+          cattleName: 'Padma',
+          prevDayYieldL: 9.0,
+          avgYield7d: 10.5,
+          log: {
+            morningL: 8.25,
+            totalL: 8.25,
+            submittedSessions: [],
+            updatedAt: {},
+          },
+        },
+        {
+          cattleId: 'c2',
+          cattleTag: 'TAG-102',
+          cattleName: 'Jamuna',
+          prevDayYieldL: 7.0,
+          avgYield7d: 7.5,
+          log: {
+            morningL: 6.5,
+            totalL: 6.5,
+            submittedSessions: [],
+            updatedAt: {},
+          },
+        },
+      ],
+    };
+
+    const baseHandler = serverHandler();
+    const h = syncHarness({
+      handler: (url, body, method) => {
+        if (method === 'GET' && /\/milk\/log(\?|$)/.test(url)) {
+          requestedMilkLogUrls.push(url);
+          if (url.includes(`date=${yesterdayStr}`)) {
+            return ok(yesterdayMilkLog);
+          }
+          return ok({ ...demoMilkLog, date: todayStr });
+        }
+        return baseHandler(url, body, method);
+      },
+    });
+
+    await renderMilkScreen(h);
+
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c1')).toBeTruthy());
+
+    // Switch to morning session to inspect morningL values
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('session-chip-morning'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('milk-stepper-c1-input').props.value).toBe('12.5');
+    });
+
+    // Open DatePickerSheet and select yesterday
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('milk-date-pill'));
+    });
+    await waitFor(() => expect(screen.getByTestId('milk-date-picker-sheet')).toBeTruthy());
+
+    if (yesterdayStr.slice(0, 7) !== todayStr.slice(0, 7)) {
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('picker-prev-month'));
+      });
+    }
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(`day-${yesterdayStr}`));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('picker-apply'));
+    });
+
+    // Verify GET /milk/log was called with yesterday's date and yields updated
+    await waitFor(() => {
+      expect(requestedMilkLogUrls.some((u) => u.includes(`date=${yesterdayStr}`))).toBe(true);
+      expect(screen.getByTestId('milk-stepper-c1-input').props.value).toBe('8.25');
+      expect(screen.getByTestId('milk-stepper-c2-input').props.value).toBe('6.5');
+    });
   });
 });

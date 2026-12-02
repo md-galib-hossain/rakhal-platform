@@ -47,6 +47,7 @@
     "groupSystem": "সিস্টেম",
     "dashboard": "ড্যাশবোর্ড",
     "animals": "পশু",
+    "events": "ইভেন্ট",
     "feeding": "খাওয়ানো",
     "feedFormulator": "ফিড ফরমুলেটর",
     "milk": "দুধ",
@@ -1529,9 +1530,25 @@
         "expectedDmi": "প্রত্যাশিত",
         "actualDmi": "প্রকৃত (আজ)",
         "kgValue": "{value} কেজি",
+        "lValue": "{value} লি.",
         "deltaPct": "{value}%",
         "noDmi": "এখনো কোনো খাওয়ানোর তথ্য নেই",
-        "noDmiDescription": "আজ এই গরুর জন্য কোনো খাওয়ানো লগ করা হয়নি।"
+        "noDmiDescription": "আজ এই গরুর জন্য কোনো খাওয়ানো লগ করা হয়নি।",
+        "intakeTrend": {
+          "title": "৭ দিনের খাবার সরবরাহের ধারা",
+          "toggleDm": "DM (কেজি)",
+          "toggleAsFed": "অ্যাজ-ফেড (কেজি)",
+          "dateColumn": "তারিখ",
+          "netOfferedDm": "নিট সরবরাহ (DM)",
+          "netOfferedAsFed": "নিট সরবরাহ (অ্যাজ-ফেড)",
+          "targetDm": "লক্ষ্যমাত্রা (DM)",
+          "milkColumn": "দুধ (লি.)",
+          "todayLabel": "আজ",
+          "avg7Label": "৭ দিনের গড়",
+          "unlogged": "লগ করা হয়নি",
+          "emptyTitle": "গত ৭ দিনে কোনো খাবার লগ নেই",
+          "emptyDescription": "৭ দিনের ধারা দেখতে ফিডিং গ্রিডে দৈনিক খাবার লগ করুন।"
+        }
       },
       "performance": {
         "error": "ওভারভিউ লোড করা যায়নি।",
@@ -1757,6 +1774,14 @@
         "totalIncome": "মোট আয়",
         "totalCost": "মোট খরচ",
         "netProfit": "নিট মুনাফা",
+        "costRecoveryRatio": "খরচ পুনরুদ্ধার",
+        "costRecoveryValue": "{ratio}x",
+        "netProfitChartTitle": "৬ মাসের নিট মুনাফা",
+        "monthsProfitable": "{profitable}/{total} মাস লাভজনক",
+        "sixMonthNet": "৬ম নিট",
+        "margin": "মার্জিন",
+        "scopeFootnote": "সরাসরি পশু-ট্যাগ করা আয় ও খরচ; অ-বণ্টিত পালের খাদ্য ও খামারের ওভারহেড বাদে।",
+        "net": "নিট",
         "previousMonth": "আগের মাস",
         "nextMonth": "পরের মাস",
         "expenseBreakdown": "খরচের বিভাজন",
@@ -7383,6 +7408,20 @@
         "deactivateConfirmBody": "নতুন রেকর্ডে এই সরবরাহকারী আর দেখাবে না, তবে পুরনো ইতিহাস সংরক্ষিত থাকবে।",
         "loadError": "সরবরাহকারী লোড করা যায়নি।",
         "genericError": "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।"
+      },
+      "milkSessions": {
+        "title": "দোহনের সময়সূচি",
+        "description": "আপনার খামারের জন্য কোন দোহনের সময়গুলো সক্রিয় থাকবে তা বেছে নিন। অন্তত একটি সময় সক্রিয় থাকতে হবে।",
+        "morning": "সকাল",
+        "noon": "দুপুর",
+        "evening": "সন্ধ্যা",
+        "night": "রাত",
+        "minOneHint": "অন্তত একটি দোহনের সময় সক্রিয় থাকতে হবে।",
+        "save": "পরিবর্তন সংরক্ষণ করুন",
+        "saving": "সংরক্ষণ হচ্ছে…",
+        "savedToast": "দোহনের সময়সূচি হালনাগাদ হয়েছে।",
+        "saveError": "দোহনের সময়সূচি হালনাগাদ করা যায়নি।",
+        "loadError": "দোহনের সময়সূচি লোড করা যায়নি।"
       }
     },
     "roles": {
@@ -8996,6 +9035,59 @@
     }
   },
   "events": {
+    "hub": {
+      "recordEvent": "ইভেন্ট লিখুন",
+      "bulkRecord": "একসাথে রেকর্ড",
+      "feedLabel": "খামারের ইভেন্ট তালিকা",
+      "recordedBy": "লিখেছেন {name}",
+      "empty": "এখনও কোনো ইভেন্ট লেখা হয়নি।",
+      "emptyFiltered": "এই ফিল্টারে কোনো ইভেন্ট পাওয়া যায়নি।",
+      "error": "ইভেন্ট লোড করা যায়নি।",
+      "stats": {
+        "loaded": "লোডকৃত ইভেন্ট",
+        "today": "আজকের ইভেন্ট",
+        "health": "স্বাস্থ্য",
+        "reproduction": "প্রজনন"
+      },
+      "filters": {
+        "eventType": "ইভেন্টের ধরন",
+        "allTypes": "সব ধরন",
+        "shed": "শেড",
+        "allSheds": "সব শেড",
+        "animalGroup": "পশুর গ্রুপ",
+        "allGroups": "সব গ্রুপ",
+        "clear": "ফিল্টার মুছুন"
+      }
+    },
+    "multiPicker": {
+      "title": "একসাথে ইভেন্টের জন্য পশু বাছুন",
+      "description": "শেড, গ্রুপ বা ধরন অনুযায়ী খুঁজে পশু নির্বাচন করুন।",
+      "searchPlaceholder": "ট্যাগ বা নাম দিয়ে খুঁজুন…",
+      "clearSearch": "খোঁজা মুছুন",
+      "shedFilter": "শেড অনুযায়ী ফিল্টার",
+      "groupFilter": "গ্রুপ অনুযায়ী ফিল্টার",
+      "categoryFilter": "ধরন অনুযায়ী ফিল্টার",
+      "allSheds": "সব শেড",
+      "allGroups": "সব গ্রুপ",
+      "allCategories": "সব ধরন",
+      "selectedCount": "{count}টি পশু বাছা হয়েছে",
+      "clearSelection": "মুছুন",
+      "continue": "এগিয়ে যান ({count})",
+      "loading": "পশু লোড হচ্ছে…",
+      "error": "পশু লোড করা যায়নি।",
+      "retry": "আবার চেষ্টা করুন",
+      "noAnimals": "মিলে যাওয়া কোনো পশু পাওয়া যায়নি।",
+      "statusFilter": "দ্রুত অবস্থা ফিল্টার",
+      "status": {
+        "all": "সব",
+        "sick": "অসুস্থ",
+        "inseminated": "প্রজনন করা",
+        "pregnant": "গর্ভবতী",
+        "milking": "দুধেল",
+        "open": "খালি",
+        "calves": "বাছুর"
+      }
+    },
     "bulk": {
       "title": "একসাথে অনেক পশুর জন্য লিখুন",
       "subtitle": "{count, plural, one {#টি পশু বাছাই} other {#টি পশু বাছাই}}",
@@ -9172,6 +9264,16 @@
         "label": "অসুস্থতার রিপোর্ট",
         "hint": "অসুস্থতা জানিয়ে কেস খুলুন",
         "synonyms": "sick, illness, disease, report, case, mastitis, fever, অসুস্থ, রোগ, অসুস্থতার রিপোর্ট"
+      },
+      "HOOF_TRIM": {
+        "label": "খুর কাটা",
+        "hint": "খুর ছাঁটাই",
+        "synonyms": "hoof, trim, foot, claw, খুর, খুর কাটা"
+      },
+      "DEHORN": {
+        "label": "শিং কাটা",
+        "hint": "শিং অপসারণ",
+        "synonyms": "dehorn, horn, disbud, শিং, শিং কাটা"
       }
     },
     "reason": {
@@ -9255,6 +9357,42 @@
             "check": "গর্ভধারণ পরীক্ষা, সার্ভিসের {days} দিন পর।",
             "checkDone": "গর্ভধারণ নিশ্চিত।",
             "due": "প্রত্যাশিত প্রসব, সার্ভিসের {days} দিন পর।"
+          },
+          "eventShort": {
+            "HEAT": "গরম",
+            "BREEDING": "সার্ভিস",
+            "PREG_CHECK": "গর্ভ পরীক্ষা",
+            "CALVING": "প্রসব",
+            "DRY_OFF": "শুকানো",
+            "ABORTION": "গর্ভপাত"
+          },
+          "detail": {
+            "recordedBy": "নথিভুক্ত করেছেন",
+            "notes": "নোট",
+            "viewInTimeline": "টাইমলাইনে দেখুন",
+            "close": "বন্ধ করুন",
+            "fields": {
+              "signs": "লক্ষণ",
+              "detectionMethod": "শনাক্তকরণ",
+              "breedingMethod": "পদ্ধতি",
+              "sire": "ষাঁড়",
+              "semenSource": "বীজের উৎস",
+              "inseminator": "প্রজননকর্মী",
+              "serviceCost": "খরচ",
+              "paymentMethod": "পেমেন্ট",
+              "result": "ফলাফল",
+              "diagnosisMethod": "পদ্ধতি",
+              "gestationDay": "গর্ভকালের দিন",
+              "monthsPregnant": "গর্ভকাল (মাস)",
+              "expectedCalvingDate": "প্রত্যাশিত প্রসব",
+              "calvingEase": "প্রসবের ধরন",
+              "calfCount": "বাছুরের সংখ্যা",
+              "calfGender": "বাছুরের লিঙ্গ",
+              "calfTag": "বাছুরের ট্যাগ",
+              "birthWeight": "জন্মের ওজন",
+              "suspectedCause": "সম্ভাব্য কারণ",
+              "reason": "কারণ"
+            }
           }
         },
         "milk": {
@@ -9268,7 +9406,9 @@
           "notMilked": "এখনও দুধ দোহানো হয়নি",
           "avg7": "৭ দিনের গড়",
           "perDay": "লি/দিন",
-          "weekTotal": "গত ৭ দিনের মোট: {value} লি"
+          "weekTotal": "গত ৭ দিনের মোট: {value} লি",
+          "feedSummary": "খাবার (DM): আজ {today} · ৭ দিনের গড় {avg}",
+          "feedKg": "{value} কেজি"
         },
         "health": {
           "title": "স্বাস্থ্য",
@@ -9624,7 +9764,8 @@
       "symptoms": "লক্ষণ",
       "medicineId": "ওষুধ (মজুত থেকে)",
       "semenBatchId": "সিমেন ব্যাচ",
-      "heatLink": "হিট"
+      "heatLink": "হিট",
+      "price": "বিক্রয় মূল্য"
     },
     "options": {
       "detectionMethod": {

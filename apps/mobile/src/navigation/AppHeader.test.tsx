@@ -26,23 +26,21 @@ describe('AppHeader', () => {
 
     expect(screen.getByTestId('app-header-logo')).toBeTruthy();
     expect(screen.getByTestId('header-notifications')).toBeTruthy();
-    expect(screen.queryByTestId('header-offline')).toBeNull();
+    expect(screen.queryByTestId('sync-pill')).toBeNull();
   });
 
-  it('renders only the offline icon button (no text) when offline, opening SyncSheet when pressed', async () => {
+  it('renders SyncStatusPill in the top bar when offline, opening SyncSheet when pressed', async () => {
     const h = syncHarness();
     h.setReachable(false);
     await open(h);
 
-    await waitFor(() => expect(screen.getByTestId('header-offline')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('sync-pill')).toBeTruthy());
 
-    const offlineBtn = screen.getByTestId('header-offline');
-    // Ensure no text child inside the offline button (icon only)
-    expect(offlineBtn.props.accessibilityLabel).toBe('Offline');
-    expect(screen.queryByText('Offline')).toBeNull();
+    const syncPill = screen.getByTestId('sync-pill');
+    expect(syncPill.props.accessibilityLabel).toBe('Offline');
 
     // Opening SyncSheet on tap
-    fireEvent.press(offlineBtn);
+    fireEvent.press(syncPill);
     await waitFor(() => expect(screen.getByTestId('sync-sheet')).toBeTruthy());
   });
 });

@@ -949,3 +949,21 @@ export interface TurnOffRequirementOverrideResult {
   active: null;
   resolved: ResolvedCowRequirement;
 }
+
+// ---- Per-animal 7-day feed intake trend (`GET /feed/cattle/:cattleId/intake-trend`) ---------------
+
+export interface FeedIntakeTrendPoint {
+  date: string;
+  offered_kg: number | null;
+  refusal_kg: number | null;
+  net_as_fed_kg: number | null;
+  actual_dm_kg: number | null;
+  is_logged: boolean;
+}
+
+export interface FeedIntakeTrendResponse {
+  cattle_id: string;
+  days: number;
+  expected_dm_kg: number | null;
+  points: FeedIntakeTrendPoint[];
+}

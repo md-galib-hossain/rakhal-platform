@@ -113,7 +113,7 @@ function buildHeader(def: FormDef, shared: FormValues, when: { date: string; tim
   if (def.transform) payload = def.transform(payload);
   return {
     type: def.backendType,
-    eventAt: toEventAt(when.date, def.showTime ? when.time : undefined),
+    eventAt: toEventAt(when.date, when.time),
     provenance: when.historical ? ("HISTORICAL" as const) : ("RECORDED" as const),
     ...(notes ? { notes } : {}),
     payload,

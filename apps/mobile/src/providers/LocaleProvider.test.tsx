@@ -219,7 +219,7 @@ describe('useFormat', () => {
     const at = Date.UTC(2026, 10, 11, 18, 30);
     const { result } = await mountFormat(memoryPrefs({ [PREF_KEYS.locale]: 'en' }));
     expect(result.current.format.date(at)).toBe('12 Nov, 2026');
-    expect(result.current.format.dateTime(at)).toBe('12 Nov, 2026, 00:30');
+    expect(result.current.format.dateTime(at)).toBe('12 Nov, 2026, 12:30 AM');
     await act(async () => {
       result.current.locale.setLocale('bn');
       result.current.locale.setDigits('beng');

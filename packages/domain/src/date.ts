@@ -98,13 +98,15 @@ export function formatDate(input: Date | number, opts: DateFormatOptions): strin
   return applyDigits(text, opts.digits ?? "latn");
 }
 
-/** 24-hour "HH:mm" in Dhaka time. */
+/** 12-hour "h:mm AM/PM" in Dhaka time, e.g. "12:30 AM", "3:05 PM". */
 export function formatTime(input: Date | number, digits: DigitSystem = "latn"): string {
   const p = dhakaParts(input);
-  return applyDigits(`${pad2(p.hour)}:${pad2(p.minute)}`, digits);
+  const period = p.hour >= 12 ? "PM" : "AM";
+  const h12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
+  return `${applyDigits(`${h12}:${pad2(p.minute)}`, digits)} ${period}`;
 }
 
-/** Date + 24-hour time, e.g. "12 Nov, 2026, 00:30". */
+/** Date + 12-hour time, e.g. "12 Nov, 2026, 12:30 AM". */
 export function formatDateTime(input: Date | number, opts: DateFormatOptions): string {
   return `${formatDate(input, opts)}, ${formatTime(input, opts.digits ?? "latn")}`;
 }

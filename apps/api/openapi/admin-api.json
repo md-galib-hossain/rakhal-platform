@@ -3496,6 +3496,169 @@
         ],
         "type": "object"
       },
+      "AnimalEventCattleDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "shedName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tagNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tagNumber",
+          "name",
+          "shedName"
+        ],
+        "type": "object"
+      },
+      "AnimalEventCreatedByDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AnimalEventListItemDto": {
+        "properties": {
+          "batchId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "cattle": {
+            "$ref": "#/components/schemas/AnimalEventCattleDto"
+          },
+          "cattleId": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/AnimalEventCreatedByDto"
+          },
+          "customTypeId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "nullable": true,
+            "type": "object"
+          },
+          "eventAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "group": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimelineGroup"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "nullable": true,
+            "type": "object"
+          },
+          "provenance": {
+            "enum": [
+              "RECORDED",
+              "HISTORICAL"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "VOIDED"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnimalEventType"
+              }
+            ]
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cattleId",
+          "cattle",
+          "type",
+          "group",
+          "eventAt",
+          "provenance",
+          "status",
+          "payload",
+          "detail",
+          "notes",
+          "batchId",
+          "customTypeId",
+          "voidedAt",
+          "createdBy"
+        ],
+        "type": "object"
+      },
+      "AnimalEventType": {
+        "enum": [
+          "HEAT",
+          "BREEDING",
+          "PREG_CHECK",
+          "CALVING",
+          "ABORTION",
+          "DRY_OFF",
+          "ILLNESS",
+          "TREATMENT",
+          "VACCINATION",
+          "DEWORMING",
+          "WEIGHT",
+          "BCS",
+          "WEANING",
+          "CASTRATION",
+          "ENTER_FATTENING",
+          "LEAVE_FATTENING",
+          "MOVE",
+          "SOLD",
+          "DIED",
+          "CULLED",
+          "NOTE",
+          "HOOF_TRIM",
+          "DEHORN",
+          "CUSTOM"
+        ],
+        "type": "string"
+      },
       "AnimalGroupMembersDto": {
         "properties": {
           "cattleIds": {
@@ -5232,9 +5395,9 @@
           "type": {
             "enum": [
               "OTHER",
+              "QUARANTINE",
               "REPRODUCTIVE",
-              "MILK_DISCARD",
-              "QUARANTINE"
+              "MILK_DISCARD"
             ],
             "type": "string"
           }
@@ -7324,6 +7487,213 @@
           "hasPreviousPage",
           "startCursor",
           "endCursor"
+        ],
+        "type": "object"
+      },
+      "DashboardCalvesBreakdownDto": {
+        "properties": {
+          "newborn_0_7": {
+            "type": "number"
+          },
+          "post_weaning_90plus": {
+            "type": "number"
+          },
+          "pre_weaning_60_90": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "young_7_60": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "newborn_0_7",
+          "young_7_60",
+          "pre_weaning_60_90",
+          "post_weaning_90plus"
+        ],
+        "type": "object"
+      },
+      "DashboardCategoryBreakdownDto": {
+        "properties": {
+          "bull": {
+            "type": "number"
+          },
+          "calf": {
+            "type": "number"
+          },
+          "cow": {
+            "type": "number"
+          },
+          "heifer": {
+            "type": "number"
+          },
+          "steer": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "calf",
+          "heifer",
+          "cow",
+          "bull",
+          "steer"
+        ],
+        "type": "object"
+      },
+      "DashboardDisposedBreakdownDto": {
+        "properties": {
+          "culled": {
+            "type": "number"
+          },
+          "deceased": {
+            "type": "number"
+          },
+          "sold": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "sold",
+          "culled",
+          "deceased"
+        ],
+        "type": "object"
+      },
+      "DashboardHealthBreakdownDto": {
+        "properties": {
+          "healthy": {
+            "type": "number"
+          },
+          "inTreatment": {
+            "type": "number"
+          },
+          "sick": {
+            "type": "number"
+          },
+          "withholding": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "healthy",
+          "sick",
+          "inTreatment",
+          "withholding"
+        ],
+        "type": "object"
+      },
+      "DashboardHerdStatusResponseDto": {
+        "properties": {
+          "calves": {
+            "$ref": "#/components/schemas/DashboardCalvesBreakdownDto"
+          },
+          "categoryBreakdown": {
+            "$ref": "#/components/schemas/DashboardCategoryBreakdownDto"
+          },
+          "disposedBreakdown": {
+            "$ref": "#/components/schemas/DashboardDisposedBreakdownDto"
+          },
+          "fatteningCount": {
+            "type": "number"
+          },
+          "healthBreakdown": {
+            "$ref": "#/components/schemas/DashboardHealthBreakdownDto"
+          },
+          "productionBreakdown": {
+            "$ref": "#/components/schemas/DashboardProductionBreakdownDto"
+          },
+          "repeatBreederCount": {
+            "type": "number"
+          },
+          "reproductiveBreakdown": {
+            "$ref": "#/components/schemas/DashboardReproductiveBreakdownDto"
+          },
+          "totalActive": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "totalActive",
+          "productionBreakdown",
+          "categoryBreakdown",
+          "reproductiveBreakdown",
+          "healthBreakdown",
+          "calves",
+          "disposedBreakdown",
+          "fatteningCount",
+          "repeatBreederCount"
+        ],
+        "type": "object"
+      },
+      "DashboardProductionBreakdownDto": {
+        "properties": {
+          "dry": {
+            "type": "number"
+          },
+          "fresh": {
+            "type": "number"
+          },
+          "milking": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "milking",
+          "dry",
+          "fresh"
+        ],
+        "type": "object"
+      },
+      "DashboardReproductiveBreakdownDto": {
+        "properties": {
+          "dryPeriod": {
+            "type": "number"
+          },
+          "inseminated": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          },
+          "pregnant": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open",
+          "inseminated",
+          "pregnant",
+          "dryPeriod"
+        ],
+        "type": "object"
+      },
+      "DashboardWeatherResponseDto": {
+        "properties": {
+          "humidityPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "tempC": {
+            "nullable": true,
+            "type": "number"
+          },
+          "weatherCode": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "tempC",
+          "humidityPct",
+          "weatherCode"
         ],
         "type": "object"
       },
@@ -9606,6 +9976,68 @@
           "is_available_bd",
           "nutrition",
           "override_notes"
+        ],
+        "type": "object"
+      },
+      "FeedIntakeTrendPointDto": {
+        "properties": {
+          "actual_dm_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          },
+          "is_logged": {
+            "type": "boolean"
+          },
+          "net_as_fed_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "offered_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "refusal_kg": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "offered_kg",
+          "refusal_kg",
+          "net_as_fed_kg",
+          "actual_dm_kg",
+          "is_logged"
+        ],
+        "type": "object"
+      },
+      "FeedIntakeTrendResponseDto": {
+        "properties": {
+          "cattle_id": {
+            "type": "string"
+          },
+          "days": {
+            "type": "number"
+          },
+          "expected_dm_kg": {
+            "nullable": true,
+            "type": "number"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FeedIntakeTrendPointDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cattle_id",
+          "days",
+          "expected_dm_kg",
+          "points"
         ],
         "type": "object"
       },
@@ -22697,6 +23129,16 @@
           "chats"
         ],
         "type": "object"
+      },
+      "TimelineGroup": {
+        "enum": [
+          "REPRODUCTION",
+          "HEALTH",
+          "GROWTH",
+          "MOVEMENT",
+          "OTHER"
+        ],
+        "type": "string"
       },
       "TodayRequirementDataSourceDto": {
         "properties": {

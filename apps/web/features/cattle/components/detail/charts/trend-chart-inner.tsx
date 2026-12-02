@@ -1,6 +1,7 @@
 "use client"; // recharts renders to the DOM — client-only, loaded via next/dynamic in the parent
 
 import { Area, AreaChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatSignedNet } from "../finance-model";
 
 export interface TrendSeries {
   key: string;
@@ -8,6 +9,77 @@ export interface TrendSeries {
   color: string;
   /** Solid area fill (the "actual" series) vs a plain dashed line (a comparison/target series). */
   variant?: "area" | "line";
+}
+
+interface TooltipPayloadItem {
+  name?: string | number;
+  value?: number | string;
+  color?: string;
+  dataKey?: string | number;
+  payload?: Record<string, unknown>;
+}
+
+function TrendTooltipContent({
+  active,
+  payload,
+  label,
+  valueFormatter,
+  netLabel = "Net",
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<TooltipPayloadItem>;
+  label?: string | number;
+  valueFormatter?: (value: number) => string;
+  netLabel?: string;
+}) {
+  if (!active || !payload?.length) return null;
+
+  const datum = payload[0]?.payload;
+  const hasIncomeAndCost =
+    datum !== undefined && typeof datum.income === "number" && typeof datum.cost === "number";
+  const net = hasIncomeAndCost ? (datum.income as number) - (datum.cost as number) : null;
+
+  return (
+    <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground shadow-none">
+      {label !== undefined && label !== "" ? (
+        <p className="mb-1.5 font-medium text-foreground">{label}</p>
+      ) : null}
+      <div className="flex flex-col gap-1">
+        {payload.map((entry, idx) => (
+          <div key={String(entry.dataKey ?? idx)} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: entry.color ?? "currentColor" }}
+              />
+              <span>{entry.name}</span>
+            </span>
+            <span className="font-medium tabular-nums text-foreground">
+              {typeof entry.value === "number" && valueFormatter
+                ? valueFormatter(entry.value)
+                : entry.value}
+            </span>
+          </div>
+        ))}
+        {net !== null && hasIncomeAndCost ? (
+          <div className="mt-1 flex items-center justify-between gap-4 border-t border-border pt-1">
+            <span className="font-medium text-muted-foreground">{netLabel}</span>
+            <span
+              className={
+                net > 0
+                  ? "font-semibold tabular-nums text-success"
+                  : net < 0
+                    ? "font-semibold tabular-nums text-destructive"
+                    : "font-semibold tabular-nums text-muted-foreground"
+              }
+            >
+              {formatSignedNet(datum.income as number, datum.cost as number, valueFormatter)}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -23,6 +95,7 @@ export default function TrendChartInner<T extends object>({
   minWidth = 480,
   height = 200,
   valueFormatter,
+  netLabel,
 }: {
   data: T[];
   xKey: string;
@@ -30,6 +103,7 @@ export default function TrendChartInner<T extends object>({
   minWidth?: number;
   height?: number;
   valueFormatter?: (value: number) => string;
+  netLabel?: string;
 }) {
   return (
     <div className="w-full overflow-x-auto scrollbar-hide">
@@ -50,20 +124,15 @@ export default function TrendChartInner<T extends object>({
             <XAxis dataKey={xKey} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
             <YAxis width={36} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
             <Tooltip
-              contentStyle={{
-                backgroundColor: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                fontSize: 12,
-              }}
-              formatter={
-                valueFormatter
-                  ? (val, name) => [
-                      typeof val === "number" ? valueFormatter(val) : val,
-                      name,
-                    ]
-                  : undefined
-              }
+              content={(props) => (
+                <TrendTooltipContent
+                  active={props.active}
+                  payload={props.payload as ReadonlyArray<TooltipPayloadItem> | undefined}
+                  label={props.label}
+                  valueFormatter={valueFormatter}
+                  netLabel={netLabel}
+                />
+              )}
             />
             {series.map((s) =>
               s.variant === "line" ? (

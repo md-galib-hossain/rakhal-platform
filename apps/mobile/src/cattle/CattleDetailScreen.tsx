@@ -12,9 +12,11 @@
  * 7. Action Modals: RecordEventModal, EditAnimalProfileModal, SingleDisposeModal, SingleDeleteModal
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../auth/AuthProvider.tsx';
+import { can } from '../permissions/can.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -46,6 +48,7 @@ import { RecordEventModal } from './workspace/RecordEventModal.tsx';
 import { SingleDisposeModal } from './workspace/SingleDisposeModal.tsx';
 import { SingleDeleteModal } from './workspace/SingleDeleteModal.tsx';
 import { EditAnimalProfileModal } from './workspace/EditAnimalProfileModal.tsx';
+import { LogMilkModal } from './workspace/LogMilkModal.tsx';
 
 const CATTLE_PERMISSION = TABS.find((tab) => tab.key === 'cattle')?.permission ?? 'cattle.read';
 
@@ -69,12 +72,16 @@ function DetailContent({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
+  const { permissions } = useAuth();
+  const canSeeMoney = can(permissions, 'finance.read');
 
-  const { state, lastSyncedAt, reload } = useCattleDetail(id);
+  const { state, lastSyncedAt, financeLoading, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
+    useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
   const [recordEventOpen, setRecordEventOpen] = useState(false);
   const [recordEventTarget, setRecordEventTarget] = useState<string | null>(null);
+  const [logMilkOpen, setLogMilkOpen] = useState(false);
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -85,6 +92,12 @@ function DetailContent({ id }: { id: string }) {
   const handleInnerScrollActiveChange = useCallback((active: boolean) => {
     setOuterScrollEnabled(!active);
   }, []);
+
+  useEffect(() => {
+    if (canSeeMoney && activeSection === 'money' && state.phase === 'ready') {
+      void ensureFinanceLoaded();
+    }
+  }, [canSeeMoney, activeSection, state.phase, ensureFinanceLoaded]);
 
   const time = lastSyncedAt === null ? '—' : format.dateTimeSafe(lastSyncedAt);
 
@@ -344,6 +357,7 @@ function DetailContent({ id }: { id: string }) {
         <SectionSwitcher
           currentSection={activeSection}
           onSelectSection={setActiveSection}
+          canSeeMoney={canSeeMoney}
         />
 
         {/* 4. Active Tab Content */}
@@ -355,7 +369,10 @@ function DetailContent({ id }: { id: string }) {
               setRecordEventOpen(true);
             }}
             onSeeAllTimeline={() => setActiveSection('timeline')}
-            onLogMilk={() => router.push('/milk')}
+            onLogMilk={() => setLogMilkOpen(true)}
+            onRefreshTasks={() => {
+              void refreshTasks();
+            }}
             onInnerScrollActiveChange={handleInnerScrollActiveChange}
           />
         ) : null}
@@ -365,7 +382,12 @@ function DetailContent({ id }: { id: string }) {
         ) : null}
 
         {activeSection === 'feeding' ? (
-          <FeedingTab detail={detail} />
+          <FeedingTab
+            detail={detail}
+            onRefreshFeeding={() => {
+              void refreshFeeding();
+            }}
+          />
         ) : null}
 
         {activeSection === 'family' ? (
@@ -376,8 +398,8 @@ function DetailContent({ id }: { id: string }) {
           />
         ) : null}
 
-        {activeSection === 'money' ? (
-          <MoneyTab detail={detail} />
+        {canSeeMoney && activeSection === 'money' ? (
+          <MoneyTab detail={detail} onChangeFinanceRange={refreshFinance} financeLoading={financeLoading} />
         ) : null}
       </ScrollView>
 
@@ -424,6 +446,13 @@ function DetailContent({ id }: { id: string }) {
           toast?.show({ message: msg });
           reload();
         }}
+      />
+
+      <LogMilkModal
+        visible={logMilkOpen}
+        onClose={() => setLogMilkOpen(false)}
+        detail={detail}
+        onSuccess={reload}
       />
 
       <EditAnimalProfileModal

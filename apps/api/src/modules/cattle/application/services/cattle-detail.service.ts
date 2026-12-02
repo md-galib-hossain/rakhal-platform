@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   ExpenseCategory,
   LactationStatus,
@@ -15,7 +19,9 @@ import {
   trendPct,
 } from '../../domain/lactation-curve';
 import {
+  CattleFinanceTotals,
   computeCattleFinance,
+  filterUnreversedExpenses,
   resolveEffectiveMilkRate,
 } from './cattle-finance-aggregation';
 import { computeAqrScoreAsOf } from './aqr-trend';
@@ -240,24 +246,45 @@ export class CattleDetailService {
 
   // ---- Tab 4: Finance (per-animal P&L) ------------------------------------
 
-  async cattleFinance(farmId: string, cattleId: string, period?: string) {
+  async cattleFinance(
+    farmId: string,
+    cattleId: string,
+    periodOrQuery?:
+      | string
+      | { period?: string; from?: string; to?: string; allTime?: boolean },
+  ) {
     await this.getCattleOrThrow(farmId, cattleId);
-    const { start, end, label } = this.monthRange(period);
+    const query =
+      typeof periodOrQuery === 'string'
+        ? { period: periodOrQuery }
+        : (periodOrQuery ?? {});
+    const { start, end, label, chartAnchor } = this.resolveFinanceRange(query);
 
     // RAKHAL-352: single shared aggregation (`cattle-finance-aggregation.ts`)
     // — see that file's doc comment for exactly what's V2 vs a documented gap.
-    const chartStart = this.monthsAgo(start, 5);
+    const chartStart = this.monthsAgo(chartAnchor, 5);
+    const isWithinChartWindow = start.getTime() >= chartStart.getTime();
+    const effectiveMilkRatePromise = resolveEffectiveMilkRate(
+      this.prisma,
+      farmId,
+      end,
+    );
+
     const [
-      totals,
+      externalTotals,
       animalSaleLines,
-      breedingExpenses,
-      healthExpenses,
+      rawBreedingExpenses,
+      rawHealthExpenses,
       feedCostItems,
       milkEntries,
       effectiveMilkRate,
     ] = await Promise.all([
-      computeCattleFinance(this.prisma, farmId, cattleId, start, end),
-      // Last 6 months for the income-vs-cost chart.
+      isWithinChartWindow
+        ? Promise.resolve(null)
+        : computeCattleFinance(this.prisma, farmId, cattleId, start, end, {
+            effectiveMilkRate: effectiveMilkRatePromise,
+          }),
+      // Last 6 months for the income-vs-cost chart (and totals when within window).
       this.prisma.animalSaleLine.findMany({
         where: {
           cattleId,
@@ -284,7 +311,7 @@ export class CattleDetailService {
           voidedAt: null,
           expenseDate: { gte: chartStart, lt: end },
         },
-        select: { amount: true, expenseDate: true },
+        select: { id: true, amount: true, expenseDate: true },
       }),
       this.prisma.expense.findMany({
         where: {
@@ -294,7 +321,7 @@ export class CattleDetailService {
           voidedAt: null,
           expenseDate: { gte: chartStart, lt: end },
         },
-        select: { amount: true, expenseDate: true },
+        select: { id: true, amount: true, expenseDate: true },
       }),
       this.prisma.feedDistributionCattleItem.findMany({
         where: {
@@ -316,8 +343,36 @@ export class CattleDetailService {
         },
         select: { yieldL: true, logDate: true },
       }),
-      resolveEffectiveMilkRate(this.prisma, farmId, end),
+      effectiveMilkRatePromise,
     ]);
+
+    const unreversedExpenseIds = new Set(
+      (
+        await filterUnreversedExpenses(this.prisma, farmId, [
+          ...rawBreedingExpenses,
+          ...rawHealthExpenses,
+        ])
+      ).map((e) => e.id),
+    );
+    const breedingExpenses = rawBreedingExpenses.filter((e) =>
+      unreversedExpenseIds.has(e.id),
+    );
+    const healthExpenses = rawHealthExpenses.filter((e) =>
+      unreversedExpenseIds.has(e.id),
+    );
+
+    const totals =
+      externalTotals ??
+      this.computeTotalsFromWindow({
+        start,
+        end,
+        animalSaleLines,
+        breedingExpenses,
+        healthExpenses,
+        feedCostItems,
+        milkEntries,
+        effectiveMilkRate,
+      });
 
     return {
       period: label,
@@ -333,7 +388,7 @@ export class CattleDetailService {
         feedCostItems,
         milkEntries,
         effectiveMilkRate,
-        start,
+        start: chartAnchor,
       }),
     };
   }
@@ -510,6 +565,81 @@ export class CattleDetailService {
     }));
   }
 
+  private computeTotalsFromWindow(params: {
+    start: Date;
+    end: Date;
+    animalSaleLines: {
+      saleLine: {
+        totalAmount: number | { toString(): string };
+        sale: { saleDate: Date };
+      };
+    }[];
+    breedingExpenses: {
+      amount: number | { toString(): string };
+      expenseDate: Date;
+    }[];
+    healthExpenses: {
+      amount: number | { toString(): string };
+      expenseDate: Date;
+    }[];
+    feedCostItems: {
+      costTk: number | null;
+      distribution: { distributedAt: Date };
+    }[];
+    milkEntries: {
+      yieldL: number;
+      logDate: Date;
+    }[];
+    effectiveMilkRate: number;
+  }): CattleFinanceTotals {
+    const startMs = params.start.getTime();
+    const endMs = params.end.getTime();
+    const inRange = (d: Date) => {
+      const t = d.getTime();
+      return t >= startMs && t < endMs;
+    };
+
+    let saleableLitres = 0;
+    for (const entry of params.milkEntries) {
+      if (inRange(entry.logDate)) saleableLitres += entry.yieldL;
+    }
+    const milkRevenue =
+      saleableLitres > 0
+        ? Math.round(saleableLitres * params.effectiveMilkRate * 100) / 100
+        : 0;
+
+    let calfSales = 0;
+    for (const line of params.animalSaleLines) {
+      if (inRange(line.saleLine.sale.saleDate)) {
+        calfSales += Number(line.saleLine.totalAmount);
+      }
+    }
+
+    let breeding = 0;
+    for (const e of params.breedingExpenses) {
+      if (inRange(e.expenseDate)) breeding += Number(e.amount);
+    }
+
+    let health = 0;
+    for (const e of params.healthExpenses) {
+      if (inRange(e.expenseDate)) health += Number(e.amount);
+    }
+
+    let feed = 0;
+    for (const f of params.feedCostItems) {
+      if (f.costTk !== null && inRange(f.distribution.distributedAt)) {
+        feed += f.costTk;
+      }
+    }
+
+    return {
+      totalIncome: milkRevenue + calfSales,
+      totalCost: feed + breeding + health,
+      expense: { feed, health, breeding, others: 0 },
+      income: { milk_sales: milkRevenue, calf_sales: calfSales },
+    };
+  }
+
   private sumOnOrAfter(daily: DailyYield[], from: Date) {
     return daily
       .filter((d) => d.date.getTime() >= from.getTime())
@@ -523,6 +653,51 @@ export class CattleDetailService {
           d.date.getTime() >= from.getTime() && d.date.getTime() < to.getTime(),
       )
       .reduce((acc, d) => acc + d.totalL, 0);
+  }
+
+  private resolveFinanceRange(query: {
+    period?: string;
+    from?: string;
+    to?: string;
+    allTime?: boolean;
+  }) {
+    if (query.allTime) {
+      const now = new Date();
+      return {
+        start: new Date(Date.UTC(2000, 0, 1)),
+        end: new Date(now.getTime() + 86_400_000),
+        label: 'all_time',
+        chartAnchor: new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+        ),
+      };
+    }
+
+    if (query.from || query.to) {
+      if (query.from && query.to && query.from > query.to) {
+        throw new BadRequestException('from must be on or before to');
+      }
+      const start = query.from
+        ? new Date(`${query.from}T00:00:00.000Z`)
+        : new Date(Date.UTC(2000, 0, 1));
+      const end = query.to
+        ? new Date(new Date(`${query.to}T00:00:00.000Z`).getTime() + 86_400_000)
+        : new Date(Date.now() + 86_400_000);
+      const anchorDate = query.to
+        ? new Date(`${query.to}T00:00:00.000Z`)
+        : new Date();
+      return {
+        start,
+        end,
+        label: `${query.from ?? ''}..${query.to ?? ''}`,
+        chartAnchor: new Date(
+          Date.UTC(anchorDate.getUTCFullYear(), anchorDate.getUTCMonth(), 1),
+        ),
+      };
+    }
+
+    const range = this.monthRange(query.period);
+    return { ...range, chartAnchor: range.start };
   }
 
   private monthRange(period?: string) {

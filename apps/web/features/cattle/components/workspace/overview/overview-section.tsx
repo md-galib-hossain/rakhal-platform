@@ -1,23 +1,27 @@
 "use client"; // live queries for each card
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@rakhal/ui/ui/tooltip";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
-import { ArrowUpRight, HeartPulse } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Baby, Heart, HeartPulse, PauseCircle, Stethoscope, Syringe, type LucideIcon } from "lucide-react";
 import { Card } from "@rakhal/ui/ui/card";
 import { WS_CARD } from "../workspace-grid";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
+import { DateText } from "@/components/shared/date-text";
 import { todayLocalIso } from "@/lib/local-date";
 import { useAnimalTimeline } from "@/features/events/hooks/use-animal-timeline";
+import { useReproductionTimeline } from "@/features/events/hooks/use-reproduction-timeline";
 import { TimelineRow } from "@/features/events/components/timeline/timeline-row";
 import { useRecorderNames } from "@/features/events/components/timeline/use-recorder-names";
 import type { EventKey } from "@/features/events/types";
+import type { TimelineEvent, TimelineEventType } from "@/features/events/timeline-model";
 import { useCattleHealthSummary, useCattleOverview, useCattleReproductionSummary } from "../../../hooks/use-cattle-detail-tabs";
 import type { CattleDetail } from "../../../types";
-import { buildPhaseBar, calvingsShown, milkFigures, overviewCards, weightTrend } from "./overview-model";
+import { buildReproductionTimeline, calvingsShown, milkFigures, overviewCards, weightTrend } from "./overview-model";
+import { ReproEventDetailDialog } from "./repro-event-detail-dialog";
 
 type DrillTarget = "reproduction" | "milk" | "health" | "growth";
 
@@ -90,24 +94,66 @@ function RecordButtons({ keys, onRecord }: { keys: EventKey[]; onRecord: (key: E
   );
 }
 
+const REPRO_ICONS: Partial<Record<TimelineEventType, LucideIcon>> = {
+  HEAT: Heart,
+  BREEDING: Syringe,
+  PREG_CHECK: Stethoscope,
+  CALVING: Baby,
+  DRY_OFF: PauseCircle,
+  ABORTION: AlertTriangle,
+};
+
 function PhaseBarCard({ cattle, onRecord, canRecord, onView }: Common) {
   const t = useTranslations("events.workspace.overview.repro");
   const format = useFormatter();
   const query = useCattleReproductionSummary(cattle.id, true);
+  const timelineQuery = useReproductionTimeline(cattle.id, 30);
   const data = query.data;
   const pregnant = cattle.reproductiveStatus === "PREGNANT";
-  const bar = data
-    ? buildPhaseBar({ today: todayLocalIso(), dim: cattle.dim, lastBreeding: data.lastBreeding, expectedCalvingDate: data.expectedCalvingDate, pregnant })
-    : null;
-  const date = (iso: string) => format.dateTime(new Date(`${iso}T00:00:00`), { day: "numeric", month: "short" });
-  const currentIndex = bar ? Math.max(0, bar.markers.findIndex((m) => !m.recorded)) : 0;
+  const nodes =
+    query.isLoading || timelineQuery.isLoading
+      ? []
+      : buildReproductionTimeline({
+          today: todayLocalIso(),
+          dim: cattle.dim,
+          lastBreeding: data?.lastBreeding ?? null,
+          expectedCalvingDate: data?.expectedCalvingDate ?? null,
+          pregnant,
+          events: timelineQuery.data?.items ?? [],
+        });
+
+  let anchorIndex = -1;
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    if (nodes[i].kind === "event") {
+      anchorIndex = i;
+      break;
+    }
+  }
+  if (anchorIndex === -1 && nodes.length > 0) {
+    const upcomingIndex = nodes.findIndex((n) => n.kind === "milestone" && !n.marker.recorded);
+    anchorIndex = upcomingIndex >= 0 ? upcomingIndex : 0;
+  }
+  const anchorId = anchorIndex >= 0 ? nodes[anchorIndex].id : null;
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const container = scrollRef.current;
+    const anchor = anchorRef.current;
+    if (!container || !anchor || !anchorId) return;
+    container.scrollLeft = Math.max(0, anchor.offsetLeft - container.clientWidth / 2 + anchor.clientWidth / 2);
+  }, [anchorId, nodes.length]);
+
+  const date = (iso: string) => format.dateTime(new Date(`${iso.slice(0, 10)}T00:00:00`), { day: "numeric", month: "short" });
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<TimelineEvent | null>(null);
   const phase = pregnant ? t("pregnant") : cattle.reproductiveStatus === "OPEN" ? t("open") : null;
+
   return (
     <OverviewCard title={t("title")} onView={onView}>
-      {query.isLoading ? (
+      {query.isLoading || timelineQuery.isLoading ? (
         <CardSkeleton lines={2} />
-      ) : !bar ? (
+      ) : nodes.length === 0 ? (
         <Empty
           hint={cattle.animalCategory === "HEIFER" ? t("heiferNone") : t("none")}
           action={canRecord ? <RecordButtons keys={["HEAT", "SERVICE"]} onRecord={onRecord} /> : null}
@@ -124,36 +170,84 @@ function PhaseBarCard({ cattle, onRecord, canRecord, onView }: Common) {
           </p>
           {phase ? <p className="sr-only">{phase}</p> : null}
           <TooltipProvider delayDuration={100}>
-          <ol className="relative flex justify-between pb-1 pt-2" aria-label={t("barLabel")}>
-            <span className="absolute left-[10%] right-[10%] top-[18px] h-0.5 bg-border" aria-hidden />
-            <span className="absolute left-[10%] top-[18px] h-0.5 bg-primary" style={{ width: `${(currentIndex / Math.max(bar.markers.length - 1, 1)) * 80}%` }} aria-hidden />
-            {bar.markers.map((m, i) => (
-              <li key={m.key} className="relative z-10 flex w-1/5 min-w-0 flex-col items-center gap-1.5 text-center" aria-current={i === currentIndex ? "step" : undefined}>
-                <Tooltip open={openKey === m.key} onOpenChange={(next) => setOpenKey(next ? m.key : null)}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => setOpenKey((k) => (k === m.key ? null : m.key))}
-                      aria-label={`${t(`phase.${m.key}`)}, ${date(m.date)}`}
-                      className="-my-1.5 flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain pb-2">
+              <ol className="relative flex w-max min-w-full items-start gap-4 pt-2" aria-label={t("barLabel")}>
+                <span className="pointer-events-none absolute inset-x-10 top-[30px] h-0.5 bg-border" aria-hidden />
+                {nodes.map((node) => {
+                  const isAnchor = node.id === anchorId;
+                  if (node.kind === "event") {
+                    const Icon = REPRO_ICONS[node.event.type] ?? Heart;
+                    const label = t(`eventShort.${node.event.type}` as never);
+                    return (
+                      <li
+                        key={node.id}
+                        ref={isAnchor ? anchorRef : undefined}
+                        className="relative z-10 flex shrink-0 flex-col items-center"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEvent(node.event)}
+                          aria-label={`${label}, ${date(node.date)}`}
+                          className="flex min-h-11 min-w-[84px] flex-col items-center gap-1.5 rounded-lg px-2 py-1 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <Icon className="size-4" aria-hidden />
+                          </span>
+                          <span className="whitespace-nowrap text-xs font-medium text-foreground">{label}</span>
+                          <DateText date={node.event.eventAt} options={{ day: "numeric", month: "short" }} className="text-[11px] leading-none text-muted-foreground" />
+                        </button>
+                      </li>
+                    );
+                  }
+                  const m = node.marker;
+                  return (
+                    <li
+                      key={node.id}
+                      ref={isAnchor ? anchorRef : undefined}
+                      className="relative z-10 flex shrink-0 flex-col items-center"
                     >
-                      <span className={cn("block rounded-full border-2 border-primary", i === currentIndex ? "size-5 bg-primary ring-4 ring-primary/20" : "size-3", i !== currentIndex && (m.recorded ? "bg-primary" : "bg-card"))} />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-[16rem] space-y-0.5 px-3 py-2">
-                    <p className="text-sm font-semibold">{t(`phase.${m.key}`)} · {format.dateTime(new Date(`${m.date}T00:00:00`), { dateStyle: "medium" })}</p>
-                    <p className="text-muted-foreground">{m.fromToday === 0 ? t("tip.today") : m.fromToday < 0 ? t("tip.ago", { days: -m.fromToday }) : t("tip.ahead", { days: m.fromToday })}</p>
-                    <p>{t(`tip.${m.key}${m.key === "check" && pregnant ? "Done" : ""}`, { days: m.gap ?? 0, dim: cattle.dim ?? 0 })}</p>
-                    {m.recorded ? null : <p className="text-muted-foreground">{t("tip.projected")}</p>}
-                  </TooltipContent>
-                </Tooltip>
-                <span className="w-full truncate text-xs font-medium text-foreground">{t(`phase.${m.key}`)}</span>
-                <span className="text-[11px] leading-none text-muted-foreground">{date(m.date)}</span>
-              </li>
-            ))}
-          </ol>
+                      <Tooltip open={openKey === node.id} onOpenChange={(next) => setOpenKey(next ? node.id : null)}>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={() => setOpenKey((k) => (k === node.id ? null : node.id))}
+                            aria-label={`${t(`phase.${m.key}`)}, ${date(m.date)}`}
+                            className="flex min-h-11 min-w-[84px] flex-col items-center gap-1.5 rounded-lg px-2 py-1 text-center outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span
+                              className={cn(
+                                "flex size-9 items-center justify-center rounded-full border-2",
+                                m.recorded ? "border-primary bg-primary/10" : "border-dashed border-primary bg-card",
+                              )}
+                            >
+                              <span className={cn("size-2.5 rounded-full", m.recorded ? "bg-primary" : "border-2 border-primary bg-card")} />
+                            </span>
+                            <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">{t(`phase.${m.key}`)}</span>
+                            <DateText date={m.date} options={{ day: "numeric", month: "short" }} className="text-[11px] leading-none text-muted-foreground" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-[16rem] space-y-0.5 px-3 py-2">
+                          <p className="text-sm font-semibold">{t(`phase.${m.key}`)} · {format.dateTime(new Date(`${m.date}T00:00:00`), { dateStyle: "medium" })}</p>
+                          <p className="text-muted-foreground">{m.fromToday === 0 ? t("tip.today") : m.fromToday < 0 ? t("tip.ago", { days: -m.fromToday }) : t("tip.ahead", { days: m.fromToday })}</p>
+                          <p>{t(`tip.${m.key}${m.key === "check" && pregnant ? "Done" : ""}`, { days: m.gap ?? 0, dim: cattle.dim ?? 0 })}</p>
+                          {m.recorded ? null : <p className="text-muted-foreground">{t("tip.projected")}</p>}
+                        </TooltipContent>
+                      </Tooltip>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           </TooltipProvider>
           {canRecord && !pregnant ? <RecordButtons keys={["HEAT", "SERVICE"]} onRecord={onRecord} /> : null}
+          <ReproEventDetailDialog
+            event={selectedEvent}
+            open={Boolean(selectedEvent)}
+            onOpenChange={(next) => {
+              if (!next) setSelectedEvent(null);
+            }}
+            onView={onView}
+          />
         </>
       )}
     </OverviewCard>
@@ -162,8 +256,9 @@ function PhaseBarCard({ cattle, onRecord, canRecord, onView }: Common) {
 
 function MilkCard({ cattle, onView }: Common) {
   const t = useTranslations("events.workspace.overview.milk");
+  const today = todayLocalIso();
   const query = useCattleOverview(cattle.id);
-  const fig = milkFigures(query.data?.recent_milk_records ?? [], todayLocalIso());
+  const fig = milkFigures(query.data?.recent_milk_records ?? [], today);
   const dry = cattle.productionStatus === "DRY";
   return (
     <OverviewCard title={t("title")} onView={onView}>

@@ -210,5 +210,68 @@ describe('cattle-finance-aggregation', () => {
       expect(result.income.calf_sales).toBe(0);
       expect(result.totalIncome).toBe(0);
     });
+
+    it('uses Prisma aggregate when available and reuses passed effectiveMilkRate', async () => {
+      const start = new Date('2025-01-01T00:00:00Z');
+      const end = new Date('2026-11-01T00:00:00Z');
+
+      mockPrisma.milkLogEntry.aggregate = jest
+        .fn()
+        .mockResolvedValueOnce({ _sum: { yieldL: 250 } });
+      mockPrisma.feedDistributionCattleItem.aggregate = jest
+        .fn()
+        .mockResolvedValueOnce({ _sum: { costTk: 4200 } });
+
+      const result = await computeCattleFinance(
+        mockPrisma as unknown as PrismaService,
+        'farm-1',
+        'cow-1',
+        start,
+        end,
+        { effectiveMilkRate: 75 },
+      );
+
+      expect(result.income.milk_sales).toBe(18750);
+      expect(result.expense.feed).toBe(4200);
+      expect(mockPrisma.milkLogEntry.aggregate).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.milkLogEntry.findMany).not.toHaveBeenCalled();
+      expect(
+        mockPrisma.feedDistributionCattleItem.aggregate,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        mockPrisma.feedDistributionCattleItem.findMany,
+      ).not.toHaveBeenCalled();
+      expect(mockPrisma.saleLine.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('excludes voidedAt and JournalTransaction-reversed expenses', async () => {
+      const start = new Date('2026-10-01T00:00:00Z');
+      const end = new Date('2026-11-01T00:00:00Z');
+
+      mockPrisma.expense.findMany
+        .mockResolvedValueOnce([
+          { id: 'exp-1', amount: 400 },
+          { id: 'exp-2', amount: 250 },
+        ])
+        .mockResolvedValueOnce([]);
+      mockPrisma.journalTransaction.findMany
+        .mockResolvedValueOnce([{ id: 'jrn-1', sourceId: 'exp-1' }])
+        .mockResolvedValueOnce([{ reversalOfId: 'jrn-1' }]);
+
+      const result = await computeCattleFinance(
+        mockPrisma as unknown as PrismaService,
+        'farm-1',
+        'cow-1',
+        start,
+        end,
+      );
+
+      expect(result.expense.breeding).toBe(250);
+      expect(mockPrisma.expense.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ voidedAt: null }),
+        }),
+      );
+    });
   });
 });

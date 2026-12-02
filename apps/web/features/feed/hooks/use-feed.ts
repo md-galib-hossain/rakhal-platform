@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/query/keys";
 import { useCursorPager } from "@/lib/hooks/use-cursor-pager";
 import { feedApi } from "../api";
@@ -534,5 +535,15 @@ export function useConcentrationInventoryCheck(id: string | undefined) {
     enabled: Boolean(id),
     // Stock changes under the farmer's feet (they add an item in another sheet) — always re-check on open.
     staleTime: 0,
+  });
+}
+
+export function useCattleFeedIntakeTrend(cattleId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["feed", "cattle", cattleId, "intake-trend", 7] as const,
+    queryFn: () => feedApi.intakeTrend(cattleId, 7),
+    enabled: Boolean(cattleId) && enabled,
+    staleTime: 30_000,
+    retry: (failureCount, error) => (error instanceof ApiError && error.isForbidden ? false : failureCount < 3),
   });
 }

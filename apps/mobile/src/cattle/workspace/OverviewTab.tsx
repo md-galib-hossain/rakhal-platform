@@ -1,32 +1,40 @@
 /**
  * OverviewTab: Tab 1 of the Animal Workspace.
  * Cards:
- * 1. Reproduction Card with 5-phase pipeline, last service, calvings count, +Heat / +AI buttons
- * 2. Milk Card with Today, 7d avg, week total, 7 sparkline bars, +Log milk button
+ * 1. Reproduction Card with horizontally scrollable reproduction timeline, last service, calvings count, +Heat / +AI buttons
+ * 2. Milk Card with Today, 7d avg, week total, 7-day area/line trend chart, +Log milk button
  * 3. Health Card with Healthy/Sick badge, open cases count, active withdrawals, +Report sickness button
  * 4. Growth Card with Weight, 30d delta, BCS, +Weigh button
  * 5. Recent Events Card with 5 recent events, author badge, and "See all" button
- * 6. Next Up Reminders Card with tasks and Snooze/Skip/Record buttons
+ * 6. Tasks Card with open cow tasks and tap-to-open TaskDetailSheet
  * 7. At a Glance Card with key identity facts
  * Strictly zero drop shadows (ADR-007 compliant).
  */
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { Button } from '../../components/actions/Button.tsx';
+import { MilkTrendChart } from '../../components/charts/MilkTrendChart.tsx';
 import { Card } from '../../components/display/Card.tsx';
 import { StatusBadge } from '../../components/display/StatusBadge.tsx';
+import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius, type ColorTokens } from '../../theme/tokens.ts';
 import {
-  buildPhaseBar,
+  buildReproductionTimeline,
   calvingsShown,
   milkFigures,
   overviewCards,
+  parseLocalDayMs,
   todayIso,
+  userInitials,
   weightTrend,
   type CattleDetail,
+  type CowTaskItem,
+  type ReproTimelineNode,
+  type TaskPriority,
 } from '../cattle-detail-model.ts';
 import { lactationBadge, reproBadge } from '../cattle-model.ts';
 import {
@@ -38,14 +46,48 @@ import {
   ScaleIcon,
   SparklesIcon,
 } from '../CattleIcons.tsx';
+import { ReproEventDetailSheet, ReproEventIcon, reproEventShortLabel } from './ReproEventDetailSheet.tsx';
+import {
+  formatTaskDueLabel,
+  TASK_CATEGORY_KEY,
+  TASK_PRIORITY_KEY,
+  TASK_STATUS_KEY,
+  TaskDetailSheet,
+  taskStatusTone,
+} from './TaskDetailSheet.tsx';
 
 export interface OverviewTabProps {
   detail: CattleDetail;
   onRecordEvent: (type?: string) => void;
   onSeeAllTimeline: () => void;
   onLogMilk: () => void;
+  onRefreshTasks?: () => void;
   onInnerScrollActiveChange?: (active: boolean) => void;
   testID?: string;
+}
+
+function priorityAccentColor(priority: TaskPriority, colors: ColorTokens): string {
+  switch (priority) {
+    case 'HIGH':
+      return colors.destructive;
+    case 'MEDIUM':
+      return colors.warning;
+    case 'LOW':
+    default:
+      return colors.primary;
+  }
+}
+
+function taskPriorityTone(priority: TaskPriority): 'success' | 'warning' | 'destructive' {
+  switch (priority) {
+    case 'HIGH':
+      return 'destructive';
+    case 'MEDIUM':
+      return 'warning';
+    case 'LOW':
+    default:
+      return 'success';
+  }
 }
 
 function normalizeLactationStage(stage?: string | null): string | null {
@@ -64,6 +106,7 @@ export function OverviewTab({
   onRecordEvent,
   onSeeAllTimeline,
   onLogMilk,
+  onRefreshTasks,
   onInnerScrollActiveChange,
   testID = 'tab-overview',
 }: OverviewTabProps) {
@@ -111,25 +154,58 @@ export function OverviewTab({
   const lactationBadgeSpec = lactationBadge(normalizedStage);
   const lactationText = lactationBadgeSpec ? (lactationBadgeSpec.labelKey ? t(lactationBadgeSpec.labelKey) : lactationBadgeSpec.raw) : null;
 
-  // 1. Reproduction Data & Phase Bar
+  // 1. Reproduction Data & Horizontal Timeline
   const repro = detail.reproduction;
-  const bar = isFemale
-    ? buildPhaseBar({
-        today,
-        dim: detail.dim ?? repro?.dim ?? null,
-        lastBreeding: repro?.lastBreeding ?? null,
-        expectedCalvingDate: repro?.expectedCalvingDate ?? null,
-        pregnant: isPregnant,
-      })
-    : null;
+  const reproNodes = useMemo(
+    () =>
+      isFemale
+        ? buildReproductionTimeline({
+            today,
+            dim: detail.dim ?? repro?.dim ?? null,
+            lastBreeding: repro?.lastBreeding ?? null,
+            expectedCalvingDate: repro?.expectedCalvingDate ?? null,
+            pregnant: isPregnant,
+            events: detail.timelineEvents ?? [],
+          })
+        : [],
+    [isFemale, today, detail.dim, repro?.dim, repro?.lastBreeding, repro?.expectedCalvingDate, isPregnant, detail.timelineEvents],
+  );
+
+  const REPRO_NODE_WIDTH = 88;
+  const reproScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const reproScrollWidthRef = useRef(0);
+  const lastAutoScrollKeyRef = useRef<string | null>(null);
+  const [selectedReproNode, setSelectedReproNode] = useState<ReproTimelineNode | null>(null);
+
+  const focusIndex = useMemo(() => {
+    if (reproNodes.length === 0) return 0;
+    for (let i = reproNodes.length - 1; i >= 0; i--) {
+      if (reproNodes[i]?.kind === 'event') return i;
+    }
+    const nextMilestone = reproNodes.findIndex((n) => n.kind === 'milestone' && n.date >= today);
+    return nextMilestone >= 0 ? nextMilestone : reproNodes.length - 1;
+  }, [reproNodes, today]);
+
+  const maybeAutoScrollRepro = useCallback(() => {
+    const width = reproScrollWidthRef.current;
+    if (width <= 0 || reproNodes.length === 0) return;
+    const key = `${detail.id}:${reproNodes.length}`;
+    if (lastAutoScrollKeyRef.current === key) return;
+    lastAutoScrollKeyRef.current = key;
+    const targetX = Math.max(0, focusIndex * REPRO_NODE_WIDTH - width / 2 + REPRO_NODE_WIDTH / 2);
+    reproScrollRef.current?.scrollTo({ x: targetX, animated: false });
+  }, [detail.id, focusIndex, reproNodes.length]);
+
+  useEffect(() => {
+    maybeAutoScrollRepro();
+  }, [maybeAutoScrollRepro]);
 
   const calvings = calvingsShown(repro?.totalCalvings, detail.dim ?? repro?.dim ?? null);
   const lastServiceFormatted = repro?.lastBreeding ? format.dateSafe(Date.parse(repro.lastBreeding)) : null;
 
-  // 2. Milk Figures & Sparkline Bars
+  // 2. Milk Figures & 7-Day Trend
   const milkData = milkFigures(detail.overview?.recent_milk_records ?? [], today);
   const avgYield = detail.avgDailyYield7d ?? (milkData.weekTotal > 0 ? milkData.weekTotal / 7 : null);
-  const maxBar = Math.max(...milkData.series, 1);
 
   // 3. Health Summary
   const health = detail.health;
@@ -145,8 +221,9 @@ export function OverviewTab({
   // 5. Recent Events (up to 5)
   const recentEvents = (detail.timelineEvents ?? []).slice(0, 5);
 
-  // 6. Next Up Reminders
-  const upcomingReminders = detail.upcomingEvents ?? [];
+  // 6. Tasks
+  const cowTasks = detail.tasks ?? [];
+  const [selectedTask, setSelectedTask] = useState<CowTaskItem | null>(null);
 
   return (
     <View testID={testID} style={{ gap: 16, paddingHorizontal: 16, paddingVertical: 12 }}>
@@ -192,47 +269,130 @@ export function OverviewTab({
               ) : null}
             </View>
 
-            {/* 5-Phase Visual Pipeline or Predictable Placeholder */}
-            {bar ? (
-              <View testID="repro-phase-pipeline" style={{ paddingVertical: 8, gap: 8 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', position: 'relative' }}>
-                  {/* Connecting line */}
+            {/* Horizontal Scrollable Reproduction Timeline or Predictable Placeholder */}
+            {reproNodes.length > 0 ? (
+              <View testID="repro-phase-pipeline" style={{ paddingVertical: 4, gap: 4 }}>
+                <ScrollView
+                  ref={reproScrollRef}
+                  testID="repro-timeline-scroll"
+                  horizontal
+                  nestedScrollEnabled
+                  showsHorizontalScrollIndicator={false}
+                  bounces={false}
+                  overScrollMode="never"
+                  onTouchStart={handleScrollTouchStart}
+                  onTouchEnd={handleScrollTouchEnd}
+                  onTouchCancel={handleScrollTouchEnd}
+                  onScrollBeginDrag={handleScrollBeginDrag}
+                  onScrollEndDrag={handleScrollEndDrag}
+                  onMomentumScrollBegin={handleMomentumScrollBegin}
+                  onMomentumScrollEnd={handleMomentumScrollEnd}
+                  onLayout={(e: LayoutChangeEvent) => {
+                    reproScrollWidthRef.current = e.nativeEvent.layout.width;
+                    maybeAutoScrollRepro();
+                  }}
+                  contentContainerStyle={{
+                    minWidth: '100%',
+                    paddingHorizontal: 4,
+                  }}
+                >
                   <View
                     style={{
-                      position: 'absolute',
-                      top: 10,
-                      left: 16,
-                      right: 16,
-                      height: 2,
-                      backgroundColor: colors.border,
-                      zIndex: 0,
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      position: 'relative',
+                      paddingVertical: 4,
                     }}
-                  />
-                  {bar.markers.map((marker) => (
-                    <View key={marker.key} style={{ alignItems: 'center', flex: 1, zIndex: 1 }}>
+                  >
+                    {/* Continuous horizontal track line */}
+                    {reproNodes.length > 1 ? (
                       <View
                         style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: radius.full,
-                          backgroundColor: marker.recorded ? colors.primary : colors.card,
-                          borderWidth: 2,
-                          borderColor: colors.primary,
-                          alignItems: 'center',
-                          justifyContent: 'center',
+                          position: 'absolute',
+                          top: 23,
+                          left: REPRO_NODE_WIDTH / 2,
+                          right: REPRO_NODE_WIDTH / 2,
+                          height: 2,
+                          backgroundColor: colors.border,
+                          zIndex: 0,
                         }}
-                      >
-                        {marker.recorded ? <CheckCircleIcon size={12} color={colors.primaryForeground} /> : null}
-                      </View>
-                      <Text role="caption" style={{ fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
-                        {t(`cattle.workspace.overview.phase.${marker.key}`)}
-                      </Text>
-                      <Text role="caption" style={{ color: colors.mutedForeground, fontSize: 10 }}>
-                        {format.dateSafe(Date.parse(marker.date))}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
+                      />
+                    ) : null}
+                    {reproNodes.map((node) => {
+                      const isEvent = node.kind === 'event';
+                      const isRecorded = isEvent || node.marker.recorded;
+                      const label = isEvent
+                        ? reproEventShortLabel(node.event.type, t)
+                        : t(`cattle.workspace.overview.phase.${node.phaseKey}`);
+                      const formattedDate = format.dateSafe(parseLocalDayMs(node.date));
+
+                      return (
+                        <PressableSurface
+                          key={node.id}
+                          testID={`repro-node-${node.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${label}, ${formattedDate}`}
+                          pressedStyle="overlay"
+                          onPress={() => setSelectedReproNode(node)}
+                          style={{
+                            width: REPRO_NODE_WIDTH,
+                            minWidth: 72,
+                            minHeight: 48,
+                            alignItems: 'center',
+                            paddingVertical: 4,
+                            paddingHorizontal: 4,
+                            borderRadius: radius.md,
+                            zIndex: 1,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: radius.full,
+                              backgroundColor: isEvent ? colors.primary : colors.card,
+                              borderWidth: 2,
+                              borderColor: colors.primary,
+                              borderStyle: isRecorded ? 'solid' : 'dashed',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {isEvent ? (
+                              <ReproEventIcon type={node.event.type} size={14} color={colors.primaryForeground} />
+                            ) : node.marker.recorded ? (
+                              <CheckCircleIcon size={14} color={colors.primary} />
+                            ) : (
+                              <View
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: radius.full,
+                                  backgroundColor: colors.mutedForeground,
+                                }}
+                              />
+                            )}
+                          </View>
+                          <Text
+                            role="caption"
+                            weight="semibold"
+                            color={isRecorded ? 'foreground' : 'mutedForeground'}
+                            style={{ marginTop: 4, textAlign: 'center' }}
+                          >
+                            {label}
+                          </Text>
+                          <Text
+                            role="caption"
+                            color="mutedForeground"
+                            style={{ textAlign: 'center' }}
+                          >
+                            {formattedDate}
+                          </Text>
+                        </PressableSurface>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
               </View>
             ) : (
               <View
@@ -335,32 +495,15 @@ export function OverviewTab({
               </View>
             </View>
 
-            {/* 7 Sparkline mini bars */}
-            <View
-              testID="milk-sparkline-bars"
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-end',
-                height: 48,
-                gap: 6,
-                paddingVertical: 4,
-              }}
-            >
-              {milkData.series.map((val, idx) => {
-                const heightPct = Math.max(12, Math.round((val / maxBar) * 100));
-                return (
-                  <View
-                    key={idx}
-                    style={{
-                      flex: 1,
-                      height: `${heightPct}%`,
-                      backgroundColor: val > 0 ? colors.primary : colors.muted,
-                      borderRadius: radius.sm,
-                    }}
-                  />
-                );
-              })}
-            </View>
+            <MilkTrendChart
+              days={milkData.days}
+              avgYield={avgYield}
+              avgLabel={t('cattle.workspace.overview.avg7')}
+              unitLabel={t('cattle.unit.litre')}
+              emptyText={t('cattle.workspace.overview.milkChartEmpty')}
+              height={140}
+              testID="milk-trend-chart"
+            />
 
             <Text role="caption" style={{ color: colors.mutedForeground }}>
               {t('cattle.workspace.overview.weekTotal', {
@@ -508,10 +651,23 @@ export function OverviewTab({
               <Text role="caption" style={{ color: colors.mutedForeground }}>
                 {t('cattle.workspace.overview.weightChange')}
               </Text>
-              <Text role="h2" style={{ fontWeight: '700', marginTop: 2 }}>
-                {weightData.delta30 != null
-                  ? `${weightData.delta30 > 0 ? '+' : ''}${format.numberSafe(weightData.delta30)} ${t('cattle.unit.kg')}`
-                  : '—'}
+              <Text
+                role="h2"
+                testID="weight-change-value"
+                color={
+                  weightData.delta30 == null || weightData.delta30 === 0
+                    ? 'mutedForeground'
+                    : weightData.delta30 > 0
+                      ? 'primaryText'
+                      : 'destructiveText'
+                }
+                style={{ fontWeight: '700', marginTop: 2 }}
+              >
+                {weightData.delta30 == null
+                  ? '—'
+                  : weightData.delta30 === 0
+                    ? `${format.numberSafe(0)} ${t('cattle.unit.kg')}`
+                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30))} ${t('cattle.unit.kg')}`}
               </Text>
             </View>
 
@@ -659,14 +815,9 @@ export function OverviewTab({
         </View>
       </Card>
 
-      {/* 6. Next Up Reminders Card */}
-      <Card testID="card-next-up" style={{ height: 540 }}>
-        <View
-          style={{ flex: 1, gap: 10 }}
-          onTouchStart={upcomingReminders.length > 0 ? handleScrollTouchStart : undefined}
-          onTouchEnd={upcomingReminders.length > 0 ? handleScrollTouchEnd : undefined}
-          onTouchCancel={upcomingReminders.length > 0 ? handleScrollTouchEnd : undefined}
-        >
+      {/* 6. Tasks Card */}
+      <Card testID="card-tasks">
+        <View style={{ gap: 12 }}>
           <View
             style={{
               flexDirection: 'row',
@@ -674,23 +825,22 @@ export function OverviewTab({
               gap: 8,
               borderBottomWidth: 1,
               borderBottomColor: colors.border,
-              paddingBottom: 8,
+              paddingBottom: 10,
             }}
           >
             <CalendarClockIcon size={18} color={colors.warningText} />
             <Text role="title" style={{ fontWeight: '700' }}>
-              {t('cattle.workspace.overview.nextUpTitle')}
+              {t('cattle.workspace.overview.tasksTitle')}
             </Text>
           </View>
 
-          {upcomingReminders.length === 0 ? (
+          {cowTasks.length === 0 ? (
             <View
               style={{
-                flex: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 6,
-                paddingVertical: 8,
+                paddingVertical: 16,
               }}
             >
               <View
@@ -706,76 +856,140 @@ export function OverviewTab({
                 <CalendarClockIcon size={18} color={colors.mutedForeground} />
               </View>
               <Text role="body" style={{ color: colors.foreground, fontWeight: '600' }}>
-                {t('cattle.workspace.overview.noReminders')}
+                {t('cattle.workspace.overview.noTasks')}
               </Text>
-              <Text role="caption" style={{ color: colors.mutedForeground }}>
-                {t('cattle.workspace.overview.noRemindersHint')}
+              <Text role="caption" style={{ color: colors.mutedForeground, textAlign: 'center' }}>
+                {t('cattle.workspace.overview.noTasksHint')}
               </Text>
             </View>
           ) : (
-            <ScrollView
-              nestedScrollEnabled
-              overScrollMode="never"
-              bounces={false}
-              showsVerticalScrollIndicator
-              onTouchStart={handleScrollTouchStart}
-              onTouchEnd={handleScrollTouchEnd}
-              onTouchCancel={handleScrollTouchEnd}
-              onScrollBeginDrag={handleScrollBeginDrag}
-              onScrollEndDrag={handleScrollEndDrag}
-              onMomentumScrollBegin={handleMomentumScrollBegin}
-              onMomentumScrollEnd={handleMomentumScrollEnd}
-              style={{ flex: 1 }}
-              contentContainerStyle={{ gap: 10, paddingRight: 4 }}
-            >
-              {upcomingReminders.map((rem, idx) => (
-                <View
-                  key={rem.id || `rem-${idx}`}
-                  style={{
-                    padding: 12,
-                    borderRadius: radius.md,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    backgroundColor: colors.card,
-                    gap: 8,
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text role="body" style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
-                      {rem.title}
-                    </Text>
-                    <Text role="caption" style={{ color: colors.warningText, fontWeight: '600' }}>
-                      {t('cattle.workspace.stats.daysAgo', { days: format.numberSafe(rem.daysUntil) })}
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Text role="caption" style={{ color: colors.mutedForeground, flex: 1 }}>
-                      {rem.dueAt ? format.dateSafe(Date.parse(rem.dueAt)) : ''}
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      label={t('cattle.workspace.overview.snooze')}
-                      onPress={() => {}}
+            <View style={{ gap: 10 }}>
+              {cowTasks.map((task) => {
+                const dueInfo = formatTaskDueLabel(task, t, format, today);
+                const categoryLabel = t(TASK_CATEGORY_KEY[task.category]);
+                const metaLine = task.reference ? `${categoryLabel} · ${task.reference}` : categoryLabel;
+                return (
+                  <PressableSurface
+                    key={task.id}
+                    testID={`task-card-${task.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${task.name}, ${dueInfo.combined}`}
+                    pressedStyle="overlay"
+                    onPress={() => setSelectedTask(task)}
+                    style={{
+                      position: 'relative',
+                      minHeight: 48,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.card,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <View
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 4,
+                        backgroundColor: priorityAccentColor(task.priority, colors),
+                      }}
                     />
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      label={t('cattle.workspace.overview.skip')}
-                      onPress={() => {}}
-                    />
-                    <Button
-                      variant="primary"
-                      size="md"
-                      label={t('cattle.workspace.overview.record')}
-                      onPress={() => onRecordEvent(rem.kind)}
-                    />
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
+                    <View style={{ paddingVertical: 12, paddingRight: 12, paddingLeft: 16, gap: 8 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                          <Text role="caption" color="mutedForeground" numberOfLines={1}>
+                            {metaLine}
+                          </Text>
+                          <Text role="body" weight="semibold" numberOfLines={2}>
+                            {task.name}
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                          {task.displayStatus !== 'overdue' &&
+                          task.displayStatus !== 'pending' &&
+                          !dueInfo.isOverdue ? (
+                            <StatusBadge
+                              tone={taskStatusTone(task.displayStatus)}
+                              label={t(TASK_STATUS_KEY[task.displayStatus])}
+                              testID={`task-status-${task.id}`}
+                            />
+                          ) : null}
+                          <StatusBadge
+                            tone={taskPriorityTone(task.priority)}
+                            label={t(TASK_PRIORITY_KEY[task.priority])}
+                            testID={`task-priority-${task.id}`}
+                          />
+                        </View>
+                      </View>
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          borderTopWidth: 1,
+                          borderTopColor: colors.border,
+                          paddingTop: 8,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                          <CalendarClockIcon
+                            size={14}
+                            color={dueInfo.isOverdue ? colors.destructiveText : colors.mutedForeground}
+                          />
+                          <Text
+                            role="caption"
+                            weight="semibold"
+                            color={dueInfo.isOverdue ? 'destructiveText' : 'foreground'}
+                          >
+                            {dueInfo.combined}
+                          </Text>
+                        </View>
+
+                        {task.assignedTo ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                            <View
+                              style={{
+                                width: 22,
+                                height: 22,
+                                borderRadius: radius.full,
+                                backgroundColor: colors.muted,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text role="caption" weight="semibold" style={{ fontSize: 10 }}>
+                                {userInitials(task.assignedTo.name)}
+                              </Text>
+                            </View>
+                            <Text role="caption" weight="semibold" numberOfLines={1}>
+                              {task.assignedTo.name}
+                            </Text>
+                          </View>
+                        ) : (
+                          <Text role="caption" color="mutedForeground">
+                            {t('cattle.workspace.tasks.unassigned')}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  </PressableSurface>
+                );
+              })}
+            </View>
           )}
         </View>
       </Card>
@@ -832,6 +1046,18 @@ export function OverviewTab({
           </View>
         </View>
       </Card>
+
+      <ReproEventDetailSheet
+        node={selectedReproNode}
+        onClose={() => setSelectedReproNode(null)}
+        onRecordEvent={onRecordEvent}
+      />
+
+      <TaskDetailSheet
+        task={selectedTask}
+        onClose={() => setSelectedTask(null)}
+        onTaskUpdated={onRefreshTasks}
+      />
     </View>
   );
 }

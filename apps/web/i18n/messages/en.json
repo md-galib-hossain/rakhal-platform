@@ -47,6 +47,7 @@
     "groupSystem": "System",
     "dashboard": "Dashboard",
     "animals": "Animal",
+    "events": "Events",
     "feeding": "Feeding",
     "feedFormulator": "Feed Formulator",
     "milk": "Milk",
@@ -1529,9 +1530,25 @@
         "expectedDmi": "Expected",
         "actualDmi": "Actual (today)",
         "kgValue": "{value} kg",
+        "lValue": "{value} L",
         "deltaPct": "{value}%",
         "noDmi": "No feeding data yet",
-        "noDmiDescription": "No feeding logged for this cow today."
+        "noDmiDescription": "No feeding logged for this cow today.",
+        "intakeTrend": {
+          "title": "7-Day Feed Intake Trend",
+          "toggleDm": "DM (kg)",
+          "toggleAsFed": "As-Fed (kg)",
+          "dateColumn": "Date",
+          "netOfferedDm": "Net offered (DM)",
+          "netOfferedAsFed": "Net offered (As-fed)",
+          "targetDm": "Target (DM)",
+          "milkColumn": "Milk (L)",
+          "todayLabel": "Today",
+          "avg7Label": "7d avg",
+          "unlogged": "Not logged",
+          "emptyTitle": "No 7-day feed logs yet",
+          "emptyDescription": "Log daily feeding in the Feeding Grid to see the 7-day intake trend."
+        }
       },
       "performance": {
         "error": "Could not load the overview.",
@@ -1757,6 +1774,14 @@
         "totalIncome": "Total Income",
         "totalCost": "Total Cost",
         "netProfit": "Net Profit",
+        "costRecoveryRatio": "Cost Recovery",
+        "costRecoveryValue": "{ratio}x",
+        "netProfitChartTitle": "6-Month Net Profit",
+        "monthsProfitable": "{profitable}/{total} mo profitable",
+        "sixMonthNet": "6m Net",
+        "margin": "Margin",
+        "scopeFootnote": "Direct animal-tagged income & costs; excludes unallocated herd feed & farm overhead.",
+        "net": "Net",
         "previousMonth": "Previous month",
         "nextMonth": "Next month",
         "expenseBreakdown": "Expense Breakdown",
@@ -7383,6 +7408,20 @@
         "deactivateConfirmBody": "This supplier will be hidden from new records but existing history is kept.",
         "loadError": "Could not load suppliers.",
         "genericError": "Something went wrong. Please try again."
+      },
+      "milkSessions": {
+        "title": "Milking Sessions",
+        "description": "Choose which milking sessions are active for your farm. At least one session must remain active.",
+        "morning": "Morning",
+        "noon": "Noon",
+        "evening": "Evening",
+        "night": "Night",
+        "minOneHint": "At least one milking session must stay active.",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "savedToast": "Milking sessions updated.",
+        "saveError": "Could not update milking sessions.",
+        "loadError": "Could not load milking session settings."
       }
     },
     "roles": {
@@ -8996,6 +9035,59 @@
     }
   },
   "events": {
+    "hub": {
+      "recordEvent": "Record Event",
+      "bulkRecord": "Bulk Record",
+      "feedLabel": "Farm events feed",
+      "recordedBy": "By {name}",
+      "empty": "No events recorded yet.",
+      "emptyFiltered": "No events match these filters.",
+      "error": "Could not load events.",
+      "stats": {
+        "loaded": "Events loaded",
+        "today": "Today's events",
+        "health": "Health",
+        "reproduction": "Reproduction"
+      },
+      "filters": {
+        "eventType": "Event type",
+        "allTypes": "All types",
+        "shed": "Shed",
+        "allSheds": "All sheds",
+        "animalGroup": "Animal group",
+        "allGroups": "All groups",
+        "clear": "Clear filters"
+      }
+    },
+    "multiPicker": {
+      "title": "Select animals for bulk event",
+      "description": "Filter by shed, group, or category, then pick the animals to update.",
+      "searchPlaceholder": "Search by tag or name…",
+      "clearSearch": "Clear search",
+      "shedFilter": "Filter by shed",
+      "groupFilter": "Filter by animal group",
+      "categoryFilter": "Filter by category",
+      "allSheds": "All sheds",
+      "allGroups": "All groups",
+      "allCategories": "All categories",
+      "selectedCount": "{count, plural, one {# animal selected} other {# animals selected}}",
+      "clearSelection": "Clear",
+      "continue": "Continue ({count})",
+      "loading": "Loading animals…",
+      "error": "Could not load animals.",
+      "retry": "Retry",
+      "noAnimals": "No matching animals found.",
+      "statusFilter": "Quick status filters",
+      "status": {
+        "all": "All",
+        "sick": "Sick",
+        "inseminated": "Inseminated",
+        "pregnant": "Pregnant",
+        "milking": "Milking",
+        "open": "Open",
+        "calves": "Calves"
+      }
+    },
     "bulk": {
       "title": "Record for many animals",
       "subtitle": "{count, plural, one {# animal selected} other {# animals selected}}",
@@ -9172,6 +9264,16 @@
         "label": "Sickness report",
         "hint": "Report an illness and open a case",
         "synonyms": "sick, illness, disease, report, case, mastitis, fever, অসুস্থ, রোগ, অসুস্থতার রিপোর্ট"
+      },
+      "HOOF_TRIM": {
+        "label": "Hoof trim",
+        "hint": "Trim hooves",
+        "synonyms": "hoof, trim, foot, claw, খুর, খুর কাটা"
+      },
+      "DEHORN": {
+        "label": "Dehorn",
+        "hint": "Dehorn / disbudding",
+        "synonyms": "dehorn, horn, disbud, শিং, শিং কাটা"
       }
     },
     "reason": {
@@ -9255,6 +9357,42 @@
             "check": "Pregnancy check, {days, plural, one {# day} other {# days}} after service.",
             "checkDone": "Pregnancy confirmed.",
             "due": "Expected calving, {days, plural, one {# day} other {# days}} after service."
+          },
+          "eventShort": {
+            "HEAT": "Heat",
+            "BREEDING": "Service",
+            "PREG_CHECK": "Preg check",
+            "CALVING": "Calved",
+            "DRY_OFF": "Dry off",
+            "ABORTION": "Loss"
+          },
+          "detail": {
+            "recordedBy": "Recorded by",
+            "notes": "Notes",
+            "viewInTimeline": "View in Timeline",
+            "close": "Close",
+            "fields": {
+              "signs": "Signs",
+              "detectionMethod": "Detection",
+              "breedingMethod": "Method",
+              "sire": "Bull / Sire",
+              "semenSource": "Semen source",
+              "inseminator": "Inseminator",
+              "serviceCost": "Cost",
+              "paymentMethod": "Payment",
+              "result": "Result",
+              "diagnosisMethod": "Method",
+              "gestationDay": "Gestation day",
+              "monthsPregnant": "Months pregnant",
+              "expectedCalvingDate": "Expected calving",
+              "calvingEase": "Calving ease",
+              "calfCount": "Calves",
+              "calfGender": "Calf gender",
+              "calfTag": "Calf tag",
+              "birthWeight": "Birth weight",
+              "suspectedCause": "Suspected cause",
+              "reason": "Reason"
+            }
           }
         },
         "milk": {
@@ -9268,7 +9406,9 @@
           "notMilked": "not milked yet",
           "avg7": "7-day average",
           "perDay": "L/day",
-          "weekTotal": "Last 7 days total: {value} L"
+          "weekTotal": "Last 7 days total: {value} L",
+          "feedSummary": "Feed (DM): Today {today} · 7d avg {avg}",
+          "feedKg": "{value} kg"
         },
         "health": {
           "title": "Health",
@@ -9624,7 +9764,8 @@
       "symptoms": "Symptoms",
       "medicineId": "Medicine (from stock)",
       "semenBatchId": "Semen batch",
-      "heatLink": "Heat"
+      "heatLink": "Heat",
+      "price": "Sale price"
     },
     "options": {
       "detectionMethod": {

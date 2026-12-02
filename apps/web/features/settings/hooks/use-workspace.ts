@@ -19,3 +19,13 @@ export function useSuppliers() {
 export function useServiceProviders() {
   return useQuery({ queryKey: qk.settings.serviceProviders(), queryFn: settingsApi.listServiceProviders });
 }
+
+export const MODULES_QUERY_KEY = ["settings", "modules"] as const;
+
+export function useModuleSettings(enabled = true) {
+  return useQuery({
+    queryKey: MODULES_QUERY_KEY,
+    queryFn: settingsApi.getModules,
+    enabled,
+  });
+}
