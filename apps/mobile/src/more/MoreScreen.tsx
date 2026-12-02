@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { TasksIcon } from '../assets/icons/index.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -186,6 +187,41 @@ export function MoreScreen() {
       {farmName ? <Text color="mutedForeground">{farmName}</Text> : null}
       <Button label={t('home.changeFarm')} variant="secondary" onPress={() => router.push('/farm')} />
       <Button label={t('home.signOut')} variant="ghost" size="md" onPress={onSignOut} testID="sign-out" />
+
+      {can(permissions, 'task.read') ? (
+        <PressableSurface
+          accessibilityRole="button"
+          accessibilityLabel={t('nav.tasks')}
+          pressedStyle="overlay"
+          onPress={() => router.push('/tasks')}
+          testID="more-tasks-row"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingVertical: tokens.spacing.md,
+            paddingHorizontal: tokens.spacing.lg,
+            borderRadius: tokens.radius.lg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+            minHeight: tokens.touchTarget.min,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, flex: 1 }}>
+            <TasksIcon size={22} color={colors.foreground} />
+            <View style={{ flex: 1 }}>
+              <Text role="label" weight="semibold" color="foreground">
+                {t('nav.tasks')}
+              </Text>
+              <Text role="caption" color="mutedForeground">
+                {t('more.tasksDesc')}
+              </Text>
+            </View>
+          </View>
+          <Glyph name="chevronRight" size={16} color="mutedForeground" />
+        </PressableSurface>
+      ) : null}
 
       {/* Settings / Language Section */}
       <Card testID="more-language-section" padding="lg" style={{ gap: tokens.spacing.sm }}>

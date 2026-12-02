@@ -56,6 +56,8 @@ export const EVENT_KEYS = [
   "DEATH",
   "CULL",
   "NOTE",
+  "HOOF_TRIM",
+  "DEHORN",
   "REMINDER",
 ] as const;
 export type EventKey = (typeof EVENT_KEYS)[number];

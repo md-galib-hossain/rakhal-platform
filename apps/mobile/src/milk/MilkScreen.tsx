@@ -154,7 +154,7 @@ export function MilkScreenContent() {
             if (activeTabRef.current === 'collection') {
               setActiveTab('analytics');
             } else if (activeTabRef.current === 'analytics') {
-              router.push('/tasks');
+              router.push('/events');
             }
           } else if (gestureState.dx > 50) {
             if (activeTabRef.current === 'analytics') {

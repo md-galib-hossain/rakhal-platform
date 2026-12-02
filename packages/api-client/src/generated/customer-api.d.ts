@@ -51,6 +51,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/animal-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnimalEventsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/animal-events/bulk": {
         parameters: {
             query?: never;
@@ -7037,6 +7053,43 @@ export interface components {
             payableId?: string;
             receivableId?: string;
         };
+        AnimalEventCattleDto: {
+            id: string;
+            name: string | null;
+            shedName: string | null;
+            tagNumber: string;
+        };
+        AnimalEventCreatedByDto: {
+            id: string;
+            name: string | null;
+        };
+        AnimalEventListItemDto: {
+            batchId: string | null;
+            cattle: components["schemas"]["AnimalEventCattleDto"];
+            cattleId: string;
+            createdBy: components["schemas"]["AnimalEventCreatedByDto"];
+            customTypeId: string | null;
+            detail: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            eventAt: string;
+            group: components["schemas"]["TimelineGroup"];
+            id: string;
+            notes: string | null;
+            payload: {
+                [key: string]: unknown;
+            } | null;
+            /** @enum {string} */
+            provenance: "RECORDED" | "HISTORICAL";
+            /** @enum {string} */
+            status: "ACTIVE" | "VOIDED";
+            type: components["schemas"]["AnimalEventType"];
+            /** Format: date-time */
+            voidedAt: string | null;
+        };
+        /** @enum {string} */
+        AnimalEventType: "HEAT" | "BREEDING" | "PREG_CHECK" | "CALVING" | "ABORTION" | "DRY_OFF" | "ILLNESS" | "TREATMENT" | "VACCINATION" | "DEWORMING" | "WEIGHT" | "BCS" | "WEANING" | "CASTRATION" | "ENTER_FATTENING" | "LEAVE_FATTENING" | "MOVE" | "SOLD" | "DIED" | "CULLED" | "NOTE" | "HOOF_TRIM" | "DEHORN" | "CUSTOM";
         AnimalGroupMembersDto: {
             cattleIds: string[];
         };
@@ -7448,7 +7501,7 @@ export interface components {
         CreateAnimalHoldDto: {
             reason: string;
             /** @enum {string} */
-            type: "OTHER" | "REPRODUCTIVE" | "MILK_DISCARD" | "QUARANTINE";
+            type: "OTHER" | "QUARANTINE" | "REPRODUCTIVE" | "MILK_DISCARD";
         };
         CreateBankAccountDetailDto: {
             accountNumber: string;
@@ -11801,6 +11854,8 @@ export interface components {
             count: number;
             linked: boolean;
         };
+        /** @enum {string} */
+        TimelineGroup: "REPRODUCTION" | "HEALTH" | "GROWTH" | "MOVEMENT" | "OTHER";
         TodayRequirementDataSourceDto: {
             milk_yield: string;
             weight: string;
@@ -12404,6 +12459,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AnimalEventsController_list: {
+        parameters: {
+            query?: {
+                /** @description Filter to a single animal. */
+                cattleId?: string;
+                /** @description Opaque cursor from a previous page. */
+                cursor?: string;
+                /** @description Inclusive lower bound (ISO-8601). */
+                from?: string;
+                group?: components["schemas"]["TimelineGroup"];
+                /** @description Filter by animal group membership. */
+                groupId?: string;
+                /** @description Include VOIDED events (default: hidden). */
+                includeVoided?: boolean;
+                limit?: number;
+                /** @description Filter by the animal current shed. */
+                shedId?: string;
+                /** @description Inclusive upper bound (ISO-8601). */
+                to?: string;
+                type?: components["schemas"]["AnimalEventType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AnimalEventListItemDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13861,7 +13958,7 @@ export interface operations {
                 includeReleased: components["schemas"]["Object"];
                 limit: components["schemas"]["Object"];
                 sortOrder: "asc" | "desc";
-                type?: "OTHER" | "REPRODUCTIVE" | "MILK_DISCARD" | "QUARANTINE";
+                type?: "OTHER" | "QUARANTINE" | "REPRODUCTIVE" | "MILK_DISCARD";
             };
             header?: never;
             path: {

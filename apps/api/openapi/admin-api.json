@@ -3496,6 +3496,169 @@
         ],
         "type": "object"
       },
+      "AnimalEventCattleDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "shedName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tagNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tagNumber",
+          "name",
+          "shedName"
+        ],
+        "type": "object"
+      },
+      "AnimalEventCreatedByDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AnimalEventListItemDto": {
+        "properties": {
+          "batchId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "cattle": {
+            "$ref": "#/components/schemas/AnimalEventCattleDto"
+          },
+          "cattleId": {
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/AnimalEventCreatedByDto"
+          },
+          "customTypeId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "nullable": true,
+            "type": "object"
+          },
+          "eventAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "group": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimelineGroup"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "nullable": true,
+            "type": "object"
+          },
+          "provenance": {
+            "enum": [
+              "RECORDED",
+              "HISTORICAL"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "VOIDED"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnimalEventType"
+              }
+            ]
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cattleId",
+          "cattle",
+          "type",
+          "group",
+          "eventAt",
+          "provenance",
+          "status",
+          "payload",
+          "detail",
+          "notes",
+          "batchId",
+          "customTypeId",
+          "voidedAt",
+          "createdBy"
+        ],
+        "type": "object"
+      },
+      "AnimalEventType": {
+        "enum": [
+          "HEAT",
+          "BREEDING",
+          "PREG_CHECK",
+          "CALVING",
+          "ABORTION",
+          "DRY_OFF",
+          "ILLNESS",
+          "TREATMENT",
+          "VACCINATION",
+          "DEWORMING",
+          "WEIGHT",
+          "BCS",
+          "WEANING",
+          "CASTRATION",
+          "ENTER_FATTENING",
+          "LEAVE_FATTENING",
+          "MOVE",
+          "SOLD",
+          "DIED",
+          "CULLED",
+          "NOTE",
+          "HOOF_TRIM",
+          "DEHORN",
+          "CUSTOM"
+        ],
+        "type": "string"
+      },
       "AnimalGroupMembersDto": {
         "properties": {
           "cattleIds": {
@@ -5232,9 +5395,9 @@
           "type": {
             "enum": [
               "OTHER",
+              "QUARANTINE",
               "REPRODUCTIVE",
-              "MILK_DISCARD",
-              "QUARANTINE"
+              "MILK_DISCARD"
             ],
             "type": "string"
           }
@@ -22966,6 +23129,16 @@
           "chats"
         ],
         "type": "object"
+      },
+      "TimelineGroup": {
+        "enum": [
+          "REPRODUCTION",
+          "HEALTH",
+          "GROWTH",
+          "MOVEMENT",
+          "OTHER"
+        ],
+        "type": "string"
       },
       "TodayRequirementDataSourceDto": {
         "properties": {

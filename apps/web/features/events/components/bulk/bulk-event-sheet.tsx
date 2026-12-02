@@ -37,6 +37,10 @@ function nowTime(): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+function newIdempotencyKey(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 /**
  * RFE-163 — record one event for many animals (04 §6). One sheet, four steps: pick the event ("valid for X of Y"),
  * fill the shared fields (+ a per-animal value grid for weight / BCS / pregnancy check), confirm with the exact count
@@ -46,10 +50,12 @@ export function BulkEventSheet({
   open,
   onOpenChange,
   animals,
+  onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   animals: CattleListItem[];
+  onSaved?: () => void;
 }) {
   const t = useTranslations("events.bulk");
   const tCatalogue = useTranslations("events.catalogue");
@@ -72,6 +78,7 @@ export function BulkEventSheet({
   const [summary, setSummary] = useState<BulkSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bodies, setBodies] = useState<ReturnType<typeof buildBulkBodies>>([]);
+  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
 
   const events = useMemo(() => bulkEvents((permission) => can(permission as never)), [can]);
   const rows = useMemo(() => events.map((def) => ({ def, split: splitByEligibility(def, animals) })), [events, animals]);
@@ -89,6 +96,7 @@ export function BulkEventSheet({
     setErrors({});
     setSummary(null);
     setError(null);
+    setIdempotencyKey(newIdempotencyKey());
   }
 
   function handleOpenChange(next: boolean) {
@@ -137,6 +145,7 @@ export function BulkEventSheet({
     setError(null);
     const built = buildBulkBodies(formDef, values, { date, time, historical: date < today }, sendIds, cleaned?.values);
     setBodies(built);
+    setIdempotencyKey(newIdempotencyKey());
     try {
       setSummary(summarise(await dryRun.mutateAsync(built)));
       setStep("confirm");
@@ -147,8 +156,9 @@ export function BulkEventSheet({
 
   async function save() {
     try {
-      setSummary(summarise(await record.mutateAsync(bodies)));
+      setSummary(summarise(await record.mutateAsync({ bodies, idempotencyKey })));
       setStep("result");
+      onSaved?.();
     } catch (e) {
       setError(failure(e));
     }
@@ -220,6 +230,8 @@ export function BulkEventSheet({
                   key={field.name}
                   field={field}
                   value={values[field.name]}
+                  values={values}
+                  setSibling={(name, val) => setValues((prev) => ({ ...prev, [name]: val }))}
                   onChange={(value) => setValues((prev) => ({ ...prev, [field.name]: value }))}
                   error={errors[field.name]}
                   today={today}

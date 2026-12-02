@@ -12,6 +12,7 @@ import type { PressableProps } from 'react-native';
 import { View } from 'react-native';
 import {
   CattleIcon,
+  EventsIcon,
   FeedIcon,
   HealthIcon,
   HomeIcon,
@@ -42,6 +43,8 @@ function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean):
       return <CattleIcon size={size} color={color} focused={isFocused} />;
     case 'milk':
       return <MilkIcon size={size} color={color} focused={isFocused} />;
+    case 'events':
+      return <EventsIcon size={size} color={color} focused={isFocused} />;
     case 'tasks':
       return <TasksIcon size={size} color={color} focused={isFocused} />;
     case 'feed':

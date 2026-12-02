@@ -9,14 +9,14 @@
 import type { MessageKey } from '../i18n/messages.ts';
 import { can, type Permission } from '../permissions/can.ts';
 
-export type TabKey = 'home' | 'cattle' | 'milk' | 'tasks' | 'more';
+export type TabKey = 'home' | 'cattle' | 'milk' | 'events' | 'more';
 
 export interface TabConfig {
   key: TabKey;
   /** expo-router route name inside `app/(tabs)` (`index` is Home). */
   routeName: string;
   /** Absolute path used for navigation and for restoring the last tab. */
-  href: '/' | '/cattle' | '/milk' | '/tasks' | '/more';
+  href: '/' | '/cattle' | '/milk' | '/events' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -25,7 +25,7 @@ export const TABS: readonly TabConfig[] = [
   { key: 'home', routeName: 'index', href: '/', labelKey: 'nav.home', permission: null },
   { key: 'cattle', routeName: 'cattle', href: '/cattle', labelKey: 'nav.cattle', permission: 'cattle.read' },
   { key: 'milk', routeName: 'milk', href: '/milk', labelKey: 'nav.milk', permission: 'milk.read' },
-  { key: 'tasks', routeName: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
+  { key: 'events', routeName: 'events', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
   { key: 'more', routeName: 'more', href: '/more', labelKey: 'nav.more', permission: null },
 ];
 
