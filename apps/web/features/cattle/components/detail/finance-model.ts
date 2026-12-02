@@ -1,21 +1,25 @@
 /** Pure view-model helpers for the cattle detail Finance tab. */
 
-export interface ExpenseBreakdown {
-  feed: number;
-  health: number;
-  breeding: number;
-  others: number;
+export interface MonthlyFinancePoint {
+  month: string;
+  income: number;
+  cost: number;
 }
 
-export interface SharedScaleWidths {
-  scaleMax: number;
-  incomePct: number;
-  costPct: number;
-  expenses: ExpenseBreakdown;
+export interface DivergingProfitPoint {
+  month: string;
+  income: number;
+  cost: number;
+  net: number;
+  marginPct: number | null;
 }
 
-function nonNegative(value: number): number {
-  return Number.isFinite(value) && value > 0 ? value : 0;
+export interface DivergingProfitSummary {
+  points: DivergingProfitPoint[];
+  profitableCount: number;
+  totalCount: number;
+  totalNet: number;
+  hasData: boolean;
 }
 
 /**
@@ -31,28 +35,38 @@ export function costRecoveryRatio(income: number, cost: number): number | null {
 }
 
 /**
- * Computes percentage widths relative to `Math.max(income, totalCost, 1)` so the Income bar and
- * stacked Expense bar (`feed`, `health`, `breeding`, `others`) share a single BDT scale.
+ * Computes per-month net profit, profit margin percentage (`null` when `income <= 0`),
+ * profitable month count (`net > 0`), total net, and whether any month has non-zero activity.
  */
-export function sharedScaleWidths(income: number, cost: ExpenseBreakdown): SharedScaleWidths {
-  const safeIncome = nonNegative(income);
-  const feed = nonNegative(cost.feed);
-  const health = nonNegative(cost.health);
-  const breeding = nonNegative(cost.breeding);
-  const others = nonNegative(cost.others);
-  const totalCost = feed + health + breeding + others;
-  const scaleMax = Math.max(safeIncome, totalCost, 1);
+export function divergingProfitSummary(points: ReadonlyArray<MonthlyFinancePoint>): DivergingProfitSummary {
+  const mapped: DivergingProfitPoint[] = points.map((p) => {
+    const net = p.income - p.cost;
+    const marginPct = p.income > 0 ? (net / p.income) * 100 : null;
+    return {
+      month: p.month,
+      income: p.income,
+      cost: p.cost,
+      net,
+      marginPct,
+    };
+  });
+
+  let profitableCount = 0;
+  let totalNet = 0;
+  let hasData = false;
+
+  for (const pt of mapped) {
+    if (pt.net > 0) profitableCount += 1;
+    totalNet += pt.net;
+    if (pt.income > 0 || pt.cost > 0) hasData = true;
+  }
 
   return {
-    scaleMax,
-    incomePct: (safeIncome / scaleMax) * 100,
-    costPct: (totalCost / scaleMax) * 100,
-    expenses: {
-      feed: (feed / scaleMax) * 100,
-      health: (health / scaleMax) * 100,
-      breeding: (breeding / scaleMax) * 100,
-      others: (others / scaleMax) * 100,
-    },
+    points: mapped,
+    profitableCount,
+    totalCount: mapped.length,
+    totalNet,
+    hasData,
   };
 }
 

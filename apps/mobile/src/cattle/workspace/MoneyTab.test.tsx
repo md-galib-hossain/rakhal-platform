@@ -73,10 +73,9 @@ describe('MoneyTab', () => {
     expect(screen.getByTestId('tab-money')).toBeTruthy();
     expect(screen.getByTestId('profitability-ratio-badge')).toBeTruthy();
     expect(screen.getByTestId('money-scope-footnote')).toBeTruthy();
-    expect(screen.getByTestId('card-income-vs-expense')).toBeTruthy();
-    expect(screen.getByTestId('paired-bar-income')).toBeTruthy();
-    expect(screen.getByTestId('paired-bar-expense')).toBeTruthy();
-    expect(screen.getByTestId('paired-bar-legend')).toBeTruthy();
+    expect(screen.queryByTestId('card-income-vs-expense')).toBeNull();
+    expect(screen.getByTestId('card-net-profit-chart')).toBeTruthy();
+    expect(screen.getByTestId('money-net-profit-chart-empty')).toBeTruthy();
     expect(screen.getByTestId('card-monthly-chart')).toBeTruthy();
     expect(screen.getByTestId('money-monthly-chart-empty')).toBeTruthy();
     expect(screen.getByTestId('card-expense-breakdown')).toBeTruthy();
@@ -106,9 +105,9 @@ describe('MoneyTab', () => {
 
     expect(screen.getByTestId('money-monthly-chart')).toBeTruthy();
     expect(screen.queryByTestId('money-monthly-chart-empty')).toBeNull();
-    expect(screen.getByText('Oct')).toBeTruthy();
-    expect(screen.getByText('Nov')).toBeTruthy();
-    expect(screen.getByText('Dec')).toBeTruthy();
+    expect(screen.getAllByText('Oct').length).toBe(2);
+    expect(screen.getAllByText('Nov').length).toBe(2);
+    expect(screen.getAllByText('Dec').length).toBe(2);
 
     expect(screen.queryByTestId('money-monthly-chart-selected-pill')).toBeNull();
 
@@ -181,16 +180,100 @@ describe('MoneyTab', () => {
     expect(screen.getByTestId('profitability-ratio-badge')).toHaveTextContent(/—/);
   });
 
-  it('renders shared-scale paired comparison bar with Income and Cost categories', async () => {
-    await open();
+  it('renders DivergingProfitChart with header pills, positive/negative/break-even states, and tap-to-inspect pill', async () => {
+    const detailWithMixedMonths: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        monthly_chart: [
+          { month: '2026-09', income: 18500, cost: 9200 }, // +9300 (50% margin)
+          { month: '2026-10', income: 5000, cost: 7200 }, // -2200 (-44% margin)
+          { month: '2026-11', income: 4000, cost: 4000 }, // 0 break-even (0% margin)
+          { month: '2026-12', income: 0, cost: 3000 }, // -3000 (— margin)
+        ],
+      },
+    };
+    await open(detailWithMixedMonths);
 
-    const legend = screen.getByTestId('paired-bar-legend');
-    expect(legend).toHaveTextContent(/Milk Sales: ৳18,500/);
-    expect(legend).toHaveTextContent(/Calf Sales: ৳0/);
-    expect(legend).toHaveTextContent(/Feed: ৳6,000/);
-    expect(legend).toHaveTextContent(/Health & Vet: ৳1,200/);
-    expect(legend).toHaveTextContent(/Breeding \/ AI: ৳1,000/);
-    expect(legend).toHaveTextContent(/Other expenses: ৳1,000/);
+    expect(screen.getByTestId('money-net-profit-chart')).toBeTruthy();
+    expect(screen.queryByTestId('money-net-profit-chart-empty')).toBeNull();
+    expect(screen.getByTestId('net-profit-profitable-pill')).toHaveTextContent('1/4 mo profitable');
+    expect(screen.getByTestId('net-profit-total-pill')).toHaveTextContent('6m Net: +৳4,100');
+
+    expect(screen.queryByTestId('money-net-profit-chart-selected-pill')).toBeNull();
+
+    // Tap positive month (Sep)
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-net-profit-chart-bar-0'));
+    });
+    const posPill = screen.getByTestId('money-net-profit-chart-selected-pill');
+    expect(posPill).toHaveTextContent(/Sep · Net \+৳9,300 · Margin 50%/);
+    expect(posPill).toHaveTextContent(/Income ৳18,500 · Cost ৳9,200/);
+
+    // Tap negative month (Oct)
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-net-profit-chart-bar-1'));
+    });
+    const negPill = screen.getByTestId('money-net-profit-chart-selected-pill');
+    expect(negPill).toHaveTextContent(/Oct · Net -৳2,200 · Margin -44%/);
+    expect(negPill).toHaveTextContent(/Income ৳5,000 · Cost ৳7,200/);
+
+    // Tap break-even month (Nov)
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-net-profit-chart-bar-2'));
+    });
+    const evenPill = screen.getByTestId('money-net-profit-chart-selected-pill');
+    expect(evenPill).toHaveTextContent(/Nov · Net ৳0 · Margin 0%/);
+    expect(evenPill).toHaveTextContent(/Income ৳4,000 · Cost ৳4,000/);
+
+    // Tap zero-income month (Dec) -> Margin —
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-net-profit-chart-bar-3'));
+    });
+    const zeroIncomePill = screen.getByTestId('money-net-profit-chart-selected-pill');
+    expect(zeroIncomePill).toHaveTextContent(/Dec · Net -৳3,000 · Margin —/);
+    expect(zeroIncomePill).toHaveTextContent(/Income ৳0 · Cost ৳3,000/);
+
+    // Tapping same bar again clears selection
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('money-net-profit-chart-bar-3'));
+    });
+    expect(screen.queryByTestId('money-net-profit-chart-selected-pill')).toBeNull();
+  });
+
+  it('renders DivergingProfitChart empty state when all monthly points have zero income and cost', async () => {
+    const detailWithAllZeroMonths: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        monthly_chart: [
+          { month: '2026-10', income: 0, cost: 0 },
+          { month: '2026-11', income: 0, cost: 0 },
+        ],
+      },
+    };
+    await open(detailWithAllZeroMonths);
+
+    expect(screen.getByTestId('money-net-profit-chart-empty')).toBeTruthy();
+    expect(screen.getByTestId('net-profit-profitable-pill')).toHaveTextContent('0/2 mo profitable');
+    expect(screen.getByTestId('net-profit-total-pill')).toHaveTextContent('6m Net: ৳0');
+  });
+
+  it('shows negative 6m Net header pill when total 6-month net is negative', async () => {
+    const detailWithNetLoss: CattleDetail = {
+      ...mockDetail,
+      finance: {
+        ...mockDetail.finance!,
+        monthly_chart: [
+          { month: '2026-10', income: 2000, cost: 5000 },
+          { month: '2026-11', income: 1000, cost: 3000 },
+        ],
+      },
+    };
+    await open(detailWithNetLoss);
+
+    expect(screen.getByTestId('net-profit-profitable-pill')).toHaveTextContent('0/2 mo profitable');
+    expect(screen.getByTestId('net-profit-total-pill')).toHaveTextContent('6m Net: -৳5,000');
   });
 
   it('renders DonutChart breakdown legends and handles zero totals gracefully', async () => {

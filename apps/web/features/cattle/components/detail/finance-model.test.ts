@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costRecoveryRatio, formatSignedNet, sharedScaleWidths } from "./finance-model";
+import { costRecoveryRatio, divergingProfitSummary, formatSignedNet } from "./finance-model";
 
 describe("costRecoveryRatio", () => {
   it("returns income / cost rounded to 1 decimal when both are positive", () => {
@@ -24,62 +24,50 @@ describe("costRecoveryRatio", () => {
   });
 });
 
-describe("sharedScaleWidths", () => {
-  it("scales income and stacked expense categories against max(income, totalCost)", () => {
-    const res = sharedScaleWidths(20_000, {
-      feed: 6_000,
-      health: 2_000,
-      breeding: 1_000,
-      others: 1_000,
-    });
+describe("divergingProfitSummary", () => {
+  it("computes net, marginPct, profitableCount, totalNet, and hasData for mixed months", () => {
+    const res = divergingProfitSummary([
+      { month: "Jul", income: 20_000, cost: 10_000 }, // net +10k, margin 50%
+      { month: "Aug", income: 10_000, cost: 15_000 }, // net -5k, margin -50%
+      { month: "Sep", income: 0, cost: 4_000 },       // net -4k, margin null
+      { month: "Oct", income: 8_000, cost: 8_000 },   // net 0 (break-even, not profitable), margin 0%
+    ]);
 
-    expect(res.scaleMax).toBe(20_000);
-    expect(res.incomePct).toBe(100);
-    expect(res.costPct).toBe(50);
-    expect(res.expenses).toEqual({
-      feed: 30,
-      health: 10,
-      breeding: 5,
-      others: 5,
-    });
+    expect(res.profitableCount).toBe(1);
+    expect(res.totalCount).toBe(4);
+    expect(res.totalNet).toBe(1_000);
+    expect(res.hasData).toBe(true);
+    expect(res.points).toEqual([
+      { month: "Jul", income: 20_000, cost: 10_000, net: 10_000, marginPct: 50 },
+      { month: "Aug", income: 10_000, cost: 15_000, net: -5_000, marginPct: -50 },
+      { month: "Sep", income: 0, cost: 4_000, net: -4_000, marginPct: null },
+      { month: "Oct", income: 8_000, cost: 8_000, net: 0, marginPct: 0 },
+    ]);
   });
 
-  it("scales against totalCost when cost exceeds income", () => {
-    const res = sharedScaleWidths(5_000, {
-      feed: 6_000,
-      health: 2_000,
-      breeding: 1_000,
-      others: 1_000,
-    });
+  it("reports hasData false when all months have zero income and zero cost", () => {
+    const res = divergingProfitSummary([
+      { month: "Jul", income: 0, cost: 0 },
+      { month: "Aug", income: 0, cost: 0 },
+    ]);
 
-    expect(res.scaleMax).toBe(10_000);
-    expect(res.incomePct).toBe(50);
-    expect(res.costPct).toBe(100);
-    expect(res.expenses).toEqual({
-      feed: 60,
-      health: 20,
-      breeding: 10,
-      others: 10,
-    });
+    expect(res.profitableCount).toBe(0);
+    expect(res.totalCount).toBe(2);
+    expect(res.totalNet).toBe(0);
+    expect(res.hasData).toBe(false);
+    expect(res.points.every((p) => p.marginPct === null && p.net === 0)).toBe(true);
   });
 
-  it("handles all-zero and negative/non-finite values safely using Math.max(..., 1)", () => {
-    const res = sharedScaleWidths(0, { feed: 0, health: 0, breeding: 0, others: 0 });
-    expect(res.scaleMax).toBe(1);
-    expect(res.incomePct).toBe(0);
-    expect(res.costPct).toBe(0);
-    expect(res.expenses).toEqual({ feed: 0, health: 0, breeding: 0, others: 0 });
+  it("handles an empty input array", () => {
+    const res = divergingProfitSummary([]);
 
-    const clamped = sharedScaleWidths(-100, {
-      feed: Number.NaN,
-      health: 50,
-      breeding: -10,
-      others: 50,
+    expect(res).toEqual({
+      points: [],
+      profitableCount: 0,
+      totalCount: 0,
+      totalNet: 0,
+      hasData: false,
     });
-    expect(clamped.scaleMax).toBe(100);
-    expect(clamped.incomePct).toBe(0);
-    expect(clamped.costPct).toBe(100);
-    expect(clamped.expenses).toEqual({ feed: 0, health: 50, breeding: 0, others: 50 });
   });
 });
 
