@@ -24,7 +24,15 @@ import { openExpoSqliteDb } from './expo-sqlite-db.ts';
 import { migrate } from './migrations.ts';
 import { readOwner } from './owner.ts';
 import type { EnqueueInput, OutboxRow } from './outbox.ts';
-import { readCache, readCacheRow, readSessionConfig, writeSessionConfig, type CacheEntity } from './pull.ts';
+import {
+  readCache,
+  readCacheRow,
+  readHerdStatusSnapshot,
+  readSessionConfig,
+  writeHerdStatusSnapshot,
+  writeSessionConfig,
+  type CacheEntity,
+} from './pull.ts';
 import type { SqlDb } from './sql-db.ts';
 import { createSyncEngine, type SyncEngine, type SyncSnapshot } from './sync-engine.ts';
 
@@ -62,6 +70,10 @@ export interface SyncContextValue {
   readSessionConfig(): Promise<Record<string, unknown> | null>;
   /** Write the farm's active milking sessions to meta so offline screens reflect updates immediately. */
   writeSessionConfig(sessions: string[]): Promise<void>;
+  /** Read the cached /dashboard/herd-status snapshot from meta, or null when not present. */
+  readHerdStatusSnapshot(): Promise<Record<string, unknown> | null>;
+  /** Persist a /dashboard/herd-status snapshot into meta. */
+  writeHerdStatusSnapshot(snapshot: Record<string, unknown>): Promise<void>;
 }
 
 const INERT: SyncContextValue = {
@@ -80,6 +92,8 @@ const INERT: SyncContextValue = {
   readCacheRow: () => Promise.resolve(null),
   readSessionConfig: () => Promise.resolve(null),
   writeSessionConfig: () => Promise.resolve(),
+  readHerdStatusSnapshot: () => Promise.resolve(null),
+  writeHerdStatusSnapshot: () => Promise.resolve(),
 };
 
 const SyncContext = createContext<SyncContextValue>(INERT);
@@ -217,6 +231,8 @@ export function SyncProvider({
       readCacheRow: (entity, id) => readCacheRow(db, farmId, entity, id),
       readSessionConfig: () => readSessionConfig(db, farmId),
       writeSessionConfig: (sessions) => writeSessionConfig(db, farmId, sessions),
+      readHerdStatusSnapshot: () => readHerdStatusSnapshot(db, farmId),
+      writeHerdStatusSnapshot: (snap) => writeHerdStatusSnapshot(db, farmId, snap),
     };
   }, [engine, db, snapshot, syncNow, farmId]);
 

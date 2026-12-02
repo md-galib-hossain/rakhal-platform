@@ -1,4 +1,8 @@
-import { HealthCaseStatus } from '@prisma/client';
+import {
+  HealthCaseStatus,
+  HerdStatus,
+  ReproductionState,
+} from '@prisma/client';
 import { DashboardService } from './dashboard.service';
 
 /**
@@ -36,13 +40,15 @@ describe('DashboardService — herdStatus', () => {
   ); // 11
 
   let prisma: {
-    cattle: { count: jest.Mock; findMany: jest.Mock };
+    cattle: { count: jest.Mock; findMany: jest.Mock; groupBy: jest.Mock };
     reproductionProfile: { groupBy: jest.Mock };
     healthCase: { groupBy: jest.Mock };
     safetyWithdrawal: { count: jest.Mock };
+    breedingEvent: { findMany: jest.Mock };
   };
   let logger: { setContext: jest.Mock };
   let farmSettings: { getEffective: jest.Mock };
+  let eligibility: { fatteningCattleIds: jest.Mock };
   let healthCaseRows: Array<{
     status: HealthCaseStatus;
     _count: { _all: number };
@@ -100,12 +106,14 @@ describe('DashboardService — herdStatus', () => {
           return Promise.resolve(0);
         }),
         findMany: jest.fn().mockResolvedValue([]),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
       reproductionProfile: { groupBy: jest.fn().mockResolvedValue([]) },
       healthCase: {
         groupBy: jest.fn(() => Promise.resolve(healthCaseRows)),
       },
       safetyWithdrawal: { count: jest.fn().mockResolvedValue(0) },
+      breedingEvent: { findMany: jest.fn().mockResolvedValue([]) },
     };
     logger = { setContext: jest.fn().mockReturnThis() };
     farmSettings = {
@@ -113,7 +121,11 @@ describe('DashboardService — herdStatus', () => {
         lactationFreshDays: 21,
         lactationEarlyDays: 100,
         lactationMidDays: 200,
+        reproRepeatBreederThreshold: 3,
       }),
+    };
+    eligibility = {
+      fatteningCattleIds: jest.fn().mockResolvedValue([]),
     };
   });
 
@@ -132,6 +144,7 @@ describe('DashboardService — herdStatus', () => {
     balance?: unknown;
     health?: unknown;
     feedDistribution?: unknown;
+    eligibility?: unknown;
     cache?: unknown;
   }) =>
     new DashboardService(
@@ -141,6 +154,7 @@ describe('DashboardService — herdStatus', () => {
       (overrides?.health ?? {}) as never, // HealthService
       farmSettings as never,
       (overrides?.feedDistribution ?? {}) as never, // FeedDistributionService
+      (overrides?.eligibility ?? eligibility) as never, // EligibilityService
       (overrides?.cache ?? cache) as never,
       logger as never,
     );
@@ -195,6 +209,171 @@ describe('DashboardService — herdStatus', () => {
     expect(result.healthBreakdown.sick).toBe(0);
     expect(result.healthBreakdown.inTreatment).toBe(0);
     expect(result.healthBreakdown.healthy).toBe(TOTAL_ACTIVE);
+  });
+
+  it('disposedBreakdown aggregates SOLD, CULLED, and DECEASED counts', async () => {
+    prisma.cattle.groupBy.mockResolvedValue([
+      { herdStatus: HerdStatus.SOLD, _count: { _all: 3 } },
+      { herdStatus: HerdStatus.CULLED, _count: { _all: 1 } },
+      { herdStatus: HerdStatus.DECEASED, _count: { _all: 2 } },
+    ]);
+
+    const service = make();
+    const result = await service.herdStatus('farm-1');
+
+    expect(result.disposedBreakdown).toEqual({
+      total: 6,
+      sold: 3,
+      culled: 1,
+      deceased: 2,
+    });
+  });
+
+  it('fatteningCount returns 0 when eligibility has no fattening ids and counts active cattle otherwise', async () => {
+    const service = make();
+    const emptyResult = await service.herdStatus('farm-1');
+    expect(emptyResult.fatteningCount).toBe(0);
+
+    eligibility.fatteningCattleIds.mockResolvedValue(['c-1', 'c-2', 'c-sold']);
+    const baseCountImpl = prisma.cattle.count.getMockImplementation();
+    prisma.cattle.count.mockImplementation((args: { where: WhereInput }) => {
+      if (
+        args.where.herdStatus === 'ACTIVE' &&
+        args.where.deletedAt === null &&
+        typeof args.where.id === 'object'
+      ) {
+        return Promise.resolve(2);
+      }
+      return (
+        baseCountImpl ? baseCountImpl(args) : Promise.resolve(0)
+      ) as Promise<number>;
+    });
+
+    const nonEmptyResult = await service.herdStatus('farm-1');
+    expect(nonEmptyResult.fatteningCount).toBe(2);
+  });
+
+  it('repeatBreederCount counts active non-pregnant females meeting repeatBreederThreshold since last calving', async () => {
+    const calvedJan = new Date('2026-01-10T00:00:00.000Z');
+    // Return empty for calf query, female rows for femaleCattle query
+    prisma.cattle.findMany.mockImplementation((args: { where: WhereInput }) => {
+      if (args.where.gender === 'FEMALE') {
+        return Promise.resolve([
+          // c-repeat-heifer: never calved, OPEN, 3 breedings -> repeat breeder
+          {
+            id: 'c-repeat-heifer',
+            dateOfBirth: new Date('2024-01-01T00:00:00.000Z'),
+            reproductionProfile: {
+              totalCalvings: 0,
+              reproductiveStatus: ReproductionState.OPEN,
+              lastCalvingDate: null,
+            },
+            lactations: [],
+            dryPeriods: [],
+          },
+          // c-repeat-cow: calved Jan 10, 2 breedings before Jan 10 (ignored) + 3 after -> repeat breeder
+          {
+            id: 'c-repeat-cow',
+            dateOfBirth: new Date('2021-01-01T00:00:00.000Z'),
+            reproductionProfile: {
+              totalCalvings: 1,
+              reproductiveStatus: ReproductionState.BRED_AWAITING_CONFIRMATION,
+              lastCalvingDate: calvedJan,
+            },
+            lactations: [],
+            dryPeriods: [],
+          },
+          // c-below-threshold: calved Jan 10, 2 breedings before + 2 after -> NOT repeat breeder
+          {
+            id: 'c-below-threshold',
+            dateOfBirth: new Date('2021-01-01T00:00:00.000Z'),
+            reproductionProfile: {
+              totalCalvings: 1,
+              reproductiveStatus: ReproductionState.OPEN,
+              lastCalvingDate: calvedJan,
+            },
+            lactations: [],
+            dryPeriods: [],
+          },
+          // c-pregnant: PREGNANT -> excluded even with 4 breedings
+          {
+            id: 'c-pregnant',
+            dateOfBirth: new Date('2021-01-01T00:00:00.000Z'),
+            reproductionProfile: {
+              totalCalvings: 1,
+              reproductiveStatus: ReproductionState.PREGNANT,
+              lastCalvingDate: calvedJan,
+            },
+            lactations: [],
+            dryPeriods: [],
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    prisma.breedingEvent.findMany.mockResolvedValue([
+      {
+        cattleId: 'c-repeat-heifer',
+        breedingDate: new Date('2026-02-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-repeat-heifer',
+        breedingDate: new Date('2026-03-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-repeat-heifer',
+        breedingDate: new Date('2026-04-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-repeat-cow',
+        breedingDate: new Date('2025-11-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-repeat-cow',
+        breedingDate: new Date('2026-01-10T00:00:00.000Z'), // equal to lastCalvingDate -> not >
+      },
+      {
+        cattleId: 'c-repeat-cow',
+        breedingDate: new Date('2026-02-15T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-repeat-cow',
+        breedingDate: new Date('2026-03-15T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-repeat-cow',
+        breedingDate: new Date('2026-04-15T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-below-threshold',
+        breedingDate: new Date('2025-12-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-below-threshold',
+        breedingDate: new Date('2026-02-20T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-below-threshold',
+        breedingDate: new Date('2026-03-20T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-pregnant',
+        breedingDate: new Date('2026-02-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-pregnant',
+        breedingDate: new Date('2026-03-01T00:00:00.000Z'),
+      },
+      {
+        cattleId: 'c-pregnant',
+        breedingDate: new Date('2026-04-01T00:00:00.000Z'),
+      },
+    ]);
+
+    const service = make();
+    const result = await service.herdStatus('farm-1');
+    expect(result.repeatBreederCount).toBe(2);
   });
 });
 
@@ -252,6 +431,7 @@ describe('DashboardService — priorities (grouped cattle rows)', () => {
       {} as never, // HealthService — unused by priorities()
       {} as never, // FarmSettingsService — unused by priorities()
       {} as never, // FeedDistributionService — unused by priorities()
+      {} as never, // EligibilityService — unused by priorities()
       {
         getOrSet: jest.fn((_k: string, _ttl: number, fn: () => unknown) =>
           fn(),
@@ -368,6 +548,7 @@ describe('DashboardService — priorities (grouped cattle rows)', () => {
           lactationFreshDays: 21,
           lactationEarlyDays: 100,
           lactationMidDays: 200,
+          reproRepeatBreederThreshold: 3,
         }),
         financeRunwayThresholds: jest
           .fn()
@@ -379,6 +560,12 @@ describe('DashboardService — priorities (grouped cattle rows)', () => {
       (prisma.cattle as Record<string, unknown>).count = jest
         .fn()
         .mockResolvedValue(10);
+      (prisma.cattle as Record<string, unknown>).groupBy = jest
+        .fn()
+        .mockResolvedValue([]);
+      (prisma as Record<string, unknown>).breedingEvent = {
+        findMany: jest.fn().mockResolvedValue([]),
+      };
       (prisma as Record<string, unknown>).reproductionProfile = {
         groupBy: jest.fn().mockResolvedValue([]),
       };
@@ -442,6 +629,7 @@ describe('DashboardService — priorities (grouped cattle rows)', () => {
         health as never,
         farmSettingsMock as never,
         feedDistribution as never,
+        { fatteningCattleIds: jest.fn().mockResolvedValue([]) } as never,
         customCache as never,
         logger as never,
       );

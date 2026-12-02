@@ -3,6 +3,7 @@ import {
   CattleGender,
   HealthCaseStatus,
   HealthTaskStatus,
+  HerdStatus,
   LactationStatus,
   LedgerAccountCategory,
   MilkTankType,
@@ -25,7 +26,8 @@ import { MilkService } from 'src/modules/milk/application/services/milk.service'
 import { HealthService } from 'src/modules/health/application/services/health.service';
 import { FarmSettingsService } from 'src/modules/farm-settings/farm-settings.service';
 import { FeedDistributionService } from 'src/modules/feed/application/services/feed-distribution.service';
-import { activeHerd } from 'src/modules/cattle/domain/herd-scope';
+import { EligibilityService } from 'src/modules/animal-events/application/services/eligibility.service';
+import { activeHerd, notDeleted } from 'src/modules/cattle/domain/herd-scope';
 import {
   ANIMAL_CATEGORIES,
   buildAnimalCategoryWhere,
@@ -81,6 +83,7 @@ export class DashboardService {
     private readonly health: HealthService,
     private readonly farmSettings: FarmSettingsService,
     private readonly feedDistribution: FeedDistributionService,
+    private readonly eligibility: EligibilityService,
     private readonly cache: CacheService,
     logger: LoggerService,
   ) {
@@ -396,6 +399,9 @@ export class DashboardService {
       femaleCattle,
       settings,
       categoryCounts,
+      disposedByStatus,
+      fatteningIds,
+      nonPregnantBreedings,
     ] = await Promise.all([
       this.prisma.cattle.count({
         where: activeHerd(farmId),
@@ -455,8 +461,15 @@ export class DashboardService {
           gender: CattleGender.FEMALE,
         },
         select: {
+          id: true,
           dateOfBirth: true,
-          reproductionProfile: { select: { totalCalvings: true } },
+          reproductionProfile: {
+            select: {
+              totalCalvings: true,
+              reproductiveStatus: true,
+              lastCalvingDate: true,
+            },
+          },
           lactations: {
             where: { status: LactationStatus.ACTIVE, endDate: null },
             select: { startDate: true },
@@ -485,6 +498,35 @@ export class DashboardService {
           }),
         ),
       ),
+      this.prisma.cattle.groupBy({
+        by: ['herdStatus'],
+        where: {
+          ...notDeleted(farmId),
+          herdStatus: {
+            in: [HerdStatus.SOLD, HerdStatus.CULLED, HerdStatus.DECEASED],
+          },
+        },
+        _count: { _all: true },
+      }),
+      this.eligibility.fatteningCattleIds(farmId),
+      this.prisma.breedingEvent.findMany({
+        where: {
+          voidedAt: null,
+          cattle: {
+            ...activeHerd(farmId),
+            gender: CattleGender.FEMALE,
+            reproductionProfile: {
+              is: {
+                reproductiveStatus: { not: ReproductionState.PREGNANT },
+              },
+            },
+          },
+        },
+        select: {
+          cattleId: true,
+          breedingDate: true,
+        },
+      }),
     ]);
 
     const reproCount = (s: ReproductionState) =>
@@ -530,6 +572,65 @@ export class DashboardService {
       }
     }
 
+    const fatteningCount =
+      fatteningIds.length === 0
+        ? 0
+        : await this.prisma.cattle.count({
+            where: {
+              ...activeHerd(farmId),
+              id: { in: fatteningIds },
+            },
+          });
+
+    const disposedCount = (s: HerdStatus) =>
+      disposedByStatus.find((r) => r.herdStatus === s)?._count._all ?? 0;
+    const sold = disposedCount(HerdStatus.SOLD);
+    const culled = disposedCount(HerdStatus.CULLED);
+    const deceased = disposedCount(HerdStatus.DECEASED);
+    const disposedBreakdown = {
+      total: sold + culled + deceased,
+      sold,
+      culled,
+      deceased,
+    };
+
+    const lastCalvingByCattle = new Map<string, Date | null>();
+    for (const cow of femaleCattle) {
+      if (
+        cow.reproductionProfile &&
+        cow.reproductionProfile.reproductiveStatus !==
+          ReproductionState.PREGNANT
+      ) {
+        lastCalvingByCattle.set(
+          cow.id,
+          cow.reproductionProfile.lastCalvingDate,
+        );
+      }
+    }
+    const breedingsSinceSuccessByCattle = new Map<string, number>();
+    for (const b of nonPregnantBreedings) {
+      if (!lastCalvingByCattle.has(b.cattleId)) continue;
+      const lastCalvingDate = lastCalvingByCattle.get(b.cattleId) ?? null;
+      if (
+        !lastCalvingDate ||
+        b.breedingDate.getTime() > lastCalvingDate.getTime()
+      ) {
+        breedingsSinceSuccessByCattle.set(
+          b.cattleId,
+          (breedingsSinceSuccessByCattle.get(b.cattleId) ?? 0) + 1,
+        );
+      }
+    }
+    let repeatBreederCount = 0;
+    for (const cattleId of lastCalvingByCattle.keys()) {
+      if (
+        (breedingsSinceSuccessByCattle.get(cattleId) ?? 0) >=
+        settings.reproRepeatBreederThreshold
+      ) {
+        repeatBreederCount += 1;
+      }
+    }
+
     return {
       totalActive,
       productionBreakdown: {
@@ -556,6 +657,9 @@ export class DashboardService {
         calves.map((c) => c.dateOfBirth),
         now,
       ),
+      disposedBreakdown,
+      fatteningCount,
+      repeatBreederCount,
     };
   }
 

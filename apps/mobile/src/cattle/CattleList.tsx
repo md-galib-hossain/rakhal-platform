@@ -40,6 +40,7 @@ import {
   countActiveFilters,
   matchesCategoryChip,
   matchesCattleFilters,
+  parseCategoryFilter,
   type CattleCategoryChipKey,
   type CattleFilterState,
   type CattleListItem,
@@ -55,6 +56,8 @@ export interface CattleListProps {
   renderTrailing?: (item: CattleListItem) => ReactNode;
   /** Keep the "last updated" and offline lines (default true). A picker inside a sheet may hide them. */
   showSyncNotes?: boolean;
+  /** Optional initial category filter (e.g. from `/cattle?filter=MILKING`). */
+  initialFilter?: string | null;
   testID?: string;
 }
 
@@ -62,6 +65,7 @@ export function CattleList({
   onSelect,
   isDisabled,
   showSyncNotes = true,
+  initialFilter,
   testID,
 }: CattleListProps) {
   const { t } = useLocale();
@@ -71,8 +75,17 @@ export function CattleList({
 
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<CattleCategoryChipKey>('ALL');
+  const [selectedCategory, setSelectedCategory] = useState<CattleCategoryChipKey>(
+    () => parseCategoryFilter(initialFilter) ?? 'ALL',
+  );
   const [sheetItem, setSheetItem] = useState<CattleListItem | null>(null);
+
+  useEffect(() => {
+    const parsed = parseCategoryFilter(initialFilter);
+    if (parsed) {
+      setSelectedCategory(parsed);
+    }
+  }, [initialFilter]);
 
   // Filters & Animal Groups modal state
   const [filterState, setFilterState] = useState<CattleFilterState>({});

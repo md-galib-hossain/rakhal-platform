@@ -7,6 +7,8 @@ import { PermissionGuard } from 'src/modules/permission/presentation/guards/perm
 import { RequirePermission } from 'src/modules/permission/presentation/decorators/require-permission.decorator';
 import { DashboardService } from '../../application/services/dashboard.service';
 import { DashboardPeriodQueryDto } from '../dto/dashboard-query.dto';
+import { DashboardHerdStatusResponseDto } from '../dto/dashboard-herd-status-response.dto';
+import { ApiEnvelopeResponse } from 'src/common/swagger/api-envelope';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 /** Dashboard — Morning Briefing (PRD §7). `/api/v1/dashboard`. Token tenancy + RBAC. */
@@ -52,6 +54,7 @@ export class DashboardController {
 
   @Get('herd-status')
   @RequirePermission('dashboard.read')
+  @ApiEnvelopeResponse(DashboardHerdStatusResponseDto)
   herdStatus(@CurrentFarmId() farmId: string) {
     return this.dashboardService.herdStatus(farmId);
   }
