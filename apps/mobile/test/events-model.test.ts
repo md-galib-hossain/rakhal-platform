@@ -4,6 +4,9 @@ import {
   ANIMAL_EVENT_TYPES,
   EVENT_CATALOGUE_ITEMS,
   EVENT_GROUPS_ORDER,
+  PICKER_STATUS_FILTERS,
+  PICKER_STATUS_LABEL_KEYS,
+  defaultStatusFilterForEvent,
   filterPickerAnimals,
   parseFarmEventsPage,
   parsePickerGroups,
@@ -161,4 +164,61 @@ test('toCattleDetailForEvent converts CattleListItem to CattleDetail', () => {
   assert.equal(detail.id, 'c9');
   assert.equal(detail.tagNumber, 'BD-009');
   assert.equal(detail.name, 'Rani');
+});
+
+test('bulkFeasible splits single-animal-only events from bulk-feasible events', () => {
+  const singleOnly = new Set(['CALVING', 'ABORTION', 'HEAT', 'BREEDING', 'ILLNESS', 'DIED']);
+  for (const item of EVENT_CATALOGUE_ITEMS) {
+    assert.equal(
+      item.bulkFeasible,
+      !singleOnly.has(item.type),
+      `unexpected bulkFeasible for ${item.type}`,
+    );
+  }
+  assert.equal(EVENT_CATALOGUE_ITEMS.filter((i) => !i.bulkFeasible).length, 6);
+  assert.equal(EVENT_CATALOGUE_ITEMS.filter((i) => i.bulkFeasible).length, 18);
+});
+
+test('defaultStatusFilterForEvent maps event types to eligibility filters', () => {
+  assert.equal(defaultStatusFilterForEvent('TREATMENT'), 'SICK');
+  assert.equal(defaultStatusFilterForEvent('PREG_CHECK'), 'INSEMINATED');
+  assert.equal(defaultStatusFilterForEvent('DRY_OFF'), 'MILKING');
+  assert.equal(defaultStatusFilterForEvent('WEANING'), 'CALF');
+  assert.equal(defaultStatusFilterForEvent('CASTRATION'), 'MALE');
+  assert.equal(defaultStatusFilterForEvent('HEAT'), 'OPEN');
+  assert.equal(defaultStatusFilterForEvent('BREEDING'), 'OPEN');
+  assert.equal(defaultStatusFilterForEvent('CALVING'), 'PREGNANT');
+  assert.equal(defaultStatusFilterForEvent('ABORTION'), 'PREGNANT');
+  assert.equal(defaultStatusFilterForEvent('VACCINATION'), 'ALL');
+  assert.equal(defaultStatusFilterForEvent('WEIGHT'), 'ALL');
+  assert.equal(defaultStatusFilterForEvent(null), 'ALL');
+});
+
+test('filterPickerAnimals filters by statusFilter and status i18n keys exist in en and bn', () => {
+  for (const key of PICKER_STATUS_FILTERS) {
+    const msgKey = PICKER_STATUS_LABEL_KEYS[key];
+    assert.ok(messages.en[msgKey], `missing en key ${msgKey}`);
+    assert.ok(messages.bn[msgKey], `missing bn key ${msgKey}`);
+  }
+
+  const herd = [
+    makeCow({ id: 'sick', healthStatus: 'SICK', reproductiveStatus: 'DRY', productionStatus: 'DRY' }),
+    makeCow({ id: 'treat', healthStatus: 'IN_TREATMENT', reproductiveStatus: 'DRY', productionStatus: 'DRY' }),
+    makeCow({ id: 'bred', reproductiveStatus: 'BRED_AWAITING_CONFIRMATION', productionStatus: 'DRY' }),
+    makeCow({ id: 'preg', reproductiveStatus: 'PREGNANT', productionStatus: 'DRY' }),
+    makeCow({ id: 'milk', productionStatus: 'MILKING', reproductiveStatus: 'DRY' }),
+    makeCow({ id: 'open', reproductiveStatus: 'OPEN', productionStatus: 'DRY' }),
+    makeCow({ id: 'ppw', reproductiveStatus: 'POSTPARTUM_WAITING', productionStatus: 'DRY' }),
+    makeCow({ id: 'calf', animalCategory: 'CALF', reproductiveStatus: null, productionStatus: null }),
+    makeCow({ id: 'bull', gender: 'MALE', animalCategory: 'BULL', reproductiveStatus: null, productionStatus: null }),
+  ];
+
+  assert.equal(filterPickerAnimals(herd, { statusFilter: 'ALL' }).length, herd.length);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'SICK' }).map((c) => c.id), ['sick', 'treat']);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'INSEMINATED' }).map((c) => c.id), ['bred']);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'PREGNANT' }).map((c) => c.id), ['preg']);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'MILKING' }).map((c) => c.id), ['milk']);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'OPEN' }).map((c) => c.id), ['open', 'ppw']);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'CALF' }).map((c) => c.id), ['calf']);
+  assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'MALE' }).map((c) => c.id), ['bull']);
 });

@@ -6,11 +6,13 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
+import { DatePickerSheet } from '../components/picker/DatePickerSheet.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import {
   EVENT_CATALOGUE_ITEMS,
@@ -22,6 +24,8 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { parseLocalDayMs } from './cattle-detail-model.ts';
+import { CalendarClockIcon, ChevronRightIcon } from './CattleIcons.tsx';
 import type { CattleListItem } from './cattle-model.ts';
 
 export interface BulkEventModalProps {
@@ -73,6 +77,7 @@ const SEVERITIES = [
 const ROUTES = ['IM', 'SC', 'ORAL', 'IV', 'TOPICAL', 'OTHER'] as const;
 
 const PER_ANIMAL_TYPES = new Set<AnimalEventTypeKey>(['WEIGHT', 'BCS', 'PREG_CHECK']);
+const BULK_EVENT_OPTIONS = EVENT_CATALOGUE_ITEMS.filter((opt) => opt.bulkFeasible);
 
 function generateIdempotencyKey(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -95,12 +100,21 @@ export function BulkEventModal({
   testID = 'bulk-event-modal',
 }: BulkEventModalProps) {
   const { colors, tokens } = useTheme();
-  const { t, locale } = useLocale();
+  const { t, locale, digits } = useLocale();
   const format = useFormat();
   const { client } = useAuth();
   const sync = useSync();
 
-  const [eventType, setEventType] = useState<AnimalEventTypeKey>(initialEventType ?? 'ILLNESS');
+  const resolvedInitialType: AnimalEventTypeKey =
+    initialEventType && BULK_EVENT_OPTIONS.some((o) => o.type === initialEventType)
+      ? initialEventType
+      : 'VACCINATION';
+
+  const [eventType, setEventType] = useState<AnimalEventTypeKey>(resolvedInitialType);
+  const [customDate, setCustomDate] = useState(() => farmDayKey(Date.now()));
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [eventHour, setEventHour] = useState<number>(() => new Date().getHours());
+  const [eventMinute, setEventMinute] = useState<number>(() => new Date().getMinutes());
   const [condition, setCondition] = useState<string>('MASTITIS');
   const [severity, setSeverity] = useState<string>('MEDIUM');
   const [symptoms, setSymptoms] = useState('');
@@ -116,7 +130,7 @@ export function BulkEventModal({
   const [notes, setNotes] = useState('');
 
   const [mode, setMode] = useState<BulkMode>('skipIneligible');
-  const [usePerAnimal, setUsePerAnimal] = useState(false);
+  const [usePerAnimal, setUsePerAnimal] = useState(() => PER_ANIMAL_TYPES.has(resolvedInitialType));
   const [perAnimalText, setPerAnimalText] = useState<Record<string, string>>({});
   const [perAnimalPreg, setPerAnimalPreg] = useState<Record<string, PregResult>>({});
 
@@ -127,11 +141,17 @@ export function BulkEventModal({
 
   useEffect(() => {
     if (visible) {
-      setEventType(initialEventType ?? 'ILLNESS');
+      const now = new Date();
+      setEventType(resolvedInitialType);
+      setUsePerAnimal(PER_ANIMAL_TYPES.has(resolvedInitialType));
+      setCustomDate(farmDayKey(now.getTime()));
+      setDatePickerOpen(false);
+      setEventHour(now.getHours());
+      setEventMinute(now.getMinutes());
       setPreviewResult(null);
       setError(null);
     }
-  }, [visible, initialEventType]);
+  }, [visible, resolvedInitialType]);
 
   useEffect(() => {
     if (!visible || !sync.ready) return;
@@ -160,7 +180,12 @@ export function BulkEventModal({
   if (!visible) return null;
 
   const resetForm = () => {
-    setEventType(initialEventType ?? 'ILLNESS');
+    const now = new Date();
+    setEventType(resolvedInitialType);
+    setCustomDate(farmDayKey(now.getTime()));
+    setDatePickerOpen(false);
+    setEventHour(now.getHours());
+    setEventMinute(now.getMinutes());
     setCondition('MASTITIS');
     setSeverity('MEDIUM');
     setSymptoms('');
@@ -174,11 +199,30 @@ export function BulkEventModal({
     setTargetShedId(null);
     setNotes('');
     setMode('skipIneligible');
-    setUsePerAnimal(false);
+    setUsePerAnimal(PER_ANIMAL_TYPES.has(resolvedInitialType));
     setPerAnimalText({});
     setPerAnimalPreg({});
     setPreviewResult(null);
     setError(null);
+  };
+
+  const formatTimeDisplay = (hour: number, minute: number): string => {
+    const period = hour >= 12 ? t('picker.pm') : t('picker.am');
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    const hh = applyDigits(String(h12).padStart(2, '0'), digits);
+    const mm = applyDigits(String(minute).padStart(2, '0'), digits);
+    return `${hh}:${mm} ${period}`;
+  };
+
+  const resolveEventDate = (): string => {
+    const now = new Date();
+    const [y, m, d] = customDate.split('-').map(Number);
+    const target =
+      y && m && d
+        ? new Date(y, m - 1, d)
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    target.setHours(eventHour, eventMinute, 0, 0);
+    return target.toISOString();
   };
 
   const handleClose = () => {
@@ -270,7 +314,7 @@ export function BulkEventModal({
     return {
       body: {
         type: eventType,
-        eventAt: new Date().toISOString(),
+        eventAt: resolveEventDate(),
         cattleIds: selectedIds,
         payload,
         ...(values ? { values } : {}),
@@ -347,6 +391,7 @@ export function BulkEventModal({
     (previewResult?.skipped ?? previewSkipped.length);
 
   return (
+    <>
     <SheetModal visible={visible} onRequestClose={handleClose} testID={testID}>
       <View
         style={{
@@ -398,7 +443,7 @@ export function BulkEventModal({
           </View>
         ) : null}
 
-        {/* 1. Event Type Selector */}
+        {/* 1. Event Type Selector (bulk-feasible only) */}
         <View style={{ gap: tokens.spacing.xs }}>
           <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
             {t('cattle.bulk.event.type')}
@@ -406,9 +451,9 @@ export function BulkEventModal({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: tokens.spacing.xs }}
+            contentContainerStyle={{ paddingHorizontal: 4, gap: 8 }}
           >
-            {EVENT_CATALOGUE_ITEMS.map((opt) => {
+            {BULK_EVENT_OPTIONS.map((opt) => {
               const active = eventType === opt.type;
               const label = t(opt.labelKey);
               return (
@@ -419,17 +464,18 @@ export function BulkEventModal({
                   pressedStyle="overlay"
                   onPress={() => {
                     setEventType(opt.type);
+                    setUsePerAnimal(PER_ANIMAL_TYPES.has(opt.type));
                     setPreviewResult(null);
                   }}
                   testID={`bulk-event-type-${opt.type}`}
                   style={{
-                    paddingVertical: tokens.spacing.xs + 2,
-                    paddingHorizontal: tokens.spacing.sm + 2,
+                    paddingVertical: 8,
+                    paddingHorizontal: 12,
                     borderRadius: tokens.radius.sm,
                     backgroundColor: active ? colors.primary : colors.card,
                     borderWidth: 1,
                     borderColor: active ? colors.primaryEdge : colors.border,
-                    minHeight: 40,
+                    minHeight: 44,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
@@ -445,6 +491,43 @@ export function BulkEventModal({
               );
             })}
           </ScrollView>
+        </View>
+
+        {/* Date & Time Picker Trigger */}
+        <View style={{ gap: tokens.spacing.xs }}>
+          <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
+            {t('cattle.eventForm.dateTime')}
+          </Text>
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={t('cattle.eventForm.dateTime')}
+            pressedStyle="overlay"
+            testID="bulk-date-picker-trigger"
+            onPress={() => setDatePickerOpen(true)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: 48,
+              paddingHorizontal: tokens.spacing.md,
+              borderRadius: tokens.radius.md,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, flex: 1 }}>
+              <CalendarClockIcon size={18} color={colors.primary} />
+              <Text
+                role="body"
+                style={{ fontWeight: '600', color: colors.foreground }}
+                numberOfLines={1}
+              >
+                {`${format.dateSafe(parseLocalDayMs(customDate))} · ${formatTimeDisplay(eventHour, eventMinute)}`}
+              </Text>
+            </View>
+            <ChevronRightIcon size={18} color={colors.mutedForeground} />
+          </PressableSurface>
         </View>
 
         {/* 2. Specific Event Fields */}
@@ -495,7 +578,7 @@ export function BulkEventModal({
               <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
                 {t('cattle.bulk.event.severity')}
               </Text>
-              <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {SEVERITIES.map((sev) => {
                   const active = severity === sev.id;
                   const label = locale === 'bn' ? sev.labelBn : sev.labelEn;
@@ -508,13 +591,14 @@ export function BulkEventModal({
                       onPress={() => setSeverity(sev.id)}
                       testID={`bulk-severity-${sev.id}`}
                       style={{
-                        flex: 1,
-                        paddingVertical: 6,
+                        flexGrow: 1,
+                        paddingVertical: 8,
+                        paddingHorizontal: 12,
                         borderRadius: tokens.radius.sm,
                         backgroundColor: active ? colors.primary : colors.card,
                         borderWidth: 1,
                         borderColor: active ? colors.primaryEdge : colors.border,
-                        minHeight: 36,
+                        minHeight: 44,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
@@ -726,7 +810,7 @@ export function BulkEventModal({
             <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
               {t('events.bulk.pregResult')}
             </Text>
-            <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {(
                 [
                   { id: 'PREGNANT', label: t('events.bulk.pregPositive') },
@@ -743,14 +827,14 @@ export function BulkEventModal({
                     onPress={() => setPregResult(opt.id)}
                     testID={`bulk-preg-${opt.id}`}
                     style={{
-                      flex: 1,
+                      flexGrow: 1,
                       paddingVertical: 8,
-                      paddingHorizontal: tokens.spacing.xs,
+                      paddingHorizontal: 12,
                       borderRadius: tokens.radius.sm,
                       backgroundColor: active ? colors.primary : colors.card,
                       borderWidth: 1,
                       borderColor: active ? colors.primaryEdge : colors.border,
-                      minHeight: 40,
+                      minHeight: 44,
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
@@ -859,41 +943,51 @@ export function BulkEventModal({
                   const cowLabel = animalLabelById.get(id) ?? id;
                   if (eventType === 'PREG_CHECK') {
                     const current = perAnimalPreg[id] ?? pregResult;
+                    const pregOptions = [
+                      { id: 'PREGNANT' as const, label: t('events.bulk.pregPositive') },
+                      { id: 'NOT_PREGNANT' as const, label: t('events.bulk.pregOpen') },
+                      { id: 'INCONCLUSIVE' as const, label: t('events.bulk.pregInconclusive') },
+                    ];
                     return (
                       <View
                         key={id}
+                        testID={`bulk-per-animal-row-${id}`}
                         style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
                           gap: tokens.spacing.xs,
-                          paddingVertical: 4,
+                          paddingVertical: 6,
+                          minHeight: 48,
                         }}
                       >
-                        <Text role="caption" weight="semibold" style={{ flex: 1 }}>
+                        <Text role="caption" weight="semibold" color="foreground">
                           {cowLabel}
                         </Text>
-                        <View style={{ flexDirection: 'row', gap: 4 }}>
-                          {(['PREGNANT', 'NOT_PREGNANT', 'INCONCLUSIVE'] as const).map((r) => (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                          {pregOptions.map((opt) => (
                             <PressableSurface
-                              key={r}
+                              key={opt.id}
                               accessibilityRole="button"
                               pressedStyle="overlay"
-                              onPress={() => setPerAnimalPreg((prev) => ({ ...prev, [id]: r }))}
+                              onPress={() => setPerAnimalPreg((prev) => ({ ...prev, [id]: opt.id }))}
+                              testID={`bulk-per-animal-preg-${id}-${opt.id}`}
                               style={{
-                                paddingHorizontal: 8,
-                                paddingVertical: 6,
+                                flexGrow: 1,
+                                paddingHorizontal: 10,
+                                paddingVertical: 8,
+                                minHeight: 44,
                                 borderRadius: tokens.radius.sm,
                                 borderWidth: 1,
-                                borderColor: current === r ? colors.primaryEdge : colors.border,
-                                backgroundColor: current === r ? colors.primary : colors.card,
+                                borderColor: current === opt.id ? colors.primaryEdge : colors.border,
+                                backgroundColor: current === opt.id ? colors.primary : colors.card,
+                                alignItems: 'center',
+                                justifyContent: 'center',
                               }}
                             >
                               <Text
                                 role="caption"
-                                color={current === r ? 'primaryForeground' : 'foreground'}
+                                weight={current === opt.id ? 'semibold' : 'regular'}
+                                color={current === opt.id ? 'primaryForeground' : 'foreground'}
                               >
-                                {r === 'PREGNANT' ? '+' : r === 'NOT_PREGNANT' ? '−' : '?'}
+                                {opt.label}
                               </Text>
                             </PressableSurface>
                           ))}
@@ -905,11 +999,13 @@ export function BulkEventModal({
                   return (
                     <View
                       key={id}
+                      testID={`bulk-per-animal-row-${id}`}
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: tokens.spacing.sm,
+                        minHeight: 48,
                       }}
                     >
                       <Text role="caption" weight="semibold" style={{ flex: 1 }}>
@@ -934,7 +1030,7 @@ export function BulkEventModal({
                           color: colors.foreground,
                           backgroundColor: colors.card,
                           fontSize: 13,
-                          minHeight: 38,
+                          minHeight: 44,
                           textAlign: 'right',
                         }}
                       />
@@ -951,21 +1047,21 @@ export function BulkEventModal({
           <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
             {t('events.bulk.modeLabel')}
           </Text>
-          <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <PressableSurface
               accessibilityRole="button"
               pressedStyle="overlay"
               onPress={() => setMode('skipIneligible')}
               testID="bulk-mode-skipIneligible"
               style={{
-                flex: 1,
+                flexGrow: 1,
                 paddingVertical: 8,
-                paddingHorizontal: tokens.spacing.sm,
+                paddingHorizontal: 12,
                 borderRadius: tokens.radius.sm,
                 backgroundColor: mode === 'skipIneligible' ? colors.successTint : colors.card,
                 borderWidth: 1,
                 borderColor: mode === 'skipIneligible' ? colors.primaryEdge : colors.border,
-                minHeight: 40,
+                minHeight: 44,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -984,14 +1080,14 @@ export function BulkEventModal({
               onPress={() => setMode('allOrNothing')}
               testID="bulk-mode-allOrNothing"
               style={{
-                flex: 1,
+                flexGrow: 1,
                 paddingVertical: 8,
-                paddingHorizontal: tokens.spacing.sm,
+                paddingHorizontal: 12,
                 borderRadius: tokens.radius.sm,
                 backgroundColor: mode === 'allOrNothing' ? colors.successTint : colors.card,
                 borderWidth: 1,
                 borderColor: mode === 'allOrNothing' ? colors.primaryEdge : colors.border,
-                minHeight: 40,
+                minHeight: 44,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -1092,5 +1188,25 @@ export function BulkEventModal({
         </View>
       </ScrollView>
     </SheetModal>
+
+    <DatePickerSheet
+      visible={datePickerOpen}
+      onClose={() => setDatePickerOpen(false)}
+      mode="single"
+      value={customDate}
+      maxDate={farmDayKey(Date.now())}
+      showTime={true}
+      hour={eventHour}
+      minute={eventMinute}
+      onConfirmDateTime={(picked, h, m) => {
+        if (picked) {
+          setCustomDate(picked);
+        }
+        setEventHour(h);
+        setEventMinute(m);
+      }}
+      testID="bulk-date-picker-sheet"
+    />
+    </>
   );
 }

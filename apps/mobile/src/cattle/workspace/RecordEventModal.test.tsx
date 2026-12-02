@@ -76,8 +76,10 @@ describe('RecordEventModal', () => {
 
     expect(screen.getByText('Record Event')).toBeTruthy();
     expect(screen.getByTestId('category-filter-scroll').props.style).toEqual({
-      flexGrow: 0,
-      flexShrink: 0,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingVertical: 4,
     });
     expect(screen.getByTestId('category-chip-all')).toBeTruthy();
     expect(screen.getByTestId('event-option-calving')).toBeTruthy();
@@ -290,7 +292,7 @@ describe('RecordEventModal', () => {
     expect(submitted.getMinutes()).toBe(25);
   });
 
-  it('does not render time controls inside DatePickerSheet for non-time events like WEIGHT', async () => {
+  it('renders time controls inside DatePickerSheet for all events including WEIGHT', async () => {
     const h = syncHarness();
     await openModal(h, { initialEventKey: 'WEIGHT' });
 
@@ -299,6 +301,6 @@ describe('RecordEventModal', () => {
 
     await fireEvent.press(screen.getByTestId('date-picker-trigger'));
     await waitFor(() => expect(screen.getByTestId('event-date-picker-sheet')).toBeTruthy());
-    expect(screen.queryByTestId('picker-time-section')).toBeNull();
+    expect(screen.getByTestId('picker-time-section')).toBeTruthy();
   });
 });

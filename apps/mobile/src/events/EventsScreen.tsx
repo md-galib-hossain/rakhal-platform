@@ -62,7 +62,7 @@ export function EventsScreenContent() {
   const handleOpenEventFirst = (item: EventCatalogueItem) => {
     setFeedbackMessage(null);
     setSelectedEventItem(item);
-    setPickerMode('multi');
+    setPickerMode(item.bulkFeasible ? 'multi' : 'single');
     setPickerVisible(true);
   };
 
@@ -92,8 +92,8 @@ export function EventsScreenContent() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }} testID="screen-events">
-      {/* Top Header + Segmented Toggle (matching MilkScreen aesthetic) */}
+    <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-events">
+      {/* Top Segmented Toggle on white/card surface */}
       <View
         style={{
           backgroundColor: colors.card,
@@ -102,16 +102,8 @@ export function EventsScreenContent() {
           paddingHorizontal: tokens.spacing.md,
           paddingTop: tokens.spacing.sm,
           paddingBottom: tokens.spacing.sm,
-          gap: tokens.spacing.xs,
         }}
       >
-        <View>
-          <Heading role="h2">{t('events.title')}</Heading>
-          <Text role="caption" color="mutedForeground">
-            {t('events.subtitle')}
-          </Text>
-        </View>
-
         <View
           testID="events-tab-switcher-container"
           style={{
@@ -119,7 +111,6 @@ export function EventsScreenContent() {
             backgroundColor: colors.muted,
             borderRadius: tokens.radius.md,
             padding: 3,
-            marginTop: 2,
           }}
         >
           <PressableSurface
@@ -323,15 +314,35 @@ export function EventsScreenContent() {
                           color={colors.foreground}
                         />
                       </View>
-                      <Text
-                        role="label"
-                        weight="semibold"
-                        color="foreground"
-                        style={{ flex: 1, fontSize: 13 }}
-                        numberOfLines={2}
-                      >
-                        {t(item.labelKey)}
-                      </Text>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text
+                          role="label"
+                          weight="semibold"
+                          color="foreground"
+                          style={{ fontSize: 13 }}
+                          numberOfLines={2}
+                        >
+                          {t(item.labelKey)}
+                        </Text>
+                        {!item.bulkFeasible ? (
+                          <View
+                            testID={`events-single-badge-${item.type}`}
+                            style={{
+                              alignSelf: 'flex-start',
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: tokens.radius.full,
+                              backgroundColor: colors.muted,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                            }}
+                          >
+                            <Text role="caption" color="mutedForeground" style={{ fontSize: 10, fontWeight: '600' }}>
+                              {t('events.singleAnimalOnly')}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
                     </PressableSurface>
                   ))}
                 </View>
@@ -347,6 +358,7 @@ export function EventsScreenContent() {
       <AnimalPickerModal
         visible={pickerVisible}
         mode={pickerMode}
+        eventType={selectedEventItem?.type ?? null}
         title={selectedEventItem ? t(selectedEventItem.labelKey) : undefined}
         onClose={() => setPickerVisible(false)}
         onConfirm={handlePickerConfirm}

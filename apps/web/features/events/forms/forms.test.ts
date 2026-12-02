@@ -70,8 +70,9 @@ describe("buildRequest", () => {
     expect(request.notes).toBe("seen at dawn");
     expect(request.eventAt).toBe(new Date("2026-10-28T07:30:00").toISOString());
   });
-  it("events without a time are stamped at local noon", () => {
-    expect(buildRequest(def("WEIGHT"), { weightKg: 412 }, when).eventAt).toBe(toEventAt("2026-10-28", undefined));
+  it("events use the picked time when given and fall back to local noon without a time", () => {
+    expect(buildRequest(def("WEIGHT"), { weightKg: 412 }, when).eventAt).toBe(new Date("2026-10-28T07:30:00").toISOString());
+    expect(buildRequest(def("WEIGHT"), { weightKg: 412 }, { date: "2026-10-28", historical: false }).eventAt).toBe(toEventAt("2026-10-28", undefined));
     expect(toEventAt("2026-10-28", undefined)).toBe(new Date("2026-10-28T12:00:00").toISOString());
   });
   it("maps client keys to backend types and sends HISTORICAL when asked", () => {

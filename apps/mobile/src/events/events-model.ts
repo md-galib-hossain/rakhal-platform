@@ -64,42 +64,44 @@ export interface EventCatalogueItem {
   recordEventKey: string;
   /** True for types supporting per-animal `values` in POST /animal-events/bulk. */
   supportsPerAnimalValues: boolean;
+  /** True when the event can be recorded in bulk across multiple animals. */
+  bulkFeasible: boolean;
 }
 
 export const EVENT_CATALOGUE_ITEMS: readonly EventCatalogueItem[] = [
   // Health
-  { type: 'ILLNESS', group: 'HEALTH', labelKey: 'events.type.illness', permission: 'healthcare.report-sickness', recordEventKey: 'ILLNESS', supportsPerAnimalValues: false },
-  { type: 'TREATMENT', group: 'HEALTH', labelKey: 'events.type.treatment', permission: 'healthcare.log-treatment', recordEventKey: 'TREATMENT', supportsPerAnimalValues: false },
-  { type: 'VACCINATION', group: 'HEALTH', labelKey: 'events.type.vaccination', permission: 'healthcare.log-treatment', recordEventKey: 'VACCINATION', supportsPerAnimalValues: false },
-  { type: 'DEWORMING', group: 'HEALTH', labelKey: 'events.type.deworming', permission: 'healthcare.log-treatment', recordEventKey: 'DEWORMING', supportsPerAnimalValues: false },
-  { type: 'HOOF_TRIM', group: 'HEALTH', labelKey: 'events.type.hoofTrim', permission: 'cattle.update', recordEventKey: 'HOOF_TRIM', supportsPerAnimalValues: false },
-  { type: 'DEHORN', group: 'HEALTH', labelKey: 'events.type.dehorn', permission: 'cattle.update', recordEventKey: 'DEHORN', supportsPerAnimalValues: false },
+  { type: 'ILLNESS', group: 'HEALTH', labelKey: 'events.type.illness', permission: 'healthcare.report-sickness', recordEventKey: 'ILLNESS', supportsPerAnimalValues: false, bulkFeasible: false },
+  { type: 'TREATMENT', group: 'HEALTH', labelKey: 'events.type.treatment', permission: 'healthcare.log-treatment', recordEventKey: 'TREATMENT', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'VACCINATION', group: 'HEALTH', labelKey: 'events.type.vaccination', permission: 'healthcare.log-treatment', recordEventKey: 'VACCINATION', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'DEWORMING', group: 'HEALTH', labelKey: 'events.type.deworming', permission: 'healthcare.log-treatment', recordEventKey: 'DEWORMING', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'HOOF_TRIM', group: 'HEALTH', labelKey: 'events.type.hoofTrim', permission: 'cattle.update', recordEventKey: 'HOOF_TRIM', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'DEHORN', group: 'HEALTH', labelKey: 'events.type.dehorn', permission: 'cattle.update', recordEventKey: 'DEHORN', supportsPerAnimalValues: false, bulkFeasible: true },
 
   // Reproduction
-  { type: 'HEAT', group: 'REPRODUCTION', labelKey: 'events.type.heat', permission: 'reproduction.heat', recordEventKey: 'HEAT', supportsPerAnimalValues: false },
-  { type: 'BREEDING', group: 'REPRODUCTION', labelKey: 'events.type.breeding', permission: 'reproduction.create', recordEventKey: 'SERVICE', supportsPerAnimalValues: false },
-  { type: 'PREG_CHECK', group: 'REPRODUCTION', labelKey: 'events.type.pregCheck', permission: 'reproduction.create', recordEventKey: 'PREG_CHECK', supportsPerAnimalValues: true },
-  { type: 'CALVING', group: 'REPRODUCTION', labelKey: 'events.type.calving', permission: 'reproduction.create', recordEventKey: 'CALVING', supportsPerAnimalValues: false },
-  { type: 'ABORTION', group: 'REPRODUCTION', labelKey: 'events.type.abortion', permission: 'reproduction.create', recordEventKey: 'ABORTION', supportsPerAnimalValues: false },
-  { type: 'DRY_OFF', group: 'REPRODUCTION', labelKey: 'events.type.dryOff', permission: 'reproduction.create', recordEventKey: 'DRY_OFF', supportsPerAnimalValues: false },
+  { type: 'HEAT', group: 'REPRODUCTION', labelKey: 'events.type.heat', permission: 'reproduction.heat', recordEventKey: 'HEAT', supportsPerAnimalValues: false, bulkFeasible: false },
+  { type: 'BREEDING', group: 'REPRODUCTION', labelKey: 'events.type.breeding', permission: 'reproduction.create', recordEventKey: 'SERVICE', supportsPerAnimalValues: false, bulkFeasible: false },
+  { type: 'PREG_CHECK', group: 'REPRODUCTION', labelKey: 'events.type.pregCheck', permission: 'reproduction.create', recordEventKey: 'PREG_CHECK', supportsPerAnimalValues: true, bulkFeasible: true },
+  { type: 'CALVING', group: 'REPRODUCTION', labelKey: 'events.type.calving', permission: 'reproduction.create', recordEventKey: 'CALVING', supportsPerAnimalValues: false, bulkFeasible: false },
+  { type: 'ABORTION', group: 'REPRODUCTION', labelKey: 'events.type.abortion', permission: 'reproduction.create', recordEventKey: 'ABORTION', supportsPerAnimalValues: false, bulkFeasible: false },
+  { type: 'DRY_OFF', group: 'REPRODUCTION', labelKey: 'events.type.dryOff', permission: 'reproduction.create', recordEventKey: 'DRY_OFF', supportsPerAnimalValues: false, bulkFeasible: true },
 
   // Growth
-  { type: 'WEIGHT', group: 'GROWTH', labelKey: 'events.type.weight', permission: 'cattle.update', recordEventKey: 'WEIGHT', supportsPerAnimalValues: true },
-  { type: 'BCS', group: 'GROWTH', labelKey: 'events.type.bcs', permission: 'cattle.bcs', recordEventKey: 'BCS', supportsPerAnimalValues: true },
-  { type: 'WEANING', group: 'GROWTH', labelKey: 'events.type.weaning', permission: 'calf.update', recordEventKey: 'WEANING', supportsPerAnimalValues: false },
-  { type: 'CASTRATION', group: 'GROWTH', labelKey: 'events.type.castration', permission: 'cattle.update', recordEventKey: 'CASTRATION', supportsPerAnimalValues: false },
-  { type: 'ENTER_FATTENING', group: 'GROWTH', labelKey: 'events.type.enterFattening', permission: 'cattle.update', recordEventKey: 'ENTER_FATTENING', supportsPerAnimalValues: false },
-  { type: 'LEAVE_FATTENING', group: 'GROWTH', labelKey: 'events.type.leaveFattening', permission: 'cattle.update', recordEventKey: 'LEAVE_FATTENING', supportsPerAnimalValues: false },
+  { type: 'WEIGHT', group: 'GROWTH', labelKey: 'events.type.weight', permission: 'cattle.update', recordEventKey: 'WEIGHT', supportsPerAnimalValues: true, bulkFeasible: true },
+  { type: 'BCS', group: 'GROWTH', labelKey: 'events.type.bcs', permission: 'cattle.bcs', recordEventKey: 'BCS', supportsPerAnimalValues: true, bulkFeasible: true },
+  { type: 'WEANING', group: 'GROWTH', labelKey: 'events.type.weaning', permission: 'calf.update', recordEventKey: 'WEANING', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'CASTRATION', group: 'GROWTH', labelKey: 'events.type.castration', permission: 'cattle.update', recordEventKey: 'CASTRATION', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'ENTER_FATTENING', group: 'GROWTH', labelKey: 'events.type.enterFattening', permission: 'cattle.update', recordEventKey: 'ENTER_FATTENING', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'LEAVE_FATTENING', group: 'GROWTH', labelKey: 'events.type.leaveFattening', permission: 'cattle.update', recordEventKey: 'LEAVE_FATTENING', supportsPerAnimalValues: false, bulkFeasible: true },
 
   // Movement
-  { type: 'MOVE', group: 'MOVEMENT', labelKey: 'events.type.move', permission: 'cattle.update', recordEventKey: 'MOVE', supportsPerAnimalValues: false },
-  { type: 'SOLD', group: 'MOVEMENT', labelKey: 'events.type.sold', permission: 'cattle.dispose', recordEventKey: 'SOLD', supportsPerAnimalValues: false },
-  { type: 'DIED', group: 'MOVEMENT', labelKey: 'events.type.died', permission: 'cattle.dispose', recordEventKey: 'DIED', supportsPerAnimalValues: false },
-  { type: 'CULLED', group: 'MOVEMENT', labelKey: 'events.type.culled', permission: 'cattle.dispose', recordEventKey: 'CULLED', supportsPerAnimalValues: false },
+  { type: 'MOVE', group: 'MOVEMENT', labelKey: 'events.type.move', permission: 'cattle.update', recordEventKey: 'MOVE', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'SOLD', group: 'MOVEMENT', labelKey: 'events.type.sold', permission: 'cattle.dispose', recordEventKey: 'SOLD', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'DIED', group: 'MOVEMENT', labelKey: 'events.type.died', permission: 'cattle.dispose', recordEventKey: 'DIED', supportsPerAnimalValues: false, bulkFeasible: false },
+  { type: 'CULLED', group: 'MOVEMENT', labelKey: 'events.type.culled', permission: 'cattle.dispose', recordEventKey: 'CULLED', supportsPerAnimalValues: false, bulkFeasible: true },
 
   // Other
-  { type: 'NOTE', group: 'OTHER', labelKey: 'events.type.note', permission: 'cattle.update', recordEventKey: 'NOTE', supportsPerAnimalValues: false },
-  { type: 'CUSTOM', group: 'OTHER', labelKey: 'events.type.custom', permission: 'cattle.update', recordEventKey: 'CUSTOM', supportsPerAnimalValues: false },
+  { type: 'NOTE', group: 'OTHER', labelKey: 'events.type.note', permission: 'cattle.update', recordEventKey: 'NOTE', supportsPerAnimalValues: false, bulkFeasible: true },
+  { type: 'CUSTOM', group: 'OTHER', labelKey: 'events.type.custom', permission: 'cattle.update', recordEventKey: 'CUSTOM', supportsPerAnimalValues: false, bulkFeasible: true },
 ];
 
 export interface EventCatalogueSection {
@@ -170,10 +172,89 @@ export function parsePickerGroups(rows: readonly Record<string, unknown>[]): Pic
   return out;
 }
 
+export type PickerStatusFilter =
+  | 'ALL'
+  | 'SICK'
+  | 'INSEMINATED'
+  | 'PREGNANT'
+  | 'MILKING'
+  | 'OPEN'
+  | 'CALF'
+  | 'MALE';
+
+export const PICKER_STATUS_FILTERS: readonly PickerStatusFilter[] = [
+  'ALL',
+  'SICK',
+  'INSEMINATED',
+  'PREGNANT',
+  'MILKING',
+  'OPEN',
+  'CALF',
+  'MALE',
+];
+
+export const PICKER_STATUS_LABEL_KEYS: Record<PickerStatusFilter, MessageKey> = {
+  ALL: 'events.picker.status.all',
+  SICK: 'events.picker.status.sick',
+  INSEMINATED: 'events.picker.status.inseminated',
+  PREGNANT: 'events.picker.status.pregnant',
+  MILKING: 'events.picker.status.milking',
+  OPEN: 'events.picker.status.open',
+  CALF: 'events.picker.status.calf',
+  MALE: 'events.picker.status.male',
+};
+
+export function defaultStatusFilterForEvent(
+  eventType?: AnimalEventTypeKey | string | null,
+): PickerStatusFilter {
+  switch (eventType) {
+    case 'TREATMENT':
+      return 'SICK';
+    case 'PREG_CHECK':
+      return 'INSEMINATED';
+    case 'DRY_OFF':
+      return 'MILKING';
+    case 'WEANING':
+      return 'CALF';
+    case 'CASTRATION':
+      return 'MALE';
+    case 'HEAT':
+    case 'BREEDING':
+      return 'OPEN';
+    case 'CALVING':
+    case 'ABORTION':
+      return 'PREGNANT';
+    default:
+      return 'ALL';
+  }
+}
+
 export interface PickerFilterOptions {
   search?: string;
   shedId?: string | null;
   groupId?: string | null;
+  statusFilter?: PickerStatusFilter;
+}
+
+function matchesStatusFilter(cow: CattleListItem, statusFilter: PickerStatusFilter): boolean {
+  switch (statusFilter) {
+    case 'ALL':
+      return true;
+    case 'SICK':
+      return cow.healthStatus === 'SICK' || cow.healthStatus === 'IN_TREATMENT';
+    case 'INSEMINATED':
+      return cow.reproductiveStatus === 'BRED_AWAITING_CONFIRMATION';
+    case 'PREGNANT':
+      return cow.reproductiveStatus === 'PREGNANT';
+    case 'MILKING':
+      return cow.productionStatus === 'MILKING';
+    case 'OPEN':
+      return cow.reproductiveStatus === 'OPEN' || cow.reproductiveStatus === 'POSTPARTUM_WAITING';
+    case 'CALF':
+      return cow.animalCategory === 'CALF';
+    case 'MALE':
+      return cow.gender !== 'FEMALE';
+  }
 }
 
 export function filterPickerAnimals(
@@ -183,10 +264,12 @@ export function filterPickerAnimals(
   const q = (opts.search ?? '').trim().toLowerCase();
   const shedId = opts.shedId || null;
   const groupId = opts.groupId || null;
+  const statusFilter = opts.statusFilter ?? 'ALL';
 
   return animals.filter((cow) => {
     if (shedId && cow.shedId !== shedId) return false;
     if (groupId && (!cow.groupIds || !cow.groupIds.includes(groupId))) return false;
+    if (statusFilter !== 'ALL' && !matchesStatusFilter(cow, statusFilter)) return false;
     if (q) {
       const tag = cow.tagNumber.toLowerCase();
       const name = (cow.name ?? '').toLowerCase();

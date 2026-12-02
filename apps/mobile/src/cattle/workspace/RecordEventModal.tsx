@@ -253,10 +253,7 @@ export function RecordEventModal({
     onClose();
   };
 
-  const showTime =
-    currentEventKey === 'HEAT' ||
-    currentEventKey === 'SERVICE' ||
-    currentEventKey === 'CALVING';
+  const showTime = true;
 
   const formatTimeDisplay = (hour: number, minute: number): string => {
     const period = hour >= 12 ? t('picker.pm') : t('picker.am');
@@ -513,12 +510,9 @@ export function RecordEventModal({
           </Text>
 
           {/* Category Filter Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
+          <View
             testID="category-filter-scroll"
-            style={{ flexGrow: 0, flexShrink: 0 }}
-            contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 4 }}
           >
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat.key;
@@ -532,6 +526,7 @@ export function RecordEventModal({
                   style={{
                     minHeight: 44,
                     paddingHorizontal: 12,
+                    paddingVertical: 8,
                     borderRadius: radius.full,
                     backgroundColor: isSelected ? colors.primary : colors.card,
                     borderWidth: 1,
@@ -552,7 +547,7 @@ export function RecordEventModal({
                 </PressableSurface>
               );
             })}
-          </ScrollView>
+          </View>
 
           {/* Event List */}
           <ScrollView
@@ -807,7 +802,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.service.method')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'AI', label: t('cattle.eventForm.service.method.ai') },
@@ -824,9 +819,10 @@ export function RecordEventModal({
                           testID={`breeding-method-${m.id.toLowerCase()}`}
                           onPress={() => setBreedingMethod(m.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 8,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -857,7 +853,7 @@ export function RecordEventModal({
                     <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                       {t('cattle.eventForm.service.semenSource')}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       {(
                         [
                           { id: 'EXTERNAL', label: t('cattle.eventForm.service.semenSource.external') },
@@ -877,8 +873,10 @@ export function RecordEventModal({
                               setError(null);
                             }}
                             style={{
-                              flex: 1,
-                              minHeight: 38,
+                              flexGrow: 1,
+                              minHeight: 44,
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
                               borderRadius: radius.md,
                               backgroundColor: isSel ? colors.primary : colors.muted,
                               borderWidth: 1,
@@ -1110,7 +1108,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.pregCheck.result')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'PREGNANT', label: t('cattle.eventForm.pregCheck.result.pregnant') },
@@ -1127,9 +1125,10 @@ export function RecordEventModal({
                           testID={`preg-result-${r.id.toLowerCase()}`}
                           onPress={() => setPregResult(r.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 42,
-                            paddingHorizontal: 6,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1159,7 +1158,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.pregCheck.method')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'PALPATION', label: t('cattle.eventForm.pregCheck.method.palpation') },
@@ -1176,9 +1175,10 @@ export function RecordEventModal({
                           testID={`preg-method-${m.id.toLowerCase()}`}
                           onPress={() => setDiagnosisMethod(m.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 6,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1309,7 +1309,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.calving.ease')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(
                       [
                         { id: 'NORMAL', label: t('cattle.eventForm.calving.ease.normal') },
@@ -1326,9 +1326,10 @@ export function RecordEventModal({
                           testID={`calving-ease-${e.id.toLowerCase()}`}
                           onPress={() => setCalvingEase(e.id)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 6,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,
@@ -1393,7 +1394,7 @@ export function RecordEventModal({
                     <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                       {t('cattle.detail.gender')}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       {(['FEMALE', 'MALE'] as const).map((g) => {
                         const isSel = calfGender === g;
                         return (
@@ -1404,8 +1405,10 @@ export function RecordEventModal({
                             testID={`calf-gender-${g.toLowerCase()}`}
                             onPress={() => setCalfGender(g)}
                             style={{
-                              flex: 1,
-                              minHeight: 40,
+                              flexGrow: 1,
+                              minHeight: 44,
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
                               borderRadius: radius.md,
                               backgroundColor: isSel ? colors.primary : colors.muted,
                               borderWidth: 1,
@@ -1547,7 +1550,7 @@ export function RecordEventModal({
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                     {t('cattle.eventForm.illness.severity')}
                   </Text>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((sev) => {
                       const isSel = severity === sev;
                       return (
@@ -1558,9 +1561,10 @@ export function RecordEventModal({
                           testID={`severity-${sev.toLowerCase()}`}
                           onPress={() => setSeverity(sev)}
                           style={{
-                            flex: 1,
-                            minHeight: 40,
-                            paddingHorizontal: 4,
+                            flexGrow: 1,
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
                             borderRadius: radius.md,
                             backgroundColor: isSel ? colors.primary : colors.muted,
                             borderWidth: 1,

@@ -14,16 +14,22 @@ import { useSync } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import {
+  PICKER_STATUS_FILTERS,
+  PICKER_STATUS_LABEL_KEYS,
+  defaultStatusFilterForEvent,
   filterPickerAnimals,
   parsePickerGroups,
   parsePickerSheds,
+  type AnimalEventTypeKey,
   type PickerGroup,
   type PickerShed,
+  type PickerStatusFilter,
 } from './events-model.ts';
 
 export interface AnimalPickerModalProps {
   visible: boolean;
   mode: 'multi' | 'single';
+  eventType?: AnimalEventTypeKey | null;
   title?: string;
   onClose: () => void;
   onConfirm: (selected: CattleListItem[]) => void;
@@ -33,6 +39,7 @@ export interface AnimalPickerModalProps {
 export function AnimalPickerModal({
   visible,
   mode,
+  eventType = null,
   title,
   onClose,
   onConfirm,
@@ -49,6 +56,10 @@ export function AnimalPickerModal({
   const [search, setSearch] = useState('');
   const [selectedShedId, setSelectedShedId] = useState<string | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const defaultStatusFilter = useMemo(() => defaultStatusFilterForEvent(eventType), [eventType]);
+  const [statusFilter, setStatusFilter] = useState<PickerStatusFilter>(() =>
+    defaultStatusFilterForEvent(eventType),
+  );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
@@ -68,13 +79,16 @@ export function AnimalPickerModal({
   }, [visible, sync]);
 
   useEffect(() => {
-    if (!visible) {
+    if (visible) {
+      setStatusFilter(defaultStatusFilterForEvent(eventType));
+    } else {
       setSearch('');
       setSelectedShedId(null);
       setSelectedGroupId(null);
+      setStatusFilter('ALL');
       setSelectedIds(new Set());
     }
-  }, [visible]);
+  }, [visible, eventType]);
 
   const filtered = useMemo(
     () =>
@@ -82,8 +96,9 @@ export function AnimalPickerModal({
         search,
         shedId: selectedShedId,
         groupId: selectedGroupId,
+        statusFilter,
       }),
-    [allCattle, search, selectedShedId, selectedGroupId],
+    [allCattle, search, selectedShedId, selectedGroupId, statusFilter],
   );
 
   const allFilteredSelected =
@@ -197,6 +212,89 @@ export function AnimalPickerModal({
               paddingVertical: tokens.spacing.xs,
             }}
           />
+        </View>
+
+        {/* Status Filter Chips (eligibility-aware, wrapping, 48dp touch targets) */}
+        <View style={{ gap: tokens.spacing.xs }}>
+          {defaultStatusFilter !== 'ALL' && statusFilter === defaultStatusFilter ? (
+            <View
+              testID="animal-picker-auto-filter-hint"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: tokens.spacing.xs,
+                paddingHorizontal: tokens.spacing.sm,
+                paddingVertical: 4,
+                borderRadius: tokens.radius.sm,
+                backgroundColor: colors.successTint,
+                borderWidth: 1,
+                borderColor: colors.primaryEdge,
+              }}
+            >
+              <Text role="caption" color="primaryText" weight="semibold">
+                {t('events.picker.autoFiltered')}
+              </Text>
+              <PressableSurface
+                accessibilityRole="button"
+                pressedStyle="overlay"
+                onPress={() => setStatusFilter('ALL')}
+                testID="animal-picker-override-all"
+                style={{
+                  minHeight: 32,
+                  paddingHorizontal: tokens.spacing.sm,
+                  borderRadius: tokens.radius.full,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.primaryEdge,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text role="caption" weight="semibold" color="primaryText">
+                  {t('events.picker.showAll')}
+                </Text>
+              </PressableSurface>
+            </View>
+          ) : null}
+
+          <View
+            testID="animal-picker-status-chips"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs }}
+          >
+            {PICKER_STATUS_FILTERS.map((key) => {
+              const active = statusFilter === key;
+              return (
+                <PressableSurface
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  pressedStyle="overlay"
+                  onPress={() => setStatusFilter(key)}
+                  testID={`animal-picker-status-${key}`}
+                  style={{
+                    paddingHorizontal: tokens.spacing.md,
+                    paddingVertical: tokens.spacing.xs,
+                    minHeight: tokens.touchTarget.min,
+                    borderRadius: tokens.radius.full,
+                    borderWidth: 1,
+                    borderColor: active ? colors.primaryEdge : colors.border,
+                    backgroundColor: active ? colors.successTint : colors.card,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text
+                    role="caption"
+                    weight={active ? 'semibold' : 'regular'}
+                    color={active ? 'primaryText' : 'foreground'}
+                  >
+                    {t(PICKER_STATUS_LABEL_KEYS[key])}
+                  </Text>
+                </PressableSurface>
+              );
+            })}
+          </View>
         </View>
 
         {/* Shed Filter */}
