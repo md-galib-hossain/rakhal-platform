@@ -1,0 +1,246 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
+import { mount, restoreMount } from '../test-utils/mount.tsx';
+import { syncHarness } from '../test-utils/sync-harness.tsx';
+import { EventsScreen } from './EventsScreen.tsx';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+afterEach(restoreMount);
+
+const sheds = [
+  { id: 's1', name: 'North Shed' },
+  { id: 's2', name: 'South Shed' },
+];
+
+const animalGroups = [{ id: 'g1', name: 'Milking Herd' }];
+
+const cows = [
+  {
+    id: 'c1',
+    tagNumber: 'BD-001',
+    name: 'Rupa',
+    gender: 'FEMALE',
+    herdStatus: 'ACTIVE',
+    shedId: 's1',
+    shedName: 'North Shed',
+    productionStatus: 'MILKING',
+    healthStatus: 'HEALTHY',
+    animalCategory: 'COW',
+    groupIds: ['g1'],
+  },
+  {
+    id: 'c2',
+    tagNumber: 'BD-002',
+    name: 'Shona',
+    gender: 'FEMALE',
+    herdStatus: 'ACTIVE',
+    shedId: 's2',
+    shedName: 'South Shed',
+    productionStatus: 'DRY',
+    healthStatus: 'HEALTHY',
+    animalCategory: 'COW',
+    groupIds: [],
+  },
+];
+
+const farmEvents = [
+  {
+    id: 'ev-1',
+    cattleId: 'c1',
+    cattle: { id: 'c1', tagNumber: 'BD-001', name: 'Rupa', shedName: 'North Shed' },
+    type: 'VACCINATION',
+    group: 'HEALTH',
+    eventAt: '2026-12-01T10:00:00.000Z',
+    status: 'ACTIVE',
+    notes: 'FMD booster',
+    batchId: null,
+    createdBy: { id: 'u1', name: 'Rahim' },
+  },
+];
+
+function makeHandler(opts: { permissions?: string[]; events?: unknown[] } = {}): {
+  handler: Handler;
+  calls: { method: string; url: string; body?: unknown }[];
+} {
+  const perms = opts.permissions ?? ['*'];
+  const eventsList = opts.events ?? farmEvents;
+  const calls: { method: string; url: string; body?: unknown }[] = [];
+
+  const handler: Handler = (url, body, method) => {
+    calls.push({ method: method ?? 'GET', url, body });
+    if (url.endsWith('/auth/refresh')) return sessionReply(1);
+    if (url.endsWith('/auth/me')) return ok({ permissions: perms });
+    if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+    if (method === 'GET' && /\/sheds(\?|$)/.test(url)) return ok(sheds);
+    if (method === 'GET' && /\/animal-groups(\?|$)/.test(url)) return ok(animalGroups);
+    if (method === 'GET' && /\/cattle(\?|$)/.test(url)) return ok(cows);
+    if (method === 'GET' && url.includes('/animal-events')) {
+      return ok({ data: eventsList, meta: { nextCursor: null, hasMore: false } });
+    }
+    if (method === 'POST' && url.includes('/animal-events/bulk?dryRun=true')) {
+      return ok({
+        dryRun: true,
+        requested: 2,
+        saved: 0,
+        skipped: 0,
+        results: [
+          { cattleId: 'c1', tagNumber: 'BD-001', status: 'ELIGIBLE', findings: [] },
+          { cattleId: 'c2', tagNumber: 'BD-002', status: 'ELIGIBLE', findings: [] },
+        ],
+      });
+    }
+    if (method === 'POST' && url.includes('/animal-events/bulk')) {
+      return ok({ dryRun: false, saved: 2, skipped: 0, results: [] });
+    }
+    if (method === 'GET') return ok([]);
+    return ok({ ok: true });
+  };
+
+  return { handler, calls };
+}
+
+describe('EventsScreen', () => {
+  it('renders Record and History segmented toggle and all 5 grouped catalogue sections for owner', async () => {
+    const { handler } = makeHandler({ permissions: ['*'] });
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('screen-events')).toBeTruthy());
+    expect(screen.getByTestId('events-tab-record')).toBeTruthy();
+    expect(screen.getByTestId('events-tab-history')).toBeTruthy();
+    expect(screen.getByTestId('events-pick-animal-first')).toBeTruthy();
+
+    expect(screen.getByTestId('events-group-HEALTH')).toBeTruthy();
+    expect(screen.getByTestId('events-group-REPRODUCTION')).toBeTruthy();
+    expect(screen.getByTestId('events-group-GROWTH')).toBeTruthy();
+    expect(screen.getByTestId('events-group-MOVEMENT')).toBeTruthy();
+    expect(screen.getByTestId('events-group-OTHER')).toBeTruthy();
+    expect(screen.getByTestId('events-catalogue-VACCINATION')).toBeTruthy();
+    expect(screen.getByTestId('events-catalogue-CUSTOM')).toBeTruthy();
+  });
+
+  it('filters event catalogue by user permissions', async () => {
+    const { handler } = makeHandler({ permissions: ['cattle.read', 'healthcare.report-sickness'] });
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-ILLNESS')).toBeTruthy());
+    expect(screen.queryByTestId('events-catalogue-VACCINATION')).toBeNull();
+    expect(screen.queryByTestId('events-group-REPRODUCTION')).toBeNull();
+  });
+
+  it('opens RecordEventModal with pre-selected event when 1 animal is picked', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-VACCINATION')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-catalogue-VACCINATION'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-modal')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-row-c1'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-selected-count')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('animal-picker-continue'));
+    await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
+    expect(screen.getByText('BD-001 · Rupa'.split(' · ')[1])).toBeTruthy();
+  });
+
+  it('opens BulkEventModal with dryRun preview and Idempotency-Key when 2+ animals are picked', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-WEIGHT')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-catalogue-WEIGHT'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-select-all')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-select-all'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-selected-count')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-continue'));
+
+    await waitFor(() => expect(screen.getByTestId('bulk-event-modal')).toBeTruthy());
+    fireEvent.changeText(screen.getByTestId('bulk-weight-input'), '320');
+    await waitFor(() => expect(screen.getByTestId('bulk-weight-input').props.value).toBe('320'));
+
+    // Dry run preview
+    fireEvent.press(screen.getByTestId('bulk-preview-btn'));
+    await waitFor(() => expect(screen.getByTestId('bulk-preview-result')).toBeTruthy());
+    expect(screen.getByText('2 eligible, 0 skipped')).toBeTruthy();
+
+    // Submit bulk event
+    fireEvent.press(screen.getByTestId('bulk-event-submit-btn'));
+    await waitFor(() => {
+      const bulkCall = h.writes().find((c) => c.method === 'POST' && c.url.endsWith('/animal-events/bulk'));
+      expect(bulkCall).toBeTruthy();
+      expect(bulkCall?.headers['Idempotency-Key']).toBeTruthy();
+    });
+  });
+
+  it('supports Pick Animal First single-select flow', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-pick-animal-first')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-pick-animal-first'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-row-c1'));
+
+    await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
+    expect(screen.getByTestId('picker-close-btn')).toBeTruthy();
+  });
+
+  it('switches to History tab, loads GET /animal-events, filters, and navigates to /cattle/[id]', async () => {
+    const pushSpy = jest.spyOn(router, 'push').mockImplementation(() => {});
+    const { handler, calls } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-tab-history')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-tab-history'));
+
+    await waitFor(() => expect(screen.getByTestId('events-history-row-ev-1')).toBeTruthy());
+    expect(screen.getByText('BD-001 · Rupa · North Shed')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('events-history-filter-HEALTH'));
+    await waitFor(() => {
+      expect(calls.some((c) => c.url.includes('/animal-events') && c.url.includes('group=HEALTH'))).toBe(true);
+    });
+
+    fireEvent.press(screen.getByTestId('events-history-row-ev-1'));
+    expect(pushSpy).toHaveBeenCalledWith('/cattle/c1');
+    pushSpy.mockRestore();
+  });
+});

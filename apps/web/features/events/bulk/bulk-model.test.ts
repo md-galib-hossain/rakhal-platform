@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CattleListItem } from "@/features/cattle/types";
 import { EVENT_BY_KEY } from "../catalogue/events";
 import { FORM_DEFS } from "../forms/definitions";
-import { buildBulkBodies, chunk, cleanValues, sharedDef, splitByEligibility, summarise, toFacts } from "./bulk-model";
+import { buildBulkBodies, bulkEvents, chunk, cleanValues, sharedDef, splitByEligibility, summarise, toFacts } from "./bulk-model";
 
 const cow = (id: string, over: Partial<CattleListItem> = {}) =>
   ({ id, tagNumber: `T${id}`, gender: "FEMALE", animalCategory: "COW", herdStatus: "ACTIVE", productionStatus: "MILKING", dim: 40, reproductiveStatus: null, lifecycleSubStage: null, ...over }) as CattleListItem;
@@ -50,5 +50,12 @@ describe("bulk-model", () => {
     ]);
     expect(s.eligible).toBe(1);
     expect(s.skipped.map((r) => r.reason)).toEqual(["VALUES_MISSING"]);
+  });
+
+  it("includes HOOF_TRIM, DEHORN, CASTRATE, MOVE, SELL, DEATH, CULL in bulkEvents when permitted", () => {
+    const keys = bulkEvents(() => true).map((d) => d.key);
+    for (const k of ["HOOF_TRIM", "DEHORN", "CASTRATE", "MOVE", "SELL", "DEATH", "CULL", "VACCINATION", "DEWORMING", "WEIGHT", "BCS", "PREG_CHECK"] as const) {
+      expect(keys).toContain(k);
+    }
   });
 });

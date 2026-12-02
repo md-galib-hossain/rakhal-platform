@@ -478,11 +478,11 @@ describe('MilkScreen', () => {
       expect(screen.getByTestId('milk-tab-analytics').props.accessibilityState).toMatchObject({ selected: true });
     });
 
-    // 6. On 'analytics', swiping forward (dx < -50) navigates to /tasks
+    // 6. On 'analytics', swiping forward (dx < -50) navigates to /events
     await act(async () => {
       config.onPanResponderRelease?.(dummyEvent, { dx: -60, dy: 5 } as PanResponderGestureState);
     });
-    expect(mockPush).toHaveBeenCalledWith('/tasks');
+    expect(mockPush).toHaveBeenCalledWith('/events');
     mockPush.mockClear();
 
     // 7. On 'analytics', swiping backward (dx > 50) switches back to 'collection'

@@ -27,8 +27,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HISTORICAL_AFTER_DAYS = 7;
 /** Types that have no domain service: the header row IS the event (04 §2). */
 const GENERIC_TYPES = new Set([
+  'CASTRATION',
   'ENTER_FATTENING',
   'LEAVE_FATTENING',
+  'HOOF_TRIM',
+  'DEHORN',
   'NOTE',
   'CUSTOM',
 ]);

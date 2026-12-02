@@ -47,6 +47,7 @@
     "groupSystem": "সিস্টেম",
     "dashboard": "ড্যাশবোর্ড",
     "animals": "পশু",
+    "events": "ইভেন্ট",
     "feeding": "খাওয়ানো",
     "feedFormulator": "ফিড ফরমুলেটর",
     "milk": "দুধ",
@@ -9034,6 +9035,49 @@
     }
   },
   "events": {
+    "hub": {
+      "recordEvent": "ইভেন্ট লিখুন",
+      "bulkRecord": "একসাথে রেকর্ড",
+      "feedLabel": "খামারের ইভেন্ট তালিকা",
+      "recordedBy": "লিখেছেন {name}",
+      "empty": "এখনও কোনো ইভেন্ট লেখা হয়নি।",
+      "emptyFiltered": "এই ফিল্টারে কোনো ইভেন্ট পাওয়া যায়নি।",
+      "error": "ইভেন্ট লোড করা যায়নি।",
+      "stats": {
+        "loaded": "লোডকৃত ইভেন্ট",
+        "today": "আজকের ইভেন্ট",
+        "health": "স্বাস্থ্য",
+        "reproduction": "প্রজনন"
+      },
+      "filters": {
+        "eventType": "ইভেন্টের ধরন",
+        "allTypes": "সব ধরন",
+        "shed": "শেড",
+        "allSheds": "সব শেড",
+        "animalGroup": "পশুর গ্রুপ",
+        "allGroups": "সব গ্রুপ",
+        "clear": "ফিল্টার মুছুন"
+      }
+    },
+    "multiPicker": {
+      "title": "একসাথে ইভেন্টের জন্য পশু বাছুন",
+      "description": "শেড, গ্রুপ বা ধরন অনুযায়ী খুঁজে পশু নির্বাচন করুন।",
+      "searchPlaceholder": "ট্যাগ বা নাম দিয়ে খুঁজুন…",
+      "clearSearch": "খোঁজা মুছুন",
+      "shedFilter": "শেড অনুযায়ী ফিল্টার",
+      "groupFilter": "গ্রুপ অনুযায়ী ফিল্টার",
+      "categoryFilter": "ধরন অনুযায়ী ফিল্টার",
+      "allSheds": "সব শেড",
+      "allGroups": "সব গ্রুপ",
+      "allCategories": "সব ধরন",
+      "selectedCount": "{count}টি পশু বাছা হয়েছে",
+      "clearSelection": "মুছুন",
+      "continue": "এগিয়ে যান ({count})",
+      "loading": "পশু লোড হচ্ছে…",
+      "error": "পশু লোড করা যায়নি।",
+      "retry": "আবার চেষ্টা করুন",
+      "noAnimals": "মিলে যাওয়া কোনো পশু পাওয়া যায়নি।"
+    },
     "bulk": {
       "title": "একসাথে অনেক পশুর জন্য লিখুন",
       "subtitle": "{count, plural, one {#টি পশু বাছাই} other {#টি পশু বাছাই}}",
@@ -9210,6 +9254,16 @@
         "label": "অসুস্থতার রিপোর্ট",
         "hint": "অসুস্থতা জানিয়ে কেস খুলুন",
         "synonyms": "sick, illness, disease, report, case, mastitis, fever, অসুস্থ, রোগ, অসুস্থতার রিপোর্ট"
+      },
+      "HOOF_TRIM": {
+        "label": "খুর কাটা",
+        "hint": "খুর ছাঁটাই",
+        "synonyms": "hoof, trim, foot, claw, খুর, খুর কাটা"
+      },
+      "DEHORN": {
+        "label": "শিং কাটা",
+        "hint": "শিং অপসারণ",
+        "synonyms": "dehorn, horn, disbud, শিং, শিং কাটা"
       }
     },
     "reason": {
@@ -9700,7 +9754,8 @@
       "symptoms": "লক্ষণ",
       "medicineId": "ওষুধ (মজুত থেকে)",
       "semenBatchId": "সিমেন ব্যাচ",
-      "heatLink": "হিট"
+      "heatLink": "হিট",
+      "price": "বিক্রয় মূল্য"
     },
     "options": {
       "detectionMethod": {

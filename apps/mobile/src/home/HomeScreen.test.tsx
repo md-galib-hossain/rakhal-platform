@@ -185,7 +185,7 @@ describe('HomeScreen', () => {
     expect(router.push).toHaveBeenCalledWith('/(tabs)/milk');
 
     fireEvent.press(screen.getByTestId('home-top-task-view-btn'));
-    expect(router.push).toHaveBeenCalledWith('/(tabs)/tasks');
+    expect(router.push).toHaveBeenCalledWith('/tasks');
 
     fireEvent.press(screen.getByTestId('home-state-inseminated'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/cattle', params: { filter: 'INSEMINATED' } });

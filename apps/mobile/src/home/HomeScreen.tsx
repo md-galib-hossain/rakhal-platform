@@ -583,7 +583,7 @@ export function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${t('home.tasks.title')}, ${t('home.herd.viewAll')}`}
             pressedStyle="overlay"
-            onPress={() => router.push('/(tabs)/tasks')}
+            onPress={() => router.push('/tasks')}
             testID="home-tasks-view-all"
             style={{
               minHeight: tokens.touchTarget.min,
@@ -649,7 +649,7 @@ export function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t('home.tasks.view')}
                 pressedStyle={{ fill: 'primaryHover' }}
-                onPress={() => router.push('/(tabs)/tasks')}
+                onPress={() => router.push('/tasks')}
                 testID="home-top-task-view-btn"
                 style={{
                   minHeight: tokens.touchTarget.min,
@@ -670,7 +670,7 @@ export function HomeScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('home.tasks.allCaughtUp')}
               pressedStyle="overlay"
-              onPress={() => router.push('/(tabs)/tasks')}
+              onPress={() => router.push('/tasks')}
               testID="home-tasks-caught-up"
               style={{
                 flex: 1,
@@ -796,7 +796,7 @@ export function HomeScreen() {
             icon={<CheckCircleIcon size={15} color={colors.primaryText} />}
             iconBg={colors.successTint}
             label={t('home.farmActivity.tasksDone', { count: format.numberSafe(tasksPulse.completedToday) })}
-            onPress={() => router.push('/(tabs)/tasks')}
+            onPress={() => router.push('/tasks')}
             hasDivider
           />
 
@@ -822,7 +822,7 @@ export function HomeScreen() {
               icon={<TasksIcon size={15} color={colors.warningText} />}
               iconBg={colors.warningTint}
               label={t('home.farmActivity.tasksPending', { count: format.numberSafe(tasksPulse.pendingToday) })}
-              onPress={() => router.push('/(tabs)/tasks')}
+              onPress={() => router.push('/tasks')}
               hasDivider={false}
             />
           )}

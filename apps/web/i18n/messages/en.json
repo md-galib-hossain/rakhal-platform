@@ -47,6 +47,7 @@
     "groupSystem": "System",
     "dashboard": "Dashboard",
     "animals": "Animal",
+    "events": "Events",
     "feeding": "Feeding",
     "feedFormulator": "Feed Formulator",
     "milk": "Milk",
@@ -9034,6 +9035,49 @@
     }
   },
   "events": {
+    "hub": {
+      "recordEvent": "Record Event",
+      "bulkRecord": "Bulk Record",
+      "feedLabel": "Farm events feed",
+      "recordedBy": "By {name}",
+      "empty": "No events recorded yet.",
+      "emptyFiltered": "No events match these filters.",
+      "error": "Could not load events.",
+      "stats": {
+        "loaded": "Events loaded",
+        "today": "Today's events",
+        "health": "Health",
+        "reproduction": "Reproduction"
+      },
+      "filters": {
+        "eventType": "Event type",
+        "allTypes": "All types",
+        "shed": "Shed",
+        "allSheds": "All sheds",
+        "animalGroup": "Animal group",
+        "allGroups": "All groups",
+        "clear": "Clear filters"
+      }
+    },
+    "multiPicker": {
+      "title": "Select animals for bulk event",
+      "description": "Filter by shed, group, or category, then pick the animals to update.",
+      "searchPlaceholder": "Search by tag or name…",
+      "clearSearch": "Clear search",
+      "shedFilter": "Filter by shed",
+      "groupFilter": "Filter by animal group",
+      "categoryFilter": "Filter by category",
+      "allSheds": "All sheds",
+      "allGroups": "All groups",
+      "allCategories": "All categories",
+      "selectedCount": "{count, plural, one {# animal selected} other {# animals selected}}",
+      "clearSelection": "Clear",
+      "continue": "Continue ({count})",
+      "loading": "Loading animals…",
+      "error": "Could not load animals.",
+      "retry": "Retry",
+      "noAnimals": "No matching animals found."
+    },
     "bulk": {
       "title": "Record for many animals",
       "subtitle": "{count, plural, one {# animal selected} other {# animals selected}}",
@@ -9210,6 +9254,16 @@
         "label": "Sickness report",
         "hint": "Report an illness and open a case",
         "synonyms": "sick, illness, disease, report, case, mastitis, fever, অসুস্থ, রোগ, অসুস্থতার রিপোর্ট"
+      },
+      "HOOF_TRIM": {
+        "label": "Hoof trim",
+        "hint": "Trim hooves",
+        "synonyms": "hoof, trim, foot, claw, খুর, খুর কাটা"
+      },
+      "DEHORN": {
+        "label": "Dehorn",
+        "hint": "Dehorn / disbudding",
+        "synonyms": "dehorn, horn, disbud, শিং, শিং কাটা"
       }
     },
     "reason": {
@@ -9700,7 +9754,8 @@
       "symptoms": "Symptoms",
       "medicineId": "Medicine (from stock)",
       "semenBatchId": "Semen batch",
-      "heatLink": "Heat"
+      "heatLink": "Heat",
+      "price": "Sale price"
     },
     "options": {
       "detectionMethod": {

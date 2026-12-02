@@ -19,7 +19,11 @@ export function invalidateAnimal(queryClient: QueryClient, cattleId?: string, ex
       return cattleId ? queryKey[2] === cattleId : true;
     },
   });
-  if (cattleId) void queryClient.invalidateQueries({ queryKey: ["events", "timeline", cattleId] });
-  else void queryClient.invalidateQueries({ queryKey: ["events"] });
+  if (cattleId) {
+    void queryClient.invalidateQueries({ queryKey: ["events", "timeline", cattleId] });
+    void queryClient.invalidateQueries({ queryKey: ["events", "farm"] });
+  } else {
+    void queryClient.invalidateQueries({ queryKey: ["events"] });
+  }
   for (const key of extraKeys) void queryClient.invalidateQueries({ queryKey: [key] });
 }

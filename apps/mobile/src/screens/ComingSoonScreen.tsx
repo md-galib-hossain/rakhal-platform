@@ -9,17 +9,19 @@ import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 
-export function ComingSoonScreen({ tabKey }: { tabKey: TabKey }) {
+export function ComingSoonScreen({ tabKey }: { tabKey: TabKey | 'tasks' }) {
   const { t } = useLocale();
   const { colors } = useTheme();
   const tab = TABS.find((candidate) => candidate.key === tabKey);
+  const permission = tabKey === 'tasks' ? 'task.read' : (tab?.permission ?? null);
+  const labelKey = tabKey === 'tasks' ? 'nav.tasks' : (tab?.labelKey ?? 'shell.comingSoon.title');
 
   return (
-    <PermissionGate permission={tab?.permission ?? null}>
+    <PermissionGate permission={permission}>
       <View style={{ flex: 1, backgroundColor: colors.background }} testID={`screen-${tabKey}`}>
         <EmptyState
           icon="info"
-          title={t(tab?.labelKey ?? 'shell.comingSoon.title')}
+          title={t(labelKey)}
           description={t('shell.comingSoon.message')}
         />
       </View>

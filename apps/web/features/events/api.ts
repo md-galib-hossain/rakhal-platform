@@ -3,7 +3,7 @@
 import { apiFetch, apiFetchPage } from "@/lib/api/client";
 import type { CursorPage } from "@/types/api";
 import type { EventRequest, Finding, FollowUpPreview } from "./forms/types";
-import type { TimelineEvent, TimelineGroup } from "./timeline-model";
+import type { TimelineEvent, TimelineEventType, TimelineGroup } from "./timeline-model";
 
 /** Server rule keys (04 §3.6) → `events.form.followUp.*` label keys. */
 const RULE_LABEL: Record<string, string> = {
@@ -56,6 +56,40 @@ export interface TimelineQuery {
   includeVoided: boolean;
 }
 
+export interface FarmEventItem {
+  id: string;
+  cattleId: string;
+  cattle: {
+    id: string;
+    tagNumber: string;
+    name: string | null;
+    shedName: string | null;
+  };
+  type: TimelineEventType;
+  group: TimelineGroup;
+  eventAt: string;
+  provenance: "RECORDED" | "HISTORICAL";
+  status: "ACTIVE" | "VOIDED";
+  payload: Record<string, unknown> | null;
+  detail: Record<string, unknown> | null;
+  notes: string | null;
+  batchId: string | null;
+  customTypeId: string | null;
+  voidedAt: string | null;
+  createdBy: {
+    id: string;
+    name: string | null;
+  };
+}
+
+export interface FarmEventsQuery {
+  group?: TimelineGroup | null;
+  type?: TimelineEventType | null;
+  shedId?: string | null;
+  groupId?: string | null;
+  includeVoided?: boolean;
+}
+
 export const eventsApi = {
   /** RAKHAL-481 — `POST /cattle/:id/events?dryRun=true`: same code path as a save, rolled back; returns findings and the follow-ups it would create. */
   dryRun(cattleId: string, request: EventRequest): Promise<unknown> {
@@ -88,6 +122,20 @@ export const eventsApi = {
         cursor,
         limit,
         group: query.group ?? undefined,
+        includeVoided: query.includeVoided ? true : undefined,
+      },
+    });
+  },
+  /** Farm-wide animal events feed (`GET /animal-events`), cursor-paginated, newest first. */
+  farmFeed(query: FarmEventsQuery, cursor: string | undefined, limit: number): Promise<CursorPage<FarmEventItem>> {
+    return apiFetchPage<FarmEventItem>("/animal-events", {
+      searchParams: {
+        cursor,
+        limit,
+        group: query.group ?? undefined,
+        type: query.type ?? undefined,
+        shedId: query.shedId ?? undefined,
+        groupId: query.groupId ?? undefined,
         includeVoided: query.includeVoided ? true : undefined,
       },
     });
