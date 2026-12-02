@@ -13,15 +13,21 @@
  */
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ImageBackground, RefreshControl, ScrollView, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
+import {
+  ImageBackground,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import {
   CattleIcon,
   FeedIcon,
   HealthIcon,
   MilkIcon,
-  NotificationIcon,
-  RakhalLogo,
   TasksIcon,
 } from '../assets/icons/index.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -220,16 +226,9 @@ export function HomeScreen() {
   }, []);
 
   const displayName = useMemo(() => {
-    const raw = user?.name?.trim() || user?.email?.split('@')[0]?.trim();
+    const raw = user?.name?.trim() || user?.email?.split('@')[0]?.trim() || farmName?.trim();
     return raw && raw.length > 0 ? raw : t('home.signedIn');
-  }, [user?.name, user?.email, t]);
-
-  const avatarInitials = useMemo(() => {
-    const parts = displayName.split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return 'R';
-    if (parts.length === 1) return parts[0]!.slice(0, 1).toUpperCase();
-    return `${parts[0]!.slice(0, 1)}${parts[1]!.slice(0, 1)}`.toUpperCase();
-  }, [displayName]);
+  }, [user?.name, user?.email, farmName, t]);
 
   const weatherText = useMemo(() => {
     if (!weatherSnapshot || weatherSnapshot.tempC === null) {
@@ -244,8 +243,6 @@ export function HomeScreen() {
     }
     return t('home.weather.temp', { temp });
   }, [weatherSnapshot, format, t]);
-
-  const hasUnreadAlerts = tasksPulse.overdueCount > 0 || herdCounts.states.sick > 0;
 
   const quickOverviewTiles: QuickOverviewTileSpec[] = useMemo(
     () => [
@@ -421,107 +418,9 @@ export function HomeScreen() {
       }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={colors.primary} />}
     >
-      {/* Top Bar: Rakhal Logo + Sync Pill + Notification Bell + Profile Avatar */}
+      {/* Greeting Row + Compact Sync Status */}
       <View
         testID="home-header-section"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: tokens.spacing.sm,
-        }}
-      >
-        <RakhalLogo
-          width={104}
-          height={22}
-          color={colors.foreground}
-          accentColor={colors.primary}
-          testID="home-brand-logo"
-        />
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-          <SyncStatusPill />
-
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('home.a11y.notifications')}
-            pressedStyle="overlay"
-            onPress={() => router.push('/(tabs)/more')}
-            testID="home-notifications-btn"
-            style={{
-              width: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.full,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: tokens.radius.full,
-                backgroundColor: colors.secondary,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <NotificationIcon size={18} color={colors.foreground} />
-              {hasUnreadAlerts ? (
-                <View
-                  testID="home-notifications-dot"
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    right: 7,
-                    width: 8,
-                    height: 8,
-                    borderRadius: tokens.radius.full,
-                    backgroundColor: colors.destructive,
-                  }}
-                />
-              ) : null}
-            </View>
-          </PressableSurface>
-
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('home.a11y.profile')}
-            pressedStyle="overlay"
-            onPress={() => router.push('/(tabs)/more')}
-            testID="home-profile-btn"
-            style={{
-              width: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.full,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: tokens.radius.full,
-                backgroundColor: colors.successTint,
-                borderWidth: 1,
-                borderColor: colors.primaryEdge,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text role="label" color="primaryText">
-                {avatarInitials}
-              </Text>
-            </View>
-          </PressableSurface>
-        </View>
-      </View>
-
-      {/* Greeting Row + Compact Farm Pill */}
-      <View
         style={{
           flexDirection: isLargeFont ? 'column' : 'row',
           alignItems: isLargeFont ? 'flex-start' : 'center',
@@ -541,62 +440,32 @@ export function HomeScreen() {
           </Text>
         </View>
 
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={t('home.changeFarm')}
-          pressedStyle="overlay"
-          onPress={() => router.push('/(tabs)/more')}
-          testID="home-farm-title"
-          style={{
-            minHeight: tokens.touchTarget.min,
-            maxWidth: isLargeFont ? '100%' : '45%',
-            backgroundColor: colors.secondary,
-            borderColor: colors.border,
-            borderWidth: 1,
-            borderRadius: tokens.radius.full,
-            paddingHorizontal: tokens.spacing.md,
-            paddingVertical: tokens.spacing.xs,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: tokens.spacing.xs,
-          }}
-        >
-          <CattleIcon size={15} color={colors.primaryText} />
-          <Text role="label" color="foreground" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {farmName ?? t('common.appName')}
-          </Text>
-          <Glyph name="chevronRight" size={16} color="mutedForeground" />
-        </PressableSurface>
+        <SyncStatusPill />
       </View>
 
-      {/* Hero Banner (home-banner.png): Weather + Total Cattle + Disposed */}
-      <View
-        testID="home-hero-banner"
-        style={{
-          borderRadius: tokens.radius.lg,
-          borderWidth: 1,
-          borderColor: colors.border,
-          overflow: 'hidden',
-          backgroundColor: colorsLight.stateFreshTint,
-        }}
-      >
-        <ImageBackground source={HOME_BANNER} resizeMode="cover" style={{ width: '100%', minHeight: 156 }}>
-          <PressableSurface
+      {/* Raw Wavy Banner (home-banner.png): no box, no border, no background, no overlay effect */}
+      <View testID="home-hero-banner">
+        <ImageBackground
+          source={HOME_BANNER}
+          resizeMode="contain"
+          style={{ width: '100%', aspectRatio: 1024 / 371, justifyContent: 'center' }}
+        >
+          <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('home.a11y.filterTile', {
               label: t('home.banner.totalCattle'),
               count: format.numberSafe(herdCounts.totalActive),
             })}
-            pressedStyle="overlay"
             onPress={() => navigateCattleFilter('ALL')}
             testID="home-hero-total"
             style={{
-              minHeight: 156,
-              padding: tokens.spacing.lg,
-              justifyContent: 'space-between',
+              flex: 1,
+              justifyContent: 'center',
+              paddingHorizontal: tokens.spacing.lg,
+              paddingVertical: tokens.spacing.sm,
             }}
           >
-            <View style={{ maxWidth: '64%', gap: tokens.spacing.sm }}>
+            <View style={{ maxWidth: '64%', gap: tokens.spacing.xs }}>
               {/* Today's Temperature */}
               <View
                 testID="home-banner-weather"
@@ -610,7 +479,7 @@ export function HomeScreen() {
                   borderColor: colorsLight.border,
                   borderRadius: tokens.radius.full,
                   paddingHorizontal: tokens.spacing.sm,
-                  paddingVertical: 4,
+                  paddingVertical: 3,
                 }}
               >
                 <SunIcon size={14} color={colorsLight.warningText} />
@@ -650,7 +519,7 @@ export function HomeScreen() {
                 </View>
               </View>
             </View>
-          </PressableSurface>
+          </Pressable>
         </ImageBackground>
       </View>
 

@@ -129,11 +129,11 @@ describe('HomeScreen', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
-    expect(screen.getByTestId('home-brand-logo')).toBeTruthy();
-    expect(screen.getByTestId('home-farm-title')).toHaveTextContent('Green Valley Dairy');
+    expect(screen.getByTestId('home-user-greeting')).toBeTruthy();
     expect(screen.getByTestId('sync-pill')).toBeTruthy();
-    expect(screen.getByTestId('home-notifications-btn')).toBeTruthy();
-    expect(screen.getByTestId('home-profile-btn')).toBeTruthy();
+    expect(screen.getByTestId('home-hero-banner')).toBeTruthy();
+    expect(screen.queryByTestId('home-brand-logo')).toBeNull();
+    expect(screen.queryByTestId('home-farm-title')).toBeNull();
 
     await waitFor(() => expect(screen.getByTestId('home-banner-weather')).toHaveTextContent(/29°C · 68% RH/));
     expect(screen.getByTestId('home-disposed-summary')).toHaveTextContent(/4 Disposed/);
