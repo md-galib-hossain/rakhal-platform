@@ -186,11 +186,6 @@ export function MoneyTab({
     [finance?.monthly_chart, locale, digits],
   );
 
-  const profitableCount = useMemo(
-    () => monthlyChartData.filter((pt) => pt.income - pt.cost > 0).length,
-    [monthlyChartData],
-  );
-
   const sixMonthNet = useMemo(
     () => monthlyChartData.reduce((sum, pt) => sum + (pt.income - pt.cost), 0),
     [monthlyChartData],
@@ -456,61 +451,22 @@ export function MoneyTab({
               {t('cattle.workspace.money.netProfitTrend')}
             </Text>
             {monthlyChartData.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                <View
-                  testID="net-profit-profitable-pill"
+              <View testID="net-profit-total-pill" style={{ alignItems: 'flex-end' }}>
+                <Text
+                  role="body"
+                  weight="bold"
                   style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: radius.full,
-                    backgroundColor: colors.muted,
-                    borderWidth: 1,
-                    borderColor: colors.border,
+                    fontVariant: ['tabular-nums'],
+                    color:
+                      sixMonthNet > 0
+                        ? colors.primaryText
+                        : sixMonthNet < 0
+                          ? colors.destructiveText
+                          : colors.mutedForeground,
                   }}
                 >
-                  <Text role="caption" weight="semibold" color="foreground">
-                    {t('cattle.workspace.money.monthsProfitable', {
-                      count: format.numberSafe(profitableCount),
-                      total: format.numberSafe(monthlyChartData.length),
-                    })}
-                  </Text>
-                </View>
-                <View
-                  testID="net-profit-total-pill"
-                  style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: radius.full,
-                    borderWidth: 1,
-                    backgroundColor:
-                      sixMonthNet > 0
-                        ? colors.successTint
-                        : sixMonthNet < 0
-                          ? colors.destructiveTint
-                          : colors.muted,
-                    borderColor:
-                      sixMonthNet > 0
-                        ? colors.primaryEdge
-                        : sixMonthNet < 0
-                          ? colors.destructive
-                          : colors.border,
-                  }}
-                >
-                  <Text
-                    role="caption"
-                    weight="semibold"
-                    style={{
-                      color:
-                        sixMonthNet > 0
-                          ? colors.primaryText
-                          : sixMonthNet < 0
-                            ? colors.destructiveText
-                            : colors.mutedForeground,
-                    }}
-                  >
-                    {t('cattle.workspace.money.sixMonthNet', { amount: sixMonthNetText })}
-                  </Text>
-                </View>
+                  {t('cattle.workspace.money.sixMonthNet', { amount: sixMonthNetText })}
+                </Text>
               </View>
             )}
           </View>

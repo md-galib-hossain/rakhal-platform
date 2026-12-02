@@ -142,29 +142,21 @@ export function FinanceTab({ cattleId }: { cattleId: string }) {
           className="shadow-none"
           title={t("netProfitChartTitle")}
           legend={
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground">
-                {t("monthsProfitable", {
-                  profitable: profitSummary.profitableCount,
-                  total: profitSummary.totalCount,
-                })}
+            <span className="text-xs text-muted-foreground">
+              {t("sixMonthNet")}:{" "}
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  profitSummary.totalNet > 0
+                    ? "text-success"
+                    : profitSummary.totalNet < 0
+                      ? "text-destructive"
+                      : "text-foreground",
+                )}
+              >
+                {formatSignedNet(profitSummary.totalNet, 0)}
               </span>
-              <span className="text-xs text-muted-foreground">
-                {t("sixMonthNet")}:{" "}
-                <span
-                  className={cn(
-                    "font-semibold tabular-nums",
-                    profitSummary.totalNet > 0
-                      ? "text-success"
-                      : profitSummary.totalNet < 0
-                        ? "text-destructive"
-                        : "text-foreground",
-                  )}
-                >
-                  {formatSignedNet(profitSummary.totalNet, 0)}
-                </span>
-              </span>
-            </div>
+            </span>
           }
         >
           <DivergingProfitChartInner
