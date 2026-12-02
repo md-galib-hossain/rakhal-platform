@@ -197,7 +197,7 @@ describe('MoneyTab', () => {
 
     expect(screen.getByTestId('money-net-profit-chart')).toBeTruthy();
     expect(screen.queryByTestId('money-net-profit-chart-empty')).toBeNull();
-    expect(screen.getByTestId('net-profit-profitable-pill')).toHaveTextContent('1/4 mo profitable');
+    expect(screen.queryByTestId('net-profit-profitable-pill')).toBeNull();
     expect(screen.getByTestId('net-profit-total-pill')).toHaveTextContent('6m Net: +৳4,100');
 
     expect(screen.queryByTestId('money-net-profit-chart-selected-pill')).toBeNull();
