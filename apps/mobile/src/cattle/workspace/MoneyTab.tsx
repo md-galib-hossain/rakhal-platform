@@ -454,7 +454,7 @@ export function MoneyTab({
               <View testID="net-profit-total-pill" style={{ alignItems: 'flex-end' }}>
                 <Text
                   role="body"
-                  weight="bold"
+                  weight="semibold"
                   style={{
                     fontVariant: ['tabular-nums'],
                     color:
