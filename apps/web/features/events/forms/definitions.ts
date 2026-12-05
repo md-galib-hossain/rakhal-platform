@@ -155,8 +155,10 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
     backendType: "TREATMENT",
     fallbackHref: "/healthcare",
     fields: [
-      // Only when the animal has no open case: the treatment opens one, and the server wants to know what for (it answers
-      // 400 CONDITION_REQUIRED otherwise). Same conditions as Report sickness.
+      // Shown while the dry run reports TREATMENT_NEW_CASE (no open case, so this treatment opens one). Since
+      // T-20261205-galib-01 the API no longer rejects a treatment without a condition (CONDITION_REQUIRED was
+      // removed), so this is harmless context for the new case, never a server prerequisite. Same options as Report
+      // sickness.
       {
         name: "condition",
         kind: "select",

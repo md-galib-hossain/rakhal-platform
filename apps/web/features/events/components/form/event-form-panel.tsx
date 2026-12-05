@@ -204,12 +204,10 @@ export function EventFormPanel({
         onDone();
       }
     } catch (error) {
+      // T-20261205-galib-01 removed the server's CONDITION_REQUIRED rejection, so there is no special case for it:
+      // an unexpected one falls through to the generic server error like any other validation failure.
       if (error instanceof EventUnavailableError || (error instanceof ApiError && error.details?.eventCode === "EVENT_TYPE_NOT_SUPPORTED")) {
         setUnsupportedAtSave(true);
-      } else if (error instanceof ApiError && error.details?.eventCode === "CONDITION_REQUIRED") {
-        // The preview missed that no case is open: show the Condition field with its error instead of a raw message.
-        setNeedsCondition(true);
-        setErrors({ condition: "required" });
       } else {
         setServerError(errorMessage(error));
       }

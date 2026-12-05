@@ -262,13 +262,14 @@ describe("health forms in the panel", () => {
     expect((mutateAsync.mock.calls[0][0] as { request: { payload: Record<string, unknown> } }).request.payload).not.toHaveProperty("condition");
   });
 
-  it("a server CONDITION_REQUIRED shows the Condition field with its error", async () => {
+  it("a CONDITION_REQUIRED-shaped response no longer opens the Condition field; it shows the generic server error", async () => {
+    // T-20261205-galib-01 removed CONDITION_REQUIRED from the API, so the old special-case branch is gone.
     mutateAsync.mockRejectedValueOnce(new ApiError("VALIDATION_ERROR", "condition required", 400, undefined, { eventCode: "CONDITION_REQUIRED", field: "condition" }));
     renderForm("TREATMENT");
     fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByLabelText(/Condition/)).toBeInTheDocument();
-    expect(await screen.findByText("Required")).toBeInTheDocument();
+    expect(await screen.findByText("condition required")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Condition/)).not.toBeInTheDocument();
   });
 
   it("while the server has no handler, shows a clear message and a Healthcare link instead of a dead form", async () => {
