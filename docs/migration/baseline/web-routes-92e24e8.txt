@@ -1,4 +1,5 @@
 # rakhal-consumer-frontend @ 92e24e8, next build (Next 16.2.6), app routes. Compare against apps/web at M2. Supersedes web-routes-1f481cc.txt.
+# 2026-12-06 (T-20261205-galib-04): + /events — intentional route added by the events hub (T-20261202-galib-03, merged 2026-12-02); baseline was recorded before it.
 ┌ ƒ /
 ├ ƒ /_not-found
 ├ ƒ /activity
@@ -18,6 +19,7 @@
 ├ ƒ /buyers
 ├ ƒ /buyers/[id]
 ├ ƒ /dashboard
+├ ƒ /events
 ├ ƒ /feed
 ├ ƒ /feeding
 ├ ƒ /finance
