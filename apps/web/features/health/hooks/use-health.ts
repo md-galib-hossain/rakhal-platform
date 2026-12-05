@@ -12,6 +12,7 @@ import type {
   CreateHealthCasePayload,
   CreateHealthPlanPayload,
   CreateHealthUpdatePayload,
+  HealthCaseListItem,
   HealthListFilters,
   HealthPlanFilters,
   HealthTask,
@@ -46,6 +47,35 @@ export function useSickBayPagedList(filters: HealthListFilters) {
     (cursor, limit) => healthApi.sickBay(filters, cursor, limit),
     { staleTime: STALE_TIME },
   );
+}
+
+/** The Sick Bay's status grouping is a client-side concern: `GET /health/sick-bay` takes a single `status` enum, but
+ *  "Under treatment" is three of them (IMPROVING/WORSENING/STABLE). Rather than send a comma-joined value the server
+ *  rejects with a 400, read the full open-case set once and group it here. Walks cursor pages up to 5 x 100 = 500 rows
+ *  (the same pattern as `fetchProtocolTasks`); `truncated` says when the cap was hit so the UI never hides cases
+ *  silently. Other filters (search, condition, priority, shed) stay server-side. Sits under `["health","sick-bay"]`
+ *  so every health mutation refreshes it. */
+const OPEN_CASES_MAX_PAGES = 5;
+const OPEN_CASES_PAGE_SIZE = 100;
+
+export function useOpenCasesAll(filters: Omit<HealthListFilters, "status">) {
+  return useQuery({
+    queryKey: ["health", "sick-bay", "all", filters] as const,
+    queryFn: async () => {
+      const items: HealthCaseListItem[] = [];
+      let cursor: string | undefined;
+      let truncated = false;
+      for (let page = 0; page < OPEN_CASES_MAX_PAGES; page += 1) {
+        const res = await healthApi.sickBay(filters, cursor, OPEN_CASES_PAGE_SIZE);
+        items.push(...res.items);
+        if (!res.meta.hasNextPage || !res.meta.endCursor) break;
+        cursor = res.meta.endCursor;
+        truncated = page === OPEN_CASES_MAX_PAGES - 1;
+      }
+      return { items, truncated };
+    },
+    staleTime: STALE_TIME,
+  });
 }
 
 /** Shared-pager adapter (`useCursorPager`) over the cursor-only `GET /health/treatments`. */

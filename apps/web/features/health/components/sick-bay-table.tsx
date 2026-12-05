@@ -19,12 +19,13 @@ import { useDeleteHealthCase, useSafetyWithdrawals } from "../hooks/use-health";
 import { withdrawalDaysByCase } from "../sick-bay-model";
 import { ProtocolPicker } from "./protocol-picker";
 import { SickBayCard } from "./sick-bay-card";
-import { ConditionCell, DayCell, NextStepCell, PriorityChip, ProtocolCell, WithdrawalCell } from "./sick-bay-cells";
+import { CaseStatusChip, ConditionCell, DayCell, NextStepCell, PriorityChip, ProtocolCell, WithdrawalCell } from "./sick-bay-cells";
 import type { HealthCaseListItem, HealthPriority } from "../types";
 
 const COLUMNS = [
   { key: "animal", wide: false },
   { key: "condition", wide: false },
+  { key: "status", wide: false },
   { key: "protocol", wide: true },
   { key: "nextStep", wide: false },
   { key: "withdrawal", wide: true },
@@ -80,10 +81,11 @@ function ApplyProtocolDialog({
 }
 
 /** Sick Bay (Figma "Health Management Center" table, node 734:35802, reshaped by RFE-134 / EPIC_HEALTH_CENTER D11):
- * Animal (name / tag / shed) · Condition · Protocol (chip + progress, or an "Apply protocol" button) · Next step ·
- * Withdrawal (days left) · Priority · Day N · actions. Below `md` each case is a card instead (`SickBayCard`) — the
- * table needs ~860px and a shed is usually visited on a phone. Backed by the real `GET /health/sick-bay`; the
- * withdrawal days come from the active `GET /health/safety-withdrawals`, matched by case. */
+ * Animal (name / tag / shed) · Condition · Status (awaiting treatment vs under treatment) · Protocol (chip + progress,
+ * or an "Apply protocol" button) · Next step · Withdrawal (days left) · Priority · Day N · actions. Below `md` each
+ * case is a card instead (`SickBayCard`) — the table needs ~860px and a shed is usually visited on a phone. Backed by
+ * the real `GET /health/sick-bay`; the withdrawal days come from the active `GET /health/safety-withdrawals`, matched
+ * by case. */
 export function SickBayTable({
   items,
   isLoading,
@@ -171,6 +173,9 @@ export function SickBayTable({
                   </td>
                   <td className="max-w-[7rem] px-2 py-2 @4xl:max-w-[12rem]">
                     <ConditionCell item={item} />
+                  </td>
+                  <td className="px-2 py-2">
+                    <CaseStatusChip status={item.status} />
                   </td>
                   <td className={cn("max-w-[240px] px-2 py-2", WIDE)}>
                     <ProtocolCell item={item} onApply={setApplyTarget} />

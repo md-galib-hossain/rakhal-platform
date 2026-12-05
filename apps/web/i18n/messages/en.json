@@ -3531,7 +3531,7 @@
         "insights": "Insights"
       },
       "tabDescriptions": {
-        "treatments": "Animals under treatment and animals whose milk or meat is withheld.",
+        "treatments": "All open health cases — those waiting for treatment and those under treatment — plus animals whose milk or meat is withheld.",
         "protocols": "Your protocols: what each one is doing now, the steps due, and the animals on it. Apply one to start.",
         "insights": "How the herd's health is trending and how treatments turned out."
       },
@@ -3540,6 +3540,15 @@
       "logTreatment": "Log Treatment",
       "quickTreat": "Quick Treat",
       "recordTreatment": "Record Treatment"
+    },
+    "caseStage": {
+      "label": "Case stage",
+      "hint": "Newly reported cases are waiting for treatment. Cases marked improving, stable or worsening are under treatment.",
+      "all": "All cases",
+      "awaiting": "Awaiting treatment",
+      "under": "Under treatment",
+      "closed": "Closed",
+      "truncated": "Showing the first 500 cases. Use search or filters to narrow the list."
     },
     "filters": {
       "trigger": "Filters",
@@ -3559,7 +3568,7 @@
         "route": "Route"
       },
       "view": {
-        "cases": "Under treatment",
+        "cases": "All cases",
         "history": "Treatment History",
         "withheld": "Milk/meat withheld"
       },
@@ -3618,7 +3627,8 @@
         "nextStep": "Next step",
         "withdrawal": "Withdrawal",
         "priority": "Priority",
-        "day": "Day"
+        "day": "Day",
+        "status": "Status"
       },
       "today": "Today",
       "dayN": "Day {day}",
@@ -4142,7 +4152,7 @@
     "treatments": {
       "viewLabel": "Show",
       "views": {
-        "cases": "Under treatment",
+        "cases": "All cases",
         "history": "Treatment History",
         "withheld": "Milk/meat withheld"
       }
@@ -4490,8 +4500,8 @@
         "decreaseDose": "Decrease dose",
         "increaseDose": "Increase dose",
         "administeredBy": "Administrative By",
-        "vetCost": "Vet cost (৳)",
-        "vetCostHint": "Optional. The vet's fee for this visit, recorded once as a health expense.",
+        "vetCost": "Vet / medicine cost (৳, optional)",
+        "vetCostHint": "Optional. The vet's fee, or what you paid for a medicine entered by hand (direct entry). Recorded once as a health expense.",
         "vetNeedsAccount": "Choose the account the vet cost was paid from.",
         "savedToast": "Treatment logged.",
         "fixLines": "Complete every medicine before saving.",
@@ -4603,10 +4613,12 @@
       "pickMedicineFirst": "Pick a medicine first",
       "notEnoughStock": "Needs {needed} {unit} but only {stock} {unit} in stock.",
       "route": "Route",
-      "typeManually": "Not in inventory? Type the name",
-      "pickFromInventory": "Pick from inventory instead",
+      "sourceLabel": "Medicine source",
+      "fromInventory": "Use inventory medicine",
+      "directEntry": "Direct entry (not in inventory)",
+      "inventoryHint": "Picked from stock — the dose is deducted from inventory.",
       "manualName": "Medicine name",
-      "manualHint": "Not taken from inventory: no stock is used and no medicine cost is recorded.",
+      "manualHint": "Not in inventory: no stock is used. Record what it cost in the cost field.",
       "problem": {
         "nameRequired": "Enter the medicine name.",
         "pickMedicine": "Select a medicine.",
@@ -9717,7 +9729,14 @@
       "outsideInseminator": "Someone outside the farm…",
       "outsideName": "Inseminator's name",
       "linkedToHeat": "Linked to heat on",
-      "conditionHint": "No open case for this animal. Say what it is being treated for; a case is opened with this treatment."
+      "conditionHint": "No open case for this animal, so this treatment opens one. If you know the condition you can tag it here (optional) — the case is opened either way.",
+      "vetCostHint": "Optional. The vet's fee for this visit, or what you paid for a medicine entered by hand (direct entry).",
+      "medicineSource": {
+        "inventory": "Use inventory medicine",
+        "inventoryHint": "Pick from stock — the dose is deducted from inventory.",
+        "direct": "Direct entry (not in inventory)",
+        "directHint": "Type the medicine name. No stock is used; add what it cost in the cost field."
+      }
     },
     "fields": {
       "detectionMethod": "How was it noticed",
@@ -9742,6 +9761,7 @@
       "reason": "Reason",
       "productName": "Medicine / product",
       "condition": "Condition",
+      "conditionOptional": "Condition (optional)",
       "doseUnit": "Unit",
       "route": "Route",
       "batchCode": "Batch",
@@ -9756,11 +9776,11 @@
       "paymentMethod": "Paid by",
       "text": "Note",
       "weaningWeightKg": "Weaning weight",
-      "vetCost": "Vet / Medicine cost (BDT)",
-      "outsideInventory": "Outside inventory / Direct entry — does not affect stock",
+      "vetCost": "Vet / medicine cost (৳, optional)",
+      "outsideInventory": "Medicine source",
       "nextDoseDays": "Next dose in (days)",
       "severity": "How serious",
-      "medicineName": "Medicine / product",
+      "medicineName": "Medicine name (not in inventory)",
       "doseAmount": "Dose",
       "symptoms": "Symptoms",
       "medicineId": "Medicine (from stock)",
