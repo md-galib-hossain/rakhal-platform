@@ -388,6 +388,7 @@ export function LogMilkModal({
       } catch {
         // Best-effort flush; offline enqueue already succeeded
       }
+      sync.invalidate(['milk', 'cattle', 'dashboard']);
       onSuccess?.();
       onClose();
     } catch (err: unknown) {

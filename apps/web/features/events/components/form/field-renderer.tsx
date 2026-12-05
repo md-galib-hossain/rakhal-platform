@@ -116,7 +116,7 @@ export function FieldRenderer({
           />
           {field.unit ? <span className="shrink-0 text-sm text-muted-foreground">{field.unit}</span> : null}
         </div>
-        {field.name === "doseAmount" && typeof values?.medicineId === "string" && typeof value === "number" ? (
+        {field.name === "doseAmount" && values?.outsideInventory !== true && typeof values?.medicineId === "string" && typeof value === "number" ? (
           <DoseStockWarning medicineId={values.medicineId} dose={value} />
         ) : null}
         </div>
@@ -184,7 +184,7 @@ export function FieldRenderer({
       control = <LookupSelect id={id} kind="group" value={value} onChange={onChange} describedBy={describedBy} />;
       break;
     default:
-      if (field.name === "doseUnit" && typeof values?.medicineId === "string") {
+      if (field.name === "doseUnit" && values?.outsideInventory !== true && typeof values?.medicineId === "string") {
         control = <LockedUnit id={id} value={typeof value === "string" ? value : ""} />;
         break;
       }

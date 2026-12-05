@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   BreedingMethod,
@@ -25,6 +26,7 @@ import {
   ProductionStatus,
   ReproductionState,
 } from '@prisma/client';
+import { CacheService } from 'src/core/cache/cache.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import {
   DEFAULT_FARM_TIMEZONE,
@@ -207,6 +209,7 @@ export class CattleService {
     private readonly eligibility?: EligibilityService,
     // RAKHAL-483: history[] items are recorded through the event write API.
     private readonly eventWriter?: AnimalEventWriteService,
+    @Optional() private readonly cache?: CacheService,
   ) {
     this.log = this.logger.setContext(CattleService.name);
   }
@@ -522,6 +525,8 @@ export class CattleService {
           actionDetails: `New cattle [${cattle.name ?? cattle.tagNumber}] registered.`,
         },
       );
+
+      await this.invalidateDashboardBatch(farmId);
 
       return { ...this.composeStatus(cattle), aqrScore: aqr.aqrScore };
     } catch (error) {
@@ -862,6 +867,7 @@ export class CattleService {
           })
         : cattle;
 
+      await this.invalidateDashboardBatch(farmId);
       this.log.info('Cattle updated', { cattleId: id, farmId });
       return this.composeStatus(fresh);
     } catch (error) {
@@ -942,6 +948,7 @@ export class CattleService {
       data: { deletedAt: new Date(), deletedById: userId },
       include: this.defaultInclude(),
     });
+    await this.invalidateDashboardBatch(farmId);
     this.log.info('Cattle archived', { cattleId: id, farmId });
     return this.composeStatus(cattle);
   }
@@ -1020,6 +1027,7 @@ export class CattleService {
     // `tx`/`client`) — a failure here never rolls back the disposition itself,
     // it's herd-exit cleanup, not part of the disposition's own invariants.
     await this.cleanupOnDisposition(farmId, cattleId, userId, dto.type);
+    await this.invalidateDashboardBatch(farmId);
 
     return disposition;
   }
@@ -1130,6 +1138,7 @@ export class CattleService {
         soldAt: null,
       },
     });
+    await this.invalidateDashboardBatch(farmId);
   }
 
   /**
@@ -1168,6 +1177,7 @@ export class CattleService {
       data: { deletedAt: null },
       include: this.defaultInclude(),
     });
+    await this.invalidateDashboardBatch(farmId);
     this.log.info('Cattle restored', { cattleId: id, farmId });
     return this.composeStatus(cattle);
   }
@@ -1275,6 +1285,9 @@ export class CattleService {
           where: scope,
           data: { shedId: payload.shedId },
         });
+        if (count > 0) {
+          await this.invalidateDashboardBatch(farmId);
+        }
         return this.bulkResult(action, count, cattleIds.length);
       }
       case 'mark_sold': {
@@ -1318,6 +1331,7 @@ export class CattleService {
             CattleDispositionType.SALE,
           );
         }
+        await this.invalidateDashboardBatch(farmId);
         return this.bulkResult(action, targetIds.length, cattleIds.length);
       }
       case 'dispose': {
@@ -1365,6 +1379,7 @@ export class CattleService {
             disposeType,
           );
         }
+        await this.invalidateDashboardBatch(farmId);
         return this.bulkResult(action, targetIds.length, cattleIds.length);
       }
       case 'export': {
@@ -2559,5 +2574,13 @@ export class CattleService {
 
   private isUniqueError(error: unknown) {
     return (error as { code?: string }).code === 'P2002';
+  }
+
+  private async invalidateDashboardBatch(farmId: string): Promise<void> {
+    try {
+      await this.cache?.delete(`dashboard:batch:${farmId}`);
+    } catch {
+      // Best-effort cache invalidation — never fail a write on Redis errors.
+    }
   }
 }

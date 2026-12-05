@@ -181,6 +181,12 @@ export function useRemoveFromAnimalGroup() {
   });
 }
 
+function invalidateCattleCrossModule(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  void queryClient.invalidateQueries({ queryKey: ["cattle", "overview"] });
+  void queryClient.invalidateQueries({ queryKey: ["cattle", "finance"] });
+}
+
 export function useBulkCattle() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -197,6 +203,7 @@ export function useBulkCattle() {
       void queryClient.invalidateQueries({ queryKey: ["cattle", "list"] });
       void queryClient.invalidateQueries({ queryKey: ["cattle", "category-count"] });
       void queryClient.invalidateQueries({ queryKey: qk.cattle.highlights() });
+      invalidateCattleCrossModule(queryClient);
     },
   });
 }
@@ -217,6 +224,7 @@ function useInvalidateCattle() {
     void queryClient.invalidateQueries({ queryKey: ["cattle", "list"] });
     void queryClient.invalidateQueries({ queryKey: ["cattle", "category-count"] });
     void queryClient.invalidateQueries({ queryKey: qk.cattle.highlights() });
+    invalidateCattleCrossModule(queryClient);
     if (id) void queryClient.invalidateQueries({ queryKey: qk.cattle.detail(id) });
   };
 }
@@ -292,8 +300,10 @@ export function useCreateAnimalHold() {
   return useMutation({
     mutationFn: ({ cattleId, dto }: { cattleId: string; dto: CreateAnimalHoldInput }) =>
       cattleApi.createHold(cattleId, dto),
-    onSuccess: (_data, { cattleId }) =>
-      void queryClient.invalidateQueries({ queryKey: qk.cattle.holds(cattleId) }),
+    onSuccess: (_data, { cattleId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.cattle.holds(cattleId) });
+      invalidateCattleCrossModule(queryClient);
+    },
   });
 }
 
@@ -309,7 +319,9 @@ export function useReleaseAnimalHold() {
       holdId: string;
       dto?: ReleaseAnimalHoldInput;
     }) => cattleApi.releaseHold(cattleId, holdId, dto),
-    onSuccess: (_data, { cattleId }) =>
-      void queryClient.invalidateQueries({ queryKey: qk.cattle.holds(cattleId) }),
+    onSuccess: (_data, { cattleId }) => {
+      void queryClient.invalidateQueries({ queryKey: qk.cattle.holds(cattleId) });
+      invalidateCattleCrossModule(queryClient);
+    },
   });
 }

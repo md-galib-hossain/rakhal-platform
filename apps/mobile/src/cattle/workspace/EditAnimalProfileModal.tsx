@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
+import { useSync } from '../../offline/SyncProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { TextField } from '../../components/forms/TextField.tsx';
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
@@ -33,6 +34,7 @@ export function EditAnimalProfileModal({
   const { colors } = useTheme();
   const { t } = useLocale();
   const { client } = useAuth();
+  const sync = useSync();
 
   const [name, setName] = useState(detail.name || '');
   const [tagNumber, setTagNumber] = useState(detail.tagNumber || '');
@@ -48,6 +50,7 @@ export function EditAnimalProfileModal({
         name: name.trim() || undefined,
         tagNumber: tagNumber.trim(),
       });
+      sync.invalidate(['cattle', 'dashboard'], { pull: true });
       onSuccess();
       onClose();
     } catch (err: unknown) {

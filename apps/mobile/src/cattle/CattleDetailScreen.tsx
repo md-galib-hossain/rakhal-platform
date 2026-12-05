@@ -12,10 +12,11 @@
  * 7. Action Modals: RecordEventModal, EditAnimalProfileModal, SingleDisposeModal, SingleDeleteModal
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
@@ -73,9 +74,10 @@ function DetailContent({ id }: { id: string }) {
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
   const { permissions } = useAuth();
+  const { versions: syncVersions } = useSync();
   const canSeeMoney = can(permissions, 'finance.read');
 
-  const { state, lastSyncedAt, financeLoading, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
+  const { state, lastSyncedAt, financeLoading, attempt, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
     useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
@@ -93,11 +95,23 @@ function DetailContent({ id }: { id: string }) {
     setOuterScrollEnabled(!active);
   }, []);
 
+  const lastSeenVersionsRef = useRef(syncVersions);
+  useSafeFocusEffect(
+    useCallback(() => {
+      const watched: readonly RefreshDomain[] = ['cattle', 'events', 'finance'];
+      const changed = watched.some((d) => syncVersions[d] !== lastSeenVersionsRef.current[d]);
+      if (changed) {
+        lastSeenVersionsRef.current = { ...syncVersions };
+        reload();
+      }
+    }, [syncVersions, reload]),
+  );
+
   useEffect(() => {
     if (canSeeMoney && activeSection === 'money' && state.phase === 'ready') {
       void ensureFinanceLoaded();
     }
-  }, [canSeeMoney, activeSection, state.phase, ensureFinanceLoaded]);
+  }, [canSeeMoney, activeSection, state.phase, attempt, ensureFinanceLoaded]);
 
   const time = lastSyncedAt === null ? '—' : format.dateTimeSafe(lastSyncedAt);
 

@@ -41,7 +41,7 @@ export function useBulkRecord() {
       return submitAll(bodies, false, idempotencyKey);
     },
     onSettled: () => {
-      for (const key of ["cattle", "events", "reproduction", "health", "healthcare", "tasks"]) {
+      for (const key of ["cattle", "events", "reproduction", "health", "healthcare", "tasks", "dashboard", "inventory", "finance", "milk"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
     },

@@ -311,7 +311,8 @@ export function AddAnimalModal({
 
       await client.post('/cattle', payload);
 
-      // Trigger cache refresh
+      // Trigger cache refresh + cross-screen invalidation
+      sync.invalidate(['cattle', 'dashboard'], { pull: true });
       try {
         await sync.syncNow();
       } catch {

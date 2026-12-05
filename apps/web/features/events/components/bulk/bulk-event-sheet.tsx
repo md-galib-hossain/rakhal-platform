@@ -226,18 +226,20 @@ export function BulkEventSheet({
             <>
               <p className="text-sm text-muted-foreground">{t("validFor", { valid: split.valid.length, total: animals.length })}</p>
               <WhenField date={date} time={time} showTime today={today} onDateChange={setDate} onTimeChange={setTime} />
-              {shared.fields.map((field) => (
-                <FieldRenderer
-                  key={field.name}
-                  field={field}
-                  value={values[field.name]}
-                  values={values}
-                  setSibling={(name, val) => setValues((prev) => ({ ...prev, [name]: val }))}
-                  onChange={(value) => setValues((prev) => ({ ...prev, [field.name]: value }))}
-                  error={errors[field.name]}
-                  today={today}
-                />
-              ))}
+              {shared.fields
+                .filter((field) => !field.visibleWhen || field.visibleWhen(values, { historical: false }))
+                .map((field) => (
+                  <FieldRenderer
+                    key={field.name}
+                    field={field}
+                    value={values[field.name]}
+                    values={values}
+                    setSibling={(name, val) => setValues((prev) => ({ ...prev, [name]: val }))}
+                    onChange={(value) => setValues((prev) => ({ ...prev, [field.name]: value }))}
+                    error={errors[field.name]}
+                    today={today}
+                  />
+                ))}
               {formDef && valueSpec ? (
                 <BulkValueGrid def={formDef} animals={split.valid} grid={grid} onChange={(id, text) => setGrid((prev) => ({ ...prev, [id]: text }))} />
               ) : null}

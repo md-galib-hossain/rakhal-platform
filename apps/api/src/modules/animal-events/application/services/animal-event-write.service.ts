@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { CacheService } from 'src/core/cache/cache.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { txStore } from 'src/core/database/prisma/tx-context';
 import { categoriesOf } from '../../domain/eligibility/categories';
@@ -65,6 +71,7 @@ export class AnimalEventWriteService {
     @Inject(EVENT_REGISTRY) private readonly registry: EventRegistry,
     private readonly followUps: FollowUpService,
     private readonly customTypes: CustomEventTypeService,
+    @Optional() private readonly cache?: CacheService,
   ) {}
 
   async record(
@@ -199,6 +206,7 @@ export class AnimalEventWriteService {
           taskSink: opts.taskSink,
         };
         const { eventId, detail } = await this.save(handler, dto, c, ruleEvent);
+        await this.invalidateDashboardBatch(farmId);
         const event = await this.prisma.animalEvent.findUniqueOrThrow({
           where: { id: eventId },
         });
@@ -375,6 +383,14 @@ export class AnimalEventWriteService {
         .delete({ where: { farmId_key_endpoint: { farmId, key, endpoint } } })
         .catch(() => undefined);
       throw e;
+    }
+  }
+
+  private async invalidateDashboardBatch(farmId: string): Promise<void> {
+    try {
+      await this.cache?.delete(`dashboard:batch:${farmId}`);
+    } catch {
+      // Best-effort cache invalidation — never fail a write on Redis errors.
     }
   }
 }

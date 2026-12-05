@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   ActivityLogModule,
@@ -14,6 +15,7 @@ import {
   Prisma,
   ProductionStatus,
 } from '@prisma/client';
+import { CacheService } from 'src/core/cache/cache.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { FarmClockService } from 'src/common/farm-time/farm-clock.service';
@@ -95,6 +97,7 @@ export class MilkService {
     private readonly animalHoldService: AnimalHoldService,
     logger: LoggerService,
     private readonly clock: FarmClockService,
+    @Optional() private readonly cache?: CacheService,
   ) {
     this.log = logger.setContext(MilkService.name);
   }
@@ -516,6 +519,10 @@ export class MilkService {
       });
     }
 
+    if (toSave.length > 0) {
+      await this.invalidateDashboardBatch(farmId);
+    }
+
     this.log.info('Milk log saved', {
       farmId,
       session: dto.session,
@@ -715,6 +722,8 @@ export class MilkService {
       actionDetails: `Milk Session [${dto.session.toLowerCase()}] logged — ${sellableTotal}L sellable / ${withholdingTotal}L withholding.`,
       actorId: userId,
     });
+
+    await this.invalidateDashboardBatch(farmId);
 
     this.log.info('Milk session submitted', {
       farmId,
@@ -1211,5 +1220,13 @@ export class MilkService {
 
   private dateOnly(day: Date): string {
     return day.toISOString().slice(0, 10);
+  }
+
+  private async invalidateDashboardBatch(farmId: string): Promise<void> {
+    try {
+      await this.cache?.delete(`dashboard:batch:${farmId}`);
+    } catch {
+      // Best-effort cache invalidation — never fail a write on Redis errors.
+    }
   }
 }
