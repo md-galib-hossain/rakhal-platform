@@ -51,11 +51,14 @@ export function HealthFilterBar({
 
 
 
-  // Specific query filters
+  // Specific query filters. `caseStatus` and `stage` are owned by `TreatmentsTab`'s stage control, not by this
+  // popover: the server's `status` query takes ONE enum, so a multi-select here produced comma-joined values that
+  // 400'd. We keep the setters so "Clear all" can reset them; legacy `?caseStatus=` links are honoured in CasesView.
   const [withdrawalStatus, setWithdrawalStatus] = useQueryState("withdrawalStatus", parseAsString);
   const [condition, setCondition] = useQueryState("condition", parseAsString);
   const [priority, setPriority] = useQueryState("priority", parseAsString);
-  const [caseStatus, setCaseStatus] = useQueryState("caseStatus", parseAsString);
+  const [, setCaseStatus] = useQueryState("caseStatus", parseAsString);
+  const [, setStage] = useQueryState("stage", parseAsString);
   const [shed, setShed] = useQueryState("shed", parseAsString);
   const [careType, setCareType] = useQueryState("careType", parseAsString);
   const [route, setRoute] = useQueryState("route", parseAsString);
@@ -149,17 +152,6 @@ export function HealthFilterBar({
         ],
       },
       {
-        id: "caseStatus",
-        label: t("categories.status"),
-        mode: "multi",
-        options: [
-          { value: "ACTIVE", label: t("status.ACTIVE") },
-          { value: "IMPROVING", label: t("status.IMPROVING") },
-          { value: "STABLE", label: t("status.STABLE") },
-          { value: "WORSENING", label: t("status.WORSENING") },
-        ],
-      },
-      {
         id: "shed",
         label: t("categories.shed"),
         mode: "single",
@@ -183,11 +175,10 @@ export function HealthFilterBar({
     } else {
       if (condition) values.condition = condition.split(",").filter(Boolean);
       if (priority) values.priority = [priority];
-      if (caseStatus) values.caseStatus = caseStatus.split(",").filter(Boolean);
       if (shed) values.shed = [shed];
     }
     return values;
-  }, [activeView, withdrawalStatus, careType, route, condition, priority, caseStatus, shed]);
+  }, [activeView, withdrawalStatus, careType, route, condition, priority, shed]);
 
   // Handle updates from DrilldownFilterBar
   function handleFilterChange(next: Record<string, string[]>) {
@@ -204,13 +195,15 @@ export function HealthFilterBar({
     } else {
       void setCondition(next.condition?.length ? next.condition.join(",") : null);
       void setPriority(next.priority?.[0] || null);
-      void setCaseStatus(next.caseStatus?.length ? next.caseStatus.join(",") : null);
       void setShed(next.shed?.[0] || null);
     }
   }
 
   function handleClearAll() {
     handleViewChange("cases");
+    // The stage control and any legacy status link are filters too, so "Clear all" resets them regardless of view.
+    void setCaseStatus(null);
+    void setStage(null);
     if (activeView === "withheld") {
       void setWithdrawalStatus(null);
     } else if (activeView === "history") {
@@ -219,7 +212,6 @@ export function HealthFilterBar({
     } else {
       void setCondition(null);
       void setPriority(null);
-      void setCaseStatus(null);
       void setShed(null);
     }
   }

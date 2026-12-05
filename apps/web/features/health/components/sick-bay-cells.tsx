@@ -1,7 +1,7 @@
 "use client"; // translated labels; the apply button is a click target
 
 import { useTranslations } from "next-intl";
-import { ShieldPlus } from "lucide-react";
+import { Activity, Clock, ShieldPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Can } from "@/lib/auth/permissions";
 import { Button } from "@rakhal/ui/ui/button";
@@ -9,7 +9,7 @@ import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
 import { Chip } from "@rakhal/ui/ui/chip";
 import { diagnosisChipVariant } from "../format";
 import { dayOfIllness, nextStepStatus } from "../sick-bay-model";
-import type { HealthCaseListItem, HealthPriority } from "../types";
+import type { HealthCaseListItem, HealthCaseStatus, HealthPriority } from "../types";
 import { AppliedProtocolChip } from "./applied-protocol-chip";
 import { ProgressRing } from "./progress-ring";
 
@@ -104,4 +104,32 @@ export function PriorityChip({ priority }: { priority: HealthPriority }) {
 export function DayCell({ startDate }: { startDate: string }) {
   const t = useTranslations("health.sickBay");
   return <span className="whitespace-nowrap text-sm text-foreground">{t("dayN", { day: dayOfIllness(startDate) })}</span>;
+}
+
+/** Sick Bay case stage (T-20261205-galib-03): ACTIVE is a case that was reported but is still awaiting treatment;
+ *  IMPROVING / WORSENING / STABLE mean care is under way. Colour is always paired with an icon AND a word, so the two
+ *  stages are distinguishable without colour (light/dark and for colour-vision deficiency). */
+export function CaseStatusChip({ status }: { status: HealthCaseStatus }) {
+  const t = useTranslations("health.caseStage");
+  const tStatus = useTranslations("health.filters.status");
+  if (status === "ACTIVE") {
+    return (
+      <Chip variant="warning" subtle className="gap-1">
+        <Clock className="size-3 shrink-0" aria-hidden />
+        {t("awaiting")}
+      </Chip>
+    );
+  }
+  if (status === "IMPROVING" || status === "WORSENING" || status === "STABLE") {
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <Chip variant="info" subtle className="gap-1">
+          <Activity className="size-3 shrink-0" aria-hidden />
+          {t("under")}
+        </Chip>
+        <span className="text-xs text-muted-foreground">{tStatus(status as never)}</span>
+      </div>
+    );
+  }
+  return <Chip variant="muted">{t("closed")}</Chip>;
 }

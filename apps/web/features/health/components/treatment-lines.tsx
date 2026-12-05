@@ -132,38 +132,68 @@ function TreatmentLineCard({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1">
-        {isManual ? (
-          <>
-            <LabeledInput
-              id={`${line.key}-manual-name`}
-              label={t("manualName")}
-              value={line.manualName ?? ""}
-              disabled={disabled}
-              onChange={(e) => onPatch({ manualName: e.target.value })}
-            />
-            <p className="text-xs text-muted-foreground">{t("manualHint")}</p>
-          </>
-        ) : (
-          <>
-            <MedicinePicker compact value={line.medicine} onValueChange={pickMedicine} disabled={disabled} />
-            {line.medicine ? (
-              <p className={cn("text-xs", outOfStock ? "font-medium text-destructive" : "text-muted-foreground")}>
-                {outOfStock ? t("outOfStock") : t("stockLine", { stock: line.medicine.currentStock, unit: line.medicine.unit.symbol })}
-              </p>
-            ) : null}
-          </>
-        )}
+      <div className="flex flex-col gap-2">
+        {/* An explicit, always-visible two-way choice (T-20261205-galib-03). The old tiny text link buried "not in
+            inventory" behind a click; both options are now labelled up front, matching the events record form. */}
         {allowManual ? (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => (isManual ? onPatch({ manualName: null, doseUnitId: "" }) : onPatch({ manualName: "", medicine: null, doseUnitId: "" }))}
-            className="self-start text-xs font-medium text-primary transition-opacity hover:opacity-70 disabled:opacity-30"
-          >
-            {isManual ? t("pickFromInventory") : t("typeManually")}
-          </button>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs font-medium text-foreground">{t("sourceLabel")}</p>
+            <div role="radiogroup" aria-label={t("sourceLabel")} className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!isManual}
+                disabled={disabled}
+                onClick={() => onPatch({ manualName: null, medicine: null, doseUnitId: "" })}
+                className={cn(
+                  "flex min-h-11 items-center justify-center rounded-lg border px-2 text-center text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
+                  !isManual ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted",
+                )}
+              >
+                {t("fromInventory")}
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isManual}
+                disabled={disabled}
+                onClick={() => onPatch({ manualName: "", medicine: null, doseUnitId: "" })}
+                className={cn(
+                  "flex min-h-11 items-center justify-center rounded-lg border px-2 text-center text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
+                  isManual ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted",
+                )}
+              >
+                {t("directEntry")}
+              </button>
+            </div>
+          </div>
         ) : null}
+
+        <div className="flex flex-col gap-1">
+          {isManual ? (
+            <>
+              <LabeledInput
+                id={`${line.key}-manual-name`}
+                label={t("manualName")}
+                value={line.manualName ?? ""}
+                disabled={disabled}
+                onChange={(e) => onPatch({ manualName: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground">{t("manualHint")}</p>
+            </>
+          ) : (
+            <>
+              <MedicinePicker compact value={line.medicine} onValueChange={pickMedicine} disabled={disabled} />
+              {line.medicine ? (
+                <p className={cn("text-xs", outOfStock ? "font-medium text-destructive" : "text-muted-foreground")}>
+                  {outOfStock ? t("outOfStock") : t("stockLine", { stock: line.medicine.currentStock, unit: line.medicine.unit.symbol })}
+                </p>
+              ) : allowManual ? (
+                <p className="text-xs text-muted-foreground">{t("inventoryHint")}</p>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">

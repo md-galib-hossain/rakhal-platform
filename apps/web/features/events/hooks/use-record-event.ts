@@ -80,6 +80,7 @@ export function useEventDryRun({
 }
 
 const EVENT_INVALIDATE_KEYS = [
+  "events", // the farm feed ("events","farm",…) must refresh after a record, not just the per-animal timeline
   "reproduction",
   "health",
   "healthcare",

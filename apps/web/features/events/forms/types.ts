@@ -1,6 +1,6 @@
 import type { EventKey } from "../types";
 
-export type FieldKind = "segmented" | "select" | "medicine" | "number" | "text" | "textarea" | "date" | "bool" | "shed" | "group" | "semenBatch" | "person" | "heatLink";
+export type FieldKind = "segmented" | "select" | "medicine" | "number" | "text" | "textarea" | "date" | "bool" | "medicineSource" | "shed" | "group" | "semenBatch" | "person" | "heatLink";
 
 export interface FieldDef {
   name: string;

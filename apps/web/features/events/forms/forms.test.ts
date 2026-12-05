@@ -16,11 +16,12 @@ describe("form definitions", () => {
     for (const [key, d] of Object.entries(FORM_DEFS)) {
       // The AI form promotes every field the server requires (RFE-174, §3.8); they are conditional, so a given AI shows ~6.
       if (key === "SERVICE") continue;
-      // Treatment's Condition only appears when no case is open; health forms also show the outsideInventory toggle (5 visible at once).
+      // Treatment's Condition only appears when no case is open; health forms also show the prominent medicine-source
+      // choice and a first-class cost field (6 visible at once, T-20261205-galib-03).
       const visibleDefault = d!.fields.filter(
         (f) => !f.detail && f.name !== "condition" && (!f.visibleWhen || f.visibleWhen({}, { historical: false })),
       );
-      const limit = key === "TREATMENT" || key === "VACCINATION" || key === "DEWORMING" ? 5 : 4;
+      const limit = key === "TREATMENT" || key === "VACCINATION" || key === "DEWORMING" ? 6 : 4;
       expect(visibleDefault.length, key).toBeLessThanOrEqual(limit);
     }
   });
@@ -178,10 +179,13 @@ describe("health forms", () => {
     }
   });
   it("sends the medicine, dose, route, vet cost and next dose days under the server's names", () => {
-    expect(buildRequest(def("TREATMENT"), { ...filled, vetCost: 500 }, when)).toMatchObject({
+    const inventoryRequest = buildRequest(def("TREATMENT"), { ...filled, vetCost: 500 }, when);
+    expect(inventoryRequest).toMatchObject({
       type: "TREATMENT",
       payload: { medicineId: "m1", doseAmount: 2, doseUnit: "ml", route: "IM", vetCost: 500 },
     });
+    // An inventory entry keeps its stock-deduction semantics: no outsideInventory flag is sent.
+    expect(inventoryRequest.payload).not.toHaveProperty("outsideInventory");
     for (const key of ["VACCINATION", "DEWORMING"] as const) {
       expect(buildRequest(def(key), { ...filled, vetCost: 350, nextDoseDays: 180 }, when)).toMatchObject({
         type: key,
@@ -190,7 +194,7 @@ describe("health forms", () => {
     }
     expect(validateValues(def("VACCINATION"), { ...filled, nextDoseDays: 0 })).toEqual({ nextDoseDays: "range" });
   });
-  it("outsideInventory switches requirement from medicineId to medicineName and omits outsideInventory/medicineId from payload", () => {
+  it("direct entry switches the requirement from medicineId to medicineName and actually sends outsideInventory: true", () => {
     for (const key of ["TREATMENT", "VACCINATION", "DEWORMING"] as const) {
       expect(validateValues(def(key), { outsideInventory: true }), key).toEqual({
         medicineName: "required",
@@ -201,9 +205,18 @@ describe("health forms", () => {
       const outsideFilled = { outsideInventory: true, medicineId: "m1", medicineName: "Oxytetracycline", doseAmount: 5, doseUnit: "ml", route: "IM", vetCost: 250 };
       expect(validateValues(def(key), outsideFilled), key).toEqual({});
       const req = buildRequest(def(key), outsideFilled, when);
-      expect(req.payload).toEqual({ medicineName: "Oxytetracycline", doseAmount: 5, doseUnit: "ml", route: "IM", vetCost: 250 });
-      expect(req.payload).not.toHaveProperty("outsideInventory");
+      // RecordTreatmentDto / LogTreatmentDto reject a hand-typed name without this flag ("medicineId is required").
+      expect(req.payload).toEqual({ outsideInventory: true, medicineName: "Oxytetracycline", doseAmount: 5, doseUnit: "ml", route: "IM", vetCost: 250 });
       expect(req.payload).not.toHaveProperty("medicineId");
+    }
+  });
+  it("health forms expose a prominent medicine-source choice and a first-class, un-buried cost field", () => {
+    for (const key of ["TREATMENT", "VACCINATION", "DEWORMING"] as const) {
+      const fields = def(key).fields;
+      const source = fields.find((f) => f.name === "outsideInventory")!;
+      expect(source.kind, key).toBe("medicineSource");
+      expect(source.target, key).not.toBe("none");
+      expect(fields.find((f) => f.name === "vetCost")?.detail, key).toBeFalsy();
     }
   });
   it("next dose days feeds What happens next, and a backdated dose can already be past", () => {

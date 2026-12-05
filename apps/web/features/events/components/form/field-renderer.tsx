@@ -50,6 +50,7 @@ export function FieldRenderer({
   const tExternal = useTranslations(field.optionLabels ?? "events.options");
   const optionLabel = (option: string) => (field.optionLabels ? tExternal(option as never) : tOption(`${field.name}.${option}` as never));
   const tForm = useTranslations("events.form");
+  const tSource = useTranslations("events.form.medicineSource");
   const id = useId();
   const label = t(field.name);
   const errorText = error ? tForm(error === "range" ? "errorRange" : "errorRequired") : null;
@@ -154,6 +155,41 @@ export function FieldRenderer({
           {label}
         </label>
       );
+    case "medicineSource": {
+      // Two labelled choices side by side instead of a buried checkbox. Both stay visible with their own short
+      // explanation, so "direct entry / not in inventory" is obvious before the medicine fields change.
+      const direct = value === true;
+      control = (
+        <div
+          role="radiogroup"
+          aria-label={label}
+          aria-describedby={describedBy}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          {([false, true] as const).map((isDirect) => (
+            <button
+              key={String(isDirect)}
+              type="button"
+              role="radio"
+              aria-checked={direct === isDirect}
+              onClick={() => onChange(isDirect)}
+              className={cn(
+                "flex min-h-11 flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                direct === isDirect ? "border-primary bg-primary/10" : "border-border hover:bg-muted",
+              )}
+            >
+              <span className="text-sm font-semibold text-foreground">
+                {isDirect ? tSource("direct") : tSource("inventory")}
+              </span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {isDirect ? tSource("directHint") : tSource("inventoryHint")}
+              </span>
+            </button>
+          ))}
+        </div>
+      );
+      break;
+    }
     case "semenBatch":
       control = <SemenBatchPicker value={typeof value === "string" ? value : undefined} onChange={onChange} error={errorText ?? undefined} />;
       break;
@@ -204,7 +240,7 @@ export function FieldRenderer({
   return (
     <div className="flex flex-col gap-1.5">
       {field.kind === "date" ? null : (
-        <label htmlFor={field.kind === "segmented" ? undefined : id} className="text-sm font-medium text-foreground">
+        <label htmlFor={field.kind === "segmented" || field.kind === "medicineSource" ? undefined : id} className="text-sm font-medium text-foreground">
           {label}
           {field.required ? <span className="text-destructive"> *</span> : null}
         </label>

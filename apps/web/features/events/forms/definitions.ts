@@ -9,19 +9,27 @@ const bool = (name: string): FieldDef => ({ name, kind: "bool", detail: true });
 const isOutsideInventory = (v: FormValues) => v.outsideInventory === true;
 const isFromInventory = (v: FormValues) => v.outsideInventory !== true;
 const healthMedicineFields: FieldDef[] = [
-  { name: "outsideInventory", kind: "bool", default: false, target: "none" },
+  // A prominent two-way choice, not a buried checkbox. It still stores the `outsideInventory` boolean the server
+  // needs, but no longer has `target: "none"`: a direct entry now really sends `outsideInventory: true` (previously
+  // the hand-typed name was rejected server-side with "medicineId is required"). A false value is skipped in
+  // buildRequest, so an inventory entry sends no flag at all and keeps its stock-deduction semantics.
+  { name: "outsideInventory", kind: "medicineSource", default: false },
   { name: "medicineId", kind: "medicine", requiredWhenLive: true, visibleWhen: isFromInventory },
   { name: "medicineName", kind: "text", requiredWhenLive: true, visibleWhen: isOutsideInventory },
   { name: "doseAmount", kind: "number", requiredWhenLive: true, min: 0.01, step: 0.1 },
   { name: "doseUnit", kind: "text", requiredWhenLive: true },
   { name: "route", kind: "select", requiredWhenLive: true, options: MEDICINE_ROUTES },
-  { name: "vetCost", kind: "number", detail: true, min: 0, step: 1, unit: "৳" },
+  // Cost is a first-class field, not hidden under "More details": a medicine typed by hand has no stock cost, so this
+  // is the only place to record what it cost. The server resolves the farm account when none is given.
+  { name: "vetCost", kind: "number", min: 0, step: 1, unit: "৳", hintKey: "vetCostHint" },
 ];
 
 /**
  * Declarative form per event (RFE-158 reproduction, RFE-159 the rest): required fields first, everything else under
- * "More details", so each form fits one 375px screen with details closed (03 §5.2). `payload` keys follow the existing
- * per-domain DTOs; the backend's real payload schemas (RAKHAL-481) are not published yet, so they may need renaming.
+ * "More details", so each form fits one 375px screen with details closed (03 §5.2). Health forms keep the medicine
+ * source choice and its cost first-class (T-20261205-galib-03) — a hand-typed medicine is undiscoverable otherwise.
+ * `payload` keys follow the existing per-domain DTOs; the backend's real payload schemas (RAKHAL-481) are not
+ * published yet, so they may need renaming.
  */
 export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
   HEAT: {
@@ -294,7 +302,7 @@ export function buildRequest(
     if (field.target === "none") continue;
     if (field.visibleWhen && !field.visibleWhen(values, { historical: when.historical, needsCondition: when.needsCondition })) continue;
     const value = values[field.name];
-    if (!isFilled(value) || (field.kind === "bool" && value === false)) continue;
+    if (!isFilled(value) || ((field.kind === "bool" || field.kind === "medicineSource") && value === false)) continue;
     const typed = field.kind === "number" ? Number(value) : typeof value === "string" ? value.trim() : value;
     if (field.target === "notes") notesValue = typed as string;
     else payload[field.name] = typed;

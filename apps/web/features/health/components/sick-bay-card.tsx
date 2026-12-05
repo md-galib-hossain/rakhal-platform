@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@rakhal/ui/ui/avatar";
 import { Button } from "@rakhal/ui/ui/button";
 import { AnimalLink } from "@/components/shared/animal-link";
 import type { HealthCaseListItem } from "../types";
-import { ConditionCell, DayCell, NextStepCell, PriorityChip, ProtocolCell, WithdrawalCell } from "./sick-bay-cells";
+import { CaseStatusChip, ConditionCell, DayCell, NextStepCell, PriorityChip, ProtocolCell, WithdrawalCell } from "./sick-bay-cells";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -58,6 +58,10 @@ export function SickBayCard({
       </div>
 
       <ConditionCell item={item} />
+
+      <Field label={t("columns.status")}>
+        <CaseStatusChip status={item.status} />
+      </Field>
 
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("columns.protocol")}>
