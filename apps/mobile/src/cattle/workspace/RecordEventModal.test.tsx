@@ -238,7 +238,7 @@ describe('RecordEventModal', () => {
     await waitFor(() => expect(capturedBody).not.toBeNull());
     const payload = capturedBody as { type: string; payload: Record<string, unknown> };
     expect(payload.type).toBe('ILLNESS');
-    expect(payload.payload.symptoms).toBe('Loss of appetite, swollen udder');
+    expect(payload.payload.symptoms).toEqual(['Loss of appetite', 'swollen udder']);
   });
 
   it('opens DatePickerSheet with time wheel when tapping the date-time trigger for HEAT', async () => {

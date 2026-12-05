@@ -13,6 +13,12 @@ import type {
 
 const STALE_TIME = 60_000;
 
+function invalidateMilkCrossModule(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  void queryClient.invalidateQueries({ queryKey: ["inventory", "milk-tank"] });
+  void queryClient.invalidateQueries({ queryKey: ["finance", "v2", "milk-availability"] });
+}
+
 export function useMilkOverview(date?: string, range?: MilkTrendRange) {
   return useQuery({
     queryKey: qk.milk.overview(date, range),
@@ -53,6 +59,7 @@ export function useSaveMilkLog() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["milk", "log"] });
       queryClient.invalidateQueries({ queryKey: ["milk", "overview"] });
+      invalidateMilkCrossModule(queryClient);
     },
   });
 }
@@ -66,6 +73,7 @@ export function useSubmitMilk() {
       queryClient.invalidateQueries({ queryKey: ["milk", "log"] });
       queryClient.invalidateQueries({ queryKey: ["milk", "overview"] });
       queryClient.invalidateQueries({ queryKey: qk.milk.anomalies(variables.date) });
+      invalidateMilkCrossModule(queryClient);
     },
   });
 }
@@ -103,6 +111,7 @@ export function useUpdateMilkSessions() {
     mutationFn: (input: UpdateMilkSessionsInput) => milkApi.updateSessions(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["milk", "log"] });
+      invalidateMilkCrossModule(queryClient);
     },
   });
 }
@@ -113,6 +122,7 @@ export function useReviewAnomaly() {
     mutationFn: ({ id, input }: { id: string; input: ReviewAnomalyInput }) => milkApi.reviewAnomaly(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["milk", "anomalies"] });
+      invalidateMilkCrossModule(queryClient);
     },
   });
 }

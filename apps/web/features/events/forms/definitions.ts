@@ -6,6 +6,17 @@ const MEDICINE_ROUTES = ["IM", "IV", "SC", "ORAL", "TOPICAL", "OTHER"];
 const notes: FieldDef = { name: "notes", kind: "textarea", detail: true, target: "notes" };
 const isAi = (v: FormValues) => (v.breedingMethod ?? "AI") === "AI";
 const bool = (name: string): FieldDef => ({ name, kind: "bool", detail: true });
+const isOutsideInventory = (v: FormValues) => v.outsideInventory === true;
+const isFromInventory = (v: FormValues) => v.outsideInventory !== true;
+const healthMedicineFields: FieldDef[] = [
+  { name: "outsideInventory", kind: "bool", default: false, target: "none" },
+  { name: "medicineId", kind: "medicine", requiredWhenLive: true, visibleWhen: isFromInventory },
+  { name: "medicineName", kind: "text", requiredWhenLive: true, visibleWhen: isOutsideInventory },
+  { name: "doseAmount", kind: "number", requiredWhenLive: true, min: 0.01, step: 0.1 },
+  { name: "doseUnit", kind: "text", requiredWhenLive: true },
+  { name: "route", kind: "select", requiredWhenLive: true, options: MEDICINE_ROUTES },
+  { name: "vetCost", kind: "number", detail: true, min: 0, step: 1, unit: "৳" },
+];
 
 /**
  * Declarative form per event (RFE-158 reproduction, RFE-159 the rest): required fields first, everything else under
@@ -121,6 +132,15 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
       { name: "symptoms", kind: "text", detail: true },
       notes,
     ],
+    transform: (payload) => {
+      if (typeof payload.symptoms !== "string") return payload;
+      const list = payload.symptoms.split(",").map((s) => s.trim()).filter(Boolean);
+      if (list.length === 0) {
+        const { symptoms: _, ...rest } = payload;
+        return rest;
+      }
+      return { ...payload, symptoms: list };
+    },
   },
   TREATMENT: {
     key: "TREATMENT",
@@ -138,12 +158,7 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
         hintKey: "conditionHint",
         visibleWhen: (_v, c) => Boolean(c.needsCondition) && !c.historical,
       },
-      { name: "medicineId", kind: "medicine", requiredWhenLive: true },
-      { name: "doseAmount", kind: "number", requiredWhenLive: true, min: 0.01, step: 0.1 },
-      { name: "doseUnit", kind: "text", requiredWhenLive: true },
-      { name: "route", kind: "select", requiredWhenLive: true, options: MEDICINE_ROUTES },
-      { name: "medicineName", kind: "text", detail: true },
-      { name: "vetCost", kind: "number", detail: true, min: 0, step: 1, unit: "৳" },
+      ...healthMedicineFields,
       notes,
     ],
   },
@@ -152,11 +167,7 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
     backendType: "VACCINATION",
     fallbackHref: "/healthcare",
     fields: [
-      { name: "medicineId", kind: "medicine", requiredWhenLive: true },
-      { name: "doseAmount", kind: "number", requiredWhenLive: true, min: 0.01, step: 0.1 },
-      { name: "doseUnit", kind: "text", requiredWhenLive: true },
-      { name: "route", kind: "select", requiredWhenLive: true, options: MEDICINE_ROUTES },
-      { name: "medicineName", kind: "text", detail: true },
+      ...healthMedicineFields,
       { name: "nextDoseDays", kind: "number", detail: true, min: 1, max: 730, step: 1 },
       notes,
     ],
@@ -166,11 +177,7 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
     backendType: "DEWORMING",
     fallbackHref: "/healthcare",
     fields: [
-      { name: "medicineId", kind: "medicine", requiredWhenLive: true },
-      { name: "doseAmount", kind: "number", requiredWhenLive: true, min: 0.01, step: 0.1 },
-      { name: "doseUnit", kind: "text", requiredWhenLive: true },
-      { name: "route", kind: "select", requiredWhenLive: true, options: MEDICINE_ROUTES },
-      { name: "medicineName", kind: "text", detail: true },
+      ...healthMedicineFields,
       { name: "nextDoseDays", kind: "number", detail: true, min: 1, max: 730, step: 1 },
       notes,
     ],

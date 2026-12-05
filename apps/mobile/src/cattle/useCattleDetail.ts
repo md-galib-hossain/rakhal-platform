@@ -61,6 +61,7 @@ export interface UseCattleDetailResult {
   /** When the offline cache was last filled (for the "last updated" note). */
   lastSyncedAt: number | null;
   financeLoading: boolean;
+  attempt: number;
   reload(): void;
   refreshTasks(): Promise<void>;
   refreshFeeding(): Promise<void>;
@@ -298,7 +299,10 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     };
   }, [client, id, attempt, canReadTasks, canReadTeam, user?.id, user?.name]);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const reload = useCallback(() => {
+    financeStatusRef.current = 'idle';
+    setAttempt((n) => n + 1);
+  }, []);
 
   const refreshTasks = useCallback(async () => {
     if (!id) return;
@@ -421,6 +425,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     state,
     lastSyncedAt: sync.snapshot.lastSyncedAt,
     financeLoading,
+    attempt,
     reload,
     refreshTasks,
     refreshFeeding,

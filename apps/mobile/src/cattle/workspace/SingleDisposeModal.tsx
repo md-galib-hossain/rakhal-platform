@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
+import { useSync } from '../../offline/SyncProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { TextField } from '../../components/forms/TextField.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
@@ -35,6 +36,7 @@ export function SingleDisposeModal({
   const { colors } = useTheme();
   const { t } = useLocale();
   const { client } = useAuth();
+  const sync = useSync();
 
   const [disposeType, setDisposeType] = useState<DisposeType>('SALE');
   const [notes, setNotes] = useState('');
@@ -50,6 +52,7 @@ export function SingleDisposeModal({
         notes: notes.trim() || undefined,
         date: new Date().toISOString(),
       });
+      sync.invalidate(['cattle', 'events', 'finance', 'dashboard'], { pull: true });
       onSuccess(t('cattle.workspace.disposeSuccess'));
       onClose();
     } catch (err: unknown) {

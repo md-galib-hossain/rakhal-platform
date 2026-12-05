@@ -9,7 +9,7 @@
  * - Active dismissible filter pills strip with "Clear all".
  * - Rich Animal Cards with avatar tint, metadata grid, AQR score box, next event banner, and animated accordion.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, ScrollView, SectionList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -20,6 +20,7 @@ import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
+import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { AnimalGroupsSheet } from './AnimalGroupsSheet.tsx';
@@ -125,6 +126,19 @@ export function CattleList({
   }, []);
 
   const { items, status, hasSynced, syncState, reload } = useCattleList({ search });
+  const { versions: syncVersions } = useSync();
+  const lastSeenVersionsRef = useRef(syncVersions);
+
+  useSafeFocusEffect(
+    useCallback(() => {
+      const watched: readonly RefreshDomain[] = ['cattle', 'events'];
+      const changed = watched.some((d) => syncVersions[d] !== lastSeenVersionsRef.current[d]);
+      if (changed) {
+        lastSeenVersionsRef.current = { ...syncVersions };
+        reload();
+      }
+    }, [syncVersions, reload]),
+  );
   const searching = search.trim() !== '';
 
   // Highlights & Category Counts computed directly from cached items (100% offline)

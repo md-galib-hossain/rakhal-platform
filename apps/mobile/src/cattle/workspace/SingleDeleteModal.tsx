@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
+import { useSync } from '../../offline/SyncProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { TextField } from '../../components/forms/TextField.tsx';
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
@@ -32,6 +33,7 @@ export function SingleDeleteModal({
   const { colors } = useTheme();
   const { t } = useLocale();
   const { client } = useAuth();
+  const sync = useSync();
 
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -44,6 +46,7 @@ export function SingleDeleteModal({
       await client.delete(`/cattle/${encodeURIComponent(detail.id)}`, {
         body: { reason: 'archived', notes: notes.trim() || undefined },
       });
+      sync.invalidate(['cattle', 'events', 'finance', 'dashboard'], { pull: true });
       onSuccess(t('cattle.workspace.deleteSuccess'));
       onClose();
     } catch (err: unknown) {

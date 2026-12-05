@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { useSafeFocusEffect, useSync } from '../offline/SyncProvider.tsx';
 import { EventKindIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -34,6 +35,8 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
   const { t } = useLocale();
   const format = useFormat();
   const { client } = useAuth();
+  const { versions: syncVersions } = useSync();
+  const lastSeenEventsRef = useRef(syncVersions.events);
 
   const [groupFilter, setGroupFilter] = useState<HistoryGroupFilter>('ALL');
   const [items, setItems] = useState<FarmEventItem[]>([]);
@@ -92,6 +95,15 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
   useEffect(() => {
     void loadPage();
   }, [loadPage, refreshSignal]);
+
+  useSafeFocusEffect(
+    useCallback(() => {
+      if (syncVersions.events !== lastSeenEventsRef.current) {
+        lastSeenEventsRef.current = syncVersions.events;
+        void loadPage({ isRefresh: true });
+      }
+    }, [syncVersions.events, loadPage]),
+  );
 
   const handleLoadMore = () => {
     if (!hasMore || !nextCursor || loadingMore) return;

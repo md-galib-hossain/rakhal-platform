@@ -3,9 +3,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ActivityLogModule } from '@prisma/client';
+import { CacheService } from 'src/core/cache/cache.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { txStore } from 'src/core/database/prisma/tx-context';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
@@ -56,6 +58,7 @@ export class BulkEventService {
     private readonly taskNotifier: TaskNotificationProducer,
     @Inject(EVENT_REGISTRY) private readonly registry: EventRegistry,
     logger: LoggerService,
+    @Optional() private readonly cache?: CacheService,
   ) {
     this.log = logger.setContext(BulkEventService.name);
   }
@@ -242,6 +245,9 @@ export class BulkEventService {
     );
     const results = ordered();
     const saved = results.filter((r) => r.status === 'CREATED').length;
+    if (saved > 0) {
+      await this.invalidateDashboardBatch(farmId);
+    }
     await this.afterCommit(farmId, userId, dto, batchId, saved, ids.length);
     return {
       dryRun: false,
@@ -308,6 +314,14 @@ export class BulkEventService {
         batchId,
         error: err instanceof Error ? err.message : String(err),
       });
+    }
+  }
+
+  private async invalidateDashboardBatch(farmId: string): Promise<void> {
+    try {
+      await this.cache?.delete(`dashboard:batch:${farmId}`);
+    } catch {
+      // Best-effort cache invalidation — never fail a write on Redis errors.
     }
   }
 }

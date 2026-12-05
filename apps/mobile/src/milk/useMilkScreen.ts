@@ -801,6 +801,7 @@ export function useMilkScreen() {
         ]);
       }
       reloadData();
+      sync.invalidate(['milk', 'dashboard']);
     } catch (err) {
       console.warn('Failed to queue milk draft save, rolling back optimistic state:', err);
       // Graceful rollback
@@ -1019,6 +1020,7 @@ export function useMilkScreen() {
         ]);
       }
       reloadData();
+      sync.invalidate(['milk', 'dashboard']);
     } catch (err) {
       console.warn('Failed to save milk collection to SQLite, rolling back optimistic state:', err);
       // Graceful rollback: restore uncommitted draft overrides so no inputs are lost
@@ -1070,6 +1072,7 @@ export function useMilkScreen() {
         },
       });
       reloadData();
+      sync.invalidate(['milk', 'dashboard']);
       toast.show({
         message: t('milk.saveSuccess'),
         tone: 'success',

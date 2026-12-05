@@ -79,6 +79,17 @@ export function useEventDryRun({
   });
 }
 
+const EVENT_INVALIDATE_KEYS = [
+  "reproduction",
+  "health",
+  "healthcare",
+  "tasks",
+  "dashboard",
+  "inventory",
+  "finance",
+  "milk",
+] as const;
+
 export function useRecordEvent(cattleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -98,8 +109,8 @@ export function useRecordEvent(cattleId: string) {
       }
     },
     onSuccess: () => {
-      // An event moves state everywhere: the animal, its timeline, Next up, reproduction, health and the task list.
-      invalidateAnimal(queryClient, cattleId, ["reproduction", "health", "healthcare", "tasks"]);
+      // An event moves state everywhere: the animal, its timeline, Next up, reproduction, health, tasks, dashboard, inventory, finance, milk.
+      invalidateAnimal(queryClient, cattleId, EVENT_INVALIDATE_KEYS);
       // A save may have opened a case: a cached dry run for the same input would still say "new case".
       queryClient.removeQueries({ queryKey: ["events", "dry-run", cattleId] });
     },
@@ -112,7 +123,7 @@ export function useEditEvent(cattleId: string) {
     mutationFn: ({ eventId, body }: { eventId: string; body: { eventAt?: string; notes?: string | null; reason?: string } }) =>
       eventsApi.edit(cattleId, eventId, body),
     onSuccess: () => {
-      invalidateAnimal(queryClient, cattleId, ["reproduction", "health", "tasks"]);
+      invalidateAnimal(queryClient, cattleId, EVENT_INVALIDATE_KEYS);
     },
   });
 }
@@ -122,7 +133,7 @@ export function useVoidEvent(cattleId: string) {
   return useMutation({
     mutationFn: ({ ref, reason }: { ref: string; reason: string }) => eventsApi.void(cattleId, ref, reason),
     onSuccess: () => {
-      invalidateAnimal(queryClient, cattleId, ["reproduction", "health", "tasks"]);
+      invalidateAnimal(queryClient, cattleId, EVENT_INVALIDATE_KEYS);
     },
   });
 }

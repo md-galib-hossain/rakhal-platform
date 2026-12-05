@@ -38,7 +38,8 @@ import { Text } from '../components/primitives/Text.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { CheckCircleIcon, SunIcon } from '../milk/MilkCustomIcons.tsx';
-import { useSync } from '../offline/SyncProvider.tsx';
+import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
+import type { OutboxRow } from '../offline/outbox.ts';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -122,7 +123,9 @@ export function HomeScreen() {
   const {
     ready: syncReady,
     snapshot: syncSnapshot,
+    versions: syncVersions,
     readCache,
+    list: listOutbox,
     readHerdStatusSnapshot,
     writeHerdStatusSnapshot,
     syncNow,
@@ -133,21 +136,64 @@ export function HomeScreen() {
   const isOffline = syncReady && syncSnapshot.state === 'offline';
   const isLargeFont = fontScale >= 1.35;
   const gridColumns = isLargeFont ? 2 : 3;
+  const todayIso = useMemo(() => format.farmDay(Date.now()), [format]);
 
   const loadLocalCache = useCallback(async () => {
     if (!syncReady) return;
-    const [cattle, milkLogs, tasks, herdSnap] = await Promise.all([
+    const [cattle, milkLogs, tasks, herdSnap, outbox] = await Promise.all([
       readCache('cattle', { limit: 1000 }),
       readCache('milkLog', { limit: 1000 }),
       readCache('tasks', { limit: 1000 }),
       readHerdStatusSnapshot(),
+      listOutbox().catch(() => [] as OutboxRow[]),
     ]);
     if (!mountedRef.current) return;
+
+    const mergedMilkLogs = [...milkLogs];
+    for (const row of outbox) {
+      if (row.endpoint !== 'milk.saveLog') continue;
+      if (row.status === 'done' || row.status === 'failed' || row.status === 'conflict') continue;
+      const body = row.body as {
+        date?: string;
+        session?: string;
+        entries?: Array<{ cattleId?: string; yieldL?: number | null }>;
+      } | null;
+      if (!body || body.date !== todayIso || typeof body.session !== 'string' || !Array.isArray(body.entries)) {
+        continue;
+      }
+      const sessionKey = `${body.session.toLowerCase()}L`;
+      for (const entry of body.entries) {
+        if (typeof entry.cattleId !== 'string') continue;
+        const idx = mergedMilkLogs.findIndex((r) => r.cattleId === entry.cattleId);
+        if (idx >= 0) {
+          const existing = mergedMilkLogs[idx]!;
+          const existingLog =
+            existing.log && typeof existing.log === 'object' && !Array.isArray(existing.log)
+              ? (existing.log as Record<string, unknown>)
+              : {};
+          mergedMilkLogs[idx] = {
+            ...existing,
+            log: {
+              ...existingLog,
+              [sessionKey]: entry.yieldL ?? null,
+            },
+          };
+        } else {
+          mergedMilkLogs.push({
+            cattleId: entry.cattleId,
+            log: {
+              [sessionKey]: entry.yieldL ?? null,
+            },
+          });
+        }
+      }
+    }
+
     setCattleRows(cattle);
-    setMilkLogRows(milkLogs);
+    setMilkLogRows(mergedMilkLogs);
     setTaskRows(tasks);
     setCachedHerdStatus(parseHerdStatusSnapshot(herdSnap));
-  }, [syncReady, readCache, readHerdStatusSnapshot]);
+  }, [syncReady, readCache, readHerdStatusSnapshot, listOutbox, todayIso]);
 
   const loadOnlineDashboard = useCallback(async () => {
     if (!farmId) return;
@@ -199,6 +245,19 @@ export function HomeScreen() {
     void loadOnlineDashboard();
   }, [loadOnlineDashboard]);
 
+  const lastSeenVersionsRef = useRef(syncVersions);
+  useSafeFocusEffect(
+    useCallback(() => {
+      const watched: readonly RefreshDomain[] = ['milk', 'cattle', 'events', 'finance', 'tasks', 'dashboard'];
+      const changed = watched.some((d) => syncVersions[d] !== lastSeenVersionsRef.current[d]);
+      if (changed) {
+        lastSeenVersionsRef.current = { ...syncVersions };
+        void loadLocalCache();
+        void loadOnlineDashboard();
+      }
+    }, [syncVersions, loadLocalCache, loadOnlineDashboard]),
+  );
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -215,7 +274,6 @@ export function HomeScreen() {
   );
 
   const milkPulse = useMemo(() => computeTodayMilkPulse(milkLogRows), [milkLogRows]);
-  const todayIso = useMemo(() => format.farmDay(Date.now()), [format]);
   const milkSeries = useMemo(() => compute7DayMilkSeries(milkLogRows, todayIso), [milkLogRows, todayIso]);
   const tasksPulse = useMemo(() => computeTodayTasksPulse(taskRows, todayIso), [taskRows, todayIso]);
   const topPendingTask = useMemo(() => getTopPendingTask(taskRows, todayIso), [taskRows, todayIso]);

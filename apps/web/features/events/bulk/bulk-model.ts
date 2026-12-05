@@ -103,6 +103,8 @@ function buildHeader(def: FormDef, shared: FormValues, when: { date: string; tim
   let payload: Record<string, unknown> = {};
   let notes: string | undefined;
   for (const field of def.fields) {
+    if (field.target === "none") continue;
+    if (field.visibleWhen && !field.visibleWhen(shared, { historical: when.historical })) continue;
     const value = shared[field.name];
     if (value === undefined || value === "" || value === null || (typeof value === "number" && Number.isNaN(value))) continue;
     if (field.kind === "bool" && value === false) continue;

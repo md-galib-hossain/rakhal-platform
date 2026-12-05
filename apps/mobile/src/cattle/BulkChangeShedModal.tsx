@@ -125,6 +125,7 @@ export function BulkChangeShedModal({
         shed: shedName,
       });
 
+      sync.invalidate(['cattle', 'events', 'dashboard'], { pull: true });
       handleClose();
       onSuccess(msg);
     } catch (err: unknown) {

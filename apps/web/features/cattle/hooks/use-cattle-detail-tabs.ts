@@ -73,6 +73,9 @@ export function useRecordBcs(id: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.cattle.overview(id) });
       void queryClient.invalidateQueries({ queryKey: qk.cattle.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: ["cattle", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["cattle", "highlights"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
@@ -98,6 +101,9 @@ export function useRecordWeight(id: string) {
       void queryClient.invalidateQueries({ queryKey: qk.cattle.overview(id) });
       void queryClient.invalidateQueries({ queryKey: qk.cattle.detail(id) });
       void queryClient.invalidateQueries({ queryKey: ["cattle", "weight-history", id] });
+      void queryClient.invalidateQueries({ queryKey: ["cattle", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["cattle", "highlights"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
