@@ -473,11 +473,9 @@ export function RecordEventModal({
           setSubmitting(false);
           return;
         }
-        if (currentEventKey === 'TREATMENT' && !treatmentCondition.trim()) {
-          setError(t('cattle.eventForm.error.conditionRequired'));
-          setSubmitting(false);
-          return;
-        }
+        // Condition / diagnosis is OPTIONAL for TREATMENT (owner decision): it
+        // belongs to the sickness record only. `buildTreatmentPayload` includes
+        // it in the payload only when the field is non-empty.
         Object.assign(
           payload,
           buildTreatmentPayload({

@@ -352,26 +352,55 @@ export function parseFarmEventItem(raw: unknown): FarmEventItem | null {
   };
 }
 
-export function parseFarmEventsPage(raw: unknown): FarmEventsPage {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { items: [], nextCursor: null, hasMore: false };
-  }
-  const obj = raw as Record<string, unknown>;
-  const listRaw = Array.isArray(obj.data)
-    ? obj.data
-    : Array.isArray(obj.items)
-      ? obj.items
-      : [];
+/**
+ * Parse the farm events feed (`GET /animal-events`).
+ *
+ * The mobile API client unwraps the success envelope, so the REAL response is
+ *   res.data = AnimalEventListItemDto[]        (a FLAT array)
+ *   res.meta = { endCursor, hasNextPage, ... } (a sibling of res.data)
+ * Call it as `parseFarmEventsPage(res.data, res.meta)`.
+ *
+ * Also tolerates the legacy nested `{ data | items, meta }` page object used by
+ * older fixtures, so a caller that has not migrated keeps working. The cursor
+ * keys differ between the two shapes: the real CursorPageMetaDto uses
+ * `endCursor`/`hasNextPage`; legacy pages use `nextCursor`/`hasMore`.
+ */
+export function parseFarmEventsPage(raw: unknown, metaArg?: unknown): FarmEventsPage {
+  const isArray = Array.isArray(raw);
+  const obj: Record<string, unknown> =
+    !isArray && raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+
+  const listRaw: unknown[] = isArray
+    ? (raw as unknown[])
+    : Array.isArray(obj.data)
+      ? obj.data
+      : Array.isArray(obj.items)
+        ? obj.items
+        : [];
+
+  // Prefer the sibling `res.meta` (real CursorPageMetaDto) when supplied;
+  // otherwise fall back to a nested `obj.meta` from the legacy page object.
+  const nestedMeta =
+    obj.meta && typeof obj.meta === 'object' && !Array.isArray(obj.meta)
+      ? (obj.meta as Record<string, unknown>)
+      : {};
+  const meta: Record<string, unknown> =
+    metaArg !== undefined && metaArg !== null && typeof metaArg === 'object' && !Array.isArray(metaArg)
+      ? (metaArg as Record<string, unknown>)
+      : nestedMeta;
+
   const items: FarmEventItem[] = [];
   for (const row of listRaw) {
     const parsed = parseFarmEventItem(row);
     if (parsed) items.push(parsed);
   }
-  const meta =
-    obj.meta && typeof obj.meta === 'object' && !Array.isArray(obj.meta)
-      ? (obj.meta as Record<string, unknown>)
-      : {};
-  const nextCursor = asText(meta.nextCursor) ?? asText(obj.nextCursor);
-  const hasMore = Boolean(meta.hasMore ?? nextCursor);
+
+  const nextCursor = asText(meta.endCursor) ?? asText(meta.nextCursor) ?? asText(obj.nextCursor);
+  const hasMore =
+    typeof meta.hasNextPage === 'boolean'
+      ? meta.hasNextPage
+      : typeof meta.hasMore === 'boolean'
+        ? meta.hasMore
+        : Boolean(nextCursor);
   return { items, nextCursor, hasMore };
 }
