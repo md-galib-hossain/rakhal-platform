@@ -1,5 +1,4 @@
-import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
-import { ExceptionCode } from 'src/common/exceptions/exception-codes.enum';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { parsePayload } from 'src/modules/animal-events/application/parse-payload';
 import {
@@ -26,7 +25,9 @@ const OPEN_STATUSES = ['ACTIVE', 'IMPROVING', 'WORSENING', 'STABLE'] as const;
  * - VACCINATION /
  *   DEWORMING       -> `recordTreatment` (Quick Treat, PREVENTIVE care type): needs no open case
  * - TREATMENT       -> `logTreatment` on the animal's open case, else `recordTreatment` (CURATIVE),
- *                      which opens a case (finding TREATMENT_NEW_CASE)
+ *                      which opens a case (finding TREATMENT_NEW_CASE). A treatment never requires
+ *                      a condition (owner decision 2026-12-05): when none is supplied the opened
+ *                      case keeps `condition` null. Condition/diagnosis belongs on ILLNESS only.
  * Payload: `medicineId` (optional batch), `medicineName`, `doseAmount`, `doseUnit`, `doseUnitId`,
  * `route`, `vetCost`, `financialAccountId`, `nextDoseDays` (kept on the header), plus ILLNESS
  * `condition` / `severity` (LOW|MEDIUM|HIGH|CRITICAL) / `symptoms`.
@@ -169,16 +170,6 @@ export class HealthEventHandler implements EventHandler, OnModuleInit {
 
     if (type === 'TREATMENT') {
       const open = await this.openCase(i.cattleId);
-      if (!open && i.provenance !== 'HISTORICAL' && !p.condition) {
-        // The silently-opened case needs a structured condition; the client
-        // asks for it (it saw TREATMENT_NEW_CASE) and retries.
-        throw new BadRequestException({
-          code: ExceptionCode.VALIDATION_ERROR,
-          message:
-            'A condition is required to record a treatment for an animal with no open health case',
-          details: { eventCode: 'CONDITION_REQUIRED', field: 'condition' },
-        });
-      }
       if (open) {
         const dto = await parsePayload(LogTreatmentDto, {
           ...p,
@@ -195,6 +186,11 @@ export class HealthEventHandler implements EventHandler, OnModuleInit {
           headerData,
         };
       }
+      // Owner decision 2026-12-05: condition/diagnosis belongs on the ILLNESS
+      // (sickness) record only. Recording a treatment must never require disease
+      // data, so with no open case we fall through to `recordTreatment`, which
+      // opens a CURATIVE case. With no `condition` in the payload the case keeps
+      // `condition` null; we never invent one or fold one into the note.
     }
 
     const dto = await parsePayload(RecordTreatmentDto, {

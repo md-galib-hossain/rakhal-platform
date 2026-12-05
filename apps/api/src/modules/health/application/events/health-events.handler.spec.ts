@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { HealthEventHandler } from './health-events.handler';
 
 describe('HealthEventHandler — TREATMENT condition rule', () => {
@@ -43,16 +42,19 @@ describe('HealthEventHandler — TREATMENT condition rule', () => {
     ).resolves.toEqual(['TREATMENT_NEW_CASE']);
   });
 
-  it('no open case + no condition -> 400 CONDITION_REQUIRED, nothing recorded', async () => {
+  it('no open case + no condition -> opens a CURATIVE case with a null condition', async () => {
+    // Owner decision 2026-12-05: a treatment never requires disease data.
     prisma.healthCase.findFirst.mockResolvedValue(null);
-    const err: unknown = await handler
-      .handle('TREATMENT', input())
-      .catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(BadRequestException);
-    expect(
-      JSON.stringify((err as BadRequestException).getResponse()),
-    ).toContain('CONDITION_REQUIRED');
-    expect(health.recordTreatment).not.toHaveBeenCalled();
+    await expect(handler.handle('TREATMENT', input())).resolves.toBeDefined();
+    expect(health.recordTreatment).toHaveBeenCalledTimes(1);
+    expect(health.logTreatment).not.toHaveBeenCalled();
+    expect(health.recordTreatment).toHaveBeenCalledWith(
+      'farm-1',
+      'user-1',
+      expect.objectContaining({ careType: 'CURATIVE' }),
+    );
+    // The payload carried no condition and none was invented here; the e2e
+    // spec asserts the opened case keeps `condition` null in the database.
   });
 
   it('no open case + condition -> passed to recordTreatment', async () => {
