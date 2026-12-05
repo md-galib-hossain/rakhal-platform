@@ -52,7 +52,7 @@ export function FieldRenderer({
   const tForm = useTranslations("events.form");
   const tSource = useTranslations("events.form.medicineSource");
   const id = useId();
-  const label = t(field.name);
+  const label = t(field.labelKey ?? field.name);
   const errorText = error ? tForm(error === "range" ? "errorRange" : "errorRequired") : null;
   const describedBy = errorText ? `${id}-error` : undefined;
 

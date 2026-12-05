@@ -9729,7 +9729,7 @@
       "outsideInseminator": "Someone outside the farm…",
       "outsideName": "Inseminator's name",
       "linkedToHeat": "Linked to heat on",
-      "conditionHint": "No open case for this animal. Say what it is being treated for; a case is opened with this treatment.",
+      "conditionHint": "No open case for this animal, so this treatment opens one. If you know the condition you can tag it here (optional) — the case is opened either way.",
       "vetCostHint": "Optional. The vet's fee for this visit, or what you paid for a medicine entered by hand (direct entry).",
       "medicineSource": {
         "inventory": "Use inventory medicine",
@@ -9761,6 +9761,7 @@
       "reason": "Reason",
       "productName": "Medicine / product",
       "condition": "Condition",
+      "conditionOptional": "Condition (optional)",
       "doseUnit": "Unit",
       "route": "Route",
       "batchCode": "Batch",

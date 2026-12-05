@@ -134,7 +134,9 @@ function TreatmentLineCard({
 
       <div className="flex flex-col gap-2">
         {/* An explicit, always-visible two-way choice (T-20261205-galib-03). The old tiny text link buried "not in
-            inventory" behind a click; both options are now labelled up front, matching the events record form. */}
+            inventory" behind a click; both options are now labelled up front, matching the events record form.
+            A click on the already-selected option is a no-op: re-selecting "Use inventory" must not wipe a picked
+            medicine / dose unit, and re-selecting "Direct entry" must not wipe a typed name. */}
         {allowManual ? (
           <div className="flex flex-col gap-1.5">
             <p className="text-xs font-medium text-foreground">{t("sourceLabel")}</p>
@@ -144,7 +146,7 @@ function TreatmentLineCard({
                 role="radio"
                 aria-checked={!isManual}
                 disabled={disabled}
-                onClick={() => onPatch({ manualName: null, medicine: null, doseUnitId: "" })}
+                onClick={() => { if (isManual) onPatch({ manualName: null, medicine: null, doseUnitId: "" }); }}
                 className={cn(
                   "flex min-h-11 items-center justify-center rounded-lg border px-2 text-center text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
                   !isManual ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted",
@@ -157,7 +159,7 @@ function TreatmentLineCard({
                 role="radio"
                 aria-checked={isManual}
                 disabled={disabled}
-                onClick={() => onPatch({ manualName: "", medicine: null, doseUnitId: "" })}
+                onClick={() => { if (!isManual) onPatch({ manualName: "", medicine: null, doseUnitId: "" }); }}
                 className={cn(
                   "flex min-h-11 items-center justify-center rounded-lg border px-2 text-center text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm",
                   isManual ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted",

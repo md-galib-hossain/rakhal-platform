@@ -157,12 +157,12 @@ export const FORM_DEFS: Partial<Record<EventKey, FormDef>> = {
     fields: [
       // Shown while the dry run reports TREATMENT_NEW_CASE (no open case, so this treatment opens one). Since
       // T-20261205-galib-01 the API no longer rejects a treatment without a condition (CONDITION_REQUIRED was
-      // removed), so this is harmless context for the new case, never a server prerequisite. Same options as Report
-      // sickness.
+      // removed), this field is OPTIONAL context for the new case, never a prerequisite: Save must not be blocked by
+      // it. Same options as Report sickness, but its own "(optional)" label so ILLNESS's required label stays honest.
       {
         name: "condition",
         kind: "select",
-        required: true,
+        labelKey: "conditionOptional",
         optionLabels: "health.reportSickness.conditionValue",
         options: ["MASTITIS", "LAMENESS", "METRITIS", "KETOSIS", "MILK_FEVER", "FEVER", "INJURY", "OTHER"],
         hintKey: "conditionHint",

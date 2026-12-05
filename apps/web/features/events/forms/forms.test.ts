@@ -37,6 +37,7 @@ describe("form definitions", () => {
       for (const d of Object.values(FORM_DEFS)) {
         for (const f of d!.fields) {
           expect(events.fields[f.name], `field ${f.name}`).toBeTruthy();
+          if (f.labelKey) expect(events.fields[f.labelKey], `labelKey ${f.labelKey}`).toBeTruthy();
           if (f.optionLabels) continue; // labels live in an existing namespace (health conditions)
           for (const o of f.options ?? []) expect(events.options[f.name]?.[o], `option ${f.name}.${o}`).toBeTruthy();
         }
@@ -63,6 +64,18 @@ describe("validateValues", () => {
   it("a note needs its text", () => {
     expect(validateValues(def("NOTE"), { text: "Check hoof" })).toEqual({});
     expect(validateValues(def("NOTE"), {})).toEqual({ text: "required" });
+  });
+  it("a treatment's Condition is optional even when the dry run opens a new case (T-20261205-galib-01)", () => {
+    // CONDITION_REQUIRED was removed from the API: an empty condition must never block Save.
+    const errors = validateValues(
+      def("TREATMENT"),
+      { medicineId: "m1", doseAmount: 2, doseUnit: "ml", route: "IM" },
+      { needsCondition: true },
+    );
+    expect(errors).toEqual({});
+    expect(errors).not.toHaveProperty("condition");
+    // ILLNESS still requires its own condition — the label override must not loosen it.
+    expect(validateValues(def("ILLNESS"), { severity: "MEDIUM" })).toEqual({ condition: "required" });
   });
 });
 

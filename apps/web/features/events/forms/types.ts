@@ -26,6 +26,9 @@ export interface FieldDef {
   visibleWhen?: (values: FormValues, ctx: { historical: boolean; needsCondition?: boolean }) => boolean;
   /** Small helper line under the field; an i18n key under `events.form`. */
   hintKey?: string;
+  /** Optional label override inside `events.fields` (e.g. a per-form "(optional)" wording) while `name` stays the
+   *  payload key. Two forms can share one field name but need different labels. */
+  labelKey?: string;
 }
 
 export interface FormDef {

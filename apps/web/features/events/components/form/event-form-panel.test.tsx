@@ -237,19 +237,22 @@ describe("health forms in the panel", () => {
 
   const newCaseDryRun = { source: "route", findings: [{ code: "TREATMENT_NEW_CASE", severity: "INFO" }], followUps: [] };
 
-  it("treatment with no open case: asks what it is for, blocks until set, and sends the condition", async () => {
+  it("treatment with no open case shows an optional Condition hint and saves without one", async () => {
     dry.data = newCaseDryRun;
     renderForm("TREATMENT");
-    const condition = await screen.findByLabelText(/Condition/);
+    expect(await screen.findByText("Condition (optional)")).toBeInTheDocument();
     fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Required")).toBeInTheDocument();
-    expect(mutateAsync).not.toHaveBeenCalled();
-
-    fireEvent.change(condition, { target: { value: "MASTITIS" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
-    expect((mutateAsync.mock.calls[0][0] as { request: { payload: Record<string, unknown> } }).request.payload).toMatchObject({ condition: "MASTITIS", medicineId: "m1" });
+    const first = (mutateAsync.mock.calls[0][0] as { request: { payload: Record<string, unknown> } }).request.payload;
+    expect(first).toMatchObject({ medicineId: "m1" });
+    expect(first).not.toHaveProperty("condition");
+
+    // Picking one is still sent as optional context for the new case.
+    fireEvent.change(await screen.findByLabelText(/Condition/), { target: { value: "MASTITIS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
+    expect((mutateAsync.mock.calls[1][0] as { request: { payload: Record<string, unknown> } }).request.payload).toMatchObject({ condition: "MASTITIS" });
   });
 
   it("treatment with an open case: no Condition field, and none is sent", async () => {
