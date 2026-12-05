@@ -6,6 +6,7 @@
  * without this provider keep working.
  */
 import NetInfo from '@react-native-community/netinfo';
+import { useFocusEffect } from 'expo-router';
 import {
   createContext,
   useCallback,
@@ -36,6 +37,18 @@ import {
 import type { SqlDb } from './sql-db.ts';
 import { createSyncEngine, type SyncEngine, type SyncSnapshot } from './sync-engine.ts';
 
+export type RefreshDomain = 'milk' | 'cattle' | 'events' | 'finance' | 'tasks' | 'dashboard';
+export type DomainVersions = Record<RefreshDomain, number>;
+
+export const DEFAULT_VERSIONS: DomainVersions = {
+  milk: 0,
+  cattle: 0,
+  events: 0,
+  finance: 0,
+  tasks: 0,
+  dashboard: 0,
+};
+
 export const IDLE_SNAPSHOT: SyncSnapshot = {
   state: 'idle',
   waiting: 0,
@@ -50,6 +63,8 @@ export interface SyncContextValue {
   /** False until the database is open and the engine has started (and always outside a signed-in session). */
   ready: boolean;
   snapshot: SyncSnapshot;
+  versions: DomainVersions;
+  invalidate(domains: readonly RefreshDomain[], options?: { pull?: boolean }): void;
   /** Queue a write for this user and farm; the pass that sends it starts at once. Rejects with OutboxFullError when full. */
   enqueue(input: Omit<EnqueueInput, 'farmId' | 'userId'>): Promise<OutboxRow>;
   /** Queue a batch of writes in one atomic transaction; background send starts after commit. */
@@ -79,6 +94,8 @@ export interface SyncContextValue {
 const INERT: SyncContextValue = {
   ready: false,
   snapshot: IDLE_SNAPSHOT,
+  versions: DEFAULT_VERSIONS,
+  invalidate: () => undefined,
   enqueue: () => Promise.reject(new Error('Offline sync is not running')),
   enqueueBatch: () => Promise.reject(new Error('Offline sync is not running')),
   syncNow: () => Promise.resolve(),
@@ -100,6 +117,14 @@ const SyncContext = createContext<SyncContextValue>(INERT);
 
 export function useSync(): SyncContextValue {
   return useContext(SyncContext);
+}
+
+const IS_JEST = typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
+
+/** Calls `expo-router`'s `useFocusEffect` on device and safely falls back to `useEffect` under Jest. */
+export function useSafeFocusEffect(effect: () => void | (() => void)): void {
+  const hook = !IS_JEST && typeof useFocusEffect === 'function' ? useFocusEffect : useEffect;
+  hook(effect);
 }
 
 /** The phone's own connectivity flag. Only a definite `false` is trusted (reachability is the health probe's job). */
@@ -140,9 +165,11 @@ export function SyncProvider({
   const userId = user?.id ?? null;
   const [engine, setEngine] = useState<SyncEngine | null>(null);
   const [snapshot, setSnapshot] = useState<SyncSnapshot>(IDLE_SNAPSHOT);
+  const [versions, setVersions] = useState<DomainVersions>(DEFAULT_VERSIONS);
   const [db, setDb] = useState<SqlDb | null>(null);
   const dbPromise = useRef<Promise<SqlDb> | null>(null);
   const network = useRef<boolean | null>(null);
+  const prevWaitingRef = useRef(0);
 
   // Keep the latest injected functions without restarting the engine when a parent re-renders with new closures.
   const injected = useRef({ openDb, subscribeNetwork, probe, newId });
@@ -213,11 +240,44 @@ export function SyncProvider({
 
   const syncNow = useCallback(() => (engine ? engine.kick({ pull: true }) : Promise.resolve()), [engine]);
 
+  const invalidate = useCallback(
+    (domains: readonly RefreshDomain[], options?: { pull?: boolean }) => {
+      if (domains.length > 0) {
+        setVersions((prev) => {
+          const next = { ...prev };
+          for (const d of domains) {
+            next[d] = (next[d] ?? 0) + 1;
+          }
+          return next;
+        });
+      }
+      if (options?.pull) {
+        void engine?.kick({ pull: true });
+      }
+    },
+    [engine],
+  );
+
+  useEffect(() => {
+    const prev = prevWaitingRef.current;
+    prevWaitingRef.current = snapshot.waiting;
+    if (prev > 0 && snapshot.waiting === 0 && engine) {
+      setVersions((v) => ({
+        ...v,
+        milk: v.milk + 1,
+        dashboard: v.dashboard + 1,
+      }));
+      void engine.kick({ pull: true });
+    }
+  }, [snapshot.waiting, engine]);
+
   const value = useMemo<SyncContextValue>(() => {
     if (!engine || !db) return INERT;
     return {
       ready: true,
       snapshot,
+      versions,
+      invalidate,
       enqueue: (input) => engine.enqueue(input),
       enqueueBatch: (inputs) => engine.enqueueBatch(inputs),
       syncNow,
@@ -234,7 +294,7 @@ export function SyncProvider({
       readHerdStatusSnapshot: () => readHerdStatusSnapshot(db, farmId),
       writeHerdStatusSnapshot: (snap) => writeHerdStatusSnapshot(db, farmId, snap),
     };
-  }, [engine, db, snapshot, syncNow, farmId]);
+  }, [engine, db, snapshot, versions, invalidate, syncNow, farmId]);
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }

@@ -16,8 +16,12 @@ describe("form definitions", () => {
     for (const [key, d] of Object.entries(FORM_DEFS)) {
       // The AI form promotes every field the server requires (RFE-174, §3.8); they are conditional, so a given AI shows ~6.
       if (key === "SERVICE") continue;
-      // Treatment's Condition only appears when no case is open (a fifth field only for that animal).
-      expect(d!.fields.filter((f) => !f.detail && f.name !== "condition").length, key).toBeLessThanOrEqual(4);
+      // Treatment's Condition only appears when no case is open; health forms also show the outsideInventory toggle (5 visible at once).
+      const visibleDefault = d!.fields.filter(
+        (f) => !f.detail && f.name !== "condition" && (!f.visibleWhen || f.visibleWhen({}, { historical: false })),
+      );
+      const limit = key === "TREATMENT" || key === "VACCINATION" || key === "DEWORMING" ? 5 : 4;
+      expect(visibleDefault.length, key).toBeLessThanOrEqual(limit);
     }
   });
   it("covers every RFE-158 and RFE-159 event except the dispose ones", () => {
@@ -142,10 +146,20 @@ describe("health forms", () => {
   const liveRequired = { medicineId: "required", doseAmount: "required", doseUnit: "required", route: "required" };
   const filled = { medicineId: "m1", doseAmount: 2, doseUnit: "ml", route: "IM" };
 
-  it("illness needs a condition and defaults severity to medium", () => {
+  it("illness needs a condition, defaults severity to medium, and converts comma-separated symptoms to a trimmed string[]", () => {
     expect(validateValues(def("ILLNESS"), { severity: "MEDIUM" })).toEqual({ condition: "required" });
-    const request = buildRequest(def("ILLNESS"), { ...defaultValues(def("ILLNESS")), condition: "MASTITIS", notes: "left hind quarter" }, when);
-    expect(request).toMatchObject({ type: "ILLNESS", notes: "left hind quarter", payload: { condition: "MASTITIS", severity: "MEDIUM" } });
+    const request = buildRequest(
+      def("ILLNESS"),
+      { ...defaultValues(def("ILLNESS")), condition: "MASTITIS", symptoms: " fever , swollen udder , , limping ", notes: "left hind quarter" },
+      when,
+    );
+    expect(request).toMatchObject({
+      type: "ILLNESS",
+      notes: "left hind quarter",
+      payload: { condition: "MASTITIS", severity: "MEDIUM", symptoms: ["fever", "swollen udder", "limping"] },
+    });
+    const blankSymptoms = buildRequest(def("ILLNESS"), { ...defaultValues(def("ILLNESS")), condition: "MASTITIS", symptoms: " , , " }, when);
+    expect(blankSymptoms.payload).toEqual({ condition: "MASTITIS", severity: "MEDIUM" });
   });
   it("a live vaccination, deworming or treatment needs the medicine, a dose of at least 0.01, a unit and a route (server validation)", () => {
     for (const key of ["VACCINATION", "DEWORMING", "TREATMENT"] as const) {
@@ -169,12 +183,28 @@ describe("health forms", () => {
       payload: { medicineId: "m1", doseAmount: 2, doseUnit: "ml", route: "IM", vetCost: 500 },
     });
     for (const key of ["VACCINATION", "DEWORMING"] as const) {
-      expect(buildRequest(def(key), { ...filled, nextDoseDays: 180 }, when)).toMatchObject({
+      expect(buildRequest(def(key), { ...filled, vetCost: 350, nextDoseDays: 180 }, when)).toMatchObject({
         type: key,
-        payload: { medicineId: "m1", doseAmount: 2, doseUnit: "ml", route: "IM", nextDoseDays: 180 },
+        payload: { medicineId: "m1", doseAmount: 2, doseUnit: "ml", route: "IM", vetCost: 350, nextDoseDays: 180 },
       });
     }
     expect(validateValues(def("VACCINATION"), { ...filled, nextDoseDays: 0 })).toEqual({ nextDoseDays: "range" });
+  });
+  it("outsideInventory switches requirement from medicineId to medicineName and omits outsideInventory/medicineId from payload", () => {
+    for (const key of ["TREATMENT", "VACCINATION", "DEWORMING"] as const) {
+      expect(validateValues(def(key), { outsideInventory: true }), key).toEqual({
+        medicineName: "required",
+        doseAmount: "required",
+        doseUnit: "required",
+        route: "required",
+      });
+      const outsideFilled = { outsideInventory: true, medicineId: "m1", medicineName: "Oxytetracycline", doseAmount: 5, doseUnit: "ml", route: "IM", vetCost: 250 };
+      expect(validateValues(def(key), outsideFilled), key).toEqual({});
+      const req = buildRequest(def(key), outsideFilled, when);
+      expect(req.payload).toEqual({ medicineName: "Oxytetracycline", doseAmount: 5, doseUnit: "ml", route: "IM", vetCost: 250 });
+      expect(req.payload).not.toHaveProperty("outsideInventory");
+      expect(req.payload).not.toHaveProperty("medicineId");
+    }
   });
   it("next dose days feeds What happens next, and a backdated dose can already be past", () => {
     const today = "2026-10-30";

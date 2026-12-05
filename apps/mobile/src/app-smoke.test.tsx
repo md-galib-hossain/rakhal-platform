@@ -47,16 +47,16 @@ async function mountIndex(prefs: Record<string, string>) {
   );
 }
 
-describe("app/index placeholder", () => {
-  it("renders the app name inside the real providers using a theme foreground colour (dark)", async () => {
+describe("app/index home screen", () => {
+  it("renders the home greeting inside the real providers using a theme foreground colour (dark)", async () => {
     await mountIndex({ [PREF_KEYS.theme]: "dark", [PREF_KEYS.locale]: "en" });
-    const title = await waitFor(() => screen.getByText("Rakhal"));
+    const title = await waitFor(() => screen.getByTestId("home-user-greeting"));
     expect(title).toHaveStyle({ color: colorsDark.foreground });
     expect(title).not.toHaveStyle({ color: colorsLight.foreground });
   });
 
-  it("renders the Bangla app name by default", async () => {
+  it("renders the Bangla greeting by default", async () => {
     await mountIndex({ [PREF_KEYS.theme]: "dark" });
-    expect(await waitFor(() => screen.getByText("রাখাল"))).toBeTruthy();
+    expect(await waitFor(() => screen.getByText("সাইন ইন করা আছে"))).toBeTruthy();
   });
 });

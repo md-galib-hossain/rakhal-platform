@@ -15,10 +15,12 @@ import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx
 import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
+import { useSync } from '../../offline/SyncProvider.tsx';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
+import { buildTreatmentPayload, parseSymptomsList, useEventFormLookups } from './event-form-lookups.ts';
 import {
   ArrowLeftIcon,
   CalendarClockIcon,
@@ -49,6 +51,7 @@ const EVENT_OPTIONS: EventOption[] = [
   { key: 'SERVICE', backendType: 'BREEDING', label: 'AI / Service', category: 'REPRODUCTION' },
   { key: 'PREG_CHECK', backendType: 'PREG_CHECK', label: 'Pregnancy Check', category: 'REPRODUCTION' },
   { key: 'CALVING', backendType: 'CALVING', label: 'Calving', category: 'REPRODUCTION' },
+  { key: 'ABORTION', backendType: 'ABORTION', label: 'Abortion', category: 'REPRODUCTION' },
   { key: 'DRY_OFF', backendType: 'DRY_OFF', label: 'Dry Off', category: 'REPRODUCTION' },
 
   // Health
@@ -56,16 +59,26 @@ const EVENT_OPTIONS: EventOption[] = [
   { key: 'TREATMENT', backendType: 'TREATMENT', label: 'Administer Treatment', category: 'HEALTH' },
   { key: 'VACCINATION', backendType: 'VACCINATION', label: 'Vaccination', category: 'HEALTH' },
   { key: 'DEWORMING', backendType: 'DEWORMING', label: 'Deworming', category: 'HEALTH' },
+  { key: 'HOOF_TRIM', backendType: 'HOOF_TRIM', label: 'Hoof Trim', category: 'HEALTH' },
+  { key: 'DEHORN', backendType: 'DEHORN', label: 'Dehorn', category: 'HEALTH' },
 
   // Growth
   { key: 'WEIGHT', backendType: 'WEIGHT', label: 'Weigh Animal', category: 'GROWTH' },
   { key: 'BCS', backendType: 'BCS', label: 'Body Condition Score (BCS)', category: 'GROWTH' },
+  { key: 'WEANING', backendType: 'WEANING', label: 'Weaning', category: 'GROWTH' },
+  { key: 'CASTRATION', backendType: 'CASTRATION', label: 'Castration', category: 'GROWTH' },
+  { key: 'ENTER_FATTENING', backendType: 'ENTER_FATTENING', label: 'Start Fattening', category: 'GROWTH' },
+  { key: 'LEAVE_FATTENING', backendType: 'LEAVE_FATTENING', label: 'End Fattening', category: 'GROWTH' },
 
-  // Move
+  // Move / Exit
   { key: 'MOVE', backendType: 'MOVE', label: 'Transfer Shed / Pen', category: 'MOVE' },
+  { key: 'SOLD', backendType: 'SOLD', label: 'Sold', category: 'MOVE' },
+  { key: 'CULLED', backendType: 'CULLED', label: 'Culled', category: 'MOVE' },
+  { key: 'DIED', backendType: 'DIED', label: 'Died', category: 'MOVE' },
 
   // Other
   { key: 'NOTE', backendType: 'NOTE', label: 'General Note', category: 'OTHER' },
+  { key: 'CUSTOM', backendType: 'CUSTOM', label: 'Custom Event', category: 'OTHER' },
 ];
 
 const BACKEND_TYPE_MAP: Record<string, string> = {
@@ -78,12 +91,22 @@ const BACKEND_TYPE_MAP: Record<string, string> = {
   DRY_OFF: 'DRY_OFF',
   WEIGHT: 'WEIGHT',
   BCS: 'BCS',
+  WEANING: 'WEANING',
+  CASTRATION: 'CASTRATION',
+  ENTER_FATTENING: 'ENTER_FATTENING',
+  LEAVE_FATTENING: 'LEAVE_FATTENING',
   ILLNESS: 'ILLNESS',
   TREATMENT: 'TREATMENT',
   VACCINATION: 'VACCINATION',
   DEWORMING: 'DEWORMING',
+  HOOF_TRIM: 'HOOF_TRIM',
+  DEHORN: 'DEHORN',
   MOVE: 'MOVE',
+  SOLD: 'SOLD',
+  CULLED: 'CULLED',
+  DIED: 'DIED',
   NOTE: 'NOTE',
+  CUSTOM: 'CUSTOM',
 };
 
 const CONDITIONS = [
@@ -120,6 +143,13 @@ export function RecordEventModal({
   const { t, locale, digits } = useLocale();
   const format = useFormat();
   const { client } = useAuth();
+  const sync = useSync();
+  const { medicines, sheds, customTypes } = useEventFormLookups(
+    visible,
+    client,
+    sync.readCache,
+    sync.snapshot.state !== 'offline',
+  );
 
   const [customEventKey, setCustomEventKey] = useState<string | null>(null);
   const currentEventKey = customEventKey ?? initialEventKey;
@@ -208,7 +238,16 @@ export function RecordEventModal({
   const [birthWeight, setBirthWeight] = useState('');
 
   // DRY_OFF fields
-  const [dryOffReason, setDryOffReason] = useState<'SCHEDULED' | 'LOW_PRODUCTION' | 'HEALTH'>('SCHEDULED');
+  const [dryOffReason, setDryOffReason] = useState<'SCHEDULED' | 'LOW_PRODUCTION' | 'HEALTH' | 'PREGNANCY' | 'MANAGEMENT_DECISION'>('SCHEDULED');
+
+  // ABORTION / WEANING / MOVE / DISPOSE / CUSTOM fields
+  const [abortGestationDay, setAbortGestationDay] = useState('');
+  const [abortCause, setAbortCause] = useState('');
+  const [weaningWeightKg, setWeaningWeightKg] = useState('');
+  const [targetShedId, setTargetShedId] = useState<string | null>(null);
+  const [disposePrice, setDisposePrice] = useState('');
+  const [disposeReason, setDisposeReason] = useState('');
+  const [customTypeId, setCustomTypeId] = useState('');
 
   // ILLNESS fields
   const [condition, setCondition] = useState<string>('MASTITIS');
@@ -216,10 +255,15 @@ export function RecordEventModal({
   const [symptoms, setSymptoms] = useState('');
 
   // VACCINATION / DEWORMING / TREATMENT fields
+  const [outsideInventory, setOutsideInventory] = useState(false);
+  const [selectedMedicineId, setSelectedMedicineId] = useState('');
+  const [treatmentCondition, setTreatmentCondition] = useState('');
   const [medicineName, setMedicineName] = useState('');
   const [doseAmount, setDoseAmount] = useState('10');
   const [doseUnit, setDoseUnit] = useState('ml');
   const [medRoute, setMedRoute] = useState<'IM' | 'SC' | 'ORAL' | 'IV' | 'TOPICAL' | 'OTHER'>('IM');
+  const [vetCost, setVetCost] = useState('');
+  const [nextDoseDays, setNextDoseDays] = useState('');
 
   // NOTE fields
   const [noteContent, setNoteContent] = useState('');
@@ -236,7 +280,19 @@ export function RecordEventModal({
     setInseminator('');
     setServiceCost('');
     setSymptoms('');
+    setOutsideInventory(false);
+    setSelectedMedicineId('');
+    setTreatmentCondition('');
     setMedicineName('');
+    setVetCost('');
+    setNextDoseDays('');
+    setAbortGestationDay('');
+    setAbortCause('');
+    setWeaningWeightKg('');
+    setTargetShedId(null);
+    setDisposePrice('');
+    setDisposeReason('');
+    setCustomTypeId('');
     setCalfTagNumber('');
     setBirthWeight('');
     setNoteContent('');
@@ -370,6 +426,32 @@ export function RecordEventModal({
         }
       } else if (currentEventKey === 'DRY_OFF') {
         payload.reason = dryOffReason;
+      } else if (currentEventKey === 'ABORTION') {
+        const gDay = Number.parseInt(abortGestationDay, 10);
+        if (Number.isFinite(gDay) && gDay > 0) payload.gestationDay = gDay;
+        if (abortCause.trim()) payload.suspectedCause = abortCause.trim();
+      } else if (currentEventKey === 'WEANING') {
+        const ww = Number.parseFloat(weaningWeightKg);
+        if (Number.isFinite(ww) && ww > 0) payload.weaningWeightKg = ww;
+      } else if (currentEventKey === 'MOVE') {
+        if (!targetShedId) {
+          setError(t('cattle.eventForm.error.shedRequired'));
+          setSubmitting(false);
+          return;
+        }
+        payload.shedId = targetShedId;
+      } else if (currentEventKey === 'SOLD' || currentEventKey === 'CULLED' || currentEventKey === 'DIED') {
+        const parsedPrice = Number.parseFloat(disposePrice);
+        if ((currentEventKey === 'SOLD' || currentEventKey === 'CULLED') && Number.isFinite(parsedPrice) && parsedPrice >= 0) {
+          payload.price = parsedPrice;
+        }
+        if (disposeReason.trim()) payload.reason = disposeReason.trim();
+      } else if (currentEventKey === 'CUSTOM') {
+        if (!customTypeId) {
+          setError(t('cattle.eventForm.error.customTypeRequired'));
+          setSubmitting(false);
+          return;
+        }
       } else if (currentEventKey === 'ILLNESS') {
         if (!condition) {
           setError(t('cattle.eventForm.error.conditionRequired'));
@@ -378,17 +460,40 @@ export function RecordEventModal({
         }
         payload.condition = condition;
         payload.severity = severity;
-        if (symptoms.trim()) payload.symptoms = symptoms.trim();
+        const parsedSymptoms = parseSymptomsList(symptoms);
+        if (parsedSymptoms) payload.symptoms = parsedSymptoms;
       } else if (currentEventKey === 'VACCINATION' || currentEventKey === 'DEWORMING' || currentEventKey === 'TREATMENT') {
-        if (!medicineName.trim()) {
+        if (!outsideInventory && !selectedMedicineId) {
           setError(t('cattle.eventForm.error.medicineRequired'));
           setSubmitting(false);
           return;
         }
-        payload.medicineName = medicineName.trim();
-        payload.doseAmount = parseFloat(doseAmount) || 1;
-        payload.doseUnit = doseUnit.trim() || 'ml';
-        payload.route = medRoute;
+        if (outsideInventory && !medicineName.trim()) {
+          setError(t('cattle.eventForm.error.medicineRequired'));
+          setSubmitting(false);
+          return;
+        }
+        if (currentEventKey === 'TREATMENT' && !treatmentCondition.trim()) {
+          setError(t('cattle.eventForm.error.conditionRequired'));
+          setSubmitting(false);
+          return;
+        }
+        Object.assign(
+          payload,
+          buildTreatmentPayload({
+            eventType: currentEventKey,
+            outsideInventory,
+            medicineId: selectedMedicineId,
+            medicineName,
+            doseAmount,
+            doseUnit,
+            route: medRoute,
+            condition: treatmentCondition,
+            vetCost,
+            nextDoseDays,
+            notes: generalNotes,
+          }),
+        );
       } else if (currentEventKey === 'NOTE') {
         if (!noteContent.trim() && !generalNotes.trim()) {
           setError(t('cattle.eventForm.error.noteRequired'));
@@ -401,6 +506,7 @@ export function RecordEventModal({
       const idempotencyKey = generateIdempotencyKey();
       const requestBody = {
         type: backendType,
+        ...(currentEventKey === 'CUSTOM' && customTypeId ? { customTypeId } : {}),
         eventAt,
         payload,
         notes: generalNotes.trim() || undefined,
@@ -416,6 +522,7 @@ export function RecordEventModal({
         },
       );
 
+      sync.invalidate(['events', 'cattle', 'finance', 'dashboard'], { pull: true });
       const successMsg = t('cattle.workspace.eventSuccess');
       handleClose();
       onSuccess(successMsg);
@@ -1469,6 +1576,8 @@ export function RecordEventModal({
                       { id: 'SCHEDULED', label: t('cattle.eventForm.dryOff.reason.scheduled') },
                       { id: 'LOW_PRODUCTION', label: t('cattle.eventForm.dryOff.reason.lowProduction') },
                       { id: 'HEALTH', label: t('cattle.eventForm.dryOff.reason.health') },
+                      { id: 'PREGNANCY', label: t('cattle.eventForm.dryOff.reason.pregnancy') },
+                      { id: 'MANAGEMENT_DECISION', label: t('cattle.eventForm.dryOff.reason.management') },
                     ] as const
                   ).map((r) => {
                     const isSel = dryOffReason === r.id;
@@ -1617,28 +1726,147 @@ export function RecordEventModal({
             {/* 8. VACCINATION / DEWORMING / TREATMENT */}
             {currentEventKey === 'VACCINATION' || currentEventKey === 'DEWORMING' || currentEventKey === 'TREATMENT' ? (
               <View style={{ gap: 14 }}>
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.vaccination.medicine')}
-                  </Text>
-                  <TextInput
-                    value={medicineName}
-                    onChangeText={setMedicineName}
-                    placeholder="e.g. FMD Vaccine / Penicillin"
-                    placeholderTextColor={colors.mutedForeground}
-                    testID="input-med-name"
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <PressableSurface
+                    accessibilityRole="button"
+                    pressedStyle="overlay"
+                    onPress={() => setOutsideInventory(false)}
+                    testID="single-mode-inventory"
                     style={{
-                      minHeight: 46,
-                      borderWidth: 1,
-                      borderColor: colors.inputBorder,
-                      borderRadius: radius.md,
+                      flexGrow: 1,
+                      minHeight: 44,
                       paddingHorizontal: 12,
-                      backgroundColor: colors.card,
-                      color: colors.foreground,
-                      fontSize: 15,
+                      paddingVertical: 8,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: !outsideInventory ? colors.primaryEdge : colors.border,
+                      backgroundColor: !outsideInventory ? colors.successTint : colors.card,
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
-                  />
+                  >
+                    <Text role="caption" style={{ fontWeight: '600', color: !outsideInventory ? colors.primaryText : colors.foreground }}>
+                      {t('cattle.eventForm.vaccination.modeInventory')}
+                    </Text>
+                  </PressableSurface>
+                  <PressableSurface
+                    accessibilityRole="button"
+                    pressedStyle="overlay"
+                    onPress={() => setOutsideInventory(true)}
+                    testID="single-mode-direct"
+                    style={{
+                      flexGrow: 1,
+                      minHeight: 44,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: outsideInventory ? colors.primaryEdge : colors.border,
+                      backgroundColor: outsideInventory ? colors.successTint : colors.card,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text role="caption" style={{ fontWeight: '600', color: outsideInventory ? colors.primaryText : colors.foreground }}>
+                      {t('cattle.eventForm.vaccination.modeDirect')}
+                    </Text>
+                  </PressableSurface>
                 </View>
+
+                {currentEventKey === 'TREATMENT' ? (
+                  <View style={{ gap: 6 }}>
+                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                      {t('cattle.eventForm.vaccination.condition')}
+                    </Text>
+                    <TextInput
+                      value={treatmentCondition}
+                      onChangeText={setTreatmentCondition}
+                      placeholder={t('cattle.eventForm.vaccination.conditionPlaceholder')}
+                      placeholderTextColor={colors.mutedForeground}
+                      testID="input-treatment-condition"
+                      style={{
+                        minHeight: 46,
+                        borderWidth: 1,
+                        borderColor: colors.inputBorder,
+                        borderRadius: radius.md,
+                        paddingHorizontal: 12,
+                        backgroundColor: colors.card,
+                        color: colors.foreground,
+                        fontSize: 15,
+                      }}
+                    />
+                  </View>
+                ) : null}
+
+                {!outsideInventory ? (
+                  <View style={{ gap: 6 }}>
+                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                      {t('cattle.eventForm.vaccination.selectMedicine')}
+                    </Text>
+                    {medicines.length === 0 ? (
+                      <Text role="caption" color="mutedForeground">
+                        {t('cattle.eventForm.vaccination.noMedicines')}
+                      </Text>
+                    ) : (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {medicines.map((med) => {
+                          const isSel = selectedMedicineId === med.id;
+                          return (
+                            <PressableSurface
+                              key={med.id}
+                              accessibilityRole="button"
+                              pressedStyle="overlay"
+                              testID={`single-med-option-${med.id}`}
+                              onPress={() => {
+                                setSelectedMedicineId(med.id);
+                                setMedicineName(med.name);
+                                if (med.unitSymbol) setDoseUnit(med.unitSymbol);
+                              }}
+                              style={{
+                                minHeight: 44,
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: radius.md,
+                                backgroundColor: isSel ? colors.successTint : colors.card,
+                                borderWidth: 1,
+                                borderColor: isSel ? colors.primaryEdge : colors.border,
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text role="caption" style={{ fontWeight: '600', color: isSel ? colors.primaryText : colors.foreground }}>
+                                {med.name}
+                                {med.currentStock !== null ? ` (${format.numberSafe(med.currentStock)} ${med.unitSymbol ?? ''})` : ''}
+                              </Text>
+                            </PressableSurface>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <View style={{ gap: 6 }}>
+                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                      {t('cattle.eventForm.vaccination.medicine')}
+                    </Text>
+                    <TextInput
+                      value={medicineName}
+                      onChangeText={setMedicineName}
+                      placeholder="e.g. FMD Vaccine / Penicillin"
+                      placeholderTextColor={colors.mutedForeground}
+                      testID="input-med-name"
+                      style={{
+                        minHeight: 46,
+                        borderWidth: 1,
+                        borderColor: colors.inputBorder,
+                        borderRadius: radius.md,
+                        paddingHorizontal: 12,
+                        backgroundColor: colors.card,
+                        color: colors.foreground,
+                        fontSize: 15,
+                      }}
+                    />
+                  </View>
+                )}
 
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <View style={{ flex: 1, gap: 6 }}>
@@ -1687,6 +1915,54 @@ export function RecordEventModal({
                   </View>
                 </View>
 
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                      {t('cattle.eventForm.vaccination.vetCost')}
+                    </Text>
+                    <TextInput
+                      value={vetCost}
+                      onChangeText={setVetCost}
+                      keyboardType="numeric"
+                      placeholder="0"
+                      placeholderTextColor={colors.mutedForeground}
+                      testID="input-med-cost"
+                      style={{
+                        minHeight: 44,
+                        borderWidth: 1,
+                        borderColor: colors.inputBorder,
+                        borderRadius: radius.md,
+                        paddingHorizontal: 12,
+                        backgroundColor: colors.card,
+                        color: colors.foreground,
+                      }}
+                    />
+                  </View>
+
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                      {t('cattle.eventForm.vaccination.nextDoseDays')}
+                    </Text>
+                    <TextInput
+                      value={nextDoseDays}
+                      onChangeText={setNextDoseDays}
+                      keyboardType="numeric"
+                      placeholder="e.g. 180"
+                      placeholderTextColor={colors.mutedForeground}
+                      testID="input-med-next-days"
+                      style={{
+                        minHeight: 44,
+                        borderWidth: 1,
+                        borderColor: colors.inputBorder,
+                        borderRadius: radius.md,
+                        paddingHorizontal: 12,
+                        backgroundColor: colors.card,
+                        color: colors.foreground,
+                      }}
+                    />
+                  </View>
+                </View>
+
                 {/* Route */}
                 <View style={{ gap: 6 }}>
                   <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
@@ -1721,6 +1997,212 @@ export function RecordEventModal({
                     })}
                   </View>
                 </View>
+              </View>
+            ) : null}
+
+            {/* ABORTION */}
+            {currentEventKey === 'ABORTION' ? (
+              <View style={{ gap: 12 }}>
+                <View style={{ gap: 6 }}>
+                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                    {t('cattle.eventForm.abortion.gestationDay')}
+                  </Text>
+                  <TextInput
+                    value={abortGestationDay}
+                    onChangeText={setAbortGestationDay}
+                    keyboardType="numeric"
+                    placeholder="e.g. 150"
+                    placeholderTextColor={colors.mutedForeground}
+                    style={{
+                      minHeight: 44,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                    }}
+                  />
+                </View>
+                <View style={{ gap: 6 }}>
+                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                    {t('cattle.eventForm.abortion.cause')}
+                  </Text>
+                  <TextInput
+                    value={abortCause}
+                    onChangeText={setAbortCause}
+                    placeholder={t('cattle.eventForm.abortion.cause')}
+                    placeholderTextColor={colors.mutedForeground}
+                    style={{
+                      minHeight: 44,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                    }}
+                  />
+                </View>
+              </View>
+            ) : null}
+
+            {/* WEANING */}
+            {currentEventKey === 'WEANING' ? (
+              <View style={{ gap: 6 }}>
+                <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                  {t('cattle.eventForm.weaning.weight')}
+                </Text>
+                <TextInput
+                  value={weaningWeightKg}
+                  onChangeText={setWeaningWeightKg}
+                  keyboardType="numeric"
+                  placeholder="e.g. 65"
+                  placeholderTextColor={colors.mutedForeground}
+                  style={{
+                    minHeight: 44,
+                    borderWidth: 1,
+                    borderColor: colors.inputBorder,
+                    borderRadius: radius.md,
+                    paddingHorizontal: 12,
+                    backgroundColor: colors.card,
+                    color: colors.foreground,
+                  }}
+                />
+              </View>
+            ) : null}
+
+            {/* MOVE */}
+            {currentEventKey === 'MOVE' ? (
+              <View style={{ gap: 6 }}>
+                <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                  {t('cattle.eventForm.move.targetShed')}
+                </Text>
+                {sheds.length === 0 ? (
+                  <Text role="caption" color="mutedForeground">
+                    {t('cattle.eventForm.move.noSheds')}
+                  </Text>
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {sheds.map((shed) => {
+                      const isSel = targetShedId === shed.id;
+                      return (
+                        <PressableSurface
+                          key={shed.id}
+                          accessibilityRole="button"
+                          pressedStyle="overlay"
+                          onPress={() => setTargetShedId(shed.id)}
+                          testID={`move-shed-${shed.id}`}
+                          style={{
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: radius.md,
+                            backgroundColor: isSel ? colors.successTint : colors.card,
+                            borderWidth: 1,
+                            borderColor: isSel ? colors.primaryEdge : colors.border,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text role="caption" style={{ fontWeight: '600', color: isSel ? colors.primaryText : colors.foreground }}>
+                            {shed.name}
+                          </Text>
+                        </PressableSurface>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            ) : null}
+
+            {/* SOLD / CULLED / DIED */}
+            {currentEventKey === 'SOLD' || currentEventKey === 'CULLED' || currentEventKey === 'DIED' ? (
+              <View style={{ gap: 12 }}>
+                {currentEventKey === 'SOLD' || currentEventKey === 'CULLED' ? (
+                  <View style={{ gap: 6 }}>
+                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                      {t('cattle.eventForm.dispose.price')}
+                    </Text>
+                    <TextInput
+                      value={disposePrice}
+                      onChangeText={setDisposePrice}
+                      keyboardType="numeric"
+                      placeholder="0"
+                      placeholderTextColor={colors.mutedForeground}
+                      style={{
+                        minHeight: 44,
+                        borderWidth: 1,
+                        borderColor: colors.inputBorder,
+                        borderRadius: radius.md,
+                        paddingHorizontal: 12,
+                        backgroundColor: colors.card,
+                        color: colors.foreground,
+                      }}
+                    />
+                  </View>
+                ) : null}
+                <View style={{ gap: 6 }}>
+                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                    {t('cattle.eventForm.dispose.reason')}
+                  </Text>
+                  <TextInput
+                    value={disposeReason}
+                    onChangeText={setDisposeReason}
+                    placeholder={t('cattle.eventForm.dispose.reason')}
+                    placeholderTextColor={colors.mutedForeground}
+                    style={{
+                      minHeight: 44,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                    }}
+                  />
+                </View>
+              </View>
+            ) : null}
+
+            {/* CUSTOM */}
+            {currentEventKey === 'CUSTOM' ? (
+              <View style={{ gap: 6 }}>
+                <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
+                  {t('cattle.eventForm.custom.selectType')}
+                </Text>
+                {customTypes.length === 0 ? (
+                  <Text role="caption" color="mutedForeground">
+                    {t('cattle.eventForm.custom.none')}
+                  </Text>
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {customTypes.map((ct) => {
+                      const isSel = customTypeId === ct.id;
+                      return (
+                        <PressableSurface
+                          key={ct.id}
+                          accessibilityRole="button"
+                          pressedStyle="overlay"
+                          onPress={() => setCustomTypeId(ct.id)}
+                          style={{
+                            minHeight: 44,
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: radius.md,
+                            backgroundColor: isSel ? colors.successTint : colors.card,
+                            borderWidth: 1,
+                            borderColor: isSel ? colors.primaryEdge : colors.border,
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text role="caption" style={{ fontWeight: '600', color: isSel ? colors.primaryText : colors.foreground }}>
+                            {ct.name}
+                          </Text>
+                        </PressableSurface>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
             ) : null}
 

@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { useSync } from '../offline/SyncProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
@@ -35,6 +36,7 @@ export function BulkDisposeModal({
   const { t } = useLocale();
   const format = useFormat();
   const { client } = useAuth();
+  const sync = useSync();
 
   const [disposeType, setDisposeType] = useState<DisposeType>('SALE');
   const [submitting, setSubmitting] = useState(false);
@@ -61,6 +63,7 @@ export function BulkDisposeModal({
         count: format.numberSafe(selectedIds.length),
       });
 
+      sync.invalidate(['cattle', 'events', 'finance', 'dashboard'], { pull: true });
       handleClose();
       onSuccess(msg);
     } catch (err: unknown) {

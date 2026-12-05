@@ -29,6 +29,8 @@ export function useCreateMilkQualityTest(cattleId: string) {
     mutationFn: (input: CreateMilkQualityTestInput) => milkApi.createQualityTest(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.milk.qualityTests(cattleId) });
+      void queryClient.invalidateQueries({ queryKey: qk.cattle.overview(cattleId) });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }
