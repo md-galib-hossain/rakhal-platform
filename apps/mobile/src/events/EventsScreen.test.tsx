@@ -80,8 +80,26 @@ function makeHandler(opts: { permissions?: string[]; events?: unknown[] } = {}):
     if (method === 'GET' && /\/sheds(\?|$)/.test(url)) return ok(sheds);
     if (method === 'GET' && /\/animal-groups(\?|$)/.test(url)) return ok(animalGroups);
     if (method === 'GET' && /\/cattle(\?|$)/.test(url)) return ok(cows);
-    if (method === 'GET' && url.includes('/animal-events')) {
-      return ok({ data: eventsList, meta: { nextCursor: null, hasMore: false } });
+    if (method === 'GET' && /\/animal-events(\?|$)/.test(url)) {
+      // REAL API shape: the envelope's `data` is a FLAT array and `meta` is a
+      // sibling with endCursor / hasNextPage (ResponseEnvelopeInterceptor).
+      // The old mock double-wrapped `data` as { data, meta } which masked the
+      // empty-History bug: parseFarmEventsPage rejected the real flat array.
+      return {
+        status: 200,
+        json: {
+          success: true,
+          data: eventsList,
+          meta: {
+            count: eventsList.length,
+            limit: 30,
+            hasNextPage: false,
+            hasPreviousPage: false,
+            startCursor: null,
+            endCursor: null,
+          },
+        },
+      };
     }
     if (method === 'POST' && url.includes('/animal-events/bulk?dryRun=true')) {
       return ok({
@@ -251,6 +269,35 @@ describe('EventsScreen', () => {
     fireEvent.press(screen.getByTestId('events-history-row-ev-1'));
     expect(pushSpy).toHaveBeenCalledWith('/cattle/c1');
     pushSpy.mockRestore();
+  });
+
+  it('shows a recorded TREATMENT in History when the API returns the real flat-array feed', async () => {
+    const treatment = {
+      id: 'ev-treatment-1',
+      cattleId: 'c3',
+      cattle: { id: 'c3', tagNumber: 'BD-010', name: 'Lokkhi', shedName: 'Main Shed' },
+      type: 'TREATMENT',
+      group: 'HEALTH',
+      eventAt: '2026-12-05T09:30:00.000Z',
+      status: 'ACTIVE',
+      notes: 'pencilin test',
+      batchId: null,
+      createdBy: { id: 'u1', name: 'Rahim' },
+    };
+    const { handler } = makeHandler({ events: [treatment] });
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-tab-history')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-tab-history'));
+    await waitFor(() => expect(screen.getByTestId('events-history-row-ev-treatment-1')).toBeTruthy());
+    expect(screen.getByText('BD-010 · Lokkhi · Main Shed')).toBeTruthy();
+    expect(screen.getByText('Treatment')).toBeTruthy();
+    expect(screen.getByText('pencilin test')).toBeTruthy();
   });
 
   it('auto-filters AnimalPickerModal for single-only CALVING and opens RecordEventModal on 1 tap', async () => {

@@ -159,6 +159,59 @@ test('parseFarmEventsPage parses API paginated response and handles empty/malfor
   assert.deepEqual(empty, { items: [], nextCursor: null, hasMore: false });
 });
 
+test('parseFarmEventsPage parses the REAL flat-array res.data + sibling res.meta (empty-History regression)', () => {
+  // The API client unwraps { success, data, meta } into res.data (an ARRAY) and
+  // res.meta (a sibling). Previously an array was rejected -> empty History.
+  const row = {
+    id: 'ev-t-1',
+    cattleId: 'c1',
+    cattle: { id: 'c1', tagNumber: 'BD-001', name: 'Lokkhi', shedName: 'Main Shed' },
+    type: 'TREATMENT',
+    group: 'HEALTH',
+    eventAt: '2026-12-05T10:00:00.000Z',
+    status: 'ACTIVE',
+    notes: 'pencilin test',
+    batchId: null,
+    createdBy: { id: 'u1', name: 'Rahim' },
+  };
+  const page = parseFarmEventsPage([row], {
+    count: 1,
+    limit: 30,
+    hasNextPage: true,
+    hasPreviousPage: false,
+    startCursor: 'start-1',
+    endCursor: 'cur-next',
+  });
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0]?.type, 'TREATMENT');
+  assert.equal(page.items[0]?.cattleName, 'Lokkhi');
+  assert.equal(page.items[0]?.notes, 'pencilin test');
+  assert.equal(page.nextCursor, 'cur-next');
+  assert.equal(page.hasMore, true);
+});
+
+test('parseFarmEventsPage parses a flat array even with NO meta (the originally empty History)', () => {
+  const row = { id: 'ev-1', cattleId: 'c1', type: 'VACCINATION', eventAt: '2026-12-01T10:00:00.000Z' };
+  const page = parseFarmEventsPage([row]);
+  assert.equal(page.items.length, 1, 'a flat array must NOT be rejected');
+  assert.equal(page.nextCursor, null);
+  assert.equal(page.hasMore, false);
+});
+
+test('parseFarmEventsPage honours hasNextPage=false and prefers real endCursor/hasNextPage over legacy keys', () => {
+  const lastPage = parseFarmEventsPage([], { endCursor: null, hasNextPage: false });
+  assert.deepEqual(lastPage, { items: [], nextCursor: null, hasMore: false });
+
+  const mixed = parseFarmEventsPage([], {
+    endCursor: 'real',
+    nextCursor: 'legacy',
+    hasNextPage: true,
+    hasMore: false,
+  });
+  assert.equal(mixed.nextCursor, 'real', 'real endCursor wins over legacy nextCursor');
+  assert.equal(mixed.hasMore, true, 'real hasNextPage wins over legacy hasMore');
+});
+
 test('toCattleDetailForEvent converts CattleListItem to CattleDetail', () => {
   const detail = toCattleDetailForEvent(makeCow({ id: 'c9', tagNumber: 'BD-009', name: 'Rani' }), 1_700_000_000_000);
   assert.equal(detail.id, 'c9');

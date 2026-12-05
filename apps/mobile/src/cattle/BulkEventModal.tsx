@@ -241,9 +241,8 @@ export function BulkEventModal({
       if (outsideInventory && !medicineName.trim()) {
         return { validationError: t('cattle.eventForm.error.medicineRequired') };
       }
-      if (eventType === 'TREATMENT' && !treatmentCondition.trim()) {
-        return { validationError: t('cattle.eventForm.error.conditionRequired') };
-      }
+      // Condition / diagnosis is OPTIONAL for TREATMENT (owner decision);
+      // `buildTreatmentPayload` sends it only when the field is non-empty.
       payload = buildTreatmentPayload({
         eventType,
         outsideInventory,

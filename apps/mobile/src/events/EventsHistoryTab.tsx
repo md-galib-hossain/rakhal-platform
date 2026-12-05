@@ -72,7 +72,9 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
         }
         const res = await client.get<unknown>(`/animal-events?${params.toString()}`);
         if (seq !== requestSeq.current) return;
-        const page = parseFarmEventsPage(res.data);
+        // The API client unwraps the envelope: res.data is the flat items array,
+        // res.meta is a sibling carrying endCursor / hasNextPage.
+        const page = parseFarmEventsPage(res.data, res.meta);
         setItems((prev) => (opts.append ? [...prev, ...page.items] : page.items));
         setNextCursor(page.nextCursor);
         setHasMore(page.hasMore);

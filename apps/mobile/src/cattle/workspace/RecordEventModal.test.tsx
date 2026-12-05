@@ -303,4 +303,61 @@ describe('RecordEventModal', () => {
     await waitFor(() => expect(screen.getByTestId('event-date-picker-sheet')).toBeTruthy());
     expect(screen.getByTestId('picker-time-section')).toBeTruthy();
   });
+
+  it('records TREATMENT with an EMPTY condition (condition is optional) and omits it from the payload', async () => {
+    let capturedBody: unknown = null;
+    const handler: Handler = (url, body, method) => {
+      if (url.includes('/cattle/c1/events') && method === 'POST') {
+        capturedBody = body;
+        return ok({ id: 'ev-treat-1', type: 'TREATMENT' });
+      }
+      return ok({ ok: true });
+    };
+    const h = syncHarness({ handler });
+    const onSuccess = jest.fn();
+    await openModal(h, { initialEventKey: 'TREATMENT', onSuccess });
+
+    await waitFor(() => expect(screen.getByTestId('input-treatment-condition')).toBeTruthy());
+    // Use Direct Entry so the medicine validation is satisfied without inventory.
+    await fireEvent.press(screen.getByTestId('single-mode-direct'));
+    await waitFor(() => expect(screen.getByTestId('input-med-name')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('input-med-name'), 'pencilin test');
+    // Deliberately leave the condition field EMPTY.
+
+    await fireEvent.press(screen.getByTestId('event-form-save'));
+    await waitFor(() => expect(capturedBody).not.toBeNull());
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('event-form-error')).toBeNull();
+
+    const req = capturedBody as { type: string; payload: Record<string, unknown> };
+    expect(req.type).toBe('TREATMENT');
+    expect(req.payload.outsideInventory).toBe(true);
+    expect(req.payload.medicineName).toBe('pencilin test');
+    expect('condition' in req.payload).toBe(false);
+  });
+
+  it('records TREATMENT with a filled condition (sent only when provided)', async () => {
+    let capturedBody: unknown = null;
+    const handler: Handler = (url, body, method) => {
+      if (url.includes('/cattle/c1/events') && method === 'POST') {
+        capturedBody = body;
+        return ok({ id: 'ev-treat-2', type: 'TREATMENT' });
+      }
+      return ok({ ok: true });
+    };
+    const h = syncHarness({ handler });
+    await openModal(h, { initialEventKey: 'TREATMENT' });
+
+    await waitFor(() => expect(screen.getByTestId('input-treatment-condition')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('single-mode-direct'));
+    await waitFor(() => expect(screen.getByTestId('input-med-name')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('input-med-name'), 'pencilin test');
+    await fireEvent.changeText(screen.getByTestId('input-treatment-condition'), '  Mastitis  ');
+
+    await fireEvent.press(screen.getByTestId('event-form-save'));
+    await waitFor(() => expect(capturedBody).not.toBeNull());
+    const req = capturedBody as { type: string; payload: Record<string, unknown> };
+    expect(req.type).toBe('TREATMENT');
+    expect(req.payload.condition).toBe('Mastitis');
+  });
 });
