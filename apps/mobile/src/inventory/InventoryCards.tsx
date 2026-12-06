@@ -1,12 +1,13 @@
 /**
- * Read-only inventory cards (T-20261206-galib-05), one per web category.
+ * Read-only inventory cards (T-20261206-galib-05; restructured in T-20261206-galib-06).
  *
- * Mobile-native interpretation of the web grids (`medicine-grid.tsx`, `feed-item-grid.tsx`,
- * `equipment-grid.tsx`, `semen-tank-card.tsx`, `semen-batch-card.tsx`, `milk-tank-card.tsx`):
- * the web shows tall image cards in a multi-column grid; on a phone that becomes a compact
- * bordered row card — tinted icon block (same id-hash rotation), name + chips, date/price meta,
- * and the stock count with BOTH a tone colour and a StatusBadge word (ADR-007: no shadows;
- * colour is never the only signal). Tapping opens a detail sheet — these cards are display-only.
+ * Web anatomy, mobile-shaped (owner: "look at web how beautiful it is with real containers"):
+ * every card is a `card` container ON the `background` page (fill difference + 1px border —
+ * ADR-007 forbids shadows) built from the web pieces: a tinted header block with icon + chips
+ * (`avatar-tint` rotation), key/value body rows (web info rows), stat tiles (web InfoTiles) and a
+ * bottom stat strip (web nested "Stock" pill / "remaining straws" row). Milk tanks carry the can
+ * fill visual + primary corner ribbon (web `milk-tank-card.tsx`). Colour is never alone: the
+ * strips always show the number AND a badge word where the tone carries meaning.
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -15,10 +16,10 @@ import { FeedIcon } from '../assets/icons/FeedIcon.tsx';
 import { InventoryIcon } from '../assets/icons/InventoryIcon.tsx';
 import { PillIcon } from '../assets/icons/PillIcon.tsx';
 import { TankIcon } from '../assets/icons/TankIcon.tsx';
-import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat, type Formatters } from '../i18n/useFormat.ts';
+import { SAFE_PLACEHOLDER } from '../i18n/formatters.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius, spacing } from '../theme/tokens.ts';
@@ -31,7 +32,6 @@ import {
   iconTint,
   semenTankNeedsRefill,
   stockBadge,
-  stockNumberColor,
   type EquipmentRow,
   type FeedRow,
   type MedicineRow,
@@ -39,6 +39,13 @@ import {
   type SemenBatchRow,
   type SemenTankRow,
 } from './inventory-model.ts';
+import {
+  KVRow,
+  MilkCanFill,
+  RibbonCorner,
+  StatStrip,
+  StatTile,
+} from './InventoryVisuals.tsx';
 
 /* ------------------------------------------------------------------ shared pieces */
 
@@ -83,7 +90,8 @@ function TintBlock({ id, kind, size = 44 }: TintBlockProps) {
   );
 }
 
-/** Static (non-interactive) chip label — the card's category/type/batch markers. */
+/** Static (non-interactive) chip label — the card's category/type/batch/location markers.
+ * No numberOfLines: long codes or Bangla location names WRAP (app rule: never truncate). */
 function MetaChip({ label }: { label: string }) {
   const { colors } = useTheme();
   return (
@@ -95,9 +103,10 @@ function MetaChip({ label }: { label: string }) {
         backgroundColor: colors.muted,
         paddingHorizontal: spacing.sm,
         paddingVertical: 2,
+        maxWidth: '100%',
       }}
     >
-      <Text role="caption" color="foreground" numberOfLines={1}>
+      <Text role="caption" color="foreground" style={{ textAlign: 'center' }}>
         {label}
       </Text>
     </View>
@@ -107,48 +116,6 @@ function MetaChip({ label }: { label: string }) {
 /** Speech-safe stock text (O4): no trailing separator when the unit symbol is empty. */
 function stockSpeech(value: number, unit: string, fmt: Formatters): string {
   return [fmt.numberSafe(value), unit].filter((part) => part !== '').join(' ');
-}
-
-interface StockBlockProps {
-  value: number;
-  unit: string;
-  status: Parameters<typeof stockBadge>[0];
-}
-
-/** Right-hand stock cluster: coloured number + unit + a badge WORD (colour never alone). */
-function StockBlock({ value, unit, status }: StockBlockProps) {
-  const { t } = useLocale();
-  const format: Formatters = useFormat();
-  const badge = stockBadge(status);
-  return (
-    <View style={{ alignItems: 'flex-end', gap: spacing.xs, flexShrink: 0 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs }}>
-        <Text role="h2" weight="semibold" color={stockNumberColor(status)}>
-          {format.numberSafe(value)}
-        </Text>
-        {unit ? (
-          <Text role="caption" color="mutedForeground" numberOfLines={1}>
-            {unit}
-          </Text>
-        ) : null}
-      </View>
-      {badge ? <StatusBadge label={t(badge.labelKey)} tone={badge.tone} testID="inventory-stock-badge" /> : null}
-    </View>
-  );
-}
-
-function DateMeta({ received, expiry }: { received: string | null; expiry: string | null }) {
-  const { t } = useLocale();
-  const format = useFormat();
-  if (!received && !expiry) return null;
-  const parts: string[] = [];
-  if (received) parts.push(`${t('inventory.field.received')} ${format.dateSafe(new Date(received))}`);
-  if (expiry) parts.push(`${t('inventory.field.expiry')} ${format.dateSafe(new Date(expiry))}`);
-  return (
-    <Text role="caption" color="mutedForeground">
-      {parts.join(' · ')}
-    </Text>
-  );
 }
 
 interface CardShellProps {
@@ -182,7 +149,7 @@ function CardShell({ onPress, testID, accessibilityLabel, children }: CardShellP
   );
 }
 
-/* ------------------------------------------------------------------ cards */
+/* ------------------------------------------------------------------ stock item cards */
 
 export interface CardProps<T> {
   row: T;
@@ -190,203 +157,249 @@ export interface CardProps<T> {
   testID?: string;
 }
 
+function stockTone(status: ReturnType<typeof stockBadge>): 'success' | 'warning' | 'destructive' | 'neutral' {
+  if (status?.tone === 'destructive') return 'destructive';
+  if (status?.tone === 'warning') return 'warning';
+  if (status?.tone === 'success') return 'success';
+  return 'neutral';
+}
+
+/** Header row shared by the three stock categories: tint + name + chip line. */
+function ItemHeader({
+  id,
+  kind,
+  name,
+  chips,
+  right,
+}: {
+  id: string;
+  kind: TintIconKind;
+  name: string;
+  chips: ReactNode;
+  right?: ReactNode;
+}) {
+  const { tokens } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
+      <TintBlock id={id} kind={kind} />
+      <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+        <Text role="title" weight="semibold" color="foreground">
+          {name}
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: 2 }}>{chips}</View>
+      </View>
+      {right ?? null}
+    </View>
+  );
+}
+
 export function MedicineCard({ row, onOpen, testID }: CardProps<MedicineRow>) {
   const { t } = useLocale();
-  const { tokens } = useTheme();
   const format = useFormat();
   const typeLabel = t(MEDICINE_TYPE_KEYS[row.type] ?? MEDICINE_TYPE_KEYS['OTHER']!);
   const categoryLabel = t(MEDICINE_CATEGORY_KEYS[row.category] ?? MEDICINE_CATEGORY_KEYS['OTHER']!);
   const expiry = expiryBadge(row.expiryStatus);
+  const stock = stockBadge(row.stockStatus);
   return (
     <CardShell
       testID={testID ?? `inventory-medicine-${row.id}`}
       accessibilityLabel={`${row.name}, ${stockSpeech(row.currentStock, row.unitSymbol, format)}`}
       onPress={() => onOpen(row)}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
-        <TintBlock id={row.id} kind="pill" />
-        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text role="title" weight="semibold" color="foreground">
-            {row.name}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: 2 }}>
+      <ItemHeader
+        id={row.id}
+        kind="pill"
+        name={row.name}
+        chips={
+          <>
             <MetaChip label={typeLabel} />
             <MetaChip label={categoryLabel} />
             {row.batchId ? <MetaChip label={row.batchId} /> : null}
-          </View>
-        </View>
-        <StockBlock value={row.currentStock} unit={row.unitSymbol} status={row.stockStatus} />
+            {expiry ? <MetaChip label={t(expiry.labelKey)} /> : null}
+          </>
+        }
+      />
+      <View>
+        <KVRow
+          label={t('inventory.field.costPerUnit')}
+          value={format.moneySafe(row.costPerUnit)}
+          testID={`inventory-medicine-cost-${row.id}`}
+        />
+        {row.purchaseDate ? (
+          <KVRow label={t('inventory.field.received')} value={format.dateSafe(new Date(row.purchaseDate))} />
+        ) : null}
+        {row.expiryDate ? (
+          <KVRow label={t('inventory.field.expiry')} value={format.dateSafe(new Date(row.expiryDate))} />
+        ) : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-        <DateMeta received={row.purchaseDate} expiry={row.expiryDate} />
-        {expiry ? <StatusBadge label={t(expiry.labelKey)} tone={expiry.tone} testID={`inventory-expiry-${row.id}`} /> : null}
-      </View>
-      <Text role="caption" color="mutedForeground">
-        {`${t('inventory.field.costPerUnit')}: ${format.moneySafe(row.costPerUnit)}`}
-      </Text>
+      <StatStrip
+        testID={`inventory-medicine-stock-${row.id}`}
+        label={t('inventory.field.stock')}
+        value={format.numberSafe(row.currentStock)}
+        unit={row.unitSymbol || null}
+        tone={stockTone(stock)}
+        badge={stock ? { word: t(stock.labelKey), tone: stock.tone } : null}
+      />
     </CardShell>
   );
 }
 
 export function FeedCard({ row, onOpen, testID }: CardProps<FeedRow>) {
   const { t } = useLocale();
-  const { tokens } = useTheme();
   const format = useFormat();
   const classLabel = t(FEED_CLASS_KEYS[row.feedClass] ?? FEED_CLASS_KEYS['OTHER']!);
+  const stock = stockBadge(row.stockStatus);
   return (
     <CardShell
       testID={testID ?? `inventory-feed-${row.id}`}
       accessibilityLabel={`${row.name}, ${stockSpeech(row.currentStock, row.unitSymbol, format)}`}
       onPress={() => onOpen(row)}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
-        <TintBlock id={row.id} kind="feed" />
-        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text role="title" weight="semibold" color="foreground">
-            {row.name}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: 2 }}>
+      <ItemHeader
+        id={row.id}
+        kind="feed"
+        name={row.name}
+        chips={
+          <>
             <MetaChip label={classLabel} />
             {row.batches.length > 0 ? (
               <MetaChip label={t('inventory.feed.lots', { count: format.numberSafe(row.batches.length) })} />
             ) : null}
-          </View>
-        </View>
-        <StockBlock value={row.currentStock} unit={row.unitSymbol} status={row.stockStatus} />
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-        <DateMeta received={row.purchaseDate} expiry={null} />
+          </>
+        }
+      />
+      <View>
+        <KVRow
+          label={t('inventory.field.costPerUnit')}
+          value={format.moneySafe(row.costPerUnit)}
+          testID={`inventory-feed-cost-${row.id}`}
+        />
+        {row.purchaseDate ? (
+          <KVRow label={t('inventory.field.received')} value={format.dateSafe(new Date(row.purchaseDate))} />
+        ) : null}
         {row.kgEquivalent !== null ? (
-          <Text role="caption" color="mutedForeground">
-            {t('inventory.feed.kgEquivalent', { value: format.numberSafe(row.kgEquivalent) })}
-          </Text>
+          <KVRow
+            label={t('inventory.feed.kgLabel')}
+            value={t('inventory.feed.kgEquivalent', { value: format.numberSafe(row.kgEquivalent) })}
+          />
         ) : null}
       </View>
-      <Text role="caption" color="mutedForeground">
-        {`${t('inventory.field.costPerUnit')}: ${format.moneySafe(row.costPerUnit)}`}
-      </Text>
+      <StatStrip
+        testID={`inventory-feed-stock-${row.id}`}
+        label={t('inventory.field.stock')}
+        value={format.numberSafe(row.currentStock)}
+        unit={row.unitSymbol || null}
+        tone={stockTone(stock)}
+        badge={stock ? { word: t(stock.labelKey), tone: stock.tone } : null}
+      />
     </CardShell>
   );
 }
 
 export function EquipmentCard({ row, onOpen, testID }: CardProps<EquipmentRow>) {
   const { t } = useLocale();
-  const { tokens } = useTheme();
   const format = useFormat();
   const typeLabel = t(EQUIPMENT_TYPE_KEYS[row.type] ?? EQUIPMENT_TYPE_KEYS['OTHER']!);
+  const stock = stockBadge(row.stockStatus);
   return (
     <CardShell
       testID={testID ?? `inventory-equipment-${row.id}`}
       accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentStock)}`}
       onPress={() => onOpen(row)}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
-        <TintBlock id={row.id} kind="crate" />
-        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text role="title" weight="semibold" color="foreground">
-            {row.name}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: 2 }}>
+      <ItemHeader
+        id={row.id}
+        kind="crate"
+        name={row.name}
+        chips={
+          <>
             <MetaChip label={typeLabel} />
             {row.assetId ? <MetaChip label={row.assetId} /> : null}
-          </View>
-        </View>
-        <StockBlock
-          value={row.currentStock}
-          unit={row.unitSymbol ?? t('inventory.equipment.pieces')}
-          status={row.stockStatus}
+          </>
+        }
+      />
+      <View>
+        <KVRow
+          label={t('inventory.field.costPerUnit')}
+          value={format.moneySafe(row.costPerUnit)}
+          testID={`inventory-equipment-cost-${row.id}`}
         />
+        {row.purchaseDate ? (
+          <KVRow label={t('inventory.field.received')} value={format.dateSafe(new Date(row.purchaseDate))} />
+        ) : null}
       </View>
-      <DateMeta received={row.purchaseDate} expiry={null} />
-      <Text role="caption" color="mutedForeground">
-        {`${t('inventory.field.costPerUnit')}: ${format.moneySafe(row.costPerUnit)}`}
-      </Text>
+      <StatStrip
+        testID={`inventory-equipment-stock-${row.id}`}
+        label={t('inventory.field.stock')}
+        value={format.numberSafe(row.currentStock)}
+        unit={row.unitSymbol ?? t('inventory.equipment.pieces')}
+        tone={stockTone(stock)}
+        badge={stock ? { word: t(stock.labelKey), tone: stock.tone } : null}
+      />
     </CardShell>
   );
 }
 
-/** Thin horizontal fill bar: track `muted`, fill a listed UI token; always paired with text. */
-function FillBar({ pct, fillColor, testID }: { pct: number; fillColor: string; testID: string }) {
-  const { colors } = useTheme();
-  const clamped = Math.min(100, Math.max(0, pct));
-  return (
-    <View
-      testID={testID}
-      style={{
-        height: 8,
-        width: '100%',
-        borderRadius: radius.full,
-        backgroundColor: colors.muted,
-        borderWidth: 1,
-        borderColor: colors.border,
-        overflow: 'hidden',
-      }}
-    >
-      <View
-        style={{
-          height: '100%',
-          width: `${clamped}%`,
-          backgroundColor: fillColor,
-          borderRadius: radius.full,
-        }}
-      />
-    </View>
-  );
-}
+/* ------------------------------------------------------------------ milk hero card */
 
 export function MilkTankCard({ row, onOpen, testID }: CardProps<MilkTankRow>) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
   const sellable = row.tankType === 'SELLABLE';
+  const litre = t('inventory.unit.litre');
   return (
-    <CardShell
-      testID={testID ?? `inventory-milk-${row.id}`}
-      accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentVolumeL)} ${t('inventory.unit.litre')}`}
-      onPress={() => onOpen(row)}
-    >
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
-        <TintBlock id={row.id} kind="milk" />
-        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text role="title" weight="semibold" color="foreground">
-            {row.name}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: 2 }}>
-            <StatusBadge
-              label={t(sellable ? 'inventory.milkType.sellable' : 'inventory.milkType.withholding')}
-              tone={sellable ? 'info' : 'warning'}
-              testID={`inventory-milk-type-${row.id}`}
-            />
-            {row.isPrimary ? (
-              <StatusBadge label={t('inventory.milk.primary')} tone="success" testID={`inventory-milk-primary-${row.id}`} />
-            ) : null}
-            {!row.isActive ? (
-              <StatusBadge label={t('inventory.milk.inactive')} tone="neutral" testID={`inventory-milk-inactive-${row.id}`} />
-            ) : null}
+    <View style={{ position: 'relative' }}>
+      <CardShell
+        testID={testID ?? `inventory-milk-${row.id}`}
+        accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentVolumeL)} ${litre}`}
+        onPress={() => onOpen(row)}
+      >
+        <View style={{ flexDirection: 'row', gap: tokens.spacing.md }}>
+          <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+            <Text role="h2" weight="semibold" color="foreground">
+              {row.name}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: tokens.spacing.xs }}>
+              <MetaChip label={t(sellable ? 'inventory.milkType.sellable' : 'inventory.milkType.withholding')} />
+              {!row.isActive ? <MetaChip label={t('inventory.milk.inactive')} /> : null}
+            </View>
+            <Text role="h1" weight="semibold" color={sellable ? 'infoText' : 'warningText'} style={{ paddingTop: tokens.spacing.sm }}>
+              {`${format.numberSafe(row.currentVolumeL)} ${litre}`}
+            </Text>
+            <Text role="caption" color="mutedForeground">
+              {t('inventory.milk.capacity', { value: format.numberSafe(row.totalCapacityL) })}
+            </Text>
+            <Text role="caption" color="mutedForeground">
+              {t('inventory.milk.fill', { pct: format.numberSafe(Math.round(row.fillPct)) })}
+            </Text>
           </View>
+          <MilkCanFill
+            fillPct={row.fillPct}
+            liquidColor={sellable ? colors.info : colors.warningEdge}
+            testID={`inventory-milk-can-${row.id}`}
+          />
         </View>
-        <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-          <Text role="h2" weight="semibold" color={sellable ? 'infoText' : 'warningText'}>
-            {`${format.numberSafe(row.currentVolumeL)} ${t('inventory.unit.litre')}`}
-          </Text>
-          <Text role="caption" color="mutedForeground">
-            {t('inventory.milk.capacity', { value: format.numberSafe(row.totalCapacityL) })}
-          </Text>
-        </View>
-      </View>
-      <View style={{ gap: spacing.xs }}>
-        <FillBar pct={row.fillPct} fillColor={sellable ? colors.info : colors.warningEdge} testID={`inventory-milk-bar-${row.id}`} />
-        <Text role="caption" color="mutedForeground">
-          {t('inventory.milk.fill', { pct: format.numberSafe(Math.round(row.fillPct)) })}
-        </Text>
-      </View>
-    </CardShell>
+        {row.fatPct !== null || row.proteinPct !== null || row.snfPct !== null ? (
+          <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+            <StatTile label={t('inventory.milk.fat')} value={row.fatPct !== null ? `${format.numberSafe(row.fatPct)}%` : SAFE_PLACEHOLDER} />
+            <StatTile
+              label={t('inventory.milk.protein')}
+              value={row.proteinPct !== null ? `${format.numberSafe(row.proteinPct)}%` : SAFE_PLACEHOLDER}
+            />
+            <StatTile label={t('inventory.milk.snf')} value={row.snfPct !== null ? `${format.numberSafe(row.snfPct)}%` : SAFE_PLACEHOLDER} />
+          </View>
+        ) : null}
+      </CardShell>
+      {row.isPrimary ? <RibbonCorner label={t('inventory.milk.primary')} testID={`inventory-milk-primary-${row.id}`} /> : null}
+    </View>
   );
 }
 
+/* ------------------------------------------------------------------ semen cards */
+
 export function SemenTankCard({ row, onOpen, testID }: CardProps<SemenTankRow>) {
   const { t } = useLocale();
-  const { colors, tokens } = useTheme();
   const format = useFormat();
   const needsRefill = semenTankNeedsRefill(row);
   const pct = row.strawCapacity > 0 ? (row.strawInStock / row.strawCapacity) * 100 : 0;
@@ -396,39 +409,39 @@ export function SemenTankCard({ row, onOpen, testID }: CardProps<SemenTankRow>) 
       accessibilityLabel={`${row.name}, ${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`}
       onPress={() => onOpen(row)}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
-        <TintBlock id={row.id} kind="tank" />
-        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text role="title" weight="semibold" color="foreground">
-            {row.name}
-          </Text>
-          <Text role="caption" color="mutedForeground">
-            {row.storageLocation
-              ? t('inventory.semen.locatedAt', { location: row.storageLocation })
-              : t('inventory.semen.noLocation')}
-          </Text>
-        </View>
-        <StatusBadge
-          label={t(needsRefill ? 'inventory.semen.needsRefill' : 'inventory.semen.stable')}
-          tone={needsRefill ? 'warning' : 'info'}
-          testID={`inventory-semen-status-${row.id}`}
-        />
-      </View>
-      <View style={{ gap: spacing.xs }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text role="caption" color="mutedForeground">
-            {t('inventory.semen.strawInStock')}
-          </Text>
-          <Text role="label" weight="semibold" color="foreground">
+      <ItemHeader
+        id={row.id}
+        kind="tank"
+        name={row.name}
+        chips={
+          row.storageLocation ? (
+            <MetaChip label={t('inventory.semen.locatedAt', { location: row.storageLocation })} />
+          ) : (
+            <MetaChip label={t('inventory.semen.noLocation')} />
+          )
+        }
+        right={
+          <Text role="title" weight="semibold" color={needsRefill ? 'warningText' : 'infoText'} style={{ flexShrink: 0 }}>
             {`${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`}
           </Text>
-        </View>
-        <FillBar
-          pct={pct}
-          fillColor={needsRefill ? colors.warningEdge : colors.info}
-          testID={`inventory-semen-bar-${row.id}`}
-        />
+        }
+      />
+      <View>
+        <KVRow label={t('inventory.semen.strawInStock')} value={`${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`} />
+        <KVRow label={t('inventory.semen.availableCapacity')} value={format.numberSafe(row.availableCapacity)} />
+        {row.currentTempC !== null ? (
+          <KVRow label={t('inventory.semen.temp')} value={t('inventory.semen.tempValue', { value: format.numberSafe(row.currentTempC) })} />
+        ) : null}
+        {row.ln2LevelPct !== null ? <KVRow label={t('inventory.semen.ln2')} value={`${format.numberSafe(row.ln2LevelPct)}%`} /> : null}
       </View>
+      <StatStrip
+        testID={`inventory-semen-status-${row.id}`}
+        label={t('inventory.semen.capacityTitle')}
+        value={`${Math.round(pct)}%`}
+        unit={null}
+        tone={needsRefill ? 'warning' : 'info'}
+        badge={{ word: t(needsRefill ? 'inventory.semen.needsRefill' : 'inventory.semen.stable'), tone: needsRefill ? 'warning' : 'info' }}
+      />
     </CardShell>
   );
 }
@@ -442,48 +455,47 @@ export function SemenBatchCard({
   const { t } = useLocale();
   const { tokens } = useTheme();
   const format = useFormat();
+  const typeValue = row.semenType
+    ? `${t(row.semenType === 'SEX_SORTED' ? 'inventory.semenType.sexSorted' : 'inventory.semenType.conventional')}${
+        row.semenType === 'SEX_SORTED' && row.targetSex
+          ? ` (${t(row.targetSex === 'FEMALE' ? 'inventory.targetSex.female' : 'inventory.targetSex.male')})`
+          : ''
+      }`
+    : SAFE_PLACEHOLDER;
   return (
     <CardShell
       testID={testID ?? `inventory-semen-batch-${row.id}`}
       accessibilityLabel={`${row.name}, ${t('inventory.semen.strawLeft')}: ${format.numberSafe(row.strawQuantity)}`}
       onPress={() => onOpen(row)}
     >
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
-        <TintBlock id={row.id} kind="pill" />
-        <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-          <Text role="title" weight="semibold" color="foreground">
-            {row.name}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, paddingTop: 2 }}>
+      <ItemHeader
+        id={row.id}
+        kind="pill"
+        name={row.name}
+        chips={
+          <>
             {row.batchCode ? <MetaChip label={row.batchCode} /> : null}
-            {row.breed ? <MetaChip label={row.breed} /> : null}
-            <MetaChip
-              label={tankName ?? t('inventory.semen.noTank')}
-            />
-          </View>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: spacing.xs, flexShrink: 0 }}>
-          <Text role="h2" weight="semibold" color={row.lowStraw ? 'destructiveText' : 'primaryText'}>
-            {format.numberSafe(row.strawQuantity)}
-          </Text>
-          <Text role="caption" color="mutedForeground">
-            {t('inventory.semen.strawLeft')}
-          </Text>
-          {row.lowStraw ? (
-            <StatusBadge label={t('inventory.semen.lowStraw')} tone="destructive" testID={`inventory-semen-low-${row.id}`} />
-          ) : null}
-        </View>
+            {row.strawColor ? <MetaChip label={row.strawColor} /> : null}
+          </>
+        }
+      />
+      <View>
+        <KVRow label={t('inventory.semen.breed')} value={row.breed ?? SAFE_PLACEHOLDER} />
+        <KVRow label={t('inventory.semen.type')} value={typeValue} />
       </View>
-      <Text role="caption" color="mutedForeground">
-        {row.canister || row.goblet
-          ? [
-              row.canister ? t('inventory.semen.canisterValue', { value: row.canister }) : null,
-              row.goblet ? t('inventory.semen.gobletValue', { value: row.goblet }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          : ''}
-      </Text>
+      <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
+        <StatTile label={t('inventory.semen.tank')} value={tankName ?? t('inventory.semen.noTank')} />
+        <StatTile label={t('inventory.semen.canister')} value={row.canister ?? SAFE_PLACEHOLDER} />
+        <StatTile label={t('inventory.semen.goblet')} value={row.goblet ?? SAFE_PLACEHOLDER} />
+      </View>
+      <StatStrip
+        testID={`inventory-semen-straw-${row.id}`}
+        label={t('inventory.semen.strawLeft')}
+        value={format.numberSafe(row.strawQuantity)}
+        unit={null}
+        tone={row.lowStraw ? 'destructive' : 'success'}
+        badge={row.lowStraw ? { word: t('inventory.semen.lowStraw'), tone: 'destructive' } : null}
+      />
     </CardShell>
   );
 }

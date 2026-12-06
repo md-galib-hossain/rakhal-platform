@@ -134,7 +134,9 @@ describe('InventoryScreen', () => {
     expect(screen.getByText('Oxytetracycline')).toBeTruthy();
     // Colour never alone: the stock number AND a badge word are both rendered.
     expect(within(screen.getByTestId('inventory-medicine-med-1')).getAllByText(/stock/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('inventory-expiry-med-1')).toBeTruthy(); // expired expiry badge
+    // Expiry marker + the bottom stock strip (web nested-"Stock" pill equivalent).
+    expect(within(screen.getByTestId('inventory-medicine-med-1')).getByText('Expired')).toBeTruthy();
+    expect(screen.getByTestId('inventory-medicine-stock-med-1')).toBeTruthy();
   });
 
   it('switching category fetches that route and renders cards', async () => {
@@ -142,12 +144,18 @@ describe('InventoryScreen', () => {
     fireEvent.press(screen.getByTestId('inventory-cat-milk'));
     await waitFor(() => expect(urls.some((u) => /\/inventory\/milk-tanks/.test(u))).toBe(true));
     await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-1')).toBeTruthy());
-    expect(screen.getByTestId('inventory-milk-type-mt-1').props.accessibilityLabel).toBe('Sellable');
-    expect(screen.getByTestId('inventory-milk-bar-mt-1')).toBeTruthy();
+    // Web parity: statistics container + can-fill hero + primary corner ribbon.
+    expect(screen.getByTestId('inventory-milk-stats')).toBeTruthy();
+    expect(within(screen.getByTestId('inventory-milk-stat-total')).getByText(/2,150/)).toBeTruthy();
+    expect(within(screen.getByTestId('inventory-milk-mt-1')).getByText('Sellable')).toBeTruthy();
+    // Decorative visuals (a11y-hidden by design): query with { hidden: true }.
+    expect(screen.getByTestId('inventory-milk-can-mt-1', { hidden: true })).toBeTruthy();
+    expect(screen.getByTestId('inventory-milk-primary-mt-1', { hidden: true })).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('inventory-cat-semen'));
     await waitFor(() => expect(screen.getByTestId('inventory-semen-tank-tank-1')).toBeTruthy());
-    expect(screen.getByTestId('inventory-semen-status-tank-1').props.accessibilityLabel).toBe('Needs refill');
+    expect(screen.getByTestId('inventory-semen-heading-tanks')).toBeTruthy();
+    expect(within(screen.getByTestId('inventory-semen-status-tank-1')).getByText('Needs refill')).toBeTruthy();
     expect(screen.getByTestId('inventory-semen-batch-sb-1')).toBeTruthy();
     // A batch with no tank renders the "No tank" chip, never a raw id.
     expect(within(screen.getByTestId('inventory-semen-batch-sb-2')).getByText('No tank')).toBeTruthy();
@@ -190,6 +198,24 @@ describe('InventoryScreen', () => {
     );
   });
 
+  it('semen: an empty tanks section never shows a bare header — it shows an inline hint instead', async () => {
+    const handler: Handler = (url, _b, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
+      if (method === 'GET' && /\/inventory\/semen\/tanks/.test(url)) return ok([]);
+      if (method === 'GET' && /\/inventory\/semen\/batches/.test(url)) return page([semenBatches[1]]);
+      if (method === 'GET') return ok([]);
+      return ok({});
+    };
+    const h = syncHarness({ handler });
+    await mount(<h.Tree><InventoryScreen /></h.Tree>);
+    fireEvent.press(screen.getByTestId('inventory-cat-semen'));
+    await waitFor(() => expect(screen.getByTestId('inventory-semen-batch-sb-2')).toBeTruthy());
+    expect(screen.queryByTestId('inventory-semen-heading-tanks')).toBeNull();
+    expect(screen.getByTestId('inventory-semen-tanks-empty')).toBeTruthy();
+  });
+
   it('switching category clears the search term (no leaked search param in the next list)', async () => {
     const { urls } = await open();
     await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
@@ -227,7 +253,9 @@ describe('InventoryScreen', () => {
     await open();
     fireEvent.press(screen.getByTestId('inventory-cat-feed'));
     await waitFor(() => expect(screen.getByTestId('inventory-feed-feed-1')).toBeTruthy());
-    expect(screen.getByTestId('inventory-stock-badge').props.accessibilityLabel).toBe('In stock');
+    expect(within(screen.getByTestId('inventory-feed-feed-1')).getByText('In stock')).toBeTruthy();
+    // Plural reword (owner feedback): no "1 lots" — the chip is "Lots: {n}".
+    expect(within(screen.getByTestId('inventory-feed-feed-1')).getByText('Lots: 1')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('inventory-cat-equipment'));
     await waitFor(() => expect(screen.getByTestId('inventory-equipment-eq-1')).toBeTruthy());
@@ -286,7 +314,7 @@ describe('InventoryScreen', () => {
     await open({}, 'bn');
     expect(screen.getByTestId('inventory-cat-milk').props.accessibilityLabel).toBe('দুধ');
     await waitFor(() => expect(screen.getByTestId('inventory-list-medicine')).toBeTruthy());
-    expect(screen.getByTestId('inventory-stock-badge').props.accessibilityLabel).toBe('স্টক কম');
+    expect(within(screen.getByTestId('inventory-medicine-med-1')).getByText('স্টক কম')).toBeTruthy();
   });
 
   it('pull-to-refresh is wired (RefreshControl present on the list)', async () => {
