@@ -304,7 +304,7 @@ describe('RecordEventModal', () => {
     expect(screen.getByTestId('picker-time-section')).toBeTruthy();
   });
 
-  it('records TREATMENT with an EMPTY condition (condition is optional) and omits it from the payload', async () => {
+  it('records TREATMENT with no condition input at all and omits condition from the payload', async () => {
     let capturedBody: unknown = null;
     const handler: Handler = (url, body, method) => {
       if (url.includes('/cattle/c1/events') && method === 'POST') {
@@ -317,12 +317,14 @@ describe('RecordEventModal', () => {
     const onSuccess = jest.fn();
     await openModal(h, { initialEventKey: 'TREATMENT', onSuccess });
 
-    await waitFor(() => expect(screen.getByTestId('input-treatment-condition')).toBeTruthy());
+    // The condition/diagnosis field was removed entirely: the ILLNESS form captures it.
+    await waitFor(() => expect(screen.getByTestId('single-mode-direct')).toBeTruthy());
+    expect(screen.queryByTestId('input-treatment-condition')).toBeNull();
+
     // Use Direct Entry so the medicine validation is satisfied without inventory.
     await fireEvent.press(screen.getByTestId('single-mode-direct'));
     await waitFor(() => expect(screen.getByTestId('input-med-name')).toBeTruthy());
     await fireEvent.changeText(screen.getByTestId('input-med-name'), 'pencilin test');
-    // Deliberately leave the condition field EMPTY.
 
     await fireEvent.press(screen.getByTestId('event-form-save'));
     await waitFor(() => expect(capturedBody).not.toBeNull());
@@ -336,28 +338,69 @@ describe('RecordEventModal', () => {
     expect('condition' in req.payload).toBe(false);
   });
 
-  it('records TREATMENT with a filled condition (sent only when provided)', async () => {
+  it('has no free-text dose unit input; the unit picker sets doseUnit to the unit symbol', async () => {
     let capturedBody: unknown = null;
     const handler: Handler = (url, body, method) => {
+      if (url.includes('/inventory/units') && method === 'GET') {
+        return ok([
+          {
+            id: 'unit-1',
+            name: 'Millilitre',
+            symbol: 'ml',
+            dimension: 'VOLUME',
+            conversionToBase: 0.001,
+            isSystemDefault: true,
+            deletedAt: null,
+            farmId: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'unit-2',
+            name: 'Kilogram',
+            symbol: 'kg',
+            dimension: 'WEIGHT',
+            conversionToBase: 1,
+            isSystemDefault: true,
+            deletedAt: null,
+            farmId: null,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ]);
+      }
       if (url.includes('/cattle/c1/events') && method === 'POST') {
         capturedBody = body;
-        return ok({ id: 'ev-treat-2', type: 'TREATMENT' });
+        return ok({ id: 'ev-treat-3', type: 'TREATMENT' });
       }
       return ok({ ok: true });
     };
     const h = syncHarness({ handler });
     await openModal(h, { initialEventKey: 'TREATMENT' });
 
-    await waitFor(() => expect(screen.getByTestId('input-treatment-condition')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('unit-picker-trigger')).toBeTruthy());
+    // The free-text unit input is gone.
+    expect(screen.queryByTestId('input-med-unit')).toBeNull();
+
+    // Direct Entry so the medicine validation is satisfied without inventory.
     await fireEvent.press(screen.getByTestId('single-mode-direct'));
     await waitFor(() => expect(screen.getByTestId('input-med-name')).toBeTruthy());
     await fireEvent.changeText(screen.getByTestId('input-med-name'), 'pencilin test');
-    await fireEvent.changeText(screen.getByTestId('input-treatment-condition'), '  Mastitis  ');
+
+    // Open the unit picker.
+    await fireEvent.press(screen.getByTestId('unit-picker-trigger'));
+    await waitFor(() => expect(screen.getByTestId('event-unit-picker-sheet')).toBeTruthy());
+    expect(screen.getByTestId('unit-option-ml')).toBeTruthy();
+    expect(screen.getByTestId('unit-option-kg')).toBeTruthy();
+
+    // Pick 'kg' — the payload must carry the unit symbol.
+    await fireEvent.press(screen.getByTestId('unit-option-kg'));
+    await waitFor(() => expect(screen.queryByTestId('event-unit-picker-sheet')).toBeNull());
 
     await fireEvent.press(screen.getByTestId('event-form-save'));
     await waitFor(() => expect(capturedBody).not.toBeNull());
     const req = capturedBody as { type: string; payload: Record<string, unknown> };
     expect(req.type).toBe('TREATMENT');
-    expect(req.payload.condition).toBe('Mastitis');
+    expect(req.payload.doseUnit).toBe('kg');
   });
 });

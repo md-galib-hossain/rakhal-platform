@@ -25,6 +25,13 @@ export interface CustomEventTypeOption {
   category: string | null;
 }
 
+/** One entry of the merged system+farm unit catalogue (`GET /inventory/units`). */
+export interface UnitOption {
+  symbol: string;
+  name: string;
+  dimension: string | null;
+}
+
 export interface TreatmentPayloadInput {
   eventType: 'TREATMENT' | 'VACCINATION' | 'DEWORMING';
   outsideInventory: boolean;
@@ -140,6 +147,29 @@ function normalizeCustomTypes(rows: unknown[]): CustomEventTypeOption[] {
   return out;
 }
 
+/**
+ * `GET /inventory/units` rows (`UnitResponseDto`: id, name, symbol, dimension COUNT|WEIGHT|VOLUME,
+ * ...). The catalogue merges system + farm units, so the same symbol can appear twice — keep the
+ * first row per symbol so the picker never lists a duplicate option.
+ */
+export function normalizeUnits(rows: unknown[]): UnitOption[] {
+  const out: UnitOption[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const rec = r as Record<string, unknown>;
+    if (typeof rec.symbol !== 'string' || typeof rec.name !== 'string') continue;
+    if (seen.has(rec.symbol)) continue;
+    seen.add(rec.symbol);
+    out.push({
+      symbol: rec.symbol,
+      name: rec.name,
+      dimension: typeof rec.dimension === 'string' ? rec.dimension : null,
+    });
+  }
+  return out;
+}
+
 export function useEventFormLookups(
   visible: boolean,
   client: ApiClient,
@@ -149,6 +179,7 @@ export function useEventFormLookups(
   const [medicines, setMedicines] = useState<InventoryMedicineOption[]>([]);
   const [sheds, setSheds] = useState<ShedOption[]>([]);
   const [customTypes, setCustomTypes] = useState<CustomEventTypeOption[]>([]);
+  const [units, setUnits] = useState<UnitOption[]>([]);
 
   useEffect(() => {
     if (!visible) return;
@@ -169,9 +200,12 @@ export function useEventFormLookups(
 
       if (!isOnline) return;
 
-      const [medRes, customRes] = await Promise.allSettled([
+      const [medRes, customRes, unitRes] = await Promise.allSettled([
         client.get<unknown>('/inventory/medicines', { query: { limit: 100, status: 'active' } }),
         client.get<unknown>('/animal-events/custom-types'),
+        // No `limit` query: ListUnitQueryDto only accepts `dimension` / `includeArchived`
+        // (ValidationPipe forbids non-whitelisted params), and the catalogue is small.
+        client.get<unknown>('/inventory/units'),
       ]);
 
       if (!active) return;
@@ -181,6 +215,10 @@ export function useEventFormLookups(
       if (customRes.status === 'fulfilled') {
         setCustomTypes(normalizeCustomTypes(asArray(customRes.value.data)));
       }
+      if (unitRes.status === 'fulfilled') {
+        // On failure the list stays empty: the form keeps the current doseUnit (no hard-fail offline).
+        setUnits(normalizeUnits(asArray(unitRes.value.data)));
+      }
     })();
 
     return () => {
@@ -188,5 +226,5 @@ export function useEventFormLookups(
     };
   }, [visible, client, readCache, isOnline]);
 
-  return { medicines, sheds, customTypes };
+  return { medicines, sheds, customTypes, units };
 }

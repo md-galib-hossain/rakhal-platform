@@ -13,6 +13,7 @@ import { Glyph } from '../../components/internal/Glyph.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../../components/internal/SheetModal.tsx';
 import { DatePickerSheet } from '../../components/picker/DatePickerSheet.tsx';
+import { UnitPickerSheet } from '../../components/picker/UnitPickerSheet.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
 import { useSync } from '../../offline/SyncProvider.tsx';
@@ -144,7 +145,7 @@ export function RecordEventModal({
   const format = useFormat();
   const { client } = useAuth();
   const sync = useSync();
-  const { medicines, sheds, customTypes } = useEventFormLookups(
+  const { medicines, sheds, customTypes, units } = useEventFormLookups(
     visible,
     client,
     sync.readCache,
@@ -158,6 +159,7 @@ export function RecordEventModal({
   // Common Event Form State
   const [customDate, setCustomDate] = useState(() => farmDayKey(Date.now()));
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [unitPickerOpen, setUnitPickerOpen] = useState(false);
   const [eventHour, setEventHour] = useState<number>(() => new Date().getHours());
   const [eventMinute, setEventMinute] = useState<number>(() => new Date().getMinutes());
   const [generalNotes, setGeneralNotes] = useState('');
@@ -257,7 +259,6 @@ export function RecordEventModal({
   // VACCINATION / DEWORMING / TREATMENT fields
   const [outsideInventory, setOutsideInventory] = useState(false);
   const [selectedMedicineId, setSelectedMedicineId] = useState('');
-  const [treatmentCondition, setTreatmentCondition] = useState('');
   const [medicineName, setMedicineName] = useState('');
   const [doseAmount, setDoseAmount] = useState('10');
   const [doseUnit, setDoseUnit] = useState('ml');
@@ -282,7 +283,6 @@ export function RecordEventModal({
     setSymptoms('');
     setOutsideInventory(false);
     setSelectedMedicineId('');
-    setTreatmentCondition('');
     setMedicineName('');
     setVetCost('');
     setNextDoseDays('');
@@ -301,6 +301,7 @@ export function RecordEventModal({
     setMountingBehavior(false);
     setRestlessness(false);
     setError(null);
+    setUnitPickerOpen(false);
   };
 
   const handleClose = () => {
@@ -473,9 +474,8 @@ export function RecordEventModal({
           setSubmitting(false);
           return;
         }
-        // Condition / diagnosis is OPTIONAL for TREATMENT (owner decision): it
-        // belongs to the sickness record only. `buildTreatmentPayload` includes
-        // it in the payload only when the field is non-empty.
+        // Condition / diagnosis is NOT collected here: the ILLNESS form captures the
+        // animal's condition; `buildTreatmentPayload` only sends it when provided.
         Object.assign(
           payload,
           buildTreatmentPayload({
@@ -486,7 +486,6 @@ export function RecordEventModal({
             doseAmount,
             doseUnit,
             route: medRoute,
-            condition: treatmentCondition,
             vetCost,
             nextDoseDays,
             notes: generalNotes,
@@ -1771,31 +1770,6 @@ export function RecordEventModal({
                   </PressableSurface>
                 </View>
 
-                {currentEventKey === 'TREATMENT' ? (
-                  <View style={{ gap: 6 }}>
-                    <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                      {t('cattle.eventForm.vaccination.condition')}
-                    </Text>
-                    <TextInput
-                      value={treatmentCondition}
-                      onChangeText={setTreatmentCondition}
-                      placeholder={t('cattle.eventForm.vaccination.conditionPlaceholder')}
-                      placeholderTextColor={colors.mutedForeground}
-                      testID="input-treatment-condition"
-                      style={{
-                        minHeight: 46,
-                        borderWidth: 1,
-                        borderColor: colors.inputBorder,
-                        borderRadius: radius.md,
-                        paddingHorizontal: 12,
-                        backgroundColor: colors.card,
-                        color: colors.foreground,
-                        fontSize: 15,
-                      }}
-                    />
-                  </View>
-                ) : null}
-
                 {!outsideInventory ? (
                   <View style={{ gap: 6 }}>
                     <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
@@ -1894,22 +1868,34 @@ export function RecordEventModal({
                     <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                       {t('cattle.eventForm.vaccination.unit')}
                     </Text>
-                    <TextInput
-                      value={doseUnit}
-                      onChangeText={setDoseUnit}
-                      placeholder="ml"
-                      placeholderTextColor={colors.mutedForeground}
-                      testID="input-med-unit"
+                    <PressableSurface
+                      accessibilityRole="button"
+                      accessibilityLabel={t('cattle.eventForm.vaccination.unit')}
+                      pressedStyle="overlay"
+                      testID="unit-picker-trigger"
+                      onPress={() => setUnitPickerOpen(true)}
                       style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
                         minHeight: 44,
-                        borderWidth: 1,
-                        borderColor: colors.inputBorder,
-                        borderRadius: radius.md,
                         paddingHorizontal: 12,
+                        borderRadius: radius.md,
                         backgroundColor: colors.card,
-                        color: colors.foreground,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        gap: 8,
                       }}
-                    />
+                    >
+                      <Text
+                        role="body"
+                        style={{ fontWeight: '600', color: colors.foreground }}
+                        numberOfLines={1}
+                      >
+                        {doseUnit}
+                      </Text>
+                      <ChevronRightIcon size={16} color={colors.mutedForeground} />
+                    </PressableSurface>
                   </View>
                 </View>
 
@@ -2326,6 +2312,15 @@ export function RecordEventModal({
           setEventMinute(m);
         }}
         testID="event-date-picker-sheet"
+      />
+
+      <UnitPickerSheet
+        visible={unitPickerOpen}
+        onClose={() => setUnitPickerOpen(false)}
+        units={units}
+        value={doseUnit}
+        onSelect={setDoseUnit}
+        testID="event-unit-picker-sheet"
       />
     </>
   );

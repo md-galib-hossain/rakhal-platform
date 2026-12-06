@@ -13,6 +13,7 @@ import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { DatePickerSheet } from '../components/picker/DatePickerSheet.tsx';
+import { UnitPickerSheet } from '../components/picker/UnitPickerSheet.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import {
   EVENT_CATALOGUE_ITEMS,
@@ -96,11 +97,11 @@ export function BulkEventModal({
   const [eventType, setEventType] = useState<AnimalEventTypeKey>(resolvedInitialType);
   const [customDate, setCustomDate] = useState(() => farmDayKey(Date.now()));
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [unitPickerOpen, setUnitPickerOpen] = useState(false);
   const [eventHour, setEventHour] = useState<number>(() => new Date().getHours());
   const [eventMinute, setEventMinute] = useState<number>(() => new Date().getMinutes());
   const [outsideInventory, setOutsideInventory] = useState(false);
   const [selectedMedicineId, setSelectedMedicineId] = useState('');
-  const [treatmentCondition, setTreatmentCondition] = useState('');
   const [medicineName, setMedicineName] = useState('');
   const [doseAmount, setDoseAmount] = useState('10');
   const [doseUnit, setDoseUnit] = useState('ml');
@@ -120,7 +121,7 @@ export function BulkEventModal({
   const [targetShedId, setTargetShedId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
 
-  const { medicines, sheds, customTypes } = useEventFormLookups(
+  const { medicines, sheds, customTypes, units } = useEventFormLookups(
     visible,
     client,
     sync.readCache,
@@ -144,6 +145,7 @@ export function BulkEventModal({
       setUsePerAnimal(PER_ANIMAL_TYPES.has(resolvedInitialType));
       setCustomDate(farmDayKey(now.getTime()));
       setDatePickerOpen(false);
+      setUnitPickerOpen(false);
       setEventHour(now.getHours());
       setEventMinute(now.getMinutes());
       setPreviewResult(null);
@@ -168,11 +170,11 @@ export function BulkEventModal({
     setEventType(resolvedInitialType);
     setCustomDate(farmDayKey(now.getTime()));
     setDatePickerOpen(false);
+    setUnitPickerOpen(false);
     setEventHour(now.getHours());
     setEventMinute(now.getMinutes());
     setOutsideInventory(false);
     setSelectedMedicineId('');
-    setTreatmentCondition('');
     setMedicineName('');
     setDoseAmount('10');
     setDoseUnit('ml');
@@ -241,8 +243,8 @@ export function BulkEventModal({
       if (outsideInventory && !medicineName.trim()) {
         return { validationError: t('cattle.eventForm.error.medicineRequired') };
       }
-      // Condition / diagnosis is OPTIONAL for TREATMENT (owner decision);
-      // `buildTreatmentPayload` sends it only when the field is non-empty.
+      // Condition / diagnosis is NOT collected here: the ILLNESS form captures the
+      // animal's condition; `buildTreatmentPayload` only sends it when provided.
       payload = buildTreatmentPayload({
         eventType,
         outsideInventory,
@@ -251,7 +253,6 @@ export function BulkEventModal({
         doseAmount,
         doseUnit,
         route,
-        condition: treatmentCondition,
         vetCost,
         nextDoseDays,
         notes,
@@ -611,32 +612,6 @@ export function BulkEventModal({
               </PressableSurface>
             </View>
 
-            {eventType === 'TREATMENT' ? (
-              <View style={{ gap: tokens.spacing.xs }}>
-                <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
-                  {t('cattle.eventForm.vaccination.condition')}
-                </Text>
-                <TextInput
-                  value={treatmentCondition}
-                  onChangeText={setTreatmentCondition}
-                  placeholder={t('cattle.eventForm.vaccination.conditionPlaceholder')}
-                  placeholderTextColor={colors.mutedForeground}
-                  testID="bulk-treatment-condition-input"
-                  style={{
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    backgroundColor: colors.card,
-                    borderRadius: tokens.radius.sm,
-                    paddingHorizontal: tokens.spacing.sm,
-                    paddingVertical: tokens.spacing.xs + 2,
-                    color: colors.foreground,
-                    fontSize: 14,
-                    minHeight: 44,
-                  }}
-                />
-              </View>
-            ) : null}
-
             {!outsideInventory ? (
               <View style={{ gap: tokens.spacing.xs }}>
                 <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
@@ -734,21 +709,34 @@ export function BulkEventModal({
                 <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
                   {t('cattle.bulk.event.doseUnit')}
                 </Text>
-                <TextInput
-                  value={doseUnit}
-                  onChangeText={setDoseUnit}
+                <PressableSurface
+                  accessibilityRole="button"
+                  accessibilityLabel={t('cattle.bulk.event.doseUnit')}
+                  pressedStyle="overlay"
+                  testID="bulk-unit-picker-trigger"
+                  onPress={() => setUnitPickerOpen(true)}
                   style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    minHeight: 44,
+                    paddingHorizontal: tokens.spacing.sm,
+                    borderRadius: tokens.radius.sm,
+                    backgroundColor: colors.card,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    backgroundColor: colors.card,
-                    borderRadius: tokens.radius.sm,
-                    paddingHorizontal: tokens.spacing.sm,
-                    paddingVertical: tokens.spacing.xs + 2,
-                    color: colors.foreground,
-                    fontSize: 14,
-                    minHeight: 44,
+                    gap: tokens.spacing.xs,
                   }}
-                />
+                >
+                  <Text
+                    role="body"
+                    style={{ fontWeight: '600', color: colors.foreground }}
+                    numberOfLines={1}
+                  >
+                    {doseUnit}
+                  </Text>
+                  <ChevronRightIcon size={16} color={colors.mutedForeground} />
+                </PressableSurface>
               </View>
             </View>
 
@@ -1509,6 +1497,15 @@ export function BulkEventModal({
         setEventMinute(m);
       }}
       testID="bulk-date-picker-sheet"
+    />
+
+    <UnitPickerSheet
+      visible={unitPickerOpen}
+      onClose={() => setUnitPickerOpen(false)}
+      units={units}
+      value={doseUnit}
+      onSelect={setDoseUnit}
+      testID="bulk-unit-picker-sheet"
     />
     </>
   );
