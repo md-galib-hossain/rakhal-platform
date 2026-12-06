@@ -71,18 +71,19 @@ async function open(h: Handler, locale: 'en' | 'bn' = 'en') {
   return api;
 }
 
-const tabIds = () => ['home', 'cattle', 'milk', 'events', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
+const tabIds = () =>
+  ['home', 'cattle', 'milk', 'events', 'inventory', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
 
 describe('tabs shell', () => {
-  it('owner (*) sees all five tabs in PRD order, Home selected', async () => {
+  it('owner (*) sees all six tabs in PRD order, Home selected', async () => {
     await open(handler(['*']));
-    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'events', 'more']));
+    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'events', 'inventory', 'more']));
     expect(screen.getByTestId('tab-home').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('tab-milk').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId('tab-list').props.accessibilityLabel).toBe('Main menu');
   });
 
-  it('a worker with only milk and task permissions sees no Cattle or Events tab', async () => {
+  it('a worker with only milk and task permissions sees no Cattle, Events or Inventory tab', async () => {
     await open(handler(['milk.read', 'milk.log', 'task.read']));
     await waitFor(() => expect(tabIds()).toEqual(['home', 'milk', 'more']));
   });
