@@ -15,12 +15,11 @@ import { cattleApi } from "@/features/cattle/api";
 import { useAnimalGroups, useCattleInfiniteList, useSheds } from "@/features/cattle/hooks/use-cattle";
 import type { AnimalCategory, CattleListFilters, CattleListItem } from "@/features/cattle/types";
 
+import { EventsFilterSelect } from "../events-filter-select";
+
 const CATEGORIES: AnimalCategory[] = ["COW", "HEIFER", "CALF", "BULL", "STEER"];
 const SMART_STATUS_FILTERS = ["all", "sick", "inseminated", "pregnant", "milking", "open", "calves"] as const;
 type SmartStatusFilter = (typeof SMART_STATUS_FILTERS)[number];
-
-const SELECT_CLS =
-  "h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export interface MultiAnimalPickerSheetProps {
   open: boolean;
@@ -159,50 +158,38 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <select
-              aria-label={t("shedFilter")}
+            <EventsFilterSelect
+              label={t("shedFilter")}
+              resetLabel={t("allSheds")}
               value={shedId}
-              onChange={(e) => setShedId(e.target.value)}
-              className={SELECT_CLS}
-            >
-              <option value="">{t("allSheds")}</option>
-              {(sheds.data?.items ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              onChange={setShedId}
+              options={(sheds.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}
+              size="default"
+              className="w-full min-w-0"
+            />
 
-            <select
-              aria-label={t("groupFilter")}
+            <EventsFilterSelect
+              label={t("groupFilter")}
+              resetLabel={t("allGroups")}
               value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-              className={SELECT_CLS}
-            >
-              <option value="">{t("allGroups")}</option>
-              {(groups.data?.items ?? []).map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+              onChange={setGroupId}
+              options={(groups.data?.items ?? []).map((g) => ({ value: g.id, label: g.name }))}
+              size="default"
+              className="w-full min-w-0"
+            />
 
-            <select
-              aria-label={t("categoryFilter")}
+            <EventsFilterSelect
+              label={t("categoryFilter")}
+              resetLabel={t("allCategories")}
               value={category}
-              onChange={(e) => {
-                setCategory((e.target.value as AnimalCategory) || "");
+              onChange={(next) => {
+                setCategory((next as AnimalCategory) || "");
                 if (statusFilter === "calves") setStatusFilter("all");
               }}
-              className={SELECT_CLS}
-            >
-              <option value="">{t("allCategories")}</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {tCat(c)}
-                </option>
-              ))}
-            </select>
+              options={CATEGORIES.map((c) => ({ value: c, label: tCat(c) }))}
+              size="default"
+              className="w-full min-w-0"
+            />
           </div>
 
           <div role="group" aria-label={t("statusFilter")} className="flex flex-wrap gap-1.5">

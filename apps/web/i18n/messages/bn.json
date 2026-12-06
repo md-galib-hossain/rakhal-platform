@@ -9069,6 +9069,32 @@
         "animalGroup": "পশুর গ্রুপ",
         "allGroups": "সব গ্রুপ",
         "clear": "ফিল্টার মুছুন"
+      },
+      "detail": {
+        "openAria": "{title} এর বিস্তারিত দেখুন",
+        "animal": "পশু",
+        "when": "কখন",
+        "recordedBy": "রেকর্ড করেছেন",
+        "section": {
+          "details": "বিস্তারিত"
+        },
+        "noDetails": "আলাদা কোনো তথ্য লেখা হয়নি।",
+        "yes": "হ্যাঁ",
+        "no": "না",
+        "voidedOn": "{date} বাতিল করা হয়েছে",
+        "units": {
+          "kg": "কেজি",
+          "litres": "লিটার",
+          "degrees": "°",
+          "days": "দিন"
+        },
+        "value": {
+          "price": "৳{amount}"
+        },
+        "fields": {
+          "medicineName": "ঔষধ",
+          "name": "নাম"
+        }
       }
     },
     "multiPicker": {
