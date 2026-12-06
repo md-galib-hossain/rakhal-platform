@@ -4,6 +4,7 @@ import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSafeFocusEffect, useSync } from '../offline/SyncProvider.tsx';
 import { EventKindIcon } from '../cattle/CattleIcons.tsx';
+import { TimelineEventDetailSheet } from '../cattle/workspace/TimelineEventDetailSheet.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -14,6 +15,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import {
   eventTypeLabelKey,
+  farmEventToTimelineItem,
   parseFarmEventsPage,
   type EventGroupKey,
   type FarmEventItem,
@@ -46,8 +48,39 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<boolean>(false);
+  // Detail sheet (per-event). Stays mounted with event=null when closed.
+  const [selectedEvent, setSelectedEvent] = useState<FarmEventItem | null>(null);
+  // CUSTOM type id -> name, resolved once per screen lifetime.
+  const [customTypeNames, setCustomTypeNames] = useState<Record<string, string>>({});
+  const customTypesFetchedRef = useRef(false);
 
   const requestSeq = useRef(0);
+
+  // Fetch /animal-events/custom-types once (best effort) when the loaded page
+  // contains CUSTOM rows, so the sheet can title them with the real name.
+  const maybeFetchCustomTypeNames = useCallback(
+    async (page: FarmEventItem[]) => {
+      if (customTypesFetchedRef.current) return;
+      const needsNames = page.some((item) => item.type === 'CUSTOM' && item.customTypeId);
+      if (!needsNames) return;
+      customTypesFetchedRef.current = true;
+      try {
+        const res = await client.get<unknown>('/animal-events/custom-types');
+        const rows = Array.isArray(res.data) ? res.data : [];
+        const map: Record<string, string> = {};
+        for (const row of rows) {
+          if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+          const rec = row as Record<string, unknown>;
+          if (typeof rec.id !== 'string' || typeof rec.name !== 'string') continue;
+          map[rec.id] = rec.name;
+        }
+        setCustomTypeNames(map);
+      } catch {
+        // Stay empty: CUSTOM rows fall back to the humanized type label.
+      }
+    },
+    [client],
+  );
 
   const loadPage = useCallback(
     async (opts: { cursor?: string | null; append?: boolean; isRefresh?: boolean } = {}) => {
@@ -78,6 +111,7 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
         setItems((prev) => (opts.append ? [...prev, ...page.items] : page.items));
         setNextCursor(page.nextCursor);
         setHasMore(page.hasMore);
+        await maybeFetchCustomTypeNames(page.items);
       } catch {
         if (seq !== requestSeq.current) return;
         if (!opts.append) {
@@ -91,7 +125,7 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
         }
       }
     },
-    [client, groupFilter],
+    [client, groupFilter, maybeFetchCustomTypeNames],
   );
 
   useEffect(() => {
@@ -225,7 +259,7 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
               <PressableSurface
                 accessibilityRole="button"
                 pressedStyle="overlay"
-                onPress={() => router.push(`/cattle/${encodeURIComponent(item.cattleId)}`)}
+                onPress={() => setSelectedEvent(item)}
                 testID={`events-history-row-${item.id}`}
                 style={{
                   flexDirection: 'row',
@@ -285,6 +319,32 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
           }}
         />
       )}
+
+      <TimelineEventDetailSheet
+        event={
+          selectedEvent
+            ? farmEventToTimelineItem(
+                selectedEvent,
+                selectedEvent.customTypeId
+                  ? customTypeNames[selectedEvent.customTypeId] ?? null
+                  : null,
+              )
+            : null
+        }
+        animalLabel={
+          selectedEvent
+            ? [selectedEvent.cattleTag, selectedEvent.cattleName, selectedEvent.shedName]
+                .filter(Boolean)
+                .join(' · ')
+            : null
+        }
+        onOpenAnimal={
+          selectedEvent
+            ? () => router.push(`/cattle/${encodeURIComponent(selectedEvent.cattleId)}`)
+            : undefined
+        }
+        onClose={() => setSelectedEvent(null)}
+      />
     </View>
   );
 }

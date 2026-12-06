@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
@@ -80,6 +80,9 @@ function makeHandler(opts: { permissions?: string[]; events?: unknown[] } = {}):
     if (method === 'GET' && /\/sheds(\?|$)/.test(url)) return ok(sheds);
     if (method === 'GET' && /\/animal-groups(\?|$)/.test(url)) return ok(animalGroups);
     if (method === 'GET' && /\/cattle(\?|$)/.test(url)) return ok(cows);
+    if (method === 'GET' && url.includes('/animal-events/custom-types')) {
+      return ok([{ id: 'ct-1', name: 'Deworming Drive' }]);
+    }
     if (method === 'GET' && /\/animal-events(\?|$)/.test(url)) {
       // REAL API shape: the envelope's `data` is a FLAT array and `meta` is a
       // sibling with endCursor / hasNextPage (ResponseEnvelopeInterceptor).
@@ -245,7 +248,7 @@ describe('EventsScreen', () => {
     expect(screen.getByTestId('picker-close-btn')).toBeTruthy();
   });
 
-  it('switches to History tab, loads GET /animal-events, filters, and navigates to /cattle/[id]', async () => {
+  it('switches to History tab, loads GET /animal-events, filters, and opens the detail sheet whose View animal pushes /cattle/[id]', async () => {
     const pushSpy = jest.spyOn(router, 'push').mockImplementation(() => {});
     const { handler, calls } = makeHandler();
     const h = syncHarness({ handler });
@@ -266,9 +269,57 @@ describe('EventsScreen', () => {
       expect(calls.some((c) => c.url.includes('/animal-events') && c.url.includes('group=HEALTH'))).toBe(true);
     });
 
+    // Row press opens the per-event detail sheet (does NOT navigate away)
     fireEvent.press(screen.getByTestId('events-history-row-ev-1'));
+    await waitFor(() => expect(screen.getByTestId('timeline-event-detail-sheet')).toBeTruthy());
+    const sheet = screen.getByTestId('timeline-event-detail-sheet');
+    expect(within(sheet).getByText('Animal')).toBeTruthy();
+    expect(within(sheet).getByText('BD-001 · Rupa · North Shed')).toBeTruthy();
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    // View animal inside the sheet navigates to /cattle/:id
+    fireEvent.press(within(sheet).getByTestId('btn-open-animal-from-event'));
     expect(pushSpy).toHaveBeenCalledWith('/cattle/c1');
     pushSpy.mockRestore();
+  });
+
+  it('resolves a CUSTOM event title from GET /animal-events/custom-types (fetched once) in the detail sheet', async () => {
+    const customRow = {
+      id: 'ev-custom-1',
+      cattleId: 'c2',
+      cattle: { id: 'c2', tagNumber: 'BD-002', name: 'Shona', shedName: 'South Shed' },
+      type: 'CUSTOM',
+      group: 'OTHER',
+      eventAt: '2026-12-02T08:00:00.000Z',
+      status: 'ACTIVE',
+      notes: null,
+      batchId: null,
+      customTypeId: 'ct-1',
+      payload: { dose: 2 },
+      detail: null,
+      createdBy: { id: 'u1', name: 'Rahim' },
+    };
+    const { handler, calls } = makeHandler({ events: [customRow] });
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <EventsScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-tab-history')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-tab-history'));
+
+    await waitFor(() => expect(screen.getByTestId('events-history-row-ev-custom-1')).toBeTruthy());
+    await waitFor(() => {
+      expect(calls.filter((c) => c.url.includes('/animal-events/custom-types')).length).toBe(1);
+    });
+
+    fireEvent.press(screen.getByTestId('events-history-row-ev-custom-1'));
+    await waitFor(() => expect(screen.getByTestId('timeline-event-detail-sheet')).toBeTruthy());
+    const sheet = screen.getByTestId('timeline-event-detail-sheet');
+    expect(within(sheet).getByText('Deworming Drive')).toBeTruthy();
+    expect(within(sheet).getByText('BD-002 · Shona · South Shed')).toBeTruthy();
   });
 
   it('shows a recorded TREATMENT in History when the API returns the real flat-array feed', async () => {

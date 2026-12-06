@@ -3,7 +3,12 @@
  * Covers all 24 AnimalEventTypes, permission-aware grouping, offline animal picker filtering,
  * and farm-wide GET /animal-events response parsing.
  */
-import { fromCacheItem, type CattleDetail } from '../cattle/cattle-detail-model.ts';
+import {
+  fromCacheItem,
+  type CattleDetail,
+  type EventProvenance,
+  type TimelineEventItem,
+} from '../cattle/cattle-detail-model.ts';
 import type { CattleListItem } from '../cattle/cattle-model.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import { can, type Permission } from '../permissions/can.ts';
@@ -298,6 +303,14 @@ export interface FarmEventItem {
   notes: string | null;
   batchId: string | null;
   createdByName: string | null;
+  /** The event's `AnimalEvent.data` JSON as returned by GET /animal-events. */
+  payload: Record<string, unknown> | null;
+  /** Typed detail-table row (heatEvent, breedingEvent, ...) or null. */
+  detail: Record<string, unknown> | null;
+  /** Farm-defined event type id when `type === 'CUSTOM'`. */
+  customTypeId: string | null;
+  voidedAt: string | null;
+  provenance: EventProvenance;
 }
 
 export interface FarmEventsPage {
@@ -308,6 +321,17 @@ export interface FarmEventsPage {
 
 function asText(v: unknown): string | null {
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
+
+/** A plain non-array object, or null. Used for JSON payloads / detail rows. */
+function asPlainObject(v: unknown): Record<string, unknown> | null {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null;
+}
+
+function normalizeProvenance(v: unknown): EventProvenance {
+  return v === 'HISTORICAL' ? 'HISTORICAL' : 'RECORDED';
 }
 
 function normalizeGroup(v: unknown, type: string): EventGroupKey {
@@ -349,6 +373,47 @@ export function parseFarmEventItem(raw: unknown): FarmEventItem | null {
     notes: asText(r.notes),
     batchId: asText(r.batchId),
     createdByName: asText(createdBy.name),
+    payload: asPlainObject(r.payload),
+    detail: asPlainObject(r.detail),
+    customTypeId: asText(r.customTypeId),
+    voidedAt: asText(r.voidedAt),
+    provenance: normalizeProvenance(r.provenance),
+  };
+}
+
+/**
+ * Adapt a farm-wide history item (`GET /animal-events`) to the per-animal
+ * `TimelineEventItem` shape consumed by `TimelineEventDetailSheet`.
+ *
+ * `title`: pass the resolved CUSTOM type name; null (the UI then falls back to
+ * a humanized event type) when the item is not CUSTOM or the name is missing.
+ * Fields the farm feed does not carry (`data`, `findings`, `createdAt`,
+ * `sourceEventId`, `recordedById`) stay null — the sheet renders them as absent.
+ */
+export function farmEventToTimelineItem(
+  item: FarmEventItem,
+  customTypeName?: string | null,
+): TimelineEventItem {
+  const title = typeof customTypeName === 'string' && customTypeName.trim() !== ''
+    ? customTypeName.trim()
+    : null;
+  return {
+    id: item.id,
+    type: item.type,
+    eventAt: item.eventAt,
+    title,
+    notes: item.notes,
+    group: item.group,
+    recordedById: null,
+    recordedByName: item.createdByName,
+    status: item.status,
+    payload: item.payload,
+    detail: item.detail,
+    data: null,
+    provenance: item.provenance,
+    sourceEventId: null,
+    findings: null,
+    createdAt: null,
   };
 }
 
