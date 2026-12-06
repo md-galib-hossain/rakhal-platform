@@ -76,6 +76,15 @@ export function buildQuery(
   filters: InventoryFilters,
   cursor: string | null,
 ): Record<string, string> {
+  // B1 (review, live-verified 2026-12-06): `GET /inventory/milk-tanks` is NOT cursor-paginated and
+  // its query DTO (`ListMilkTankQueryDto`: `tankType` + `includeArchived` only) runs under the
+  // whitelist pipe with forbidNonWhitelisted — `limit`/`cursor`/`search` all 400 with
+  // "property limit should not exist". Send ONLY the declared param, nothing else.
+  if (category === 'milk') {
+    return filters.milkTankType ? { tankType: filters.milkTankType } : {};
+  }
+  // The remaining four routes (medicines, feed-items, equipment, semen/batches) all extend
+  // CursorPaginationQueryDto with a `search` field (DTOs checked + live-verified).
   const q: Record<string, string> = { limit: String(INVENTORY_PAGE_LIMIT) };
   if (search) q.search = search;
   if (cursor) q.cursor = cursor;
@@ -86,8 +95,6 @@ export function buildQuery(
     if (filters.feedClass) q.feedClass = filters.feedClass;
   } else if (category === 'equipment') {
     if (filters.equipmentType) q.type = filters.equipmentType;
-  } else if (category === 'milk' && filters.milkTankType) {
-    q.tankType = filters.milkTankType;
   }
   return q;
 }
@@ -193,8 +200,12 @@ export function useInventoryScreen(
       try {
         if (category === 'semen') {
           // Two routes: unpaginated tanks + cursor-paginated batches (verified live).
+          // O1 (review): the tanks route is fetched on the FIRST load only — a cursor page
+          // re-fetches batches alone, never the (unpaginated) tanks again.
           const [tanksRes, batchesRes] = await Promise.allSettled([
-            client.get<unknown>('/inventory/semen/tanks'),
+            cursor === null
+              ? client.get<unknown>('/inventory/semen/tanks')
+              : Promise.resolve(null),
             client.get<unknown>('/inventory/semen/batches', { query }),
           ]);
           if (run !== seq.current) return;
@@ -202,7 +213,9 @@ export function useInventoryScreen(
             fail();
             return;
           }
-          setSemenTanks(parseInventoryList(tanksRes.value.data, toSemenTankRow));
+          if (tanksRes.value !== null) {
+            setSemenTanks(parseInventoryList(tanksRes.value.data, toSemenTankRow));
+          }
           const parsed = parseInventoryPage(batchesRes.value.data, batchesRes.value.meta, toSemenBatchRow);
           setSemenBatches((prev) => (cursor ? [...prev, ...parsed.items] : parsed.items));
           setPage({ nextCursor: parsed.nextCursor, hasMore: parsed.hasMore });

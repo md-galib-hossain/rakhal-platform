@@ -163,6 +163,50 @@ describe('InventoryScreen', () => {
     );
   });
 
+  it('milk tab requests /inventory/milk-tanks WITHOUT limit/search/cursor (whitelist DTO would 400)', async () => {
+    const { urls } = await open();
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-1')).toBeTruthy());
+    const call = urls.filter((u) => /\/inventory\/milk-tanks/.test(u)).pop();
+    expect(call).toBeTruthy();
+    expect(call).not.toMatch(/[?&]limit=/);
+    expect(call).not.toMatch(/[?&]search=/);
+    expect(call).not.toMatch(/[?&]cursor=/);
+  });
+
+  it('milk filter sends only the whitelisted tankType param', async () => {
+    const { urls } = await open();
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('inventory-filters-button'));
+    await waitFor(() => expect(screen.getByTestId('inventory-filter-sheet')).toBeTruthy());
+    fireEvent.press(within(screen.getByTestId('inventory-filter-sheet')).getByText('Withholding'));
+    await waitFor(() =>
+      expect(
+        urls.some(
+          (u) => /\/inventory\/milk-tanks\??.*tankType=WITHHOLDING/.test(u) && !/limit=/.test(u),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('switching category clears the search term (no leaked search param in the next list)', async () => {
+    const { urls } = await open();
+    await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
+    fireEvent.changeText(screen.getByTestId('inventory-search'), 'oxy');
+    await waitFor(
+      () => expect(urls.some((u) => /\/inventory\/medicines\?.*search=oxy/.test(u))).toBe(true),
+      { timeout: 3000 },
+    );
+    fireEvent.press(screen.getByTestId('inventory-cat-feed'));
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-feed-1')).toBeTruthy());
+    const feedCall = urls.filter((u) => /\/inventory\/feed-items/.test(u)).pop();
+    expect(feedCall).toBeTruthy();
+    expect(feedCall).not.toMatch(/search=/);
+    // And the search input itself is empty on the new category (nothing hidden to clear on Milk).
+    expect(screen.getByTestId('inventory-search').props.value ?? '').toBe('');
+  });
+
   it('icon-only filter button opens the sheet; picking a status re-queries with it', async () => {
     const { urls } = await open();
     await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());

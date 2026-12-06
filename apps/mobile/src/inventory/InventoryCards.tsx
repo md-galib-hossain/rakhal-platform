@@ -104,6 +104,11 @@ function MetaChip({ label }: { label: string }) {
   );
 }
 
+/** Speech-safe stock text (O4): no trailing separator when the unit symbol is empty. */
+function stockSpeech(value: number, unit: string, fmt: Formatters): string {
+  return [fmt.numberSafe(value), unit].filter((part) => part !== '').join(' ');
+}
+
 interface StockBlockProps {
   value: number;
   unit: string;
@@ -195,7 +200,7 @@ export function MedicineCard({ row, onOpen, testID }: CardProps<MedicineRow>) {
   return (
     <CardShell
       testID={testID ?? `inventory-medicine-${row.id}`}
-      accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentStock)} ${row.unitSymbol}`}
+      accessibilityLabel={`${row.name}, ${stockSpeech(row.currentStock, row.unitSymbol, format)}`}
       onPress={() => onOpen(row)}
     >
       <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>
@@ -231,7 +236,7 @@ export function FeedCard({ row, onOpen, testID }: CardProps<FeedRow>) {
   return (
     <CardShell
       testID={testID ?? `inventory-feed-${row.id}`}
-      accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentStock)} ${row.unitSymbol}`}
+      accessibilityLabel={`${row.name}, ${stockSpeech(row.currentStock, row.unitSymbol, format)}`}
       onPress={() => onOpen(row)}
     >
       <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'flex-start' }}>

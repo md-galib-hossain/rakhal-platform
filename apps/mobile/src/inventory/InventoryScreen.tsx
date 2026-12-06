@@ -305,7 +305,12 @@ function InventoryContent() {
   }, []);
 
   const onCategory = useCallback((key: InventoryCategoryKey) => {
+    // B2 (review): the search box is per-category UI — switching categories must fully reset the
+    // term, or a hidden leftover leaks into the next list's query (and Milk's whitelist DTO 400s
+    // on `search`). Clear both the input and the debounced value.
     setCategory(key);
+    setLocalSearch('');
+    setSearch('');
     setDetail(null);
   }, []);
 
