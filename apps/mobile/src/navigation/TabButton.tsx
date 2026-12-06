@@ -16,6 +16,7 @@ import {
   FeedIcon,
   HealthIcon,
   HomeIcon,
+  InventoryIcon,
   MilkIcon,
   MoreIcon,
   TasksIcon,
@@ -45,6 +46,8 @@ function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean):
       return <MilkIcon size={size} color={color} focused={isFocused} />;
     case 'events':
       return <EventsIcon size={size} color={color} focused={isFocused} />;
+    case 'inventory':
+      return <InventoryIcon size={size} color={color} focused={isFocused} />;
     case 'tasks':
       return <TasksIcon size={size} color={color} focused={isFocused} />;
     case 'feed':

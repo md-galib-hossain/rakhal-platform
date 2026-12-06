@@ -30,7 +30,11 @@ test('canAny: any one of the permissions is enough; an empty list is no requirem
 });
 
 test('owner (*) sees every tab, in PRD order', () => {
-  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'events', 'more']);
+  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'events', 'inventory', 'more']);
+});
+
+test('inventory.read alone adds only the Inventory tab', () => {
+  assert.deepEqual(keys(['inventory.read']), ['home', 'inventory', 'more']);
 });
 
 test('a worker with only milk and task permissions sees no Cattle or Events tab', () => {
@@ -44,6 +48,10 @@ test('unknown permissions (not loaded, no cache) show only the always-on tabs, n
 
 test('resource wildcards (manager) grant the tabs of that resource', () => {
   assert.deepEqual(keys(['cattle.*', 'milk.*']), ['home', 'cattle', 'milk', 'events', 'more']);
+});
+
+test('inventory wildcards grant the Inventory tab', () => {
+  assert.deepEqual(keys(['inventory.*']), ['home', 'inventory', 'more']);
 });
 
 test('every tab has a unique route, href and existing label in both languages', () => {
