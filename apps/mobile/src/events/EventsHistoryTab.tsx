@@ -147,13 +147,10 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }} testID="events-history-tab">
+    <View style={{ flex: 1, backgroundColor: colors.card }} testID="events-history-tab">
       {/* Group Filter Chips */}
       <View
         style={{
-          backgroundColor: colors.card,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
           paddingVertical: tokens.spacing.xs,
         }}
       >

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
+import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { EventsScreen } from './EventsScreen.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -132,7 +133,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -159,7 +162,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -173,7 +178,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -195,7 +202,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -234,7 +243,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -248,13 +259,49 @@ describe('EventsScreen', () => {
     expect(screen.getByTestId('picker-close-btn')).toBeTruthy();
   });
 
+  it('shows a success toast after recording an event instead of the removed inline banner', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
+      </h.Tree>,
+    );
+
+    // NOTE event: single animal, then a note text is the only required input.
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-NOTE')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-catalogue-NOTE'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-row-c1'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-continue')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-continue'));
+
+    await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
+    fireEvent.changeText(screen.getByTestId('input-note-content'), 'Cow looks fine');
+    await waitFor(() => expect(screen.getByTestId('input-note-content').props.value).toBe('Cow looks fine'));
+    fireEvent.press(screen.getByTestId('event-form-save'));
+
+    // The write reached the API (Idempotency-Key flow, like the bulk test above).
+    await waitFor(() => {
+      expect(h.writes().some((c) => c.method === 'POST' && c.url.endsWith('/cattle/c1/events'))).toBe(true);
+    });
+    // The old inline banner is gone; feedback arrives via the standard toast.
+    await waitFor(() => expect(screen.getByTestId('toast')).toBeTruthy());
+    expect(screen.queryByTestId('events-feedback-banner')).toBeNull();
+  });
+
   it('switches to History tab, loads GET /animal-events, filters, and opens the detail sheet whose View animal pushes /cattle/[id]', async () => {
     const pushSpy = jest.spyOn(router, 'push').mockImplementation(() => {});
     const { handler, calls } = makeHandler();
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -303,7 +350,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -339,7 +388,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -356,7 +407,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -385,7 +438,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
