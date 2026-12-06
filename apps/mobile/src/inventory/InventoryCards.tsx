@@ -90,7 +90,8 @@ function TintBlock({ id, kind, size = 44 }: TintBlockProps) {
   );
 }
 
-/** Static (non-interactive) chip label — the card's category/type/batch markers. */
+/** Static (non-interactive) chip label — the card's category/type/batch/location markers.
+ * No numberOfLines: long codes or Bangla location names WRAP (app rule: never truncate). */
 function MetaChip({ label }: { label: string }) {
   const { colors } = useTheme();
   return (
@@ -102,9 +103,10 @@ function MetaChip({ label }: { label: string }) {
         backgroundColor: colors.muted,
         paddingHorizontal: spacing.sm,
         paddingVertical: 2,
+        maxWidth: '100%',
       }}
     >
-      <Text role="caption" color="foreground" numberOfLines={1}>
+      <Text role="caption" color="foreground" style={{ textAlign: 'center' }}>
         {label}
       </Text>
     </View>

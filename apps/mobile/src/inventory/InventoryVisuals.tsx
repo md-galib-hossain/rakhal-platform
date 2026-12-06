@@ -141,7 +141,7 @@ function StatsRow({
   return (
     <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
       {icon ? <StatIcon tone={icon} testID={`${testID}-icon`} /> : null}
-      <Text role={large ? 'title' : 'label'} color="mutedForeground" style={{ flex: 1 }} numberOfLines={2}>
+      <Text role={large ? 'title' : 'label'} color="mutedForeground" style={{ flex: 1 }}>
         {label}
       </Text>
       <Text role={large ? 'h1' : 'title'} weight="semibold" color="foreground">
