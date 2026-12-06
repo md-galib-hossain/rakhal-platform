@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/i18n/messages/en.json";
+import { formatDate } from "@/lib/format";
 import type { FarmEventItem } from "../hooks/use-farm-events";
 import { EventDetailDialog } from "./event-detail-dialog";
 
@@ -92,7 +93,18 @@ describe("EventDetailDialog", () => {
     expect(screen.getByText("When")).toBeInTheDocument();
     expect(screen.getByText("Recorded by")).toBeInTheDocument();
     expect(screen.getByText("Dr. Karim")).toBeInTheDocument();
-    expect(screen.getByText(/2026, 2:00 PM/)).toBeInTheDocument(); // formatted eventAt
+    // The dialog formats with the ENVIRONMENT timezone (Intl default), so the expected text is
+    // computed through the same code path instead of a hardcoded clock string — the CI runner
+    // runs in UTC while dev machines are not (this exact mismatch failed the CI `Web` job).
+    const whenText = formatDate(item.eventAt, "en", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    expect(screen.getByText(whenText)).toBeInTheDocument();
   });
 
   it("renders the merged payload + detail as labelled rows", () => {
