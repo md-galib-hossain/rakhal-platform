@@ -1588,7 +1588,7 @@ export const en = {
   'inventory.field.costPerUnit': 'Cost per unit',
   'inventory.field.received': 'Received',
   'inventory.field.expiry': 'Expiry',
-  'inventory.field.days': '{count} days',
+  'inventory.field.days': 'Days: {count}',
   'inventory.field.milkWithdrawal': 'Milk withheld',
   'inventory.field.meatWithdrawal': 'Meat withheld',
   'inventory.field.manufacturer': 'Manufacturer',
@@ -1597,7 +1597,7 @@ export const en = {
   'inventory.field.assetId': 'Asset ID',
   'inventory.unit.litre': 'L',
   'inventory.equipment.pieces': 'pcs',
-  'inventory.feed.lots': '{count} lots',
+  'inventory.feed.lots': 'Lots: {count}',
   'inventory.feed.kgLabel': 'In kilograms',
   'inventory.feed.kgEquivalent': '≈ {value} kg',
   'inventory.feed.lot': 'Lot {n}',
@@ -1644,6 +1644,15 @@ export const en = {
   'inventory.milk.fat': 'Fat',
   'inventory.milk.protein': 'Protein',
   'inventory.milk.snf': 'SNF',
+
+  // inventory polish (T-20261206-galib-06)
+  'inventory.milk.statsTitle': 'Statistics',
+  'inventory.milk.totalStock': 'Total milk stock',
+  'inventory.milk.tanksCount': 'Tanks: {count}',
+  'inventory.semen.capacityTitle': 'Capacity filled',
+  'inventory.semen.tanksEmpty': 'No storage tanks yet',
+  'inventory.semen.batchesEmpty': 'No straw batches yet',
+  'inventory.semen.batchesTitleShort': 'Straw batches',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -3224,7 +3233,7 @@ export const bn: Record<MessageKey, string> = {
   'inventory.field.assetId': 'এসেট আইডি',
   'inventory.unit.litre': 'লি',
   'inventory.equipment.pieces': 'পিস',
-  'inventory.feed.lots': '{count}টি লট',
+  'inventory.feed.lots': 'লট: {count}',
   'inventory.feed.kgLabel': 'কেজি হিসেবে',
   'inventory.feed.kgEquivalent': '≈ {value} কেজি',
   'inventory.feed.lot': 'লট {n}',
@@ -3271,6 +3280,15 @@ export const bn: Record<MessageKey, string> = {
   'inventory.milk.fat': 'চর্বি',
   'inventory.milk.protein': 'প্রোটিন',
   'inventory.milk.snf': 'এসএনএফ',
+
+  // inventory polish (T-20261206-galib-06 — ইনভেন্টরি উন্নতি)
+  'inventory.milk.statsTitle': 'পরিসংখ্যান',
+  'inventory.milk.totalStock': 'মোট দুধের স্টক',
+  'inventory.milk.tanksCount': 'ট্যাঙ্ক: {count}',
+  'inventory.semen.capacityTitle': 'ধারণক্ষমতা পূর্ণ',
+  'inventory.semen.tanksEmpty': 'এখনো কোনো সংরক্ষণ ট্যাঙ্ক নেই',
+  'inventory.semen.batchesEmpty': 'এখনো কোনো স্ট্র ব্যাচ নেই',
+  'inventory.semen.batchesTitleShort': 'স্ট্র ব্যাচ',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };

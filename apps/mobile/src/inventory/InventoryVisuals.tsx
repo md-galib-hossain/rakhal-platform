@@ -1,0 +1,425 @@
+/**
+ * Inventory visual primitives (T-20261206-galib-06): the web-anatomy pieces the owner asked for —
+ * a milk-can fill illustration (liquid level = current volume, the web `MilkBottleGauge` motif),
+ * the milk "Statistics" panel (the web `milk-stats-card.tsx` rows), section headings, key/value
+ * body rows, stat tiles and the bottom stat strip (the web nested "Stock" pill / green
+ * "remaining straws" row).
+ *
+ * ADR-007: nothing here draws a shadow — every surface separates by a 1px border + a fill that
+ * differs from its parent (page `background`, containers `card`, inner tiles `muted`, tint washes).
+ * All colours are token values resolved from `useTheme()`; the combinations used are already
+ * listed in `contrastPairs` (tokens.ts is not in this claim's paths, so nothing new is introduced).
+ */
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg';
+import { MilkIcon } from '../assets/icons/MilkIcon.tsx';
+import { StatusBadge } from '../components/display/StatusBadge.tsx';
+import { Text } from '../components/primitives/Text.tsx';
+import { useFormat } from '../i18n/useFormat.ts';
+import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useTheme } from '../providers/ThemeProvider.tsx';
+import { radius, spacing } from '../theme/tokens.ts';
+import type { StatusTone } from '../components/display/status-style.ts';
+import type { MilkTankRow } from './inventory-model.ts';
+
+/** Tone → wash fill + mark colour, identical to `status-style.ts` (keeps badges and strips in sync). */
+const STRIP: Record<StatusTone, { fill: 'successTint' | 'warningTint' | 'destructiveTint' | 'infoTint' | 'muted'; mark: 'primaryText' | 'warningText' | 'destructiveText' | 'infoText' | 'mutedForeground' }> = {
+  success: { fill: 'successTint', mark: 'primaryText' },
+  warning: { fill: 'warningTint', mark: 'warningText' },
+  destructive: { fill: 'destructiveTint', mark: 'destructiveText' },
+  info: { fill: 'infoTint', mark: 'infoText' },
+  neutral: { fill: 'muted', mark: 'mutedForeground' },
+};
+
+/* ------------------------------------------------------------------ milk can (hero visual) */
+
+let canId = 0;
+
+/**
+ * Stylised milk can (web `MilkBottleGauge` counterpart): body outline in `inputBorder`, inner
+ * wash in `muted`, liquid clipped to the can and rising with `fillPct`. The exact same figure is
+ * always stated in text next to it (colour/level never alone).
+ */
+export function MilkCanFill({
+  fillPct,
+  liquidColor,
+  testID,
+  width = 104,
+  height = 128,
+}: {
+  fillPct: number;
+  liquidColor: string;
+  testID: string;
+  width?: number;
+  height?: number;
+}) {
+  const { colors } = useTheme();
+  const pct = Math.min(100, Math.max(0, fillPct));
+  // Can drawn in a 100x124 viewBox: neck 12..30, body 30..116.
+  const bodyTop = 34;
+  const bodyBottom = 114;
+  const inner = bodyBottom - bodyTop;
+  const liquidTop = bodyBottom - (pct / 100) * inner;
+  const id = `milkcan-${(canId += 1)}`;
+  const bodyPath =
+    'M34 12 L66 12 L66 20 C66 26 74 26 78 32 L78 104 C78 112 70 116 62 116 L38 116 C30 116 22 112 22 104 L22 32 C26 26 34 26 34 20 Z';
+  return (
+    <View
+      testID={testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width, height }}
+    >
+      <Svg viewBox="0 0 100 128" width="100%" height="100%">
+        <Defs>
+          <ClipPath id={id}>
+            <Path d={bodyPath} />
+          </ClipPath>
+        </Defs>
+        {/* Can body wash + outline */}
+        <Path d={bodyPath} fill={colors.muted} stroke={colors.inputBorder} strokeWidth={2.5} />
+        {/* Lid cap */}
+        <Rect x={30} y={6} width={40} height={8} rx={4} fill={colors.card} stroke={colors.inputBorder} strokeWidth={2.5} />
+        {/* Liquid fill up to the volume level */}
+        {pct > 0 ? (
+          <Rect
+            x={16}
+            y={liquidTop}
+            width={68}
+            height={bodyBottom - liquidTop + 6}
+            fill={liquidColor}
+            clipPath={`url(#${id})`}
+          />
+        ) : null}
+        {/* Re-stroke outline over the liquid for a crisp edge */}
+        <Path d={bodyPath} fill="none" stroke={colors.inputBorder} strokeWidth={2.5} />
+      </Svg>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ stats panel */
+
+function StatIcon({ tone, testID }: { tone: 'info' | 'warning' | 'success'; testID: string }) {
+  const { colors } = useTheme();
+  const look = STRIP[tone];
+  return (
+    <View
+      testID={testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: 34,
+        height: 34,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors[look.mark],
+        backgroundColor: colors[look.fill],
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <MilkIcon size={18} color={colors[look.mark]} />
+    </View>
+  );
+}
+
+function StatsRow({
+  icon,
+  label,
+  value,
+  large = false,
+  testID,
+}: {
+  icon: 'info' | 'warning' | 'success' | null;
+  label: string;
+  value: string;
+  large?: boolean;
+  testID: string;
+}) {
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      {icon ? <StatIcon tone={icon} testID={`${testID}-icon`} /> : null}
+      <Text role={large ? 'title' : 'label'} color="mutedForeground" style={{ flex: 1 }} numberOfLines={2}>
+        {label}
+      </Text>
+      <Text role={large ? 'h1' : 'title'} weight="semibold" color="foreground">
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+export interface MilkTotals {
+  totalL: number;
+  sellableL: number;
+  withholdingL: number;
+  tankCount: number;
+}
+
+/** Pure so node tests can pin it: sums the active tank rows exactly like web `milk-stats-card.tsx`. */
+export function computeMilkTotals(tanks: readonly MilkTankRow[]): MilkTotals {
+  let sellableL = 0;
+  let withholdingL = 0;
+  for (const tank of tanks) {
+    if (tank.tankType === 'SELLABLE') sellableL += tank.currentVolumeL;
+    else withholdingL += tank.currentVolumeL;
+  }
+  return {
+    totalL: sellableL + withholdingL,
+    sellableL,
+    withholdingL,
+    tankCount: tanks.length,
+  };
+}
+
+/**
+ * "Statistics" container (web `milk-stats-card.tsx`): total current volume + sellable / withheld
+ * rows with icons + a tanks line. Derived from the loaded tank rows only — no new routes.
+ */
+export function MilkStatsPanel({ totals }: { totals: MilkTotals }) {
+  const { t } = useLocale();
+  const format = useFormat();
+  const { colors } = useTheme();
+  const litre = t('inventory.unit.litre');
+  return (
+    <View
+      testID="inventory-milk-stats"
+      style={{
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.lg,
+        padding: spacing.md,
+        gap: spacing.md,
+      }}
+    >
+      <Text role="title" weight="semibold" color="foreground">
+        {t('inventory.milk.statsTitle')}
+      </Text>
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: radius.md,
+          padding: spacing.md,
+          gap: spacing.md,
+        }}
+      >
+        <StatsRow
+          icon="success"
+          label={t('inventory.milk.totalStock')}
+          value={`${format.numberSafe(Math.round(totals.totalL))} ${litre}`}
+          large
+          testID="inventory-milk-stat-total"
+        />
+        <StatsRow
+          icon="info"
+          label={t('inventory.milkType.sellable')}
+          value={`${format.numberSafe(Math.round(totals.sellableL))} ${litre}`}
+          testID="inventory-milk-stat-sellable"
+        />
+        <StatsRow
+          icon="warning"
+          label={t('inventory.milkType.withholding')}
+          value={`${format.numberSafe(Math.round(totals.withholdingL))} ${litre}`}
+          testID="inventory-milk-stat-withholding"
+        />
+      </View>
+      <Text role="caption" color="mutedForeground">
+        {t('inventory.milk.tanksCount', { count: format.numberSafe(totals.tankCount) })}
+      </Text>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ card anatomy pieces */
+
+/** Section heading above a semen list block: tinted icon square + title + count word. */
+export function SectionHeading({
+  title,
+  countText,
+  icon,
+  testID,
+}: {
+  title: string;
+  countText: string | null;
+  icon: ReactNode;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.primaryEdge,
+          backgroundColor: colors.successTint,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {icon}
+      </View>
+      <Text role="title" weight="semibold" color="foreground" style={{ flex: 1 }}>
+        {title}
+      </Text>
+      {countText ? (
+        <Text role="label" weight="semibold" color="mutedForeground">
+          {countText}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Key/value body row (web "info rows"): muted label left, bold value right, both wrap. */
+export function KVRow({ label, value, testID }: { label: string; value: string; testID?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID={testID}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: spacing.md,
+        paddingVertical: spacing.xs,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      <Text role="label" color="mutedForeground" style={{ flexShrink: 1 }}>
+        {label}
+      </Text>
+      <Text role="label" weight="semibold" color="foreground" style={{ flexShrink: 1, textAlign: 'right' }}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+/** Small square tile (web "InfoTile"): label above value, on the `muted` fill. */
+export function StatTile({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        gap: 2,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.muted,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: spacing.xs + 2,
+      }}
+    >
+      <Text role="caption" color="mutedForeground" numberOfLines={1}>
+        {label}
+      </Text>
+      <Text role="label" weight="semibold" color="foreground" numberOfLines={2}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+/** Bottom stat strip (web nested "Stock" pill / green "remaining straws" row). */
+export function StatStrip({
+  label,
+  value,
+  unit,
+  tone,
+  badge,
+  testID,
+}: {
+  label: string;
+  value: string;
+  unit: string | null;
+  tone: StatusTone;
+  badge: { word: string; tone: StatusTone } | null;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  const look = STRIP[tone];
+  return (
+    <View
+      testID={testID}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: spacing.sm,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors[look.fill],
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        minHeight: 44,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text role="label" color="foreground" numberOfLines={1}>
+          {label}
+        </Text>
+        {badge ? (
+          <View style={{ paddingTop: 2 }}>
+            <StatusBadge label={badge.word} tone={badge.tone} testID={`${testID}-badge`} />
+          </View>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, flexShrink: 0 }}>
+        <Text role="h1" weight="semibold" color={look.mark}>
+          {value}
+        </Text>
+        {unit ? (
+          <Text role="caption" color="foreground">
+            {unit}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Diagonal corner ribbon for the primary tank (web corner-ribbon badge; clipped, no shadow). */
+export function RibbonCorner({ label, testID }: { label: string; testID: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      testID={testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', top: 0, right: 0, width: 88, height: 88, overflow: 'hidden', borderTopRightRadius: radius.lg }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          top: 22,
+          right: -26,
+          width: 104,
+          paddingVertical: 3,
+          transform: [{ rotate: '45deg' }],
+          backgroundColor: colors.successTint,
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: colors.primaryEdge,
+          alignItems: 'center',
+        }}
+      >
+        <Text role="caption" weight="semibold" color="primaryText" style={{ textAlign: 'center' }}>
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}

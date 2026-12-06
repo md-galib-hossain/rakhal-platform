@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { messages } from '../src/i18n/messages.ts';
+import type { MessageKey } from '../src/i18n/messages.ts';
 import {
   DEFAULT_CATEGORY,
   EQUIPMENT_TYPE_KEYS,
@@ -87,6 +88,19 @@ test('enum → label key records resolve in both languages', () => {
       assert.ok(messages.bn[key], `bn ${key}`);
     }
   }
+});
+
+test('plural reword guard (T-06): no "{count} <noun>" English plurals on inventory keys', () => {
+  // Repo rule: avoid plurals that break in English ("1 lots", "1 days"). The count-safe shapes are
+  // "Lots: {count}", "Days: {count}", or a count in parentheses.
+  const broken = /^[^{]*\{count\}\s+\w+s\b/;
+  for (const key of Object.keys(messages.en) as MessageKey[]) {
+    if (!key.startsWith('inventory.')) continue;
+    assert.ok(!broken.test(messages.en[key]), `${key}: "${messages.en[key]}" pluralizes a count noun`);
+  }
+  assert.equal(messages.en['inventory.feed.lots'], 'Lots: {count}');
+  assert.equal(messages.en['inventory.field.days'], 'Days: {count}');
+  assert.equal(messages.bn['inventory.feed.lots'], 'লট: {count}');
 });
 
 test('filter options: first entry is "All" with an empty value', () => {

@@ -12,7 +12,7 @@
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { FlatList, RefreshControl, ScrollView, SectionList, TextInput, View } from 'react-native';
+import { FlatList, RefreshControl, SectionList, TextInput, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -29,6 +29,8 @@ import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { spacing } from '../theme/tokens.ts';
 import { EquipmentCard, FeedCard, MedicineCard, MilkTankCard, SemenBatchCard, SemenTankCard } from './InventoryCards.tsx';
+import { MilkStatsPanel, SectionHeading, computeMilkTotals } from './InventoryVisuals.tsx';
+import { PillIcon, TankIcon } from '../assets/icons/index.ts';
 import {
   DEFAULT_CATEGORY,
   EQUIPMENT_TYPE_KEYS,
@@ -223,50 +225,58 @@ function buildMilkTankDetail(row: MilkTankRow, t: Translate, format: Formatters)
 function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; onSelect: (key: InventoryCategoryKey) => void }) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
+  // C1 (owner feedback): five EQUAL-width segments in a plain row, no horizontal scroll — nothing
+  // can clip at rest; long labels (Bangla, 200% font scale) WRAP inside their segment instead of
+  // truncating (no numberOfLines, per the app's Bangla rule).
   return (
-    <View style={{ backgroundColor: colors.card, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{
-          backgroundColor: colors.muted,
-          borderRadius: tokens.radius.md,
-          padding: 3,
-          gap: 2,
-        }}
-        testID="inventory-category-switcher"
-      >
-        {INVENTORY_CATEGORIES.map((cat) => {
-          const selected = cat.key === active;
-          return (
-            <PressableSurface
-              key={cat.key}
-              accessibilityRole="tab"
-              accessibilityLabel={t(cat.labelKey)}
-              accessibilityState={{ selected }}
-              pressedStyle="overlay"
-              onPress={() => onSelect(cat.key)}
-              testID={`inventory-cat-${cat.key}`}
-              style={{
-                minWidth: 64,
-                minHeight: tokens.touchTarget.min,
-                paddingHorizontal: tokens.spacing.md,
-                paddingVertical: tokens.spacing.xs,
-                borderRadius: tokens.radius.md - 2,
-                backgroundColor: selected ? colors.card : 'transparent',
-                borderWidth: selected ? 1 : 0,
-                borderColor: selected ? colors.border : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+    <View
+      testID="inventory-category-switcher"
+      accessibilityRole="tablist"
+      style={{
+        flexDirection: 'row',
+        gap: 2,
+        backgroundColor: colors.muted,
+        borderRadius: tokens.radius.md,
+        padding: 3,
+        marginHorizontal: tokens.spacing.md,
+        marginTop: tokens.spacing.sm,
+      }}
+    >
+      {INVENTORY_CATEGORIES.map((cat) => {
+        const selected = cat.key === active;
+        return (
+          <PressableSurface
+            key={cat.key}
+            accessibilityRole="tab"
+            accessibilityLabel={t(cat.labelKey)}
+            accessibilityState={{ selected }}
+            pressedStyle="overlay"
+            onPress={() => onSelect(cat.key)}
+            testID={`inventory-cat-${cat.key}`}
+            style={{
+              flex: 1,
+              minHeight: tokens.touchTarget.min,
+              paddingHorizontal: 2,
+              paddingVertical: tokens.spacing.xs,
+              borderRadius: tokens.radius.md - 2,
+              backgroundColor: selected ? colors.card : 'transparent',
+              borderWidth: selected ? 1 : 0,
+              borderColor: selected ? colors.border : 'transparent',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text
+              role="caption"
+              weight={selected ? 'semibold' : 'regular'}
+              color={selected ? 'foreground' : 'mutedForeground'}
+              style={{ textAlign: 'center' }}
             >
-              <Text role="label" weight={selected ? 'semibold' : 'regular'} color={selected ? 'foreground' : 'mutedForeground'}>
-                {t(cat.labelKey)}
-              </Text>
-            </PressableSurface>
-          );
-        })}
-      </ScrollView>
+              {t(cat.labelKey)}
+            </Text>
+          </PressableSurface>
+        );
+      })}
     </View>
   );
 }
@@ -334,7 +344,7 @@ function InventoryContent() {
               paddingRight: tokens.spacing.xs,
               backgroundColor: colors.card,
               borderWidth: 1,
-              borderColor: colors.border,
+              borderColor: colors.inputBorder,
               borderRadius: tokens.radius.md,
               gap: tokens.spacing.xs,
             }}
@@ -476,10 +486,47 @@ function InventoryContent() {
       body = emptyBody;
     } else {
       type SemenItem = SemenTankRow | SemenBatchRow;
-      const sections: Array<{ key: string; data: SemenItem[] }> = [
-        { key: 'tanks', data: data.semenTanks },
-        { key: 'batches', data: data.semenBatches },
-      ];
+      // C3 (owner feedback): a section only renders when it has rows — an empty "Storage tanks"
+      // header can no longer float over nothing; instead the other section shows an inline hint.
+      const sections: Array<{ key: string; data: SemenItem[] }> = [];
+      if (data.semenTanks.length > 0) sections.push({ key: 'tanks', data: data.semenTanks });
+      if (data.semenBatches.length > 0) sections.push({ key: 'batches', data: data.semenBatches });
+      const tanksEmptyHint =
+        data.semenTanks.length === 0 && data.semenBatches.length > 0 ? (
+          <View
+            testID="inventory-semen-tanks-empty"
+            style={{
+              borderWidth: 1,
+              borderStyle: 'dashed',
+              borderColor: colors.border,
+              borderRadius: tokens.radius.lg,
+              padding: tokens.spacing.md,
+              alignItems: 'center',
+            }}
+          >
+            <Text role="label" color="mutedForeground">
+              {t('inventory.semen.tanksEmpty')}
+            </Text>
+          </View>
+        ) : null;
+      const batchesEmptyHint =
+        data.semenBatches.length === 0 && data.semenTanks.length > 0 ? (
+          <View
+            testID="inventory-semen-batches-empty"
+            style={{
+              borderWidth: 1,
+              borderStyle: 'dashed',
+              borderColor: colors.border,
+              borderRadius: tokens.radius.lg,
+              padding: tokens.spacing.md,
+              alignItems: 'center',
+            }}
+          >
+            <Text role="label" color="mutedForeground">
+              {t('inventory.semen.batchesEmpty')}
+            </Text>
+          </View>
+        ) : null;
       body = (
         <SectionList
           testID="inventory-semen-list"
@@ -501,30 +548,68 @@ function InventoryContent() {
             )
           }
           renderSectionHeader={({ section }: { section: { key: string } }) => (
-            <Text role="title" weight="semibold" color="foreground" style={{ paddingBottom: tokens.spacing.xs }}>
-              {section.key === 'tanks'
-                ? t('inventory.semen.tanksTitle')
-                : t('inventory.semen.batchesTitle', { count: format.numberSafe(data.semenBatches.length) })}
-            </Text>
+            <SectionHeading
+              testID={`inventory-semen-heading-${section.key}`}
+              title={section.key === 'tanks' ? t('inventory.semen.tanksTitle') : t('inventory.semen.batchesTitleShort')}
+              countText={
+                section.key === 'tanks'
+                  ? format.numberSafe(data.semenTanks.length)
+                  : format.numberSafe(data.semenBatches.length)
+              }
+              icon={section.key === 'tanks' ? <TankIcon size={16} color={colors.primaryText} /> : <PillIcon size={16} color={colors.primaryText} />}
+            />
           )}
           keyExtractor={(item: SemenItem) => item.id}
-          ListHeaderComponent={listHeader}
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
-          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+          ListHeaderComponent={
+            <>
+              {listHeader}
+              {tanksEmptyHint}
+            </>
+          }
+          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.background, gap: 0 }}
+          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.md }} />}
+          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.lg }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
-          ListFooterComponent={loadMoreFooter}
+          ListFooterComponent={
+            <>
+              {batchesEmptyHint}
+              {loadMoreFooter}
+            </>
+          }
+        />
+      );
+    }
+  } else if (category === 'milk') {
+    // C2 (owner feedback): milk is hero-first — the statistics container above the tank cards
+    // mirrors web `milk-stats-card.tsx`; each tank is a can-fill hero card (web `milk-tank-card.tsx`).
+    if (data.milkTanks.length === 0) {
+      body = emptyBody;
+    } else {
+      body = (
+        <FlatList
+          testID="inventory-list-milk"
+          data={data.milkTanks}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={
+            <>
+              {listHeader}
+              <MilkStatsPanel totals={computeMilkTotals(data.milkTanks)} />
+            </>
+          }
+          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.background }}
+          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.md }} />}
+          refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
+          renderItem={({ item }) => <MilkTankCard row={item} onOpen={(m) => setDetail(buildMilkTankDetail(m, t, format))} />}
         />
       );
     }
   } else {
-    const rows: (MedicineRow | FeedRow | EquipmentRow | MilkTankRow)[] =
+    const rows: (MedicineRow | FeedRow | EquipmentRow)[] =
       category === 'medicine'
         ? data.medicine
         : category === 'feed'
           ? data.feed
-          : category === 'equipment'
-            ? data.equipment
-            : data.milkTanks;
+          : data.equipment;
     if (rows.length === 0) {
       body = emptyBody;
     } else {
@@ -534,7 +619,7 @@ function InventoryContent() {
           data={rows}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={listHeader}
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
+          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.background }}
           ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={loadMoreFooter}
@@ -547,12 +632,8 @@ function InventoryContent() {
               const row = item as FeedRow;
               return <FeedCard row={row} onOpen={(f) => setDetail(buildFeedDetail(f, t, format))} />;
             }
-            if (category === 'equipment') {
-              const row = item as EquipmentRow;
-              return <EquipmentCard row={row} onOpen={(e) => setDetail(buildEquipmentDetail(e, t, format))} />;
-            }
-            const row = item as MilkTankRow;
-            return <MilkTankCard row={row} onOpen={(m) => setDetail(buildMilkTankDetail(m, t, format))} />;
+            const row = item as EquipmentRow;
+            return <EquipmentCard row={row} onOpen={(e) => setDetail(buildEquipmentDetail(e, t, format))} />;
           }}
         />
       );
@@ -560,7 +641,7 @@ function InventoryContent() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-inventory">
+    <View style={{ flex: 1, backgroundColor: colors.background }} testID="screen-inventory">
       <CategorySwitcher active={category} onSelect={onCategory} />
       {body}
       <InventoryFilterSheet
