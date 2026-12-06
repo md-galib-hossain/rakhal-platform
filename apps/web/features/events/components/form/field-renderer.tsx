@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@rakhal/ui/ui/checkbox";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
+import { SELECT_RESET } from "../events-filter-select";
 import { useAnimalGroups, useSheds } from "@/features/cattle/hooks/use-cattle";
 import { useMedicineDetail } from "@/features/inventory/hooks/use-inventory";
 import { MedicinePicker } from "./medicine-picker";
@@ -81,21 +83,16 @@ export function FieldRenderer({
       break;
     case "select":
       control = (
-        <select
+        <FormSelect
           id={id}
+          ariaLabel={label}
           value={typeof value === "string" ? value : ""}
-          onChange={(event) => onChange(event.target.value || undefined)}
-          aria-invalid={Boolean(error)}
-          aria-describedby={describedBy}
-          className={INPUT}
-        >
-          <option value="">{tForm("choose")}</option>
-          {(field.options ?? []).map((option) => (
-            <option key={option} value={option}>
-              {optionLabel(option)}
-            </option>
-          ))}
-        </select>
+          resetLabel={tForm("choose")}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+          options={(field.options ?? []).map((option) => ({ value: option, label: optionLabel(option) }))}
+          onChange={(next) => onChange(next || undefined)}
+        />
       );
       break;
     case "number":
@@ -194,7 +191,7 @@ export function FieldRenderer({
       control = <SemenBatchPicker value={typeof value === "string" ? value : undefined} onChange={onChange} error={errorText ?? undefined} />;
       break;
     case "person":
-      control = <PersonField id={id} value={value} onChange={onChange} describedBy={describedBy} />;
+      control = <PersonField id={id} label={label} value={value} onChange={onChange} describedBy={describedBy} />;
       break;
     case "heatLink":
       return <HeatLink cattleId={cattleId} value={value} onChange={onChange} />;
@@ -214,10 +211,10 @@ export function FieldRenderer({
       );
       break;
     case "shed":
-      control = <LookupSelect id={id} kind="shed" value={value} onChange={onChange} describedBy={describedBy} />;
+      control = <LookupSelect id={id} label={label} kind="shed" value={value} onChange={onChange} describedBy={describedBy} />;
       break;
     case "group":
-      control = <LookupSelect id={id} kind="group" value={value} onChange={onChange} describedBy={describedBy} />;
+      control = <LookupSelect id={id} label={label} kind="group" value={value} onChange={onChange} describedBy={describedBy} />;
       break;
     default:
       if (field.name === "doseUnit" && values?.outsideInventory !== true && typeof values?.medicineId === "string") {
@@ -258,8 +255,64 @@ export function FieldRenderer({
 
 const OUTSIDE = "__outside__";
 
+/**
+ * The events form's own themed dropdown (owner feedback 2026-12-06: the recording modal used native
+ * `<select>`s). Matches `INPUT` sizing — 48px tall, 16px text on phones — and keeps the accessible
+ * name on the control, since a `<label for>` pointing at a Radix trigger button is not reliable for
+ * assistive tech the way it is for a native select.
+ */
+function FormSelect({
+  id,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+  resetLabel,
+  invalid,
+  describedBy,
+  extraItem,
+}: {
+  /** Matches the `<label htmlFor>` the renderer renders; a button is labelable, so the label still names it. */
+  id?: string;
+  ariaLabel: string;
+  /** `""` means "nothing chosen yet"; mapped to the reset item internally. */
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+  resetLabel: string;
+  invalid?: boolean;
+  describedBy?: string;
+  /** Appended after the options (the "outside inseminator" choice). */
+  extraItem?: { value: string; label: string };
+}) {
+  return (
+    <Select value={value === "" ? SELECT_RESET : value} onValueChange={(next) => onChange(next === SELECT_RESET ? "" : next)}>
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={cn(INPUT, "justify-between text-base sm:text-sm", invalid && "border-destructive focus-visible:ring-destructive")}
+      >
+        <SelectValue placeholder={resetLabel} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={SELECT_RESET} className="text-muted-foreground">
+          {resetLabel}
+        </SelectItem>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+        {extraItem ? <SelectItem value={extraItem.value}>{extraItem.label}</SelectItem> : null}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Inseminator: a farm member, or an outside name typed in. Both go to the server as the free-string `inseminator`. */
-function PersonField({ id, value, onChange, describedBy }: { id: string; value: FormValues[string]; onChange: (value: FormValues[string]) => void; describedBy?: string }) {
+function PersonField({ id, label, value, onChange, describedBy }: { id: string; label: string; value: FormValues[string]; onChange: (value: FormValues[string]) => void; describedBy?: string }) {
   const tForm = useTranslations("events.form");
   const team = useTeam();
   const names = (team.data?.members ?? []).map((m) => m.name).filter((n): n is string => Boolean(n));
@@ -267,29 +320,24 @@ function PersonField({ id, value, onChange, describedBy }: { id: string; value: 
   const [outside, setOutside] = useState(() => text !== "" && !names.includes(text));
   return (
     <div className="flex flex-col gap-2">
-      <select
+      <FormSelect
         id={id}
+        ariaLabel={label}
         value={outside ? OUTSIDE : text}
-        onChange={(event) => {
-          if (event.target.value === OUTSIDE) {
+        describedBy={describedBy}
+        resetLabel={tForm("choose")}
+        options={names.map((name) => ({ value: name, label: name }))}
+        extraItem={{ value: OUTSIDE, label: tForm("outsideInseminator") }}
+        onChange={(next) => {
+          if (next === OUTSIDE) {
             setOutside(true);
             onChange(undefined);
           } else {
             setOutside(false);
-            onChange(event.target.value || undefined);
+            onChange(next || undefined);
           }
         }}
-        aria-describedby={describedBy}
-        className={INPUT}
-      >
-        <option value="">{tForm("choose")}</option>
-        {names.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-        <option value={OUTSIDE}>{tForm("outsideInseminator")}</option>
-      </select>
+      />
       {outside ? (
         <input type="text" value={text} onChange={(event) => onChange(event.target.value)} placeholder={tForm("outsideName")} aria-label={tForm("outsideName")} className={INPUT} />
       ) : null}
@@ -339,12 +387,14 @@ function DoseStockWarning({ medicineId, dose }: { medicineId: string; dose: numb
 
 function LookupSelect({
   id,
+  label,
   kind,
   value,
   onChange,
   describedBy,
 }: {
   id: string;
+  label: string;
   kind: "shed" | "group";
   value: FormValues[string];
   onChange: (value: FormValues[string]) => void;
@@ -355,19 +405,14 @@ function LookupSelect({
   const groups = useAnimalGroups();
   const rows = kind === "shed" ? sheds.data?.items : groups.data?.items;
   return (
-    <select
+    <FormSelect
       id={id}
+      ariaLabel={label}
       value={typeof value === "string" ? value : ""}
-      onChange={(event) => onChange(event.target.value || undefined)}
-      aria-describedby={describedBy}
-      className={INPUT}
-    >
-      <option value="">{tForm("choose")}</option>
-      {(rows ?? []).map((row) => (
-        <option key={row.id} value={row.id}>
-          {row.name}
-        </option>
-      ))}
-    </select>
+      resetLabel={tForm("choose")}
+      describedBy={describedBy}
+      options={(rows ?? []).map((row) => ({ value: row.id, label: row.name }))}
+      onChange={(next) => onChange(next || undefined)}
+    />
   );
 }

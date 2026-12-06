@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { LocaleProvider } from "@rakhal/ui/lib/locale";
 import { LabelsProvider } from "@rakhal/ui/lib/labels";
@@ -18,6 +19,10 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+// jsdom lacks the pointer-capture APIs Radix Select touches on pointerdown.
+Element.prototype.hasPointerCapture = vi.fn(() => false);
+Element.prototype.releasePointerCapture = vi.fn();
+Element.prototype.setPointerCapture = vi.fn();
 
 const mutateAsync = vi.fn();
 const dry = vi.hoisted(() => ({ data: undefined as unknown }));
@@ -172,14 +177,17 @@ describe("health forms in the panel", () => {
   });
 
   /** The four fields a live health entry needs (server validation): medicine from stock, dose, unit, route. */
-  function fillDose(opts: { nextDoseDays?: string } = {}) {
+  async function fillDose(opts: { nextDoseDays?: string } = {}) {
     fireEvent.click(screen.getByRole("combobox", { name: /Medicine \(from stock\)/ }));
     fireEvent.click(screen.getByRole("option", { name: /FMD/ }));
     fireEvent.change(screen.getByLabelText(/^Dose/), { target: { value: "2" } });
     // The unit is taken from the chosen medicine and locked.
     expect(screen.getByLabelText(/^Unit/)).toHaveValue("ml");
     expect(screen.getByLabelText(/^Unit/)).toHaveAttribute("readonly");
-    fireEvent.change(screen.getByLabelText(/^Route/), { target: { value: "IM" } });
+    // The Route dropdown is the form's Radix Select (T-20261206-galib-04): open it, then pick.
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText(/^Route/));
+    await user.click(await screen.findByRole("option", { name: "Muscle (IM)" }));
     if (opts.nextDoseDays) {
       fireEvent.click(screen.getByRole("button", { name: /More details/ }));
       fireEvent.change(screen.getByLabelText(/Next dose in/), { target: { value: opts.nextDoseDays } });
@@ -192,7 +200,7 @@ describe("health forms in the panel", () => {
     expect(await screen.findAllByText("Required")).toHaveLength(4);
     expect(mutateAsync).not.toHaveBeenCalled();
 
-    fillDose({ nextDoseDays: "180" });
+    await fillDose({ nextDoseDays: "180" });
     expect(await screen.findByRole("checkbox", { name: /Next dose reminder/ })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
@@ -203,7 +211,7 @@ describe("health forms in the panel", () => {
 
   it("deworming: saves once the required fields are filled", async () => {
     renderForm("DEWORMING");
-    fillDose();
+    await fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect((mutateAsync.mock.calls[0][0] as { request: { type: string } }).request.type).toBe("DEWORMING");
@@ -213,7 +221,9 @@ describe("health forms in the panel", () => {
     renderForm("ILLNESS");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Required")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Condition/), { target: { value: "MASTITIS" } });
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText(/Condition/));
+    await user.click(await screen.findByRole("option", { name: "Mastitis" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect((mutateAsync.mock.calls[0][0] as { request: Record<string, unknown> }).request).toMatchObject({
@@ -226,7 +236,7 @@ describe("health forms in the panel", () => {
     renderForm("TREATMENT");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findAllByText("Required")).toHaveLength(4);
-    fillDose();
+    await fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect((mutateAsync.mock.calls[0][0] as { request: Record<string, unknown> }).request).toMatchObject({
@@ -241,7 +251,7 @@ describe("health forms in the panel", () => {
     dry.data = newCaseDryRun;
     renderForm("TREATMENT");
     expect(await screen.findByText("Condition (optional)")).toBeInTheDocument();
-    fillDose();
+    await fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     const first = (mutateAsync.mock.calls[0][0] as { request: { payload: Record<string, unknown> } }).request.payload;
@@ -249,7 +259,9 @@ describe("health forms in the panel", () => {
     expect(first).not.toHaveProperty("condition");
 
     // Picking one is still sent as optional context for the new case.
-    fireEvent.change(await screen.findByLabelText(/Condition/), { target: { value: "MASTITIS" } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText(/Condition/));
+    await user.click(await screen.findByRole("option", { name: "Mastitis" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
     expect((mutateAsync.mock.calls[1][0] as { request: { payload: Record<string, unknown> } }).request.payload).toMatchObject({ condition: "MASTITIS" });
@@ -259,7 +271,7 @@ describe("health forms in the panel", () => {
     dry.data = { source: "route", findings: [{ code: "OPEN_CASE_EXISTS", severity: "INFO" }], followUps: [] };
     renderForm("TREATMENT");
     expect(screen.queryByLabelText(/Condition/)).not.toBeInTheDocument();
-    fillDose();
+    await fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect((mutateAsync.mock.calls[0][0] as { request: { payload: Record<string, unknown> } }).request.payload).not.toHaveProperty("condition");
@@ -269,7 +281,7 @@ describe("health forms in the panel", () => {
     // T-20261205-galib-01 removed CONDITION_REQUIRED from the API, so the old special-case branch is gone.
     mutateAsync.mockRejectedValueOnce(new ApiError("VALIDATION_ERROR", "condition required", 400, undefined, { eventCode: "CONDITION_REQUIRED", field: "condition" }));
     renderForm("TREATMENT");
-    fillDose();
+    await fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("condition required")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Condition/)).not.toBeInTheDocument();
@@ -278,7 +290,7 @@ describe("health forms in the panel", () => {
   it("while the server has no handler, shows a clear message and a Healthcare link instead of a dead form", async () => {
     mutateAsync.mockRejectedValueOnce(new ApiError("VALIDATION_ERROR", "cannot be recorded through this API yet", 422, undefined, { eventCode: "EVENT_TYPE_NOT_SUPPORTED" }));
     renderForm("TREATMENT");
-    fillDose();
+    await fillDose();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Not available here yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Healthcare" })).toHaveAttribute("href", "/healthcare");

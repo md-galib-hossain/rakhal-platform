@@ -52,6 +52,8 @@ import { formatEventSummary, safeText } from "../forms/summary";
 import { RecordEventLauncher } from "./record-event-launcher";
 import { BulkEventSheet } from "./bulk/bulk-event-sheet";
 import { MultiAnimalPickerSheet } from "./bulk/multi-animal-picker-sheet";
+import { EventsFilterSelect } from "./events-filter-select";
+import { EventDetailDialog } from "./event-detail-dialog";
 
 const GROUP_TINT: Record<TimelineGroup, string> = {
   REPRODUCTION: "bg-accent-pink-tint text-accent-pink",
@@ -96,13 +98,10 @@ const ICONS: Record<TimelineEventType, LucideIcon> = {
   CUSTOM: StickyNote,
 };
 
-const SELECT_CLS =
-  "h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
 /**
  * Farm-wide Events Hub (`/events`): header actions (Record Event + Bulk Record), KPI summary strip,
- * filters (group chips, event type, shed, animal group, include voided), and cursor-paginated feed
- * backed by `GET /animal-events`.
+ * filters (group chips, event type, shed, animal group, include voided), and a cursor-paginated feed
+ * backed by `GET /animal-events`. Every feed row opens a per-event details dialog.
  */
 export function EventsHubView() {
   const t = useTranslations("events.hub");
@@ -125,6 +124,9 @@ export function EventsHubView() {
   const [multiPickerOpen, setMultiPickerOpen] = useState(false);
   const [bulkSheetOpen, setBulkSheetOpen] = useState(false);
   const [bulkAnimals, setBulkAnimals] = useState<CattleListItem[]>([]);
+  /** Feed row whose details are open. The item stays in state after closing so Radix can animate out. */
+  const [detailItem, setDetailItem] = useState<FarmEventItem | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
 
   const sheds = useSheds();
   const animalGroups = useAnimalGroups();
@@ -227,47 +229,32 @@ export function EventsHubView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label={t("filters.eventType")}
+          <EventsFilterSelect
+            label={t("filters.eventType")}
+            resetLabel={t("filters.allTypes")}
             value={eventType}
-            onChange={(e) => setEventType((e.target.value as TimelineEventType) || "")}
-            className={SELECT_CLS}
-          >
-            <option value="">{t("filters.allTypes")}</option>
-            {TIMELINE_TYPES.map((typeKey) => (
-              <option key={typeKey} value={typeKey}>
-                {tTimeline(`type.${typeKey}`)}
-              </option>
-            ))}
-          </select>
+            onChange={(next) => setEventType((next as TimelineEventType) || "")}
+            options={TIMELINE_TYPES.map((typeKey) => ({
+              value: typeKey,
+              label: tTimeline(`type.${typeKey}`),
+            }))}
+          />
 
-          <select
-            aria-label={t("filters.shed")}
+          <EventsFilterSelect
+            label={t("filters.shed")}
+            resetLabel={t("filters.allSheds")}
             value={shedId}
-            onChange={(e) => setShedId(e.target.value)}
-            className={SELECT_CLS}
-          >
-            <option value="">{t("filters.allSheds")}</option>
-            {(sheds.data?.items ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            onChange={setShedId}
+            options={(sheds.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}
+          />
 
-          <select
-            aria-label={t("filters.animalGroup")}
+          <EventsFilterSelect
+            label={t("filters.animalGroup")}
+            resetLabel={t("filters.allGroups")}
             value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-            className={SELECT_CLS}
-          >
-            <option value="">{t("filters.allGroups")}</option>
-            {(animalGroups.data?.items ?? []).map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+            onChange={setGroupId}
+            options={(animalGroups.data?.items ?? []).map((g) => ({ value: g.id, label: g.name }))}
+          />
 
           {hasFilters ? (
             <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
@@ -297,7 +284,7 @@ export function EventsHubView() {
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <ol className="divide-y divide-border">
+            <ol className="flex flex-col gap-1">
               {feed.items.map((item) => (
                 <FarmEventRow
                   key={item.id}
@@ -307,6 +294,10 @@ export function EventsHubView() {
                   tSummary={tSummary}
                   tOptions={tOptions}
                   tCondition={tCondition}
+                  onOpen={() => {
+                    setDetailItem(item);
+                    setDetailOpen(true);
+                  }}
                 />
               ))}
             </ol>
@@ -340,6 +331,9 @@ export function EventsHubView() {
         animals={bulkAnimals}
         onSaved={() => setBulkAnimals([])}
       />
+
+      {/* Per-event details (owner feedback: "cant click on any event to see the details") */}
+      <EventDetailDialog item={detailItem} open={detailOpen} onOpenChange={setDetailOpen} />
     </div>
   );
 }
@@ -351,6 +345,7 @@ function FarmEventRow({
   tSummary,
   tOptions,
   tCondition,
+  onOpen,
 }: {
   item: FarmEventItem;
   t: ReturnType<typeof useTranslations<"events.hub">>;
@@ -358,6 +353,7 @@ function FarmEventRow({
   tSummary: ReturnType<typeof useTranslations<"events.timeline.summary">>;
   tOptions: ReturnType<typeof useTranslations<"events.options">>;
   tCondition: ReturnType<typeof useTranslations<"health.reportSickness.conditionValue">>;
+  onOpen: () => void;
 }) {
   const Icon = ICONS[item.type] ?? StickyNote;
   const voided = item.status === "VOIDED";
@@ -383,44 +379,64 @@ function FarmEventRow({
   const recordedBy = safeText(item.createdBy?.name);
 
   return (
-    <li className={cn("flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between", voided && "opacity-60")}>
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", tint)} aria-hidden>
-          <Icon className="size-[18px]" strokeWidth={1.75} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={cn("text-sm font-semibold text-foreground", strike)}>{title}</span>
-            <Chip variant={GROUP_CHIP_VARIANT[item.group] ?? "muted"}>{tTimeline(`filter.${item.group}`)}</Chip>
-            {item.provenance === "HISTORICAL" ? <Chip variant="info">{tTimeline("history")}</Chip> : null}
-            {voided ? <Chip variant="muted">{tTimeline("voided")}</Chip> : null}
-          </div>
+    <li
+      className={cn(
+        "relative flex flex-col gap-2 rounded-xl px-2 py-2.5 transition-colors hover:bg-muted/50 focus-within:bg-muted/50",
+        voided && "opacity-60",
+      )}
+    >
+      {/* The whole row opens the details. The animal link sits above it (a link inside a button is
+          invalid HTML), so both stay reachable by pointer, keyboard and screen reader. */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={t("detail.openAria", { title })}
+        className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
 
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <Link
-              href={`/animals/${item.cattleId}`}
-              className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {item.cattle.tagNumber}
-              {item.cattle.name ? ` · ${item.cattle.name}` : ""}
-            </Link>
-            {item.cattle.shedName ? (
-              <span className="text-muted-foreground">· {item.cattle.shedName}</span>
+      <div className="pointer-events-none relative z-10 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl", tint)} aria-hidden>
+            <Icon className="size-[18px]" strokeWidth={1.75} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className={cn("text-sm font-semibold text-foreground", strike)}>{title}</span>
+              <Chip variant={GROUP_CHIP_VARIANT[item.group] ?? "muted"}>{tTimeline(`filter.${item.group}`)}</Chip>
+              {item.provenance === "HISTORICAL" ? <Chip variant="info">{tTimeline("history")}</Chip> : null}
+              {voided ? <Chip variant="muted">{tTimeline("voided")}</Chip> : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+              <Link
+                href={`/animals/${item.cattleId}`}
+                className="pointer-events-auto font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {item.cattle.tagNumber}
+                {item.cattle.name ? ` · ${item.cattle.name}` : ""}
+              </Link>
+              {item.cattle.shedName ? (
+                <span className="text-muted-foreground">· {item.cattle.shedName}</span>
+              ) : null}
+            </div>
+
+            {summary && summary !== title ? (
+              <p className={cn("min-w-0 break-words text-sm text-muted-foreground", strike)}>{summary}</p>
+            ) : null}
+            {item.notes ? (
+              <p className={cn("line-clamp-2 min-w-0 break-words text-sm italic text-muted-foreground/80", strike)}>
+                {item.notes}
+              </p>
             ) : null}
           </div>
-
-          {summary && summary !== title ? (
-            <p className={cn("min-w-0 break-words text-sm text-muted-foreground", strike)}>{summary}</p>
-          ) : null}
-          {item.notes ? <p className={cn("text-sm italic text-muted-foreground/80", strike)}>{item.notes}</p> : null}
         </div>
-      </div>
 
-      <div className="flex shrink-0 flex-row items-center gap-3 pl-12 text-xs text-muted-foreground sm:flex-col sm:items-end sm:gap-0.5 sm:pl-0">
-        <span className="tabular-nums">
-          <DateText date={item.eventAt} options={{ dateStyle: "medium", timeStyle: "short" }} />
-        </span>
-        {recordedBy ? <span>{t("recordedBy", { name: recordedBy })}</span> : null}
+        <div className="flex shrink-0 flex-row items-center justify-between gap-3 pl-12 text-xs text-muted-foreground sm:flex-col sm:items-end sm:gap-0.5 sm:pl-0">
+          <span className="tabular-nums">
+            <DateText date={item.eventAt} options={{ dateStyle: "medium", timeStyle: "short" }} />
+          </span>
+          {recordedBy ? <span className="truncate">{t("recordedBy", { name: recordedBy })}</span> : null}
+        </div>
       </div>
     </li>
   );

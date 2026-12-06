@@ -9069,6 +9069,32 @@
         "animalGroup": "Animal group",
         "allGroups": "All groups",
         "clear": "Clear filters"
+      },
+      "detail": {
+        "openAria": "Open details for {title}",
+        "animal": "Animal",
+        "when": "When",
+        "recordedBy": "Recorded by",
+        "section": {
+          "details": "Details"
+        },
+        "noDetails": "No extra details recorded.",
+        "yes": "Yes",
+        "no": "No",
+        "voidedOn": "Voided on {date}",
+        "units": {
+          "kg": "kg",
+          "litres": "L",
+          "degrees": "°",
+          "days": "days"
+        },
+        "value": {
+          "price": "৳{amount}"
+        },
+        "fields": {
+          "medicineName": "Medicine",
+          "name": "Name"
+        }
       }
     },
     "multiPicker": {
