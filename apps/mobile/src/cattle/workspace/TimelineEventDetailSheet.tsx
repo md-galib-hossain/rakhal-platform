@@ -20,6 +20,10 @@ export interface TimelineEventDetailSheetProps {
   event: TimelineEventItem | null;
   onClose: () => void;
   testID?: string;
+  /** Farm-wide history only: human label of the animal the event belongs to. */
+  animalLabel?: string | null;
+  /** Farm-wide history only: open the animal's detail screen. */
+  onOpenAnimal?: () => void;
 }
 
 export interface TimelineGroupVisual {
@@ -323,6 +327,8 @@ export function TimelineEventDetailSheet({
   event,
   onClose,
   testID = 'timeline-event-detail-sheet',
+  animalLabel = null,
+  onOpenAnimal,
 }: TimelineEventDetailSheetProps) {
   const { colors } = useTheme();
   const { t } = useLocale();
@@ -344,6 +350,8 @@ export function TimelineEventDetailSheet({
           colors={colors}
           t={t}
           format={format}
+          animalLabel={animalLabel}
+          onOpenAnimal={onOpenAnimal}
         />
       ) : (
         <SheetTitle>{t('cattle.workspace.timeline.detailTitle')}</SheetTitle>
@@ -358,12 +366,16 @@ function TimelineEventDetailContent({
   colors,
   t,
   format,
+  animalLabel = null,
+  onOpenAnimal,
 }: {
   event: TimelineEventItem;
   onClose: () => void;
   colors: ReturnType<typeof useTheme>['colors'];
   t: TranslateFn;
   format: Formatters;
+  animalLabel?: string | null;
+  onOpenAnimal?: () => void;
 }) {
   const visual = getTimelineGroupVisual(event.group);
   const isVoided = event.status === 'VOIDED';
@@ -421,6 +433,14 @@ function TimelineEventDetailContent({
           paddingHorizontal: spacing.md,
         }}
       >
+        {animalLabel ? (
+          <DetailRow
+            label={t('events.history.animal')}
+            value={animalLabel}
+            dividerColor={colors.border}
+            isLast={!event.recordedByName}
+          />
+        ) : null}
         <DetailRow
           label={t('cattle.workspace.overview.reproTimeline.dateTimeLabel')}
           value={dateTimeLabel}
@@ -504,6 +524,16 @@ function TimelineEventDetailContent({
             {event.notes}
           </Text>
         </View>
+      ) : null}
+
+      {onOpenAnimal ? (
+        <Button
+          variant="secondary"
+          size="md"
+          label={t('events.history.viewAnimal')}
+          onPress={onOpenAnimal}
+          testID="btn-open-animal-from-event"
+        />
       ) : null}
 
       <Button

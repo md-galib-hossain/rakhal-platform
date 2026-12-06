@@ -7,7 +7,9 @@ import {
   PICKER_STATUS_FILTERS,
   PICKER_STATUS_LABEL_KEYS,
   defaultStatusFilterForEvent,
+  farmEventToTimelineItem,
   filterPickerAnimals,
+  parseFarmEventItem,
   parseFarmEventsPage,
   parsePickerGroups,
   parsePickerSheds,
@@ -274,4 +276,116 @@ test('filterPickerAnimals filters by statusFilter and status i18n keys exist in 
   assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'OPEN' }).map((c) => c.id), ['open', 'ppw']);
   assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'CALF' }).map((c) => c.id), ['calf']);
   assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'MALE' }).map((c) => c.id), ['bull']);
+});
+
+function makeRawEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'ev-9',
+    cattleId: 'c9',
+    cattle: { id: 'c9', tagNumber: 'BD-009', name: 'Rani', shedName: 'Shed B' },
+    type: 'BREEDING',
+    group: 'REPRODUCTION',
+    eventAt: '2026-12-01T09:00:00.000Z',
+    status: 'ACTIVE',
+    notes: 'AI service',
+    batchId: null,
+    createdBy: { id: 'u1', name: 'Dr. Karim' },
+    ...overrides,
+  };
+}
+
+test('parseFarmEventItem keeps payload/detail/customTypeId/voidedAt/provenance and rejects malformed values', () => {
+  const item = parseFarmEventItem(
+    makeRawEvent({
+      payload: { method: 'AI', serviceCost: 500 },
+      detail: { id: 'b-1', sireName: 'Bahadur' },
+      customTypeId: 'ct-1',
+      voidedAt: null,
+      provenance: 'RECORDED',
+    }),
+  );
+  assert.ok(item, 'valid row parses');
+  assert.deepEqual(item.payload, { method: 'AI', serviceCost: 500 });
+  assert.deepEqual(item.detail, { id: 'b-1', sireName: 'Bahadur' });
+  assert.equal(item.customTypeId, 'ct-1');
+  assert.equal(item.voidedAt, null);
+  assert.equal(item.provenance, 'RECORDED');
+
+  // Arrays are not plain objects -> null
+  const arrays = parseFarmEventItem(makeRawEvent({ payload: [1, 2], detail: ['x'] }));
+  assert.ok(arrays);
+  assert.equal(arrays.payload, null);
+  assert.equal(arrays.detail, null);
+
+  // Scalars are not plain objects -> null; unknown provenance defaults to RECORDED
+  const scalars = parseFarmEventItem(
+    makeRawEvent({ payload: 'nope', detail: 42, provenance: 'WEIRD' }),
+  );
+  assert.ok(scalars);
+  assert.equal(scalars.payload, null);
+  assert.equal(scalars.detail, null);
+  assert.equal(scalars.provenance, 'RECORDED');
+
+  // Missing fields -> defaults
+  const bare = parseFarmEventItem(makeRawEvent());
+  assert.ok(bare);
+  assert.equal(bare.payload, null);
+  assert.equal(bare.detail, null);
+  assert.equal(bare.customTypeId, null);
+  assert.equal(bare.voidedAt, null);
+  assert.equal(bare.provenance, 'RECORDED');
+
+  // HISTORICAL is preserved
+  const hist = parseFarmEventItem(
+    makeRawEvent({ provenance: 'HISTORICAL', voidedAt: '2026-12-02T00:00:00.000Z' }),
+  );
+  assert.ok(hist);
+  assert.equal(hist.provenance, 'HISTORICAL');
+  assert.equal(hist.voidedAt, '2026-12-02T00:00:00.000Z');
+});
+
+test('farmEventToTimelineItem maps all TimelineEventItem fields', () => {
+  const item = parseFarmEventItem(
+    makeRawEvent({
+      payload: { method: 'AI' },
+      detail: { sireName: 'Bahadur' },
+      provenance: 'HISTORICAL',
+    }),
+  );
+  assert.ok(item);
+  const tl = farmEventToTimelineItem(item);
+  assert.deepEqual(tl, {
+    id: 'ev-9',
+    type: 'BREEDING',
+    eventAt: '2026-12-01T09:00:00.000Z',
+    title: null,
+    notes: 'AI service',
+    group: 'REPRODUCTION',
+    recordedById: null,
+    recordedByName: 'Dr. Karim',
+    status: 'ACTIVE',
+    payload: { method: 'AI' },
+    detail: { sireName: 'Bahadur' },
+    data: null,
+    provenance: 'HISTORICAL',
+    sourceEventId: null,
+    findings: null,
+    createdAt: null,
+  });
+});
+
+test('farmEventToTimelineItem uses the resolved CUSTOM name as title and ignores blank names', () => {
+  const custom = parseFarmEventItem(
+    makeRawEvent({ type: 'CUSTOM', customTypeId: 'ct-1', notes: null, createdBy: null }),
+  );
+  assert.ok(custom);
+  const named = farmEventToTimelineItem(custom, '  Deworming Drive ');
+  assert.equal(named.title, 'Deworming Drive');
+  assert.equal(named.recordedByName, null);
+
+  const blank = farmEventToTimelineItem(custom, '   ');
+  assert.equal(blank.title, null, 'blank custom name falls back to null (UI humanizes type)');
+
+  const noName = farmEventToTimelineItem(custom);
+  assert.equal(noName.title, null);
 });
