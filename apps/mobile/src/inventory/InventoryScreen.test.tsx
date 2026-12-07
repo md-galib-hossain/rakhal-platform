@@ -8,6 +8,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
+import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { InventoryScreen } from './InventoryScreen.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -117,7 +118,7 @@ function makeHandler(opts: { permissions?: string[]; fail?: RegExp } = {}): { ha
 async function open(opts: Parameters<typeof makeHandler>[0] = {}, locale: 'en' | 'bn' = 'en') {
   const { handler, urls } = makeHandler(opts);
   const h = syncHarness({ handler });
-  await mount(<h.Tree><InventoryScreen /></h.Tree>, { locale });
+  await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>, { locale });
   await waitFor(() => expect(screen.getByTestId('screen-inventory')).toBeTruthy());
   return { h, urls };
 }
@@ -213,7 +214,7 @@ describe('InventoryScreen', () => {
       return ok({});
     };
     const h = syncHarness({ handler });
-    await mount(<h.Tree><InventoryScreen /></h.Tree>);
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     fireEvent.press(screen.getByTestId('inventory-cat-semen'));
     await waitFor(() => expect(screen.getByTestId('inventory-semen-batch-sb-2')).toBeTruthy());
     expect(screen.queryByTestId('inventory-semen-heading-tanks')).toBeNull();
@@ -279,7 +280,7 @@ describe('InventoryScreen', () => {
       return ok({});
     };
     const h = syncHarness({ handler });
-    await mount(<h.Tree><InventoryScreen /></h.Tree>);
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     await waitFor(() => expect(screen.getByTestId('inventory-error')).toBeTruthy());
     failing = false;
     fireEvent.press(screen.getByTestId('state-action'));
@@ -295,7 +296,7 @@ describe('InventoryScreen', () => {
       return ok([]);
     };
     const h = syncHarness({ handler });
-    await mount(<h.Tree><InventoryScreen /></h.Tree>);
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     await waitFor(() => expect(screen.getByTestId('inventory-empty')).toBeTruthy());
     expect(screen.getByText('This farm has no Medicine records yet.')).toBeTruthy();
   });
@@ -309,7 +310,7 @@ describe('InventoryScreen', () => {
         return ok([]);
       },
     });
-    await mount(<h.Tree><InventoryScreen /></h.Tree>);
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     await waitFor(() => expect(screen.getByTestId('permission-denied')).toBeTruthy());
     expect(screen.queryByTestId('inventory-category-switcher')).toBeNull();
   });
@@ -366,7 +367,7 @@ describe('InventoryScreen', () => {
       return ok({});
     };
     const h = syncHarness({ handler });
-    await mount(<h.Tree><InventoryScreen /></h.Tree>);
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     await waitFor(() => expect(screen.getByTestId('inventory-load-more')).toBeTruthy());
     fireEvent.press(screen.getByTestId('inventory-load-more'));
     await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-2')).toBeTruthy());
