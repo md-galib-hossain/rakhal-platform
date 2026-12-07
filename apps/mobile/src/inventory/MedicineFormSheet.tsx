@@ -8,8 +8,8 @@
  * (whitelist pipe). Writes are ONLINE-ONLY (ADR-006 D6): while the sync snapshot says offline
  * the Save button is disabled with an explicit message; nothing is ever enqueued.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
@@ -59,6 +59,7 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
   // nothing is ever queued to the outbox.
   const offline = sync.snapshot.state === 'offline';
 
+  const bodyRef = useRef<ScrollViewInstance>(null);
   const [values, setValues] = useState<MedicineFormValues>(EMPTY_MEDICINE_FORM);
   const [errors, setErrors] = useState<MedicineErrors>({});
   const [picker, setPicker] = useState<PickerKind>(null);
@@ -118,7 +119,13 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
   const submit = async () => {
     const errs = validateMedicineForm(values, t);
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length > 0) {
+      // Visible failure even when the offending field is below the scroll fold (device finding,
+      // T-20261207-galib-05 review) — same contract as the feed/equipment forms.
+      setFormError(t('inventory.form.fixErrors'));
+      bodyRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
     const payload = buildMedicinePayload(values);
@@ -149,6 +156,7 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
             </Text>
           ) : null}
           <ScrollView
+            ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
             keyboardShouldPersistTaps="handled"

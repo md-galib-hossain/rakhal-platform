@@ -109,6 +109,9 @@ describe('FeedFormSheet', () => {
       () => fireEvent.press(within(screen.getByTestId('inventory-feed-form-save')).getByText('Save')),
       () => expect(screen.getAllByText('Choose an ingredient (nutrients come from it)').length).toBeGreaterThan(0),
     );
+    // Regression (device report: "Save ignores touches"): a failed validation MUST produce
+    // feedback in the PINNED header zone, not only on fields that may sit below the scroll fold.
+    await waitFor(() => expect(screen.getByText('Check the highlighted fields')).toBeTruthy());
     expect(h.api.requests.some((r) => r.method === 'POST' && r.url.includes('/inventory/feed-items'))).toBe(false);
     // The helper copy about nutrition copying is present.
     expect(screen.getByTestId('inventory-feed-ingredient-hint').props.children).toContain('Nutrition will be copied');

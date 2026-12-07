@@ -1736,6 +1736,7 @@ export const en = {
   'inventory.form.savedEquipment': 'Equipment saved',
   'inventory.form.feedFailed': 'Could not save the feed item. Try again.',
   'inventory.form.equipmentFailed': 'Could not save the equipment. Try again.',
+  'inventory.form.fixErrors': 'Check the highlighted fields',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -3455,6 +3456,7 @@ export const bn: Record<MessageKey, string> = {
   'inventory.form.savedEquipment': 'সরঞ্জাম সংরক্ষিত হয়েছে',
   'inventory.form.feedFailed': 'ফিড সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
   'inventory.form.equipmentFailed': 'সরঞ্জাম সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
+  'inventory.form.fixErrors': 'হাইলাইট করা ঘরগুলো দেখুন',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };

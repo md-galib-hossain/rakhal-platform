@@ -10,8 +10,8 @@
  * Neither category has an adjust-stock route over HTTP — no Adjust action exists for them.
  * Online-only writes; offline disables Save with the note (ADR-006 D6).
  */
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
@@ -111,6 +111,7 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess }: Fe
   const { units, unitsLoading } = useUnits(visible);
   const { ingredients, ingLoading } = useIngredients(visible);
 
+  const bodyRef = useRef<ScrollViewInstance>(null);
   const [values, setValues] = useState<FeedFormValues>(EMPTY_FEED_FORM);
   const [errors, setErrors] = useState<FeedErrors>({});
   const [picker, setPicker] = useState<PickerKind>(null);
@@ -144,7 +145,14 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess }: Fe
   const submit = async () => {
     const errs = validateFeedForm(values, t);
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length > 0) {
+      // Device-findings fix (T-20261207-galib-05 review): a failed submit whose only feedback is
+      // a field error below the scroll fold reads as an unresponsive button. Surface a visible
+      // summary in the pinned header zone AND scroll the body back to the first red field.
+      setFormError(t('inventory.form.fixErrors'));
+      bodyRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
     try {
@@ -169,6 +177,7 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess }: Fe
             </Text>
           ) : null}
           <ScrollView
+            ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
             keyboardShouldPersistTaps="handled"
@@ -238,6 +247,7 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
   const offline = sync.snapshot.state === 'offline';
   const { units, unitsLoading } = useUnits(visible);
 
+  const bodyRef = useRef<ScrollViewInstance>(null);
   const [values, setValues] = useState<EquipmentFormValues>(EMPTY_EQUIPMENT_FORM);
   const [errors, setErrors] = useState<EquipmentErrors>({});
   const [picker, setPicker] = useState<EquipPickerKind>(null);
@@ -266,7 +276,12 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
   const submit = async () => {
     const errs = validateEquipmentForm(values, t);
     setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length > 0) {
+      // Same visible-failure contract as the feed form (see the device-findings note above).
+      setFormError(t('inventory.form.fixErrors'));
+      bodyRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
     const payload = buildEquipmentPayload(values);
@@ -292,6 +307,7 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
             </Text>
           ) : null}
           <ScrollView
+            ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
             keyboardShouldPersistTaps="handled"
