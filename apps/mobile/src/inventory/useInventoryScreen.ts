@@ -6,13 +6,13 @@
  * - Search is server-side (`search` query param), debounced by the screen.
  * - Filters map to real query params: medicine `status`+`category`, feed `feedClass`,
  *   equipment `type`, milk `tankType`. Semen has no server filter (only search over batches).
- * - A failed pull keeps the loaded items and flips `offlineShown` (the screen renders the
- *   "last updated" note); a failed first load is the error state with retry.
+ * - A failed refresh keeps the loaded items on screen; a failed first load is the error state
+ *   with retry. No page-level offline copy: the shell header `SyncStatusPill` is the app's only
+ *   offline indicator (design guidelines, mobile.md §8).
  * - No caching layer is added: this slice must not touch `src/offline/**` internals.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { useSync } from '../offline/SyncProvider.tsx';
 import {
   INVENTORY_PAGE_LIMIT,
   parseInventoryList,
@@ -111,10 +111,6 @@ export interface InventoryScreenData {
   hasMore: boolean;
   loadingMore: boolean;
   refreshing: boolean;
-  /** True when a refresh failed on the network while earlier-loaded items remain on screen. */
-  offlineShown: boolean;
-  /** Epoch ms of the last successful load of the active list (drives "Last updated {time}"). */
-  fetchedAt: number | null;
   reload: () => void;
   refresh: () => void;
   loadMore: () => void;
@@ -134,8 +130,6 @@ export function useInventoryScreen(
   filters: InventoryFilters,
 ): InventoryScreenData {
   const { client } = useAuth();
-  const sync = useSync();
-  const offlineKnown = sync.snapshot.state === 'offline';
 
   const [status, setStatus] = useState<InventoryStatus>('loading');
   const [medicine, setMedicine] = useState<MedicineRow[]>([]);
@@ -150,8 +144,6 @@ export function useInventoryScreen(
   });
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [offlineShown, setOfflineShown] = useState(false);
-  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const seq = useRef(0);
@@ -190,7 +182,7 @@ export function useInventoryScreen(
           return;
         }
         if (hadItems()) {
-          setOfflineShown(true);
+          // Keep what is on screen; the header SyncStatusPill signals offline.
           setStatus('ready');
         } else {
           setStatus('error');
@@ -248,8 +240,6 @@ export function useInventoryScreen(
           }
         }
         if (run !== seq.current) return;
-        setOfflineShown(false);
-        setFetchedAt(Date.now());
         setStatus('ready');
       } catch {
         fail();
@@ -289,8 +279,6 @@ export function useInventoryScreen(
     hasMore: page.hasMore,
     loadingMore,
     refreshing,
-    offlineShown: offlineShown || (offlineKnown && status === 'ready'),
-    fetchedAt,
     reload,
     refresh,
     loadMore,

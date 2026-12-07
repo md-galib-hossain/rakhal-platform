@@ -27,7 +27,6 @@ import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { spacing } from '../theme/tokens.ts';
 import { EquipmentCard, FeedCard, MedicineCard, MilkTankCard, SemenBatchCard, SemenTankCard } from './InventoryCards.tsx';
 import { MilkStatsPanel, SectionHeading, computeMilkTotals } from './InventoryVisuals.tsx';
 import { PillIcon, TankIcon } from '../assets/icons/index.ts';
@@ -436,18 +435,6 @@ function InventoryContent() {
           </PressableSurface>
         ) : null}
       </View>
-      {data.offlineShown ? (
-        <View testID="inventory-offline-note" style={{ gap: 2 }}>
-          <Text role="caption" color="mutedForeground">
-            {t('inventory.offline')}
-          </Text>
-          {data.fetchedAt !== null ? (
-            <Text role="caption" color="mutedForeground">
-              {t('inventory.lastUpdated', { time: format.dateTimeSafe(new Date(data.fetchedAt)) })}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
     </View>
   );
 
@@ -496,6 +483,7 @@ function InventoryContent() {
           <View
             testID="inventory-semen-tanks-empty"
             style={{
+              marginTop: tokens.spacing.sm,
               borderWidth: 1,
               borderStyle: 'dashed',
               borderColor: colors.border,
@@ -514,6 +502,7 @@ function InventoryContent() {
           <View
             testID="inventory-semen-batches-empty"
             style={{
+              marginTop: tokens.spacing.sm,
               borderWidth: 1,
               borderStyle: 'dashed',
               borderColor: colors.border,
@@ -566,9 +555,9 @@ function InventoryContent() {
               {tanksEmptyHint}
             </>
           }
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.background, gap: 0 }}
-          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.md }} />}
-          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.lg }} />}
+          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
+          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.md }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={
             <>
@@ -596,8 +585,8 @@ function InventoryContent() {
               <MilkStatsPanel totals={computeMilkTotals(data.milkTanks)} />
             </>
           }
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.background }}
-          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.md }} />}
+          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
+          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           renderItem={({ item }) => <MilkTankCard row={item} onOpen={(m) => setDetail(buildMilkTankDetail(m, t, format))} />}
         />
@@ -619,8 +608,8 @@ function InventoryContent() {
           data={rows}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={listHeader}
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.background }}
-          ItemSeparatorComponent={() => <View style={{ height: spacing.xs }} />}
+          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
+          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={loadMoreFooter}
           renderItem={({ item }) => {
@@ -641,7 +630,7 @@ function InventoryContent() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }} testID="screen-inventory">
+    <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-inventory">
       <CategorySwitcher active={category} onSelect={onCategory} />
       {body}
       <InventoryFilterSheet

@@ -144,13 +144,17 @@ describe('InventoryScreen', () => {
     fireEvent.press(screen.getByTestId('inventory-cat-milk'));
     await waitFor(() => expect(urls.some((u) => /\/inventory\/milk-tanks/.test(u))).toBe(true));
     await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-1')).toBeTruthy());
-    // Web parity: statistics container + can-fill hero + primary corner ribbon.
+    // Web parity: statistics container + can-fill hero + primary corner BADGE (T-20261207-galib-01
+    // replaced the rotated ribbon; it is a11y-hidden and the card label carries "Primary").
     expect(screen.getByTestId('inventory-milk-stats')).toBeTruthy();
     expect(within(screen.getByTestId('inventory-milk-stat-total')).getByText(/2,150/)).toBeTruthy();
     expect(within(screen.getByTestId('inventory-milk-mt-1')).getByText('Sellable')).toBeTruthy();
     // Decorative visuals (a11y-hidden by design): query with { hidden: true }.
     expect(screen.getByTestId('inventory-milk-can-mt-1', { hidden: true })).toBeTruthy();
     expect(screen.getByTestId('inventory-milk-primary-mt-1', { hidden: true })).toBeTruthy();
+    expect(screen.getByTestId('inventory-milk-mt-1').props.accessibilityLabel).toContain('Primary');
+    // Theme alignment: the page renders NO inline offline/last-updated text (header pill only).
+    expect(screen.queryByTestId('inventory-offline-note')).toBeNull();
 
     fireEvent.press(screen.getByTestId('inventory-cat-semen'));
     await waitFor(() => expect(screen.getByTestId('inventory-semen-tank-tank-1')).toBeTruthy());
