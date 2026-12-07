@@ -4,6 +4,7 @@
  * card opens `InventoryDetailSheet` (label/value rows) — reusing `SheetModal`, the same sheet
  * pattern as `TimelineEventDetailSheet`. No new routes are added in this read-only slice.
  */
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
@@ -147,11 +148,13 @@ export function InventoryFilterSheet({ visible, category, filters, onChange, onC
 
 export interface InventoryDetailSheetProps {
   content: SheetContent | null;
+  /** Optional action buttons (Edit / Adjust) rendered above the close button (T-20261207-galib-04). */
+  actions?: ReactNode;
   onClose: () => void;
 }
 
-/** Card tap → every field that did not fit the card, as label/value rows (read-only). */
-export function InventoryDetailSheet({ content, onClose }: InventoryDetailSheetProps) {
+/** Card tap → every field that did not fit the card, as label/value rows (+ optional actions). */
+export function InventoryDetailSheet({ content, actions, onClose }: InventoryDetailSheetProps) {
   const { t } = useLocale();
   const { colors } = useTheme();
   return (
@@ -189,6 +192,7 @@ export function InventoryDetailSheet({ content, onClose }: InventoryDetailSheetP
               </View>
             ))}
           </View>
+          {actions ? <View style={{ gap: spacing.sm }}>{actions}</View> : null}
           <Button label={t('inventory.detail.close')} variant="secondary" size="md" onPress={onClose} testID="inventory-detail-close" />
         </View>
       ) : null}

@@ -14,9 +14,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { RefreshControl, SectionList, TextInput, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
+import { useToast } from '../components/feedback/Toast.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -25,6 +27,9 @@ import { useFormat } from '../i18n/useFormat.ts';
 import type { Formatters } from '../i18n/formatters.ts';
 import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
+import { can } from '../permissions/can.ts';
+import { AdjustStockSheet } from './AdjustStockSheet.tsx';
+import { MedicineFormSheet } from './MedicineFormSheet.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -290,6 +295,8 @@ function InventoryContent() {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
+  const { permissions } = useAuth();
+  const toast = useToast();
 
   const [category, setCategory] = useState<InventoryCategoryKey>(DEFAULT_CATEGORY);
   const [localSearch, setLocalSearch] = useState('');
@@ -297,6 +304,13 @@ function InventoryContent() {
   const [filters, setFilters] = useState<InventoryFilters>(EMPTY_FILTERS);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [detail, setDetail] = useState<SheetContent | null>(null);
+  // Write flows (T-20261207-galib-04): the medicine row the detail sheet was opened for (drives
+  // the Edit/Adjust actions) + the two write sheets' targets.
+  const [detailRow, setDetailRow] = useState<MedicineRow | null>(null);
+  const [formTarget, setFormTarget] = useState<{ mode: 'create' | 'edit'; row?: MedicineRow } | null>(null);
+  const [adjustTarget, setAdjustTarget] = useState<MedicineRow | null>(null);
+  const canCreate = can(permissions, 'inventory.create');
+  const canUpdate = can(permissions, 'inventory.update');
 
   const data = useInventoryScreen(category, search, filters);
   const cfg = INVENTORY_CATEGORIES.find((c) => c.key === category) ?? INVENTORY_CATEGORIES[0]!;
@@ -325,6 +339,7 @@ function InventoryContent() {
     setLocalSearch('');
     setSearch('');
     setDetail(null);
+    setDetailRow(null);
   }, []);
 
   const hasQuery = search.trim() !== '' || filterCount > 0;
@@ -350,6 +365,23 @@ function InventoryContent() {
         zIndex: 10,
       }}
     >
+      {/* Title + Add row, Medicine only and only with `inventory.create` (Animal page Add feel). */}
+      {category === 'medicine' && canCreate ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text role="title" weight="semibold" color="foreground" testID="inventory-medicine-count">
+            {t('inventory.count', { count: format.numberSafe(data.medicine.length) })}
+          </Text>
+          <Button
+            label={t('inventory.form.addTitle')}
+            leadingIcon="plus"
+            variant="primary"
+            size="md"
+            fullWidth={false}
+            onPress={() => setFormTarget({ mode: 'create' })}
+            testID="inventory-add-medicine"
+          />
+        </View>
+      ) : null}
       <View
         style={{
           flexDirection: 'row',
@@ -612,7 +644,13 @@ function InventoryContent() {
             if (item.kind === 'tank') {
               return (
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                  <SemenTankCard row={item.row} onOpen={(tank) => setDetail(buildSemenTankDetail(tank, t, format))} />
+                  <SemenTankCard
+                    row={item.row}
+                    onOpen={(tank) => {
+                      setDetail(buildSemenTankDetail(tank, t, format));
+                      setDetailRow(null);
+                    }}
+                  />
                 </View>
               );
             }
@@ -621,9 +659,12 @@ function InventoryContent() {
                 <SemenBatchCard
                   row={item.row}
                   tankName={item.row.tankId ? tankNameById.get(item.row.tankId) ?? null : null}
-                  onOpen={(batch) =>
-                    setDetail(buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format))
-                  }
+                  onOpen={(batch) => {
+                    setDetail(
+                      buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format),
+                    );
+                    setDetailRow(null);
+                  }}
                 />
               </View>
             );
@@ -665,7 +706,13 @@ function InventoryContent() {
               </View>
             ) : (
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                <MilkTankCard row={item.row} onOpen={(m) => setDetail(buildMilkTankDetail(m, t, format))} />
+                <MilkTankCard
+                  row={item.row}
+                  onOpen={(m) => {
+                    setDetail(buildMilkTankDetail(m, t, format));
+                    setDetailRow(null);
+                  }}
+                />
               </View>
             )
           }
@@ -705,7 +752,13 @@ function InventoryContent() {
               const row = item as MedicineRow;
               return (
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                  <MedicineCard row={row} onOpen={(m) => setDetail(buildMedicineDetail(m, t, format))} />
+                  <MedicineCard
+                    row={row}
+                    onOpen={(m) => {
+                      setDetail(buildMedicineDetail(m, t, format));
+                      setDetailRow(m);
+                    }}
+                  />
                 </View>
               );
             }
@@ -713,14 +766,26 @@ function InventoryContent() {
               const row = item as FeedRow;
               return (
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                  <FeedCard row={row} onOpen={(f) => setDetail(buildFeedDetail(f, t, format))} />
+                  <FeedCard
+                    row={row}
+                    onOpen={(f) => {
+                      setDetail(buildFeedDetail(f, t, format));
+                      setDetailRow(null);
+                    }}
+                  />
                 </View>
               );
             }
             const row = item as EquipmentRow;
             return (
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                <EquipmentCard row={row} onOpen={(e) => setDetail(buildEquipmentDetail(e, t, format))} />
+                <EquipmentCard
+                  row={row}
+                  onOpen={(e) => {
+                    setDetail(buildEquipmentDetail(e, t, format));
+                    setDetailRow(null);
+                  }}
+                />
               </View>
             );
           }}
@@ -740,7 +805,64 @@ function InventoryContent() {
         onChange={setFilters}
         onClose={() => setFilterSheetOpen(false)}
       />
-      <InventoryDetailSheet content={detail} onClose={() => setDetail(null)} />
+      <InventoryDetailSheet
+        content={detail}
+        onClose={() => {
+          setDetail(null);
+          setDetailRow(null);
+        }}
+        actions={
+          detailRow && canUpdate ? (
+            <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+              <Button
+                label={t('inventory.action.edit')}
+                variant="secondary"
+                size="md"
+                onPress={() => {
+                  const row = detailRow;
+                  setDetail(null);
+                  setDetailRow(null);
+                  setFormTarget({ mode: 'edit', row });
+                }}
+                testID="inventory-detail-edit"
+              />
+              <Button
+                label={t('inventory.action.adjust')}
+                variant="primary"
+                size="md"
+                onPress={() => {
+                  const row = detailRow;
+                  setDetail(null);
+                  setDetailRow(null);
+                  setAdjustTarget(row);
+                }}
+                testID="inventory-detail-adjust"
+              />
+            </View>
+          ) : undefined
+        }
+      />
+      <MedicineFormSheet
+        visible={formTarget !== null}
+        mode={formTarget?.mode ?? 'create'}
+        initial={formTarget?.row ?? null}
+        onClose={() => setFormTarget(null)}
+        onSuccess={(message) => {
+          setFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <AdjustStockSheet
+        visible={adjustTarget !== null}
+        row={adjustTarget}
+        onClose={() => setAdjustTarget(null)}
+        onSuccess={(message) => {
+          setAdjustTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
     </View>
   );
 }

@@ -1698,6 +1698,7 @@ export const en = {
   'inventory.adjust.saved': 'Stock updated',
   'inventory.adjust.failed': 'Could not adjust the stock. Try again.',
   'inventory.adjust.submit': 'Apply',
+  'inventory.count': 'Items: {count}',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -3379,6 +3380,7 @@ export const bn: Record<MessageKey, string> = {
   'inventory.adjust.saved': 'স্টক হালনাগাদ হয়েছে',
   'inventory.adjust.failed': 'স্টক সমন্বয় করা যায়নি। আবার চেষ্টা করুন।',
   'inventory.adjust.submit': 'প্রয়োগ',
+  'inventory.count': 'আইটেম: {count}',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };
