@@ -12,7 +12,8 @@
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { FlatList, RefreshControl, SectionList, TextInput, View } from 'react-native';
+import { RefreshControl, SectionList, TextInput, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -331,9 +332,32 @@ function InventoryContent() {
   const tankNameById = new Map<string, string>();
   for (const tank of data.semenTanks) tankNameById.set(tank.id, tank.name);
 
-  const listHeader = (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.sm, gap: tokens.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
+  // Sticky search/filter block — CattleList parity (T-20261207-galib-03). Metrics copied EXACTLY
+  // from CattleList.tsx renderStickyControls: container gap sm / paddingHorizontal md /
+  // paddingTop xs / paddingBottom sm / bg card (:263-272); search field :309-367; filter button
+  // :369-413; fog vignette :644-665. Rendered as the `controls` section header with
+  // stickySectionHeadersEnabled, mirroring the Animal page (switcher = non-sticky top block like
+  // the KPI bar). Shared-component extraction with cattle is a later cleanup (claim note).
+  const renderStickyControls = (extra?: ReactNode) => (
+    <View
+      testID="inventory-sticky-controls"
+      style={{
+        gap: tokens.spacing.sm,
+        paddingHorizontal: tokens.spacing.md,
+        paddingTop: tokens.spacing.xs,
+        paddingBottom: tokens.spacing.sm,
+        backgroundColor: colors.card,
+        zIndex: 10,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: tokens.spacing.xs + 2,
+          justifyContent: cfg.searchable ? 'flex-start' : 'flex-end',
+        }}
+      >
         {cfg.searchable ? (
           <View
             style={{
@@ -346,7 +370,7 @@ function InventoryContent() {
               paddingRight: tokens.spacing.xs,
               backgroundColor: colors.card,
               borderWidth: 1,
-              borderColor: colors.inputBorder,
+              borderColor: colors.border,
               borderRadius: tokens.radius.md,
               gap: tokens.spacing.xs,
             }}
@@ -400,11 +424,13 @@ function InventoryContent() {
             onPress={() => setFilterSheetOpen(true)}
             testID="inventory-filters-button"
             style={{
+              flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               minWidth: tokens.touchTarget.min,
               minHeight: tokens.touchTarget.min,
               height: tokens.touchTarget.min,
+              paddingHorizontal: tokens.spacing.xs + 2,
               borderRadius: tokens.radius.md,
               borderWidth: 1,
               borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
@@ -437,6 +463,31 @@ function InventoryContent() {
             ) : null}
           </PressableSurface>
         ) : null}
+      </View>
+      {extra ?? null}
+      {/* Soft foggy vignette under the sticky block (ADR-007 compliant: zero drop shadows) —
+          same SVG gradient as CattleList.tsx:644-665, canvas colour. */}
+      <View
+        pointerEvents="none"
+        testID="inventory-sticky-fog"
+        style={{
+          position: 'absolute',
+          bottom: -16,
+          left: 0,
+          right: 0,
+          height: 16,
+          zIndex: 10,
+        }}
+      >
+        <Svg width="100%" height={16}>
+          <Defs>
+            <LinearGradient id="inventoryStickyFog" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
+              <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height={16} fill="url(#inventoryStickyFog)" />
+        </Svg>
       </View>
     </View>
   );
@@ -475,12 +526,22 @@ function InventoryContent() {
     if (data.semenTanks.length === 0 && data.semenBatches.length === 0) {
       body = emptyBody;
     } else {
-      type SemenItem = SemenTankRow | SemenBatchRow;
-      // C3 (owner feedback): a section only renders when it has rows — an empty "Storage tanks"
-      // header can no longer float over nothing; instead the other section shows an inline hint.
-      const sections: Array<{ key: string; data: SemenItem[] }> = [];
-      if (data.semenTanks.length > 0) sections.push({ key: 'tanks', data: data.semenTanks });
-      if (data.semenBatches.length > 0) sections.push({ key: 'batches', data: data.semenBatches });
+      // Sticky pattern (CattleList parity): `controls` section header pins while scrolling;
+      // section headings are in-flow items so exactly ONE header (the controls) is ever stuck,
+      // like the Animal page (multiple sticky headers overlap on Android otherwise).
+      type SemenEntry =
+        | { kind: 'heading'; which: 'tanks' | 'batches' }
+        | { kind: 'tank'; row: SemenTankRow }
+        | { kind: 'batch'; row: SemenBatchRow };
+      const entries: SemenEntry[] = [];
+      if (data.semenTanks.length > 0) {
+        entries.push({ kind: 'heading', which: 'tanks' });
+        for (const row of data.semenTanks) entries.push({ kind: 'tank', row });
+      }
+      if (data.semenBatches.length > 0) {
+        entries.push({ kind: 'heading', which: 'batches' });
+        for (const row of data.semenBatches) entries.push({ kind: 'batch', row });
+      }
       const tanksEmptyHint =
         data.semenTanks.length === 0 && data.semenBatches.length > 0 ? (
           <View
@@ -504,6 +565,7 @@ function InventoryContent() {
           <View
             testID="inventory-semen-batches-empty"
             style={{
+              marginHorizontal: tokens.spacing.md,
               marginTop: tokens.spacing.sm,
               borderWidth: 1,
               borderStyle: 'dashed',
@@ -519,47 +581,62 @@ function InventoryContent() {
           </View>
         ) : null;
       body = (
-        <SectionList
+        <SectionList<SemenEntry, { key: string; data: SemenEntry[] }>
           testID="inventory-semen-list"
-          sections={sections}
-          renderItem={({ item, section }: { item: SemenItem; section: { key: string } }) =>
-            section.key === 'tanks' ? (
-              <SemenTankCard
-                row={item as SemenTankRow}
-                onOpen={(tank) => setDetail(buildSemenTankDetail(tank, t, format))}
-              />
-            ) : (
-              <SemenBatchCard
-                row={item as SemenBatchRow}
-                tankName={(item as SemenBatchRow).tankId ? tankNameById.get((item as SemenBatchRow).tankId as string) ?? null : null}
-                onOpen={(batch) =>
-                  setDetail(buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format))
-                }
-              />
-            )
+          sections={[
+            { key: 'controls', data: [] as SemenEntry[] },
+            { key: 'items', data: entries },
+          ]}
+          renderSectionHeader={({ section }: { section: { key: string } }) =>
+            section.key === 'controls' ? renderStickyControls(tanksEmptyHint) : null
           }
-          renderSectionHeader={({ section }: { section: { key: string } }) => (
-            <SectionHeading
-              testID={`inventory-semen-heading-${section.key}`}
-              title={section.key === 'tanks' ? t('inventory.semen.tanksTitle') : t('inventory.semen.batchesTitleShort')}
-              countText={
-                section.key === 'tanks'
-                  ? format.numberSafe(data.semenTanks.length)
-                  : format.numberSafe(data.semenBatches.length)
-              }
-              icon={section.key === 'tanks' ? <TankIcon size={16} color={colors.primaryText} /> : <PillIcon size={16} color={colors.primaryText} />}
-            />
-          )}
-          keyExtractor={(item: SemenItem) => item.id}
-          ListHeaderComponent={
-            <>
-              {listHeader}
-              {tanksEmptyHint}
-            </>
-          }
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
+          renderItem={({ item }: { item: SemenEntry }) => {
+            if (item.kind === 'heading') {
+              return (
+                <View
+                  style={{
+                    paddingHorizontal: tokens.spacing.md,
+                    marginTop: item.which === 'tanks' ? tokens.spacing.sm : tokens.spacing.xs,
+                  }}
+                >
+                  <SectionHeading
+                    testID={`inventory-semen-heading-${item.which}`}
+                    title={item.which === 'tanks' ? t('inventory.semen.tanksTitle') : t('inventory.semen.batchesTitleShort')}
+                    countText={format.numberSafe(item.which === 'tanks' ? data.semenTanks.length : data.semenBatches.length)}
+                    icon={
+                      item.which === 'tanks' ? (
+                        <TankIcon size={16} color={colors.primaryText} />
+                      ) : (
+                        <PillIcon size={16} color={colors.primaryText} />
+                      )
+                    }
+                  />
+                </View>
+              );
+            }
+            if (item.kind === 'tank') {
+              return (
+                <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                  <SemenTankCard row={item.row} onOpen={(tank) => setDetail(buildSemenTankDetail(tank, t, format))} />
+                </View>
+              );
+            }
+            return (
+              <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                <SemenBatchCard
+                  row={item.row}
+                  tankName={item.row.tankId ? tankNameById.get(item.row.tankId) ?? null : null}
+                  onOpen={(batch) =>
+                    setDetail(buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format))
+                  }
+                />
+              </View>
+            );
+          }}
+          keyExtractor={(item: SemenEntry) => (item.kind === 'heading' ? `h-${item.which}` : item.row.id)}
+          contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
           ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
-          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.md }} />}
+          stickySectionHeadersEnabled
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={
             <>
@@ -576,21 +653,39 @@ function InventoryContent() {
     if (data.milkTanks.length === 0) {
       body = emptyBody;
     } else {
+      type MilkEntry = { kind: 'stats' } | { kind: 'tank'; row: MilkTankRow };
+      const milkData: MilkEntry[] = [
+        { kind: 'stats' },
+        ...data.milkTanks.map((row): MilkEntry => ({ kind: 'tank', row })),
+      ];
       body = (
-        <FlatList
+        <SectionList<MilkEntry, { key: string; data: MilkEntry[] }>
           testID="inventory-list-milk"
-          data={data.milkTanks}
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={
-            <>
-              {listHeader}
-              <MilkStatsPanel totals={computeMilkTotals(data.milkTanks)} />
-            </>
+          sections={[
+            { key: 'controls', data: [] as MilkEntry[] },
+            { key: 'items', data: milkData },
+          ]}
+          renderSectionHeader={({ section }: { section: { key: string } }) =>
+            section.key === 'controls' ? renderStickyControls() : null
           }
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
-          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+          renderItem={({ item }: { item: MilkEntry }) =>
+            item.kind === 'stats' ? (
+              <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                <MilkStatsPanel totals={computeMilkTotals(data.milkTanks)} />
+              </View>
+            ) : (
+              <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                <MilkTankCard row={item.row} onOpen={(m) => setDetail(buildMilkTankDetail(m, t, format))} />
+              </View>
+            )
+          }
+          keyExtractor={(item: MilkEntry) => item.kind}
+          contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
+          ItemSeparatorComponent={({ leadingItem }: { leadingItem?: MilkEntry }) =>
+            leadingItem?.kind === 'stats' ? null : <View style={{ height: tokens.spacing.sm }} />
+          }
+          stickySectionHeadersEnabled
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
-          renderItem={({ item }) => <MilkTankCard row={item} onOpen={(m) => setDetail(buildMilkTankDetail(m, t, format))} />}
         />
       );
     }
@@ -605,26 +700,44 @@ function InventoryContent() {
       body = emptyBody;
     } else {
       body = (
-        <FlatList
+        <SectionList<MedicineRow | FeedRow | EquipmentRow, { key: string; data: (MedicineRow | FeedRow | EquipmentRow)[] }>
           testID={`inventory-list-${category}`}
-          data={rows}
+          sections={[
+            { key: 'controls', data: [] as (MedicineRow | FeedRow | EquipmentRow)[] },
+            { key: 'items', data: rows },
+          ]}
+          renderSectionHeader={({ section }: { section: { key: string } }) =>
+            section.key === 'controls' ? renderStickyControls() : null
+          }
           keyExtractor={(item) => item.id}
-          ListHeaderComponent={listHeader}
-          contentContainerStyle={{ padding: tokens.spacing.md, backgroundColor: colors.card }}
+          contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
           ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+          stickySectionHeadersEnabled
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={loadMoreFooter}
           renderItem={({ item }) => {
             if (category === 'medicine') {
               const row = item as MedicineRow;
-              return <MedicineCard row={row} onOpen={(m) => setDetail(buildMedicineDetail(m, t, format))} />;
+              return (
+                <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                  <MedicineCard row={row} onOpen={(m) => setDetail(buildMedicineDetail(m, t, format))} />
+                </View>
+              );
             }
             if (category === 'feed') {
               const row = item as FeedRow;
-              return <FeedCard row={row} onOpen={(f) => setDetail(buildFeedDetail(f, t, format))} />;
+              return (
+                <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                  <FeedCard row={row} onOpen={(f) => setDetail(buildFeedDetail(f, t, format))} />
+                </View>
+              );
             }
             const row = item as EquipmentRow;
-            return <EquipmentCard row={row} onOpen={(e) => setDetail(buildEquipmentDetail(e, t, format))} />;
+            return (
+              <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                <EquipmentCard row={row} onOpen={(e) => setDetail(buildEquipmentDetail(e, t, format))} />
+              </View>
+            );
           }}
         />
       );
