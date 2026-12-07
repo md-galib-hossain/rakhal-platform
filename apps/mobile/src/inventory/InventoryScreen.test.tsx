@@ -321,6 +321,17 @@ describe('InventoryScreen', () => {
     expect(within(screen.getByTestId('inventory-medicine-med-1')).getByText('স্টক কম')).toBeTruthy();
   });
 
+  it('search/filter render as the STICKY section header with the fog vignette (CattleList parity)', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
+    // Sticky block + fog (the ADR-007-safe SVG gradient under the header, CattleList.tsx:644-665).
+    // The pin itself is native (RecyclerView sticky header) and not observable in jest; the
+    // structural contract is: exactly ONE controls header with fog, in the same rendered list.
+    expect(screen.getAllByTestId('inventory-sticky-controls')).toHaveLength(1);
+    expect(screen.getByTestId('inventory-sticky-fog', { hidden: true })).toBeTruthy();
+    expect(screen.getByTestId('inventory-list-medicine')).toBeTruthy();
+  });
+
   it('pull-to-refresh is wired (RefreshControl present on the list)', async () => {
     await open();
     await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
