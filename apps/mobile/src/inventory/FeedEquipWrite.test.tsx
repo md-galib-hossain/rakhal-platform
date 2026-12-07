@@ -1,0 +1,260 @@
+/**
+ * Feed + Equipment write-flow tests (T-20261207-galib-05), mirroring MedicineWrite.test.tsx:
+ * sheets mounted directly over the fake client; payload assertions pin the EXACT whitelisted
+ * DTO bodies (the service rejects undeclared fields AND nutrition-less feed creates); plus
+ * permission gating and offline-disabled submits. Retry-tap helpers for the same harness reason
+ * documented there (modal attach timing).
+ */
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
+import { mount, restoreMount } from '../test-utils/mount.tsx';
+import { syncHarness } from '../test-utils/sync-harness.tsx';
+import { ToastProvider } from '../components/feedback/Toast.tsx';
+import { InventoryScreen } from './InventoryScreen.tsx';
+import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
+import type { EquipmentRow, FeedRow } from './inventory-model.ts';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+afterEach(restoreMount);
+
+const feedRow: FeedRow = {
+  id: 'f1',
+  name: 'Maize Grain',
+  feedClass: 'CONCENTRATE',
+  feedSubType: 'GRAIN',
+  ingredientId: 'feed_maize_grain',
+  unitId: 'unit_kg',
+  unitSymbol: 'kg',
+  kgPerUnit: 50,
+  currentStock: 400,
+  costPerUnit: 32,
+  lowStockThreshold: 20,
+  moisturePct: 12,
+  purchaseDate: '2026-12-01T00:00:00.000Z',
+  stockStatus: 'adequate',
+  kgEquivalent: 20000,
+  supplier: 'Local hat',
+  notes: 'dry store',
+  batches: [],
+};
+
+const equipRow: EquipmentRow = {
+  id: 'e1',
+  name: 'Chaff Cutter',
+  assetId: 'A-9',
+  type: 'MACHINERY',
+  unitId: 'unit_kg',
+  unitSymbol: 'kg',
+  currentStock: 2,
+  costPerUnit: 15000,
+  lowStockThreshold: 1,
+  purchaseDate: '2026-01-10T00:00:00.000Z',
+  stockStatus: 'adequate',
+  notes: 'shed',
+};
+
+function page(list: unknown[]) {
+  return {
+    status: 200,
+    json: {
+      success: true,
+      data: list,
+      meta: { count: list.length, limit: 50, hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+    },
+  };
+}
+
+function makeHandler(permissions: string[] = ['*']): Handler {
+  return (url, _body, method) => {
+    if (url.endsWith('/auth/refresh')) return sessionReply(1);
+    if (url.endsWith('/auth/me')) return ok({ permissions });
+    if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
+    if (method === 'GET' && /\/inventory\/feed-items/.test(url)) return page([feedRow]);
+    if (method === 'GET' && /\/inventory\/equipment/.test(url)) return page([equipRow]);
+    if (method === 'GET') return ok([]);
+    return ok({});
+  };
+}
+
+async function tapUntil(tap: () => void, check: () => void, tries = 4): Promise<void> {
+  let lastError: unknown = null;
+  for (let i = 0; i < tries; i += 1) {
+    tap();
+    try {
+      await waitFor(check, { timeout: 1200 });
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+describe('FeedFormSheet', () => {
+  it('create mode: the ingredient rule blocks submit with its own copy, no POST', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <FeedFormSheet visible mode="create" initial={null} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-form')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-feed-form-save')).getByText('Save')),
+      () => expect(screen.getAllByText('Choose an ingredient (nutrients come from it)').length).toBeGreaterThan(0),
+    );
+    // Regression (device report: "Save ignores touches"): a failed validation MUST produce
+    // feedback in the PINNED header zone, not only on fields that may sit below the scroll fold.
+    await waitFor(() => expect(screen.getByText('Check the highlighted fields')).toBeTruthy());
+    expect(h.api.requests.some((r) => r.method === 'POST' && r.url.includes('/inventory/feed-items'))).toBe(false);
+    // The helper copy about nutrition copying is present.
+    expect(screen.getByTestId('inventory-feed-ingredient-hint').props.children).toContain('Nutrition will be copied');
+  });
+
+  it('edit mode prefills and PATCHes the exact UpdateFeedItemDto body (no batchCode/nutrition)', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    const onSuccess = jest.fn();
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <FeedFormSheet visible mode="edit" initial={feedRow} onClose={() => {}} onSuccess={onSuccess} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-form')).toBeTruthy());
+    await waitFor(() => expect(String(screen.getByTestId('inventory-feed-field-name').props.value ?? '')).toBe('Maize Grain'));
+    fireEvent.changeText(screen.getByTestId('inventory-feed-field-name'), 'Maize Fine');
+    await waitFor(() => expect(String(screen.getByTestId('inventory-feed-field-name').props.value ?? '')).toBe('Maize Fine'));
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-feed-form-save')).getByText('Save')),
+      () => expect(h.api.requests.some((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/feed-items/f1'))).toBe(true),
+      6,
+    );
+    const patch = h.api.requests.find((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/feed-items/f1'))!;
+    expect(Object.keys(patch.body ?? {}).sort()).toEqual([
+      'costPerUnit',
+      'currentStock',
+      'feedClass',
+      'feedSubType',
+      'ingredientId',
+      'kgPerUnit',
+      'lowStockThreshold',
+      'moisturePct',
+      'name',
+      'notes',
+      'purchaseDate',
+      'supplier',
+      'unitId',
+    ]);
+    expect(patch.body).toMatchObject({ name: 'Maize Fine', ingredientId: 'feed_maize_grain', purchaseDate: '2026-12-01' });
+    expect('farmId' in (patch.body ?? {})).toBe(false);
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Feed item saved'));
+  }, 20000);
+});
+
+describe('EquipmentFormSheet', () => {
+  it('edit mode prefills and PATCHes the exact equipment body', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    const onSuccess = jest.fn();
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <EquipmentFormSheet visible mode="edit" initial={equipRow} onClose={() => {}} onSuccess={onSuccess} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-equipment-form')).toBeTruthy());
+    await waitFor(() => expect(String(screen.getByTestId('inventory-equipment-field-name').props.value ?? '')).toBe('Chaff Cutter'));
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-equipment-form-save')).getByText('Save')),
+      () => expect(h.api.requests.some((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/equipment/e1'))).toBe(true),
+      6,
+    );
+    const patch = h.api.requests.find((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/equipment/e1'))!;
+    expect(Object.keys(patch.body ?? {}).sort()).toEqual([
+      'assetId',
+      'costPerUnit',
+      'currentStock',
+      'lowStockThreshold',
+      'name',
+      'notes',
+      'purchaseDate',
+      'type',
+      'unitId',
+    ]);
+    expect(patch.body).toMatchObject({ purchaseDate: '2026-01-10', type: 'MACHINERY' });
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Equipment saved'));
+  }, 20000);
+});
+
+describe('screen wiring for feed + equipment', () => {
+  async function openTab(category: 'feed' | 'equipment', permissions?: string[]) {
+    const h = syncHarness({ handler: makeHandler(permissions) });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <InventoryScreen />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-cat-medicine')).toBeTruthy());
+    fireEvent.press(screen.getByTestId(`inventory-cat-${category}`));
+    return h;
+  }
+
+  it('Add buttons + detail Edit show for the owner; NO adjust action on either', async () => {
+    await openTab('feed');
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-f1')).toBeTruthy());
+    expect(screen.getByTestId('inventory-add-feed')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('inventory-feed-f1'));
+    await waitFor(() => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy());
+    expect(screen.getByTestId('inventory-detail-edit')).toBeTruthy();
+    expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull(); // no adjust routes for feed
+  });
+
+  it('equipment: Add shows, detail has Edit only', async () => {
+    await openTab('equipment');
+    await waitFor(() => expect(screen.getByTestId('inventory-equipment-e1')).toBeTruthy());
+    expect(screen.getByTestId('inventory-add-equipment')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('inventory-equipment-e1'));
+    await waitFor(() => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy());
+    expect(screen.getByTestId('inventory-detail-edit')).toBeTruthy();
+    expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull();
+  });
+
+  it('read-only role sees no Add on feed/equipment and no detail Edit', async () => {
+    await openTab('feed', ['inventory.read']);
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-f1')).toBeTruthy());
+    expect(screen.queryByTestId('inventory-add-feed')).toBeNull();
+    fireEvent.press(screen.getByTestId('inventory-feed-f1'));
+    await waitFor(() => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy());
+    expect(screen.queryByTestId('inventory-detail-edit')).toBeNull();
+  });
+
+  it('offline disables Save on the feed form with the note', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <FeedFormSheet visible mode="create" initial={null} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-form')).toBeTruthy());
+    h.setReachable(false);
+    h.emitNetwork(false);
+    try {
+      await h.sync().syncNow();
+    } catch {
+      // fast-fail offline pass; the snapshot state is what we assert
+    }
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-form-offline-note')).toBeTruthy(), { timeout: 5000 });
+    expect(screen.getByTestId('inventory-feed-form-save').props.accessibilityState).toMatchObject({ disabled: true });
+  }, 20000);
+});
