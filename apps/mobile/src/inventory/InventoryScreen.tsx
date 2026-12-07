@@ -583,13 +583,8 @@ function InventoryContent() {
       body = (
         <SectionList<SemenEntry, { key: string; data: SemenEntry[] }>
           testID="inventory-semen-list"
-          sections={[
-            { key: 'controls', data: [] as SemenEntry[] },
-            { key: 'items', data: entries },
-          ]}
-          renderSectionHeader={({ section }: { section: { key: string } }) =>
-            section.key === 'controls' ? renderStickyControls(tanksEmptyHint) : null
-          }
+          sections={[{ key: 'items', data: entries }]}
+          renderSectionHeader={() => renderStickyControls(tanksEmptyHint)}
           renderItem={({ item }: { item: SemenEntry }) => {
             if (item.kind === 'heading') {
               return (
@@ -661,13 +656,8 @@ function InventoryContent() {
       body = (
         <SectionList<MilkEntry, { key: string; data: MilkEntry[] }>
           testID="inventory-list-milk"
-          sections={[
-            { key: 'controls', data: [] as MilkEntry[] },
-            { key: 'items', data: milkData },
-          ]}
-          renderSectionHeader={({ section }: { section: { key: string } }) =>
-            section.key === 'controls' ? renderStickyControls() : null
-          }
+          sections={[{ key: 'items', data: milkData }]}
+          renderSectionHeader={() => renderStickyControls()}
           renderItem={({ item }: { item: MilkEntry }) =>
             item.kind === 'stats' ? (
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
@@ -702,13 +692,8 @@ function InventoryContent() {
       body = (
         <SectionList<MedicineRow | FeedRow | EquipmentRow, { key: string; data: (MedicineRow | FeedRow | EquipmentRow)[] }>
           testID={`inventory-list-${category}`}
-          sections={[
-            { key: 'controls', data: [] as (MedicineRow | FeedRow | EquipmentRow)[] },
-            { key: 'items', data: rows },
-          ]}
-          renderSectionHeader={({ section }: { section: { key: string } }) =>
-            section.key === 'controls' ? renderStickyControls() : null
-          }
+          sections={[{ key: 'items', data: rows }]}
+          renderSectionHeader={() => renderStickyControls()}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
           ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
