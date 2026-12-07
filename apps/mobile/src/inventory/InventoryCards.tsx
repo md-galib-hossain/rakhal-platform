@@ -40,9 +40,9 @@ import {
   type SemenTankRow,
 } from './inventory-model.ts';
 import {
+  CornerBadge,
   KVRow,
   MilkCanFill,
-  RibbonCorner,
   StatStrip,
   StatTile,
 } from './InventoryVisuals.tsx';
@@ -352,11 +352,15 @@ export function MilkTankCard({ row, onOpen, testID }: CardProps<MilkTankRow>) {
     <View style={{ position: 'relative' }}>
       <CardShell
         testID={testID ?? `inventory-milk-${row.id}`}
-        accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentVolumeL)} ${litre}`}
+        accessibilityLabel={
+          row.isPrimary
+            ? `${row.name}, ${format.numberSafe(row.currentVolumeL)} ${litre}, ${t('inventory.milk.primary')}`
+            : `${row.name}, ${format.numberSafe(row.currentVolumeL)} ${litre}`
+        }
         onPress={() => onOpen(row)}
       >
         <View style={{ flexDirection: 'row', gap: tokens.spacing.md }}>
-          <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
+          <View style={{ flex: 1, gap: 2, minWidth: 0, paddingRight: row.isPrimary ? 96 : 0 }}>
             <Text role="h2" weight="semibold" color="foreground">
               {row.name}
             </Text>
@@ -391,7 +395,7 @@ export function MilkTankCard({ row, onOpen, testID }: CardProps<MilkTankRow>) {
           </View>
         ) : null}
       </CardShell>
-      {row.isPrimary ? <RibbonCorner label={t('inventory.milk.primary')} testID={`inventory-milk-primary-${row.id}`} /> : null}
+      {row.isPrimary ? <CornerBadge label={t('inventory.milk.primary')} testID={`inventory-milk-primary-${row.id}`} /> : null}
     </View>
   );
 }

@@ -187,6 +187,7 @@ export function MilkStatsPanel({ totals }: { totals: MilkTotals }) {
     <View
       testID="inventory-milk-stats"
       style={{
+        marginTop: spacing.sm,
         backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.border,
@@ -390,36 +391,37 @@ export function StatStrip({
   );
 }
 
-/** Diagonal corner ribbon for the primary tank (web corner-ribbon badge; clipped, no shadow). */
-export function RibbonCorner({ label, testID }: { label: string; testID: string }) {
+/**
+ * Corner badge (T-20261207-galib-01): replaces the rotated diagonal ribbon — the owner found the
+ * rotated band "didnt match with the shape properly", and a flush rotated-clip inside a rounded
+ * corner is not reliably achievable in RN. This anchors a clean, bordered word-badge to the same
+ * corner with the same radius token, no gaps, no overlap (the card gives its title row room).
+ * Same successTint/primaryEdge pair as StatusBadge — colour never alone: the band carried the
+ * word "Primary", so does this.
+ */
+export function CornerBadge({ label, testID }: { label: string; testID: string }) {
   const { colors } = useTheme();
   return (
     <View
-      pointerEvents="none"
       testID={testID}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ position: 'absolute', top: 0, right: 0, width: 88, height: 88, overflow: 'hidden', borderTopRightRadius: radius.lg }}
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top: spacing.xs + 2,
+        right: spacing.xs + 2,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.primaryEdge,
+        backgroundColor: colors.successTint,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: 3,
+      }}
     >
-      <View
-        style={{
-          position: 'absolute',
-          top: 22,
-          right: -26,
-          width: 104,
-          paddingVertical: 3,
-          transform: [{ rotate: '45deg' }],
-          backgroundColor: colors.successTint,
-          borderTopWidth: 1,
-          borderBottomWidth: 1,
-          borderColor: colors.primaryEdge,
-          alignItems: 'center',
-        }}
-      >
-        <Text role="caption" weight="semibold" color="primaryText" style={{ textAlign: 'center' }}>
-          {label}
-        </Text>
-      </View>
+      <Text role="caption" weight="semibold" color="primaryText">
+        {label}
+      </Text>
     </View>
   );
 }
