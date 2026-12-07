@@ -30,6 +30,7 @@ import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { can } from '../permissions/can.ts';
 import { AdjustStockSheet } from './AdjustStockSheet.tsx';
 import { MedicineFormSheet } from './MedicineFormSheet.tsx';
+import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -309,6 +310,12 @@ function InventoryContent() {
   const [detailRow, setDetailRow] = useState<MedicineRow | null>(null);
   const [formTarget, setFormTarget] = useState<{ mode: 'create' | 'edit'; row?: MedicineRow } | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<MedicineRow | null>(null);
+  // Feed + equipment write wiring (T-20261207-galib-05): NO adjust targets — the API has no
+  // manual adjust-stock routes for these categories (stock moves via distribution / usage).
+  const [detailFeed, setDetailFeed] = useState<FeedRow | null>(null);
+  const [detailEquip, setDetailEquip] = useState<EquipmentRow | null>(null);
+  const [feedFormTarget, setFeedFormTarget] = useState<{ mode: 'create' | 'edit'; row?: FeedRow } | null>(null);
+  const [equipmentFormTarget, setEquipmentFormTarget] = useState<{ mode: 'create' | 'edit'; row?: EquipmentRow } | null>(null);
   const canCreate = can(permissions, 'inventory.create');
   const canUpdate = can(permissions, 'inventory.update');
 
@@ -331,6 +338,16 @@ function InventoryContent() {
     setSearch('');
   }, []);
 
+  const openDetailSheet = (
+    content: SheetContent,
+    sel: { medicine?: MedicineRow; feed?: FeedRow; equipment?: EquipmentRow },
+  ) => {
+    setDetail(content);
+    setDetailRow(sel.medicine ?? null);
+    setDetailFeed(sel.feed ?? null);
+    setDetailEquip(sel.equipment ?? null);
+  };
+
   const onCategory = useCallback((key: InventoryCategoryKey) => {
     // B2 (review): the search box is per-category UI — switching categories must fully reset the
     // term, or a hidden leftover leaks into the next list's query (and Milk's whitelist DTO 400s
@@ -340,6 +357,8 @@ function InventoryContent() {
     setSearch('');
     setDetail(null);
     setDetailRow(null);
+    setDetailFeed(null);
+    setDetailEquip(null);
   }, []);
 
   const hasQuery = search.trim() !== '' || filterCount > 0;
@@ -365,20 +384,45 @@ function InventoryContent() {
         zIndex: 10,
       }}
     >
-      {/* Title + Add row, Medicine only and only with `inventory.create` (Animal page Add feel). */}
-      {category === 'medicine' && canCreate ? (
+      {/* Title + Add row per writable category (T-20261207-galib-05: medicine, feed, equipment),
+          only with inventory.create — Animal page's Add Animal feel. */}
+      {canCreate && (category === 'medicine' || category === 'feed' || category === 'equipment') ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text role="title" weight="semibold" color="foreground" testID="inventory-medicine-count">
-            {t('inventory.count', { count: format.numberSafe(data.medicine.length) })}
+          <Text role="title" weight="semibold" color="foreground" testID={`inventory-count-${category}`}>
+            {t('inventory.count', {
+              count: format.numberSafe(
+                category === 'medicine'
+                  ? data.medicine.length
+                  : category === 'feed'
+                    ? data.feed.length
+                    : data.equipment.length,
+              ),
+            })}
           </Text>
           <Button
-            label={t('inventory.form.addTitle')}
+            label={t(
+              category === 'medicine'
+                ? 'inventory.form.addTitle'
+                : category === 'feed'
+                  ? 'inventory.form.addFeedTitle'
+                  : 'inventory.form.addEquipmentTitle',
+            )}
             leadingIcon="plus"
             variant="primary"
             size="md"
             fullWidth={false}
-            onPress={() => setFormTarget({ mode: 'create' })}
-            testID="inventory-add-medicine"
+            onPress={() => {
+              if (category === 'medicine') setFormTarget({ mode: 'create' });
+              else if (category === 'feed') setFeedFormTarget({ mode: 'create' });
+              else setEquipmentFormTarget({ mode: 'create' });
+            }}
+            testID={
+              category === 'medicine'
+                ? 'inventory-add-medicine'
+                : category === 'feed'
+                  ? 'inventory-add-feed'
+                  : 'inventory-add-equipment'
+            }
           />
         </View>
       ) : null}
@@ -646,10 +690,7 @@ function InventoryContent() {
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
                   <SemenTankCard
                     row={item.row}
-                    onOpen={(tank) => {
-                      setDetail(buildSemenTankDetail(tank, t, format));
-                      setDetailRow(null);
-                    }}
+                    onOpen={(tank) => openDetailSheet(buildSemenTankDetail(tank, t, format), {})}
                   />
                 </View>
               );
@@ -659,12 +700,12 @@ function InventoryContent() {
                 <SemenBatchCard
                   row={item.row}
                   tankName={item.row.tankId ? tankNameById.get(item.row.tankId) ?? null : null}
-                  onOpen={(batch) => {
-                    setDetail(
+                  onOpen={(batch) =>
+                    openDetailSheet(
                       buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format),
-                    );
-                    setDetailRow(null);
-                  }}
+                      {},
+                    )
+                  }
                 />
               </View>
             );
@@ -708,10 +749,7 @@ function InventoryContent() {
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
                 <MilkTankCard
                   row={item.row}
-                  onOpen={(m) => {
-                    setDetail(buildMilkTankDetail(m, t, format));
-                    setDetailRow(null);
-                  }}
+                  onOpen={(m) => openDetailSheet(buildMilkTankDetail(m, t, format), {})}
                 />
               </View>
             )
@@ -754,10 +792,7 @@ function InventoryContent() {
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
                   <MedicineCard
                     row={row}
-                    onOpen={(m) => {
-                      setDetail(buildMedicineDetail(m, t, format));
-                      setDetailRow(m);
-                    }}
+                    onOpen={(m) => openDetailSheet(buildMedicineDetail(m, t, format), { medicine: m })}
                   />
                 </View>
               );
@@ -766,26 +801,14 @@ function InventoryContent() {
               const row = item as FeedRow;
               return (
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                  <FeedCard
-                    row={row}
-                    onOpen={(f) => {
-                      setDetail(buildFeedDetail(f, t, format));
-                      setDetailRow(null);
-                    }}
-                  />
+                  <FeedCard row={row} onOpen={(f) => openDetailSheet(buildFeedDetail(f, t, format), { feed: f })} />
                 </View>
               );
             }
             const row = item as EquipmentRow;
             return (
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                <EquipmentCard
-                  row={row}
-                  onOpen={(e) => {
-                    setDetail(buildEquipmentDetail(e, t, format));
-                    setDetailRow(null);
-                  }}
-                />
+                <EquipmentCard row={row} onOpen={(e) => openDetailSheet(buildEquipmentDetail(e, t, format), { equipment: e })} />
               </View>
             );
           }}
@@ -810,34 +833,50 @@ function InventoryContent() {
         onClose={() => {
           setDetail(null);
           setDetailRow(null);
+          setDetailFeed(null);
+          setDetailEquip(null);
         }}
         actions={
-          detailRow && canUpdate ? (
+          canUpdate && (detailRow || detailFeed || detailEquip) ? (
             <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
               <Button
                 label={t('inventory.action.edit')}
                 variant="secondary"
                 size="md"
                 onPress={() => {
-                  const row = detailRow;
+                  if (detailRow) {
+                    const row = detailRow;
+                    setFormTarget({ mode: 'edit', row });
+                  } else if (detailFeed) {
+                    const row = detailFeed;
+                    setFeedFormTarget({ mode: 'edit', row });
+                  } else if (detailEquip) {
+                    const row = detailEquip;
+                    setEquipmentFormTarget({ mode: 'edit', row });
+                  }
                   setDetail(null);
                   setDetailRow(null);
-                  setFormTarget({ mode: 'edit', row });
+                  setDetailFeed(null);
+                  setDetailEquip(null);
                 }}
                 testID="inventory-detail-edit"
               />
-              <Button
-                label={t('inventory.action.adjust')}
-                variant="primary"
-                size="md"
-                onPress={() => {
-                  const row = detailRow;
-                  setDetail(null);
-                  setDetailRow(null);
-                  setAdjustTarget(row);
-                }}
-                testID="inventory-detail-adjust"
-              />
+              {/* Adjust exists for MEDICINE only: feed/equipment have no manual adjust-stock
+                  routes over HTTP (stock moves via distribution / usage). */}
+              {detailRow ? (
+                <Button
+                  label={t('inventory.action.adjust')}
+                  variant="primary"
+                  size="md"
+                  onPress={() => {
+                    const row = detailRow;
+                    setAdjustTarget(row);
+                    setDetail(null);
+                    setDetailRow(null);
+                  }}
+                  testID="inventory-detail-adjust"
+                />
+              ) : null}
             </View>
           ) : undefined
         }
@@ -859,6 +898,28 @@ function InventoryContent() {
         onClose={() => setAdjustTarget(null)}
         onSuccess={(message) => {
           setAdjustTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <FeedFormSheet
+        visible={feedFormTarget !== null}
+        mode={feedFormTarget?.mode ?? 'create'}
+        initial={feedFormTarget?.row ?? null}
+        onClose={() => setFeedFormTarget(null)}
+        onSuccess={(message) => {
+          setFeedFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <EquipmentFormSheet
+        visible={equipmentFormTarget !== null}
+        mode={equipmentFormTarget?.mode ?? 'create'}
+        initial={equipmentFormTarget?.row ?? null}
+        onClose={() => setEquipmentFormTarget(null)}
+        onSuccess={(message) => {
+          setEquipmentFormTarget(null);
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}

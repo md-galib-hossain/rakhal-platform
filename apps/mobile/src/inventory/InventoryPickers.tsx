@@ -5,15 +5,19 @@
  * and the SelectRow trigger styled like the Animal page's picker rows. All SheetModal-based,
  * 48dp targets, zero shadows (ADR-007).
  */
-import { View } from 'react-native';
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
+import { SearchIcon } from '../cattle/CattleIcons.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { filterIngredients, ingredientLabel, type IngredientOption } from './feed-equip-write-model.ts';
+import { FEED_CLASS_KEYS } from './inventory-model.ts';
 import type { UnitOption } from './medicine-write-model.ts';
 
 /* ------------------------------------------------------------------ select trigger row */
@@ -113,6 +117,112 @@ export function OptionPickerSheet({ visible, title, options, value, onSelect, on
 }
 
 /* ------------------------------------------------------------------ unit picker (rows) */
+
+export interface IngredientPickerSheetProps {
+  visible: boolean;
+  title: string;
+  loading: boolean;
+  items: readonly IngredientOption[];
+  emptyLabel: string;
+  loadingLabel: string;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+}
+
+export function IngredientPickerSheet({
+  visible,
+  title,
+  loading,
+  items,
+  emptyLabel,
+  loadingLabel,
+  onSelect,
+  onClose,
+}: IngredientPickerSheetProps) {
+  const { colors, tokens } = useTheme();
+  const { t, locale } = useLocale();
+  const [term, setTerm] = useState('');
+  const shown = filterIngredients(items, term);
+  return (
+    <SheetModal visible={visible} onRequestClose={onClose} testID="inventory-ingredient-picker">
+      <View style={{ gap: tokens.spacing.md }}>
+        <SheetTitle>{title}</SheetTitle>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: tokens.spacing.xs,
+            minHeight: tokens.touchTarget.min,
+            paddingHorizontal: tokens.spacing.sm,
+            borderRadius: tokens.radius.md,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
+          <SearchIcon size={16} color={colors.mutedForeground} />
+          <TextInput
+            testID="inventory-ingredient-search"
+            value={term}
+            onChangeText={setTerm}
+            placeholder={t('inventory.form.ingredientSearch')}
+            placeholderTextColor={colors.mutedForeground}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={{ flex: 1, color: colors.foreground, fontSize: 13, paddingVertical: tokens.spacing.xs }}
+          />
+        </View>
+        {loading ? (
+          <Text role="body" color="mutedForeground" testID="inventory-ingredient-loading">
+            {loadingLabel}
+          </Text>
+        ) : shown.length === 0 ? (
+          <Text role="body" color="mutedForeground" testID="inventory-ingredient-empty">
+            {emptyLabel}
+          </Text>
+        ) : (
+          <View style={{ gap: tokens.spacing.xs }}>
+            {shown.slice(0, 60).map((option) => (
+              <PressableSurface
+                key={option.id}
+                accessibilityRole="button"
+                accessibilityLabel={ingredientLabel(option, locale)}
+                pressedStyle="overlay"
+                onPress={() => {
+                  onSelect(option.id);
+                  onClose();
+                }}
+                testID={`inventory-ingredient-${option.id}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: tokens.spacing.md,
+                  minHeight: tokens.touchTarget.min,
+                  paddingHorizontal: tokens.spacing.sm,
+                  paddingVertical: tokens.spacing.xs,
+                  borderRadius: tokens.radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.muted,
+                }}
+              >
+                <Text role="label" weight="semibold" color="foreground" style={{ flex: 1 }}>
+                  {ingredientLabel(option, locale)}
+                </Text>
+                {option.feedClass ? (
+                  <Text role="caption" color="mutedForeground">
+                    {t(FEED_CLASS_KEYS[option.feedClass] ?? FEED_CLASS_KEYS['OTHER']!)}
+                  </Text>
+                ) : null}
+              </PressableSurface>
+            ))}
+          </View>
+        )}
+      </View>
+    </SheetModal>
+  );
+}
 
 export interface UnitPickerSheetProps {
   visible: boolean;
