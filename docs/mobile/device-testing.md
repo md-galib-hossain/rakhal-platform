@@ -66,3 +66,18 @@ Pixel 8 AVD (Android 17), Expo Go SDK 58, against local API on port 5005.
 - **Conflict resolution ("Use mine"):** Newer server update triggered conflict. App displayed `Needs review` badge ("! যাচাই"). Opened `SyncSheet`: displayed conflict warning note with both "Keep saved version" ("সংরক্ষিত সংস্করণ রাখুন") and "Use mine" ("আমারটি ব্যবহার করুন") actions. Tapping "Use mine" enqueued with a new UUID key and server's `baseUpdatedAt`, cleanly syncing to Postgres with an ActivityLog record.
 - **Both languages:** Verified in Bangla and English.
 - Not covered on device: TalkBack, 200% font scale, dark theme, physical device, iOS.
+
+## 9. Inventory write flows, checked on the device (2026-12-07)
+
+Pixel 8 AVD, Expo Go SDK 58, API on 5005, Demo Farm (owner@demo.rakhal.test / DemoPass123). Metro from the task worktree; a changed branch needs a fresh bundle: `adb shell pm clear host.exp.exponent` then `adb shell am start -a android.intent.action.VIEW -d "exp://<LAN IP>:<port>" host.exp.exponent` (Continue on the first-run dev menu, then Reload). Force-stopping alone resumes a cached bundle.
+
+Working recipe: `adb shell uiautomator dump /sdcard/ui.xml` + `adb pull` and parse bounds/testIDs (screenshots are optional); drive with `input tap`/`input text`; Enter blurs, Back closes the sheet; scroll from below the sticky header / at x�1020 inside sheets.
+
+Verified per slice (add/edit + permission-gated entry points; online-only, Save disabled offline):
+- Medicine: create, edit, adjust stock (reasons exclude PURCHASE/SALE), detail actions; E2E test rows removed via API.
+- Feed + equipment: create with the live ingredient picker; the pinned error summary + scroll-to-first-error was added after a device finding (Save "did nothing" because the error sat below the fold).
+- Semen: tank create (capacity validation), batch create with "No tank" (Bangla tile codepoint-verified), batch edit assigning a tank (used-straw counter moved); rows deleted via API.
+- Milk: create (SELLABLE, 500 L, 100 L seed, equipment echoes), edit (capacity 500?600, no volume field), adjust +50 COLLECTION and -20 ADJUSTMENT (130 L), over-removal rejection, set-primary (badge moved, action hidden on the primary row); DELETE archive via API and pull-to-refresh.
+Not covered on device: worker-role gating, offline toggle (both jest-covered), TalkBack, dark theme, 200% font scale, iOS.
+
+Cleanup: mobile login needs `X-Client: mobile` to return `refreshToken`; `POST /auth/refresh {refreshToken, farmId}` scopes the access token; then `DELETE` the test row. `GET /inventory/milk-tanks` takes no pagination params (`?limit=` 400s).

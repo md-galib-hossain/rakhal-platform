@@ -22,3 +22,12 @@ Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.
 
 - **\work.mjs check\ defaults to \origin/main\ as base, which lags \develop\.** On a fix branch off \origin/develop\ the default run reports dozens of false 'outside claim paths' errors for files already merged via PRs (e.g. apps/web/api files from PRs #88-#91). Fix: always pass \--base origin/develop\ when the branch is based on develop; 0 errors then means 0 errors.
 - **\orbidNonWhitelisted\ turns guessy query params into 400s.** \GET /inventory/units\ accepts only \dimension\/\includeArchived\ (\ListUnitQueryDto\); the habit of adding \limit=100\ to list calls 400s here even though other list routes accept it. Fix: check the route's query DTO in openapi/customer-api.json before adding params.
+
+## 2026-12-07, Nexus / OpenCode session (inventory write series, galib-04..07)
+
+- **Never call `view.unmount()` inside an RTL test in this setup.** It breaks the NEXT `mount()`: providers never flush and `screen.toJSON()` stays null. Let RTL auto-cleanup own teardown.
+- **A toast alive at the end of a test delays the next mount's fixed provider wait.** Keep toast/offline-heavy tests last in the file (with a comment), as the inventory suites do.
+- **Waiting on a generic empty state after switching an inventory category races the switch.** `inventory-empty` is already true on the previous tab, so the next lookup fails. Wait on a category-specific testID (e.g. `inventory-milk-add-tank`).
+- **Android Back (keyevent 4) with the IME open closes the whole SheetModal and loses the form.** Use Enter (keyevent 66) to blur a field. The IME can also reopen between taps and swallow them (`dumpsys input_method | findstr mInputShown`); tap the sheet header to dismiss it before pressing footer buttons.
+- **A drag that starts on the sticky search/filter header does not scroll the list** (the header owns the gesture). Start below it; on sheet bodies use x near the edge (e.g. 1020) so the drag does not start on a text input.
+- **A state-only busy guard allows a double-tap double-POST.** Use a synchronous `useRef` guard for one-shot actions such as set-primary.
