@@ -1737,6 +1737,27 @@ export const en = {
   'inventory.form.feedFailed': 'Could not save the feed item. Try again.',
   'inventory.form.equipmentFailed': 'Could not save the equipment. Try again.',
   'inventory.form.fixErrors': 'Check the highlighted fields',
+
+  // semen write flows (T-20261207-galib-06)
+  'inventory.semen.form.addTankTitle': 'Add tank',
+  'inventory.semen.form.editTankTitle': 'Edit tank',
+  'inventory.semen.form.addBatchTitle': 'Add straw batch',
+  'inventory.semen.form.editBatchTitle': 'Edit straw batch',
+  'inventory.semen.form.strawCapacity': 'Straw capacity',
+  'inventory.semen.form.capacityMin1': 'At least 1 straw capacity',
+  'inventory.semen.form.modelManufacturer': 'Model / manufacturer',
+  'inventory.semen.form.storageLocation': 'Storage location',
+  'inventory.semen.form.numCanisters': 'Canisters',
+  'inventory.semen.form.numCanes': 'Canes',
+  'inventory.semen.form.numGoblets': 'Goblets',
+  'inventory.semen.form.strawQuantity': 'Straw quantity',
+  'inventory.semen.form.vitality': 'Initial vitality (%)',
+  'inventory.semen.form.lowStrawThreshold': 'Low-straw alert at',
+  'inventory.semen.form.selectTank': 'Select tank',
+  'inventory.semen.form.savedTank': 'Tank saved',
+  'inventory.semen.form.savedBatch': 'Batch saved',
+  'inventory.semen.form.tankFailed': 'Could not save the tank. Try again.',
+  'inventory.semen.form.batchFailed': 'Could not save the batch. Try again.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -3457,6 +3478,27 @@ export const bn: Record<MessageKey, string> = {
   'inventory.form.feedFailed': 'ফিড সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
   'inventory.form.equipmentFailed': 'সরঞ্জাম সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
   'inventory.form.fixErrors': 'হাইলাইট করা ঘরগুলো দেখুন',
+
+  // semen write flows (T-20261207-galib-06)
+  'inventory.semen.form.addTankTitle': 'ট্যাঙ্ক যোগ করুন',
+  'inventory.semen.form.editTankTitle': 'ট্যাঙ্ক সম্পাদনা',
+  'inventory.semen.form.addBatchTitle': 'স্ট্র ব্যাচ যোগ করুন',
+  'inventory.semen.form.editBatchTitle': 'স্ট্র ব্যাচ সম্পাদনা',
+  'inventory.semen.form.strawCapacity': 'স্ট্র ধারণক্ষমতা',
+  'inventory.semen.form.capacityMin1': 'কমপক্ষে ১ স্ট্র ধারণক্ষমতা',
+  'inventory.semen.form.modelManufacturer': 'মডেল / উৎপাদক',
+  'inventory.semen.form.storageLocation': 'সংরক্ষণের জায়গা',
+  'inventory.semen.form.numCanisters': 'ক্যানিস্টার',
+  'inventory.semen.form.numCanes': 'কেন',
+  'inventory.semen.form.numGoblets': 'গোবলেট',
+  'inventory.semen.form.strawQuantity': 'স্ট্র সংখ্যা',
+  'inventory.semen.form.vitality': 'প্রাথমিক সচলতা (%)',
+  'inventory.semen.form.lowStrawThreshold': 'কম স্ট্র সতর্কতা',
+  'inventory.semen.form.selectTank': 'ট্যাঙ্ক বাছুন',
+  'inventory.semen.form.savedTank': 'ট্যাঙ্ক সংরক্ষিত হয়েছে',
+  'inventory.semen.form.savedBatch': 'ব্যাচ সংরক্ষিত হয়েছে',
+  'inventory.semen.form.tankFailed': 'ট্যাঙ্ক সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
+  'inventory.semen.form.batchFailed': 'ব্যাচ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };
