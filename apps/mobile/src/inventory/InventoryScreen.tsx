@@ -11,7 +11,7 @@
  * Gated by the same permission the tab bar uses (`inventory.read`, from the nav config), so a deep
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, SectionList, TextInput, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -371,10 +371,14 @@ function InventoryContent() {
   };
 
   // Set primary (milk detail sheet): POST, no body; toast + reload on success, server copy on
-  // failure. The button is hidden when the row is already primary; `primaryBusy` blocks doubles.
+  // failure. The button is hidden when the row is already primary. `primaryBusyRef` is a
+  // SYNCHRONOUS double-tap guard (state only lands on the next render — two fast presses must
+  // not fire two POSTs), `primaryBusy` drives the spinner.
+  const primaryBusyRef = useRef(false);
   const onSetPrimary = async () => {
     const row = detailMilk;
-    if (!row || primaryBusy) return;
+    if (!row || primaryBusyRef.current) return;
+    primaryBusyRef.current = true;
     setPrimaryBusy(true);
     try {
       await client.post(`/inventory/milk-tanks/${row.id}/set-primary`);
@@ -394,6 +398,7 @@ function InventoryContent() {
         bottomOffset: 90,
       });
     } finally {
+      primaryBusyRef.current = false;
       setPrimaryBusy(false);
     }
   };
