@@ -187,9 +187,11 @@ export interface MedicineRow {
   batchId: string | null;
   category: string;
   type: string;
+  unitId: string | null;
   unitSymbol: string;
   currentStock: number;
   costPerUnit: number;
+  lowStockThreshold: number | null;
   purchaseDate: string | null;
   expiryDate: string | null;
   stockStatus: StockValue | null;
@@ -400,9 +402,11 @@ export function toMedicineRow(rec: Record<string, unknown>): MedicineRow | null 
     batchId: asText(rec.batchId),
     category: asText(rec.category) ?? 'OTHER',
     type: asText(rec.type) ?? 'OTHER',
+    unitId: asText(rec.unitId),
     unitSymbol: unitSymbolFrom(rec) ?? '',
     currentStock,
     costPerUnit: asNumber(rec.costPerUnit) ?? 0,
+    lowStockThreshold: asNumber(rec.lowStockThreshold),
     purchaseDate: asDateText(rec.purchaseDate),
     expiryDate: asDateText(rec.expiryDate),
     stockStatus: stockValue(rec.stockStatus),
