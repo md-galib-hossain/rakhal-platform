@@ -139,6 +139,22 @@ export const FEED_CLASS_KEYS: Record<string, MessageKey> = {
   OTHER: 'inventory.feedClass.other',
 };
 
+/** Feed sub-types (write form picker, T-20261207-galib-05). */
+export const FEED_SUBTYPE_KEYS: Record<string, MessageKey> = {
+  GREEN_FODDER: 'inventory.feedSubType.greenFodder',
+  ROUGHAGE: 'inventory.feedSubType.roughage',
+  SILAGE: 'inventory.feedSubType.silage',
+  HAY: 'inventory.feedSubType.hay',
+  STRAW: 'inventory.feedSubType.straw',
+  GRAIN: 'inventory.feedSubType.grain',
+  OILCAKE: 'inventory.feedSubType.oilcake',
+  BY_PRODUCT: 'inventory.feedSubType.byProduct',
+  COMPOUND_PELLET: 'inventory.feedSubType.compoundPellet',
+  PREMIX: 'inventory.feedSubType.premix',
+  SUPPLEMENT: 'inventory.feedSubType.supplement',
+  OTHER: 'inventory.feedSubType.other',
+};
+
 export const EQUIPMENT_TYPE_KEYS: Record<string, MessageKey> = {
   EQUIPMENT: 'inventory.equipmentType.equipment',
   MACHINERY: 'inventory.equipmentType.machinery',
@@ -215,9 +231,14 @@ export interface FeedRow {
   name: string;
   feedClass: string;
   feedSubType: string | null;
+  ingredientId: string | null;
+  unitId: string | null;
   unitSymbol: string;
+  kgPerUnit: number | null;
   currentStock: number;
   costPerUnit: number;
+  lowStockThreshold: number | null;
+  moisturePct: number | null;
   purchaseDate: string | null;
   stockStatus: StockValue | null;
   kgEquivalent: number | null;
@@ -278,9 +299,11 @@ export interface EquipmentRow {
   name: string;
   assetId: string | null;
   type: string;
+  unitId: string | null;
   unitSymbol: string | null;
   currentStock: number;
   costPerUnit: number;
+  lowStockThreshold: number | null;
   purchaseDate: string | null;
   stockStatus: StockValue | null;
   notes: string | null;
@@ -449,9 +472,14 @@ export function toFeedRow(rec: Record<string, unknown>): FeedRow | null {
     name,
     feedClass: asText(rec.feedClass) ?? 'OTHER',
     feedSubType: asText(rec.feedSubType),
+    ingredientId: asText(rec.ingredientId),
+    unitId: asText(rec.unitId),
     unitSymbol: unitSymbolFrom(rec) ?? '',
+    kgPerUnit: asNumber(rec.kgPerUnit),
     currentStock,
     costPerUnit: asNumber(rec.costPerUnit) ?? 0,
+    lowStockThreshold: asNumber(rec.lowStockThreshold),
+    moisturePct: asNumber(rec.moisturePct),
     purchaseDate: asDateText(rec.purchaseDate),
     stockStatus: stockValue(rec.stockStatus),
     kgEquivalent: asNumber(rec.kgEquivalent),
@@ -544,9 +572,11 @@ export function toEquipmentRow(rec: Record<string, unknown>): EquipmentRow | nul
     name,
     assetId: asText(rec.assetId),
     type: asText(rec.type) ?? 'OTHER',
+    unitId: asText(rec.unitId),
     unitSymbol: unitSymbolFrom(rec),
     currentStock,
     costPerUnit: asNumber(rec.costPerUnit) ?? 0,
+    lowStockThreshold: asNumber(rec.lowStockThreshold),
     purchaseDate: asDateText(rec.purchaseDate),
     stockStatus: stockValue(rec.stockStatus),
     notes: asText(rec.notes),
