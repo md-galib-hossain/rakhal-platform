@@ -293,3 +293,68 @@ export function UnitPickerSheet({ visible, title, loading, units, emptyLabel, lo
     </SheetModal>
   );
 }
+
+/* ------------------------------------------------------------------ simple list picker */
+
+export interface ListPickItem {
+  id: string;
+  label: string;
+}
+
+export interface ListPickerSheetProps {
+  visible: boolean;
+  title: string;
+  items: readonly ListPickItem[];
+  /** When set, a first row with this label selects the empty id '' (e.g. 'No tank'). */
+  noneLabel: string | null;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+  testID: string;
+}
+
+export function ListPickerSheet({ visible, title, items, noneLabel, onSelect, onClose, testID }: ListPickerSheetProps) {
+  const { colors, tokens } = useTheme();
+  const rows: ListPickItem[] = noneLabel !== null ? [{ id: '', label: noneLabel }, ...items] : [...items];
+  return (
+    <SheetModal visible={visible} onRequestClose={onClose} testID={testID}>
+      <View style={{ gap: tokens.spacing.md }}>
+        <SheetTitle>{title}</SheetTitle>
+        {rows.length === 0 ? (
+          <Text role="body" color="mutedForeground" testID={testID + '-empty'}>
+            {title}
+          </Text>
+        ) : (
+          <View style={{ gap: tokens.spacing.xs }}>
+            {rows.map((row) => (
+              <PressableSurface
+                key={row.id || 'none'}
+                accessibilityRole="button"
+                accessibilityLabel={row.label}
+                pressedStyle="overlay"
+                onPress={() => {
+                  onSelect(row.id);
+                  onClose();
+                }}
+                testID={row.id ? testID + '-' + row.id : testID + '-none'}
+                style={{
+                  minHeight: tokens.touchTarget.min,
+                  paddingHorizontal: tokens.spacing.sm,
+                  paddingVertical: tokens.spacing.xs,
+                  borderRadius: tokens.radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.muted,
+                  justifyContent: 'center',
+                }}
+              >
+                <Text role="label" weight="semibold" color="foreground">
+                  {row.label}
+                </Text>
+              </PressableSurface>
+            ))}
+          </View>
+        )}
+      </View>
+    </SheetModal>
+  );
+}

@@ -31,6 +31,8 @@ import { can } from '../permissions/can.ts';
 import { AdjustStockSheet } from './AdjustStockSheet.tsx';
 import { MedicineFormSheet } from './MedicineFormSheet.tsx';
 import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
+import { BatchFormSheet, TankFormSheet } from './SemenFormSheets.tsx';
+import { toTankPickOptions } from './semen-write-model.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -316,6 +318,11 @@ function InventoryContent() {
   const [detailEquip, setDetailEquip] = useState<EquipmentRow | null>(null);
   const [feedFormTarget, setFeedFormTarget] = useState<{ mode: 'create' | 'edit'; row?: FeedRow } | null>(null);
   const [equipmentFormTarget, setEquipmentFormTarget] = useState<{ mode: 'create' | 'edit'; row?: EquipmentRow } | null>(null);
+  // Semen write wiring (T-20261207-galib-06): tanks + batches add/edit, detail Edit actions.
+  const [detailTank, setDetailTank] = useState<SemenTankRow | null>(null);
+  const [detailBatch, setDetailBatch] = useState<SemenBatchRow | null>(null);
+  const [tankFormTarget, setTankFormTarget] = useState<{ mode: 'create' | 'edit'; row?: SemenTankRow } | null>(null);
+  const [batchFormTarget, setBatchFormTarget] = useState<{ mode: 'create' | 'edit'; row?: SemenBatchRow } | null>(null);
   const canCreate = can(permissions, 'inventory.create');
   const canUpdate = can(permissions, 'inventory.update');
 
@@ -340,12 +347,14 @@ function InventoryContent() {
 
   const openDetailSheet = (
     content: SheetContent,
-    sel: { medicine?: MedicineRow; feed?: FeedRow; equipment?: EquipmentRow },
+    sel: { medicine?: MedicineRow; feed?: FeedRow; equipment?: EquipmentRow; tank?: SemenTankRow; batch?: SemenBatchRow },
   ) => {
     setDetail(content);
     setDetailRow(sel.medicine ?? null);
     setDetailFeed(sel.feed ?? null);
     setDetailEquip(sel.equipment ?? null);
+    setDetailTank(sel.tank ?? null);
+    setDetailBatch(sel.batch ?? null);
   };
 
   const onCategory = useCallback((key: InventoryCategoryKey) => {
@@ -359,6 +368,8 @@ function InventoryContent() {
     setDetailRow(null);
     setDetailFeed(null);
     setDetailEquip(null);
+    setDetailTank(null);
+    setDetailBatch(null);
   }, []);
 
   const hasQuery = search.trim() !== '' || filterCount > 0;
@@ -600,7 +611,19 @@ function InventoryContent() {
     );
   } else if (category === 'semen') {
     if (data.semenTanks.length === 0 && data.semenBatches.length === 0) {
-      body = emptyBody;
+      // Empty tab: the section headings do not exist yet, so the gated Add actions live right
+      // above the empty state (claim: Add on the TANKS/BATCHES headings once rows exist).
+      body = (
+        <View style={{ flex: 1, gap: tokens.spacing.md }}>
+          {canCreate ? (
+            <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }}>
+              <Button label={t('inventory.semen.form.addTankTitle')} leadingIcon="plus" variant="secondary" size="md" fullWidth={false} onPress={() => setTankFormTarget({ mode: 'create' })} testID="inventory-add-tank" />
+              <Button label={t('inventory.semen.form.addBatchTitle')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setBatchFormTarget({ mode: 'create' })} testID="inventory-add-batch" />
+            </View>
+          ) : null}
+          {emptyBody}
+        </View>
+      );
     } else {
       // Sticky pattern (CattleList parity): `controls` section header pins while scrolling;
       // section headings are in-flow items so exactly ONE header (the controls) is ever stuck,
@@ -681,6 +704,21 @@ function InventoryContent() {
                         <PillIcon size={16} color={colors.primaryText} />
                       )
                     }
+                    action={
+                      canCreate ? (
+                        <Button
+                          label={item.which === 'tanks' ? t('inventory.semen.form.addTankTitle') : t('inventory.semen.form.addBatchTitle')}
+                          leadingIcon="plus"
+                          variant="secondary"
+                          size="md"
+                          fullWidth={false}
+                          onPress={() =>
+                            item.which === 'tanks' ? setTankFormTarget({ mode: 'create' }) : setBatchFormTarget({ mode: 'create' })
+                          }
+                          testID={`inventory-add-${item.which}`}
+                        />
+                      ) : undefined
+                    }
                   />
                 </View>
               );
@@ -690,7 +728,7 @@ function InventoryContent() {
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
                   <SemenTankCard
                     row={item.row}
-                    onOpen={(tank) => openDetailSheet(buildSemenTankDetail(tank, t, format), {})}
+                    onOpen={(tank) => openDetailSheet(buildSemenTankDetail(tank, t, format), { tank })}
                   />
                 </View>
               );
@@ -703,7 +741,7 @@ function InventoryContent() {
                   onOpen={(batch) =>
                     openDetailSheet(
                       buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format),
-                      {},
+                      { batch },
                     )
                   }
                 />
@@ -835,9 +873,11 @@ function InventoryContent() {
           setDetailRow(null);
           setDetailFeed(null);
           setDetailEquip(null);
+          setDetailTank(null);
+          setDetailBatch(null);
         }}
         actions={
-          canUpdate && (detailRow || detailFeed || detailEquip) ? (
+          canUpdate && (detailRow || detailFeed || detailEquip || detailTank || detailBatch) ? (
             <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
               <Button
                 label={t('inventory.action.edit')}
@@ -853,16 +893,24 @@ function InventoryContent() {
                   } else if (detailEquip) {
                     const row = detailEquip;
                     setEquipmentFormTarget({ mode: 'edit', row });
+                  } else if (detailTank) {
+                    const row = detailTank;
+                    setTankFormTarget({ mode: 'edit', row });
+                  } else if (detailBatch) {
+                    const row = detailBatch;
+                    setBatchFormTarget({ mode: 'edit', row });
                   }
                   setDetail(null);
                   setDetailRow(null);
                   setDetailFeed(null);
                   setDetailEquip(null);
+                  setDetailTank(null);
+                  setDetailBatch(null);
                 }}
                 testID="inventory-detail-edit"
               />
-              {/* Adjust exists for MEDICINE only: feed/equipment have no manual adjust-stock
-                  routes over HTTP (stock moves via distribution / usage). */}
+              {/* Adjust exists for MEDICINE only: the other categories have no manual
+                  adjust-stock routes over HTTP (stock moves via purchase/distribution/usage). */}
               {detailRow ? (
                 <Button
                   label={t('inventory.action.adjust')}
@@ -920,6 +968,29 @@ function InventoryContent() {
         onClose={() => setEquipmentFormTarget(null)}
         onSuccess={(message) => {
           setEquipmentFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <TankFormSheet
+        visible={tankFormTarget !== null}
+        mode={tankFormTarget?.mode ?? 'create'}
+        initial={tankFormTarget?.row ?? null}
+        onClose={() => setTankFormTarget(null)}
+        onSuccess={(message) => {
+          setTankFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <BatchFormSheet
+        visible={batchFormTarget !== null}
+        mode={batchFormTarget?.mode ?? 'create'}
+        initial={batchFormTarget?.row ?? null}
+        tanks={toTankPickOptions(data.semenTanks)}
+        onClose={() => setBatchFormTarget(null)}
+        onSuccess={(message) => {
+          setBatchFormTarget(null);
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}

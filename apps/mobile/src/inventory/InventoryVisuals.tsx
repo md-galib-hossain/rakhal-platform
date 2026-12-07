@@ -237,17 +237,19 @@ export function MilkStatsPanel({ totals }: { totals: MilkTotals }) {
 
 /* ------------------------------------------------------------------ card anatomy pieces */
 
-/** Section heading above a semen list block: tinted icon square + title + count word. */
+/** Section heading above a semen list block: tinted icon square + title + count word + optional action. */
 export function SectionHeading({
   title,
   countText,
   icon,
   testID,
+  action,
 }: {
   title: string;
   countText: string | null;
   icon: ReactNode;
   testID: string;
+  action?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
@@ -272,10 +274,11 @@ export function SectionHeading({
         {title}
       </Text>
       {countText ? (
-        <Text role="label" weight="semibold" color="mutedForeground">
+        <Text role="label" weight="semibold" color="mutedForeground" style={{ flexShrink: 0 }}>
           {countText}
         </Text>
       ) : null}
+      {action ?? null}
     </View>
   );
 }
