@@ -716,7 +716,7 @@ function InventoryContent() {
               </View>
             )
           }
-          keyExtractor={(item: MilkEntry) => item.kind}
+          keyExtractor={(item: MilkEntry) => (item.kind === 'stats' ? 'stats' : `tank-${item.row.id}`)}
           contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
           ItemSeparatorComponent={({ leadingItem }: { leadingItem?: MilkEntry }) =>
             leadingItem?.kind === 'stats' ? null : <View style={{ height: tokens.spacing.sm }} />
