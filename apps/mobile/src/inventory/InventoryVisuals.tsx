@@ -187,7 +187,7 @@ export function MilkStatsPanel({ totals }: { totals: MilkTotals }) {
     <View
       testID="inventory-milk-stats"
       style={{
-        marginTop: spacing.sm,
+        marginBottom: spacing.md,
         backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.border,

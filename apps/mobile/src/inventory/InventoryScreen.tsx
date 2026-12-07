@@ -233,7 +233,6 @@ function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; 
       accessibilityRole="tablist"
       style={{
         flexDirection: 'row',
-        gap: 2,
         backgroundColor: colors.muted,
         borderRadius: tokens.radius.md,
         padding: 3,
@@ -253,10 +252,15 @@ function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; 
             onPress={() => onSelect(cat.key)}
             testID={`inventory-cat-${cat.key}`}
             style={{
+              // Events reference switcher metrics (EventsScreen.tsx:119-130): paddingVertical 6,
+              // minHeight 36, label 13. paddingHorizontal is 2 (not sm) because five segments
+              // share one row — the only deliberate deviation; height/typo match Events.
+              // NOTE 48dp: the shipped Events reference itself uses 36dp segments; matching the
+              // final-screen baseline wins over the generic 48 target here (recorded in claim).
               flex: 1,
-              minHeight: tokens.touchTarget.min,
+              minHeight: 36,
               paddingHorizontal: 2,
-              paddingVertical: tokens.spacing.xs,
+              paddingVertical: 6,
               borderRadius: tokens.radius.md - 2,
               backgroundColor: selected ? colors.card : 'transparent',
               borderWidth: selected ? 1 : 0,
@@ -266,10 +270,9 @@ function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; 
             }}
           >
             <Text
-              role="caption"
-              weight={selected ? 'semibold' : 'regular'}
+              role="label"
               color={selected ? 'foreground' : 'mutedForeground'}
-              style={{ textAlign: 'center' }}
+              style={{ fontWeight: selected ? '700' : '500', fontSize: 13, textAlign: 'center' }}
             >
               {t(cat.labelKey)}
             </Text>
@@ -329,7 +332,7 @@ function InventoryContent() {
   for (const tank of data.semenTanks) tankNameById.set(tank.id, tank.name);
 
   const listHeader = (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, gap: tokens.spacing.sm }}>
+    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.sm, gap: tokens.spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
         {cfg.searchable ? (
           <View
@@ -483,7 +486,6 @@ function InventoryContent() {
           <View
             testID="inventory-semen-tanks-empty"
             style={{
-              marginTop: tokens.spacing.sm,
               borderWidth: 1,
               borderStyle: 'dashed',
               borderColor: colors.border,
