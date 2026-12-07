@@ -11,7 +11,7 @@
  * Gated by the same permission the tab bar uses (`inventory.read`, from the nav config), so a deep
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, SectionList, TextInput, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -31,6 +31,9 @@ import { can } from '../permissions/can.ts';
 import { AdjustStockSheet } from './AdjustStockSheet.tsx';
 import { MedicineFormSheet } from './MedicineFormSheet.tsx';
 import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
+import { MilkAdjustSheet } from './MilkAdjustSheet.tsx';
+import { MilkFormSheet } from './MilkFormSheet.tsx';
+import { medicineErrorMessage } from './medicine-write-model.ts';
 import { BatchFormSheet, TankFormSheet } from './SemenFormSheets.tsx';
 import { toTankPickOptions } from './semen-write-model.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -218,6 +221,9 @@ function buildMilkTankDetail(row: MilkTankRow, t: Translate, format: Formatters)
   if (row.fatPct !== null) lines.push({ label: t('inventory.milk.fat'), value: `${format.numberSafe(row.fatPct)}%` });
   if (row.proteinPct !== null) lines.push({ label: t('inventory.milk.protein'), value: `${format.numberSafe(row.proteinPct)}%` });
   if (row.snfPct !== null) lines.push({ label: t('inventory.milk.snf'), value: `${format.numberSafe(row.snfPct)}%` });
+  if (row.targetTempC !== null) lines.push({ label: t('inventory.milk.form.targetTemp'), value: format.numberSafe(row.targetTempC) });
+  if (row.agitationIntervalMin !== null) lines.push({ label: t('inventory.milk.form.agitationInterval'), value: format.numberSafe(row.agitationIntervalMin) });
+  if (row.smartSensorId) lines.push({ label: t('inventory.milk.form.sensorId'), value: row.smartSensorId });
   const badges = [row.isPrimary ? t('inventory.milk.primary') : null, row.isActive ? null : t('inventory.milk.inactive')].filter(Boolean);
   return {
     title: row.name,
@@ -298,7 +304,7 @@ function InventoryContent() {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
-  const { permissions } = useAuth();
+  const { client, permissions } = useAuth();
   const toast = useToast();
 
   const [category, setCategory] = useState<InventoryCategoryKey>(DEFAULT_CATEGORY);
@@ -323,6 +329,12 @@ function InventoryContent() {
   const [detailBatch, setDetailBatch] = useState<SemenBatchRow | null>(null);
   const [tankFormTarget, setTankFormTarget] = useState<{ mode: 'create' | 'edit'; row?: SemenTankRow } | null>(null);
   const [batchFormTarget, setBatchFormTarget] = useState<{ mode: 'create' | 'edit'; row?: SemenBatchRow } | null>(null);
+  // Milk write wiring (T-20261207-galib-07): add/edit + adjust-volume sheets, detail actions,
+  // and the set-primary POST (inventory.update, no body — hidden on the row that is already primary).
+  const [detailMilk, setDetailMilk] = useState<MilkTankRow | null>(null);
+  const [milkFormTarget, setMilkFormTarget] = useState<{ mode: 'create' | 'edit'; row?: MilkTankRow } | null>(null);
+  const [milkAdjustTarget, setMilkAdjustTarget] = useState<MilkTankRow | null>(null);
+  const [primaryBusy, setPrimaryBusy] = useState(false);
   const canCreate = can(permissions, 'inventory.create');
   const canUpdate = can(permissions, 'inventory.update');
 
@@ -347,7 +359,7 @@ function InventoryContent() {
 
   const openDetailSheet = (
     content: SheetContent,
-    sel: { medicine?: MedicineRow; feed?: FeedRow; equipment?: EquipmentRow; tank?: SemenTankRow; batch?: SemenBatchRow },
+    sel: { medicine?: MedicineRow; feed?: FeedRow; equipment?: EquipmentRow; tank?: SemenTankRow; batch?: SemenBatchRow; milk?: MilkTankRow },
   ) => {
     setDetail(content);
     setDetailRow(sel.medicine ?? null);
@@ -355,6 +367,40 @@ function InventoryContent() {
     setDetailEquip(sel.equipment ?? null);
     setDetailTank(sel.tank ?? null);
     setDetailBatch(sel.batch ?? null);
+    setDetailMilk(sel.milk ?? null);
+  };
+
+  // Set primary (milk detail sheet): POST, no body; toast + reload on success, server copy on
+  // failure. The button is hidden when the row is already primary. `primaryBusyRef` is a
+  // SYNCHRONOUS double-tap guard (state only lands on the next render — two fast presses must
+  // not fire two POSTs), `primaryBusy` drives the spinner.
+  const primaryBusyRef = useRef(false);
+  const onSetPrimary = async () => {
+    const row = detailMilk;
+    if (!row || primaryBusyRef.current) return;
+    primaryBusyRef.current = true;
+    setPrimaryBusy(true);
+    try {
+      await client.post(`/inventory/milk-tanks/${row.id}/set-primary`);
+      setDetail(null);
+      setDetailRow(null);
+      setDetailFeed(null);
+      setDetailEquip(null);
+      setDetailTank(null);
+      setDetailBatch(null);
+      setDetailMilk(null);
+      toast.show({ message: t('inventory.milk.primary.saved'), tone: 'success', bottomOffset: 90 });
+      data.reload();
+    } catch (error) {
+      toast.show({
+        message: medicineErrorMessage(error, { conflict: t('inventory.milk.form.conflict'), fallback: t('inventory.milk.primary.failed') }),
+        tone: 'error',
+        bottomOffset: 90,
+      });
+    } finally {
+      primaryBusyRef.current = false;
+      setPrimaryBusy(false);
+    }
   };
 
   const onCategory = useCallback((key: InventoryCategoryKey) => {
@@ -370,6 +416,7 @@ function InventoryContent() {
     setDetailEquip(null);
     setDetailTank(null);
     setDetailBatch(null);
+    setDetailMilk(null);
   }, []);
 
   const hasQuery = search.trim() !== '' || filterCount > 0;
@@ -549,6 +596,19 @@ function InventoryContent() {
               </View>
             ) : null}
           </PressableSurface>
+        ) : null}
+        {/* Milk tab has no search field (its list DTO rejects one) — the gated Add-tank button
+            sits right of the filter button in this row (T-20261207-galib-07). */}
+        {cfg.key === 'milk' && canCreate ? (
+          <Button
+            label={t('inventory.milk.form.addTitle')}
+            leadingIcon="plus"
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => setMilkFormTarget({ mode: 'create' })}
+            testID="inventory-milk-add-tank"
+          />
         ) : null}
       </View>
       {extra ?? null}
@@ -766,7 +826,26 @@ function InventoryContent() {
     // C2 (owner feedback): milk is hero-first — the statistics container above the tank cards
     // mirrors web `milk-stats-card.tsx`; each tank is a can-fill hero card (web `milk-tank-card.tsx`).
     if (data.milkTanks.length === 0) {
-      body = emptyBody;
+      // Empty tab has no sticky controls row, so the primary Add-tank action sits above the
+      // empty state (same feel as the semen empty tab; gated by inventory.create).
+      body = (
+        <View style={{ flex: 1, gap: tokens.spacing.md }}>
+          {canCreate ? (
+            <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }}>
+              <Button
+                label={t('inventory.milk.form.addTitle')}
+                leadingIcon="plus"
+                variant="primary"
+                size="md"
+                fullWidth={false}
+                onPress={() => setMilkFormTarget({ mode: 'create' })}
+                testID="inventory-milk-add-tank"
+              />
+            </View>
+          ) : null}
+          {emptyBody}
+        </View>
+      );
     } else {
       type MilkEntry = { kind: 'stats' } | { kind: 'tank'; row: MilkTankRow };
       const milkData: MilkEntry[] = [
@@ -787,7 +866,7 @@ function InventoryContent() {
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
                 <MilkTankCard
                   row={item.row}
-                  onOpen={(m) => openDetailSheet(buildMilkTankDetail(m, t, format), {})}
+                  onOpen={(m) => openDetailSheet(buildMilkTankDetail(m, t, format), { milk: m })}
                 />
               </View>
             )
@@ -875,54 +954,78 @@ function InventoryContent() {
           setDetailEquip(null);
           setDetailTank(null);
           setDetailBatch(null);
+          setDetailMilk(null);
         }}
         actions={
-          canUpdate && (detailRow || detailFeed || detailEquip || detailTank || detailBatch) ? (
-            <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-              <Button
-                label={t('inventory.action.edit')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
-                  if (detailRow) {
-                    const row = detailRow;
-                    setFormTarget({ mode: 'edit', row });
-                  } else if (detailFeed) {
-                    const row = detailFeed;
-                    setFeedFormTarget({ mode: 'edit', row });
-                  } else if (detailEquip) {
-                    const row = detailEquip;
-                    setEquipmentFormTarget({ mode: 'edit', row });
-                  } else if (detailTank) {
-                    const row = detailTank;
-                    setTankFormTarget({ mode: 'edit', row });
-                  } else if (detailBatch) {
-                    const row = detailBatch;
-                    setBatchFormTarget({ mode: 'edit', row });
-                  }
-                  setDetail(null);
-                  setDetailRow(null);
-                  setDetailFeed(null);
-                  setDetailEquip(null);
-                  setDetailTank(null);
-                  setDetailBatch(null);
-                }}
-                testID="inventory-detail-edit"
-              />
-              {/* Adjust exists for MEDICINE only: the other categories have no manual
-                  adjust-stock routes over HTTP (stock moves via purchase/distribution/usage). */}
-              {detailRow ? (
+          canUpdate && (detailRow || detailFeed || detailEquip || detailTank || detailBatch || detailMilk) ? (
+            <View style={{ gap: tokens.spacing.sm }}>
+              <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
                 <Button
-                  label={t('inventory.action.adjust')}
-                  variant="primary"
+                  label={t('inventory.action.edit')}
+                  variant="secondary"
                   size="md"
                   onPress={() => {
-                    const row = detailRow;
-                    setAdjustTarget(row);
+                    if (detailRow) {
+                      const row = detailRow;
+                      setFormTarget({ mode: 'edit', row });
+                    } else if (detailFeed) {
+                      const row = detailFeed;
+                      setFeedFormTarget({ mode: 'edit', row });
+                    } else if (detailEquip) {
+                      const row = detailEquip;
+                      setEquipmentFormTarget({ mode: 'edit', row });
+                    } else if (detailTank) {
+                      const row = detailTank;
+                      setTankFormTarget({ mode: 'edit', row });
+                    } else if (detailBatch) {
+                      const row = detailBatch;
+                      setBatchFormTarget({ mode: 'edit', row });
+                    } else if (detailMilk) {
+                      const row = detailMilk;
+                      setMilkFormTarget({ mode: 'edit', row });
+                    }
                     setDetail(null);
                     setDetailRow(null);
+                    setDetailFeed(null);
+                    setDetailEquip(null);
+                    setDetailTank(null);
+                    setDetailBatch(null);
+                    setDetailMilk(null);
                   }}
-                  testID="inventory-detail-adjust"
+                  testID="inventory-detail-edit"
+                />
+                {/* Adjust exists for MEDICINE (stock) and MILK (volume) only: the other
+                    categories have no manual adjust-stock routes over HTTP (stock moves via
+                    purchase/distribution/usage). */}
+                {detailRow || detailMilk ? (
+                  <Button
+                    label={t(detailMilk ? 'inventory.milk.adjust.action' : 'inventory.action.adjust')}
+                    variant="primary"
+                    size="md"
+                    onPress={() => {
+                      if (detailMilk) {
+                        const row = detailMilk;
+                        setMilkAdjustTarget(row);
+                      } else {
+                        const row = detailRow;
+                        if (row) setAdjustTarget(row);
+                      }
+                      setDetail(null);
+                      setDetailRow(null);
+                      setDetailMilk(null);
+                    }}
+                    testID="inventory-detail-adjust"
+                  />
+                ) : null}
+              </View>
+              {canUpdate && detailMilk && !detailMilk.isPrimary ? (
+                <Button
+                  label={t('inventory.milk.primary.action')}
+                  variant="secondary"
+                  size="md"
+                  loading={primaryBusy}
+                  onPress={() => void onSetPrimary()}
+                  testID="inventory-detail-set-primary"
                 />
               ) : null}
             </View>
@@ -991,6 +1094,27 @@ function InventoryContent() {
         onClose={() => setBatchFormTarget(null)}
         onSuccess={(message) => {
           setBatchFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <MilkFormSheet
+        visible={milkFormTarget !== null}
+        mode={milkFormTarget?.mode ?? 'create'}
+        initial={milkFormTarget?.row ?? null}
+        onClose={() => setMilkFormTarget(null)}
+        onSuccess={(message) => {
+          setMilkFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <MilkAdjustSheet
+        visible={milkAdjustTarget !== null}
+        row={milkAdjustTarget}
+        onClose={() => setMilkAdjustTarget(null)}
+        onSuccess={(message) => {
+          setMilkAdjustTarget(null);
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}

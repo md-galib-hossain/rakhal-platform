@@ -290,6 +290,10 @@ export interface MilkTankRow {
   fatPct: number | null;
   proteinPct: number | null;
   snfPct: number | null;
+  /** Cooler equipment echo (MilkTankResponseDto) — prefills the milk edit form (galib-07). */
+  targetTempC: number | null;
+  agitationIntervalMin: number | null;
+  smartSensorId: string | null;
   isPrimary: boolean;
   isActive: boolean;
 }
@@ -556,6 +560,9 @@ export function toMilkTankRow(rec: Record<string, unknown>): MilkTankRow | null 
     fatPct: asNumber(rec.fatPct),
     proteinPct: asNumber(rec.proteinPct),
     snfPct: asNumber(rec.snfPct),
+    targetTempC: asNumber(rec.targetTempC),
+    agitationIntervalMin: asNumber(rec.agitationIntervalMin),
+    smartSensorId: asText(rec.smartSensorId),
     isPrimary: asBoolean(rec.isPrimary) ?? false,
     isActive: asBoolean(rec.isActive) ?? true,
   };
