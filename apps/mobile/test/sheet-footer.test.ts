@@ -29,7 +29,11 @@ const FOOTERS: Record<string, number> = {
   'MilkAdjustSheet.tsx': 2,
   'SemenFormSheets.tsx': 4, // tank + batch
   'AdjustStockSheet.tsx': 2,
-  'InventoryScreen.tsx': 2, // detail-sheet Edit + Adjust row (galib-03)
+  // InventoryScreen: 2 footer wrappers (detail-sheet Edit + Adjust row, galib-03) + 3 flex-1
+  // body wrappers for the empty branches above the EmptyState (galib-06 — EmptyState grows to
+  // centre via flexGrow: 1, so the wrapper must flex). The pin stays an exact count: any footer
+  // wrapper added or removed changes the total and still fails here.
+  'InventoryScreen.tsx': 5,
 };
 
 test('every sheet footer row wraps BOTH buttons in flex:1 views (equal width, full row)', () => {

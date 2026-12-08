@@ -680,6 +680,22 @@ function InventoryContent() {
             testID="inventory-milk-add-tank"
           />
         ) : null}
+        {/* Semen empty-tanks control (owner bug 2026-12-08): the Add-tank action lived on the
+            TANKS heading, which only renders when tanks exist — with 0 tanks (with or without
+            batches) there was no Add-tank anywhere. The controls row takes it while the tanks
+            list is empty (same TankFormSheet `mode: 'create'` the heading uses); when tanks
+            exist the heading Add stays and this row button is NOT duplicated. */}
+        {cfg.key === 'semen' && canCreate && data.semenTanks.length === 0 ? (
+          <Button
+            label={t('inventory.semen.form.addTankTitle')}
+            leadingIcon="plus"
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => setTankFormTarget({ mode: 'create' })}
+            testID="inventory-add-tank"
+          />
+        ) : null}
       </View>
       {extra ?? null}
       {/* Soft foggy vignette under the sticky block (ADR-007 compliant: zero drop shadows) —
@@ -741,16 +757,26 @@ function InventoryContent() {
     );
   } else if (category === 'semen') {
     if (data.semenTanks.length === 0 && data.semenBatches.length === 0) {
-      // Empty tab: the section headings do not exist yet, so the gated Add actions live right
-      // above the empty state (claim: Add on the TANKS/BATCHES headings once rows exist).
+      // Empty tab (owner bug 2026-12-08): the controls rendered only as the SectionList header,
+      // so search/filter/Add vanished with the data. They now render in-flow ABOVE the empty
+      // state (the sticky behaviour only matters when there is content to scroll). Add tank
+      // rides the controls row itself (tanks list empty); Add batch keeps its own spot in the
+      // controls' `extra` slot so it stays reachable without two competing Add-tank buttons.
       body = (
-        <View style={{ flex: 1, gap: tokens.spacing.md }}>
-          {canCreate ? (
-            <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }}>
-              <Button label={t('inventory.semen.form.addTankTitle')} leadingIcon="plus" variant="secondary" size="md" fullWidth={false} onPress={() => setTankFormTarget({ mode: 'create' })} testID="inventory-add-tank" />
-              <Button label={t('inventory.semen.form.addBatchTitle')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setBatchFormTarget({ mode: 'create' })} testID="inventory-add-batch" />
-            </View>
-          ) : null}
+        <View style={{ flex: 1 }}>
+          {renderStickyControls(
+            canCreate ? (
+              <Button
+                label={t('inventory.semen.form.addBatchTitle')}
+                leadingIcon="plus"
+                variant="primary"
+                size="md"
+                fullWidth={false}
+                onPress={() => setBatchFormTarget({ mode: 'create' })}
+                testID="inventory-add-batch"
+              />
+            ) : null,
+          )}
           {emptyBody}
         </View>
       );
@@ -898,23 +924,13 @@ function InventoryContent() {
     // C2 (owner feedback): milk is hero-first — the statistics container above the tank cards
     // mirrors web `milk-stats-card.tsx`; each tank is a can-fill hero card (web `milk-tank-card.tsx`).
     if (data.milkTanks.length === 0) {
-      // Empty tab has no sticky controls row, so the primary Add-tank action sits above the
-      // empty state (same feel as the semen empty tab; gated by inventory.create).
+      // Empty tab (owner bug 2026-12-08): same in-flow controls fix as the other empty
+      // branches — the filter button must not vanish with the data. The controls row already
+      // carries the gated Add-tank button (`cfg.key === 'milk' && canCreate`), so the old
+      // standalone Add-tank block above the empty state is gone (no duplicate).
       body = (
-        <View style={{ flex: 1, gap: tokens.spacing.md }}>
-          {canCreate ? (
-            <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }}>
-              <Button
-                label={t('inventory.milk.form.addTitle')}
-                leadingIcon="plus"
-                variant="primary"
-                size="md"
-                fullWidth={false}
-                onPress={() => setMilkFormTarget({ mode: 'create' })}
-                testID="inventory-milk-add-tank"
-              />
-            </View>
-          ) : null}
+        <View style={{ flex: 1 }}>
+          {renderStickyControls()}
           {emptyBody}
         </View>
       );
@@ -961,7 +977,15 @@ function InventoryContent() {
           ? data.feed
           : data.equipment;
     if (rows.length === 0) {
-      body = emptyBody;
+      // Empty tab (owner bug 2026-12-08): the controls lived only on the SectionList header,
+      // so with 0 rows the EmptyState rendered alone — no search, filter or Add. They render
+      // in-flow above the empty state instead (sticky only matters with content to scroll).
+      body = (
+        <View style={{ flex: 1 }}>
+          {renderStickyControls()}
+          {emptyBody}
+        </View>
+      );
     } else {
       body = (
         <SectionList<MedicineRow | FeedRow | EquipmentRow, { key: string; data: (MedicineRow | FeedRow | EquipmentRow)[] }>
