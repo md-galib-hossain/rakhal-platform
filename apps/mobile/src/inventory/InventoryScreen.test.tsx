@@ -499,4 +499,18 @@ describe('tank archive (T-20261208-galib-02: milk + semen tanks, soft-delete, no
     expect(screen.queryByTestId('inventory-detail-archive')).toBeNull();
     expect(screen.queryByTestId('inventory-detail-edit')).toBeNull();
   }, 20000);
+
+  it('delete-but-not-update role STILL sees Archive (T-20261208-galib-03 gating fix); Edit/Adjust stay hidden', async () => {
+    await open({ permissions: ['inventory.read', 'inventory.delete'] });
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-2')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-milk-mt-2')),
+      () => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy(),
+    );
+    expect(screen.getByTestId('inventory-detail-archive')).toBeTruthy();
+    expect(screen.queryByTestId('inventory-detail-edit')).toBeNull();
+    expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull();
+    expect(screen.queryByTestId('inventory-detail-set-primary')).toBeNull();
+  }, 20000);
 });
