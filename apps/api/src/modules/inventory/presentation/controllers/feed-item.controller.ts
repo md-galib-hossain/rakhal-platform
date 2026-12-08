@@ -17,6 +17,7 @@ import { PermissionGuard } from 'src/modules/permission/presentation/guards/perm
 import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/subscription.guard';
 import { RequirePermission } from 'src/modules/permission/presentation/decorators/require-permission.decorator';
 import { FeedItemService } from '../../application/services/feed-item.service';
+import { AdjustFeedItemStockDto } from '../dto/adjust-feed-item-stock.dto';
 import { BulkDeleteFeedItemDto } from '../dto/bulk-delete-feed-item.dto';
 import { CreateFeedItemDto } from '../dto/create-feed-item.dto';
 import { CreateFeedItemBatchDto } from '../dto/create-feed-item-batch.dto';
@@ -111,6 +112,21 @@ export class FeedItemController {
     @Body() dto: UpdateFeedItemDto,
   ) {
     return this.feedItemService.update(farmId, userId, id, dto);
+  }
+
+  /** Manual stock adjustment (RAKHAL-444 follow-up: the `adjustStock` engine existed since
+   * RAKHAL-341, this exposes it over HTTP like the medicine route). Signed delta + a
+   * `FeedItemStockMovementReason`; every call writes audit movement(s). */
+  @Post(':id/adjust-stock')
+  @RequirePermission('inventory.update')
+  @ApiEnvelopeResponse(FeedItemResponseDto, { status: 201 })
+  adjustStock(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @Body() dto: AdjustFeedItemStockDto,
+  ) {
+    return this.feedItemService.adjustStockManual(farmId, userId, id, dto);
   }
 
   /** Restock: add a new lot (own cost/date/code/nutrition) to an existing product. */

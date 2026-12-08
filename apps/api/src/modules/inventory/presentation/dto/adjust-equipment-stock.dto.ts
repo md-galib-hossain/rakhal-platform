@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
 import { EquipmentStockMovementReason } from '@prisma/client';
 import { trimString } from 'src/common/dto';
 
@@ -15,7 +15,22 @@ export class AdjustEquipmentStockDto {
   @IsNumber()
   adjustment!: number;
 
+  /** `PURCHASE` is not accepted over HTTP — like `AdjustStockDto` (Medicine): bought-in stock
+   * arrives through `POST /purchasing/purchases`, which posts to Finance. `SALE` is written by
+   * `SellInventoryUseCase` (RAKHAL-346) itself. Both stay valid for in-process callers, where the
+   * `ValidationPipe` never runs. */
   @IsEnum(EquipmentStockMovementReason)
+  @IsIn(
+    Object.values(EquipmentStockMovementReason).filter(
+      (r) =>
+        r !== EquipmentStockMovementReason.PURCHASE &&
+        r !== EquipmentStockMovementReason.SALE,
+    ),
+    {
+      message:
+        'reason PURCHASE/SALE is not allowed on a manual adjustment — record a purchase or sale instead',
+    },
+  )
   reason!: EquipmentStockMovementReason;
 
   @IsOptional()

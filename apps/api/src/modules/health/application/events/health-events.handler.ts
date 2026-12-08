@@ -128,8 +128,12 @@ export class HealthEventHandler implements EventHandler, OnModuleInit {
         }
       }
 
-      const rawPriority = String(p.severity ?? p.priority ?? 'MEDIUM').toUpperCase();
-      const priority = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(rawPriority)
+      const rawPriority = String(
+        p.severity ?? p.priority ?? 'MEDIUM',
+      ).toUpperCase();
+      const priority = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(
+        rawPriority,
+      )
         ? rawPriority
         : 'MEDIUM';
 

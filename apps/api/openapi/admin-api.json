@@ -87,6 +87,61 @@
         ],
         "type": "object"
       },
+      "AdjustEquipmentStockDto": {
+        "properties": {
+          "adjustment": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "ADJUSTMENT",
+              "DISPOSED",
+              "CORRECTION"
+            ],
+            "type": "string"
+          },
+          "saleLineId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustment",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AdjustFeedItemStockDto": {
+        "properties": {
+          "adjustment": {
+            "type": "number"
+          },
+          "batchId": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "DISTRIBUTION",
+              "ADJUSTMENT",
+              "CORRECTION"
+            ],
+            "type": "string"
+          },
+          "saleLineId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustment",
+          "reason"
+        ],
+        "type": "object"
+      },
       "AdjustMilkTankVolumeDto": {
         "properties": {
           "activityType": {

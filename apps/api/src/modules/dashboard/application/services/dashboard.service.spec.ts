@@ -666,7 +666,7 @@ describe('DashboardService — priorities (grouped cattle rows)', () => {
 
     beforeEach(() => {
       fetchMock = jest.fn();
-      global.fetch = fetchMock as unknown as typeof fetch;
+      global.fetch = fetchMock;
       weatherCache = {
         get: jest.fn().mockResolvedValue(undefined),
         set: jest.fn().mockResolvedValue(undefined),

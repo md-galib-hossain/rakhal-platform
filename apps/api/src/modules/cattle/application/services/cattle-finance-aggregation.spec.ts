@@ -50,7 +50,7 @@ describe('cattle-finance-aggregation', () => {
       });
 
       const rate = await resolveEffectiveMilkRate(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         new Date('2026-10-27T00:00:00Z'),
       );
@@ -77,7 +77,7 @@ describe('cattle-finance-aggregation', () => {
       });
 
       const rate = await resolveEffectiveMilkRate(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         new Date('2026-10-27T00:00:00Z'),
       );
@@ -94,7 +94,7 @@ describe('cattle-finance-aggregation', () => {
       ]);
 
       const rate = await resolveEffectiveMilkRate(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         new Date('2026-10-27T00:00:00Z'),
       );
@@ -108,7 +108,7 @@ describe('cattle-finance-aggregation', () => {
       mockPrisma.milkBuyer.findMany.mockResolvedValueOnce([]);
 
       const rate = await resolveEffectiveMilkRate(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         new Date('2026-10-27T00:00:00Z'),
       );
@@ -128,7 +128,7 @@ describe('cattle-finance-aggregation', () => {
       const end = new Date('2026-11-01T00:00:00Z');
 
       const litres = await sumSaleableMilkLitres(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'cow-1',
         start,
         end,
@@ -174,7 +174,7 @@ describe('cattle-finance-aggregation', () => {
       ]);
 
       const result = await computeCattleFinance(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         'cow-1',
         start,
@@ -199,7 +199,7 @@ describe('cattle-finance-aggregation', () => {
       mockPrisma.milkLogEntry.findMany.mockResolvedValueOnce([]);
 
       const result = await computeCattleFinance(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         'cow-1',
         start,
@@ -223,7 +223,7 @@ describe('cattle-finance-aggregation', () => {
         .mockResolvedValueOnce({ _sum: { costTk: 4200 } });
 
       const result = await computeCattleFinance(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         'cow-1',
         start,
@@ -259,7 +259,7 @@ describe('cattle-finance-aggregation', () => {
         .mockResolvedValueOnce([{ reversalOfId: 'jrn-1' }]);
 
       const result = await computeCattleFinance(
-        mockPrisma as unknown as PrismaService,
+        mockPrisma,
         'farm-1',
         'cow-1',
         start,
