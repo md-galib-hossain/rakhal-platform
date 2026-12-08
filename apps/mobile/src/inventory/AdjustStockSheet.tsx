@@ -1,8 +1,9 @@
 /**
- * Adjust Medicine Stock sheet (T-20261207-galib-04): signed adjustment with an EXPLICIT
- * increase/decrease direction (never inferred from the typed sign), the four manual reasons only
- * (the server rejects PURCHASE over HTTP; SALE is system-written), optional note. Online-only:
- * offline disables Apply with a clear message (ADR-006 D6 — never enqueued).
+ * Adjust Stock sheet (medicine T-20261207-galib-04; feed + equipment T-20261208-galib-02):
+ * signed adjustment with an EXPLICIT increase/decrease direction (never inferred from the typed
+ * sign), the per-category MANUAL reasons only (the server rejects PURCHASE over HTTP on every
+ * category; SALE is system-written by the sale flow), optional note. Online-only: offline
+ * disables Apply with a clear message (ADR-006 D6 — never enqueued).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -17,7 +18,6 @@ import { useSync } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
-import type { MedicineRow } from './inventory-model.ts';
 import {
   ADJUST_REASON_KEYS,
   ADJUST_REASON_VALUES,
@@ -26,23 +26,44 @@ import {
   medicineErrorMessage,
   validateAdjustForm,
   type AdjustFormValues,
-  type AdjustReason,
 } from './medicine-write-model.ts';
+import {
+  EQUIPMENT_ADJUST_REASON_KEYS,
+  EQUIPMENT_ADJUST_REASON_VALUES,
+  FEED_ADJUST_REASON_KEYS,
+  FEED_ADJUST_REASON_VALUES,
+  adjustStockEndpoint,
+  type AdjustCategory,
+  type AdjustStockTarget,
+} from './feed-equip-write-model.ts';
+import type { MessageKey } from '../i18n/messages.ts';
+
+/** Chip row config per category — the manual reasons the API accepts over HTTP for that table. */
+const REASON_CONFIG = {
+  medicine: { values: ADJUST_REASON_VALUES, keys: ADJUST_REASON_KEYS },
+  feed: { values: FEED_ADJUST_REASON_VALUES, keys: FEED_ADJUST_REASON_KEYS },
+  equipment: { values: EQUIPMENT_ADJUST_REASON_VALUES, keys: EQUIPMENT_ADJUST_REASON_KEYS },
+} as const;
+
+type ManualReason = (typeof REASON_CONFIG)['medicine' | 'feed' | 'equipment']['values'][number];
 
 export interface AdjustStockSheetProps {
   visible: boolean;
-  row: MedicineRow | null;
+  /** Which table's adjust-stock route to hit (default `medicine` — pre-galib-02 callers). */
+  category?: AdjustCategory;
+  row: AdjustStockTarget | null;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }
 
-export function AdjustStockSheet({ visible, row, onClose, onSuccess }: AdjustStockSheetProps) {
+export function AdjustStockSheet({ visible, category = 'medicine', row, onClose, onSuccess }: AdjustStockSheetProps) {
   const { t } = useLocale();
   const format = useFormat();
   const { tokens } = useTheme();
   const { client } = useAuth();
   const sync = useSync();
   const offline = sync.snapshot.state === 'offline';
+  const reasons = REASON_CONFIG[category];
 
   const [values, setValues] = useState<AdjustFormValues>(EMPTY_ADJUST_FORM);
   const [errors, setErrors] = useState<{ amount?: string; reason?: string; negative?: string }>({});
@@ -73,7 +94,7 @@ export function AdjustStockSheet({ visible, row, onClose, onSuccess }: AdjustSto
     setSubmitting(true);
     setFormError(null);
     try {
-      await client.post(`/inventory/medicines/${row.id}/adjust-stock`, buildAdjustPayload(values));
+      await client.post(adjustStockEndpoint(category, row.id), buildAdjustPayload(values));
       onSuccess(t('inventory.adjust.saved'));
     } catch (error) {
       setFormError(medicineErrorMessage(error, { conflict: t('inventory.form.conflict'), fallback: t('inventory.adjust.failed') }));
@@ -134,10 +155,10 @@ export function AdjustStockSheet({ visible, row, onClose, onSuccess }: AdjustSto
             {t('inventory.adjust.reason')}
           </Text>
           <ChipGroup accessibilityLabel={t('inventory.adjust.reason')}>
-            {ADJUST_REASON_VALUES.map((reason: AdjustReason) => (
+            {(reasons.values as readonly ManualReason[]).map((reason) => (
               <Chip
                 key={reason}
-                label={t(ADJUST_REASON_KEYS[reason])}
+                label={t((reasons.keys as Record<ManualReason, MessageKey>)[reason])}
                 selected={values.reason === reason}
                 onPress={() => set('reason', reason)}
                 testID={`inventory-adjust-reason-${reason}`}
@@ -166,16 +187,20 @@ export function AdjustStockSheet({ visible, row, onClose, onSuccess }: AdjustSto
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-          <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-adjust-cancel" />
-          <Button
-            label={t('inventory.adjust.submit')}
-            variant="primary"
-            size="lg"
-            loading={submitting}
-            disabled={offline}
-            onPress={() => void submit()}
-            testID="inventory-adjust-apply"
-          />
+          <View style={{ flex: 1 }}>
+            <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-adjust-cancel" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={t('inventory.adjust.submit')}
+              variant="primary"
+              size="lg"
+              loading={submitting}
+              disabled={offline}
+              onPress={() => void submit()}
+              testID="inventory-adjust-apply"
+            />
+          </View>
         </View>
       </View>
     </SheetModal>

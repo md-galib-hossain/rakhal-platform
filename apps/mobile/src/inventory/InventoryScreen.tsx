@@ -16,6 +16,7 @@ import { RefreshControl, SectionList, TextInput, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
+import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
@@ -34,6 +35,7 @@ import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
 import { MilkAdjustSheet } from './MilkAdjustSheet.tsx';
 import { MilkFormSheet } from './MilkFormSheet.tsx';
 import { medicineErrorMessage } from './medicine-write-model.ts';
+import type { AdjustCategory, AdjustStockTarget } from './feed-equip-write-model.ts';
 import { BatchFormSheet, TankFormSheet } from './SemenFormSheets.tsx';
 import { toTankPickOptions } from './semen-write-model.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -317,9 +319,9 @@ function InventoryContent() {
   // the Edit/Adjust actions) + the two write sheets' targets.
   const [detailRow, setDetailRow] = useState<MedicineRow | null>(null);
   const [formTarget, setFormTarget] = useState<{ mode: 'create' | 'edit'; row?: MedicineRow } | null>(null);
-  const [adjustTarget, setAdjustTarget] = useState<MedicineRow | null>(null);
-  // Feed + equipment write wiring (T-20261207-galib-05): NO adjust targets — the API has no
-  // manual adjust-stock routes for these categories (stock moves via distribution / usage).
+  // Feed + equipment write + adjust wiring (T-20261207-galib-05 / T-20261208-galib-02): the API
+  // exposes manual adjust-stock routes for all three categories now.
+  const [adjustTarget, setAdjustTarget] = useState<{ category: AdjustCategory; row: AdjustStockTarget } | null>(null);
   const [detailFeed, setDetailFeed] = useState<FeedRow | null>(null);
   const [detailEquip, setDetailEquip] = useState<EquipmentRow | null>(null);
   const [feedFormTarget, setFeedFormTarget] = useState<{ mode: 'create' | 'edit'; row?: FeedRow } | null>(null);
@@ -335,8 +337,16 @@ function InventoryContent() {
   const [milkFormTarget, setMilkFormTarget] = useState<{ mode: 'create' | 'edit'; row?: MilkTankRow } | null>(null);
   const [milkAdjustTarget, setMilkAdjustTarget] = useState<MilkTankRow | null>(null);
   const [primaryBusy, setPrimaryBusy] = useState(false);
+  // Tank archive (T-20261208-galib-02): milk tanks + semen tanks are soft-deleted by
+  // `DELETE /inventory/milk-tanks/:id` / `DELETE /inventory/semen/tanks/:id` and NEITHER has a
+  // restore route — ConfirmSheet (destructive) because the action is effectively irreversible.
+  const [archiveTarget, setArchiveTarget] = useState<
+    { kind: 'milk' | 'semenTank'; row: MilkTankRow | SemenTankRow } | null
+  >(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const canCreate = can(permissions, 'inventory.create');
   const canUpdate = can(permissions, 'inventory.update');
+  const canDelete = can(permissions, 'inventory.delete');
 
   const data = useInventoryScreen(category, search, filters);
   const cfg = INVENTORY_CATEGORIES.find((c) => c.key === category) ?? INVENTORY_CATEGORIES[0]!;
@@ -369,6 +379,16 @@ function InventoryContent() {
     setDetailBatch(sel.batch ?? null);
     setDetailMilk(sel.milk ?? null);
   };
+
+  const closeDetailSheet = useCallback(() => {
+    setDetail(null);
+    setDetailRow(null);
+    setDetailFeed(null);
+    setDetailEquip(null);
+    setDetailTank(null);
+    setDetailBatch(null);
+    setDetailMilk(null);
+  }, []);
 
   // Set primary (milk detail sheet): POST, no body; toast + reload on success, server copy on
   // failure. The button is hidden when the row is already primary. `primaryBusyRef` is a
@@ -403,6 +423,35 @@ function InventoryContent() {
     }
   };
 
+  // Archive a tank (milk or semen): DELETE, soft-delete with NO restore route — toast + reload
+  // on success, server copy on failure. `archiveBusyRef` is the same synchronous double-tap
+  // guard the set-primary flow uses.
+  const archiveBusyRef = useRef(false);
+  const onArchiveConfirm = async () => {
+    const target = archiveTarget;
+    if (!target || archiveBusyRef.current) return;
+    archiveBusyRef.current = true;
+    setArchiveBusy(true);
+    try {
+      await client.delete(
+        target.kind === 'milk' ? `/inventory/milk-tanks/${target.row.id}` : `/inventory/semen/tanks/${target.row.id}`,
+      );
+      setArchiveTarget(null);
+      closeDetailSheet();
+      toast.show({ message: t('inventory.archive.saved'), tone: 'success', bottomOffset: 90 });
+      data.reload();
+    } catch (error) {
+      toast.show({
+        message: medicineErrorMessage(error, { conflict: t('inventory.archive.conflict'), fallback: t('inventory.archive.failed') }),
+        tone: 'error',
+        bottomOffset: 90,
+      });
+    } finally {
+      archiveBusyRef.current = false;
+      setArchiveBusy(false);
+    }
+  };
+
   const onCategory = useCallback((key: InventoryCategoryKey) => {
     // B2 (review): the search box is per-category UI — switching categories must fully reset the
     // term, or a hidden leftover leaks into the next list's query (and Milk's whitelist DTO 400s
@@ -417,6 +466,7 @@ function InventoryContent() {
     setDetailTank(null);
     setDetailBatch(null);
     setDetailMilk(null);
+    setArchiveTarget(null);
   }, []);
 
   const hasQuery = search.trim() !== '' || filterCount > 0;
@@ -947,15 +997,7 @@ function InventoryContent() {
       />
       <InventoryDetailSheet
         content={detail}
-        onClose={() => {
-          setDetail(null);
-          setDetailRow(null);
-          setDetailFeed(null);
-          setDetailEquip(null);
-          setDetailTank(null);
-          setDetailBatch(null);
-          setDetailMilk(null);
-        }}
+        onClose={closeDetailSheet}
         actions={
           canUpdate && (detailRow || detailFeed || detailEquip || detailTank || detailBatch || detailMilk) ? (
             <View style={{ gap: tokens.spacing.sm }}>
@@ -984,20 +1026,13 @@ function InventoryContent() {
                       const row = detailMilk;
                       setMilkFormTarget({ mode: 'edit', row });
                     }
-                    setDetail(null);
-                    setDetailRow(null);
-                    setDetailFeed(null);
-                    setDetailEquip(null);
-                    setDetailTank(null);
-                    setDetailBatch(null);
-                    setDetailMilk(null);
+                    closeDetailSheet();
                   }}
                   testID="inventory-detail-edit"
                 />
-                {/* Adjust exists for MEDICINE (stock) and MILK (volume) only: the other
-                    categories have no manual adjust-stock routes over HTTP (stock moves via
-                    purchase/distribution/usage). */}
-                {detailRow || detailMilk ? (
+                {/* Adjust exists for ALL THREE stock categories (medicine since galib-04; feed +
+                    equipment since the API routes landed, galib-02) plus MILK (volume). */}
+                {detailRow || detailFeed || detailEquip || detailMilk ? (
                   <Button
                     label={t(detailMilk ? 'inventory.milk.adjust.action' : 'inventory.action.adjust')}
                     variant="primary"
@@ -1006,13 +1041,17 @@ function InventoryContent() {
                       if (detailMilk) {
                         const row = detailMilk;
                         setMilkAdjustTarget(row);
-                      } else {
+                      } else if (detailRow) {
                         const row = detailRow;
-                        if (row) setAdjustTarget(row);
+                        setAdjustTarget({ category: 'medicine', row });
+                      } else if (detailFeed) {
+                        const row = detailFeed;
+                        setAdjustTarget({ category: 'feed', row });
+                      } else if (detailEquip) {
+                        const row = detailEquip;
+                        setAdjustTarget({ category: 'equipment', row });
                       }
-                      setDetail(null);
-                      setDetailRow(null);
-                      setDetailMilk(null);
+                      closeDetailSheet();
                     }}
                     testID="inventory-detail-adjust"
                   />
@@ -1026,6 +1065,25 @@ function InventoryContent() {
                   loading={primaryBusy}
                   onPress={() => void onSetPrimary()}
                   testID="inventory-detail-set-primary"
+                />
+              ) : null}
+              {/* Archive — tanks only (milk + semen), gated on inventory.delete. Both are
+                  soft-deletes with NO restore route, so it confirms via ConfirmSheet. */}
+              {canDelete && (detailMilk || detailTank) ? (
+                <Button
+                  label={t('inventory.action.archive')}
+                  variant="destructive"
+                  size="md"
+                  onPress={() => {
+                    if (detailMilk) {
+                      const row = detailMilk;
+                      setArchiveTarget({ kind: 'milk', row });
+                    } else if (detailTank) {
+                      const row = detailTank;
+                      setArchiveTarget({ kind: 'semenTank', row });
+                    }
+                  }}
+                  testID="inventory-detail-archive"
                 />
               ) : null}
             </View>
@@ -1045,13 +1103,24 @@ function InventoryContent() {
       />
       <AdjustStockSheet
         visible={adjustTarget !== null}
-        row={adjustTarget}
+        category={adjustTarget?.category ?? 'medicine'}
+        row={adjustTarget?.row ?? null}
         onClose={() => setAdjustTarget(null)}
         onSuccess={(message) => {
           setAdjustTarget(null);
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}
+      />
+      <ConfirmSheet
+        visible={archiveTarget !== null}
+        title={t('inventory.archive.title', { name: archiveTarget?.row.name ?? '' })}
+        message={t('inventory.archive.message')}
+        confirmLabel={t('inventory.action.archive')}
+        tone="destructive"
+        loading={archiveBusy}
+        onConfirm={() => void onArchiveConfirm()}
+        onCancel={() => (archiveBusy ? undefined : setArchiveTarget(null))}
       />
       <FeedFormSheet
         visible={feedFormTarget !== null}

@@ -200,7 +200,10 @@ export interface AdjustFormValues {
   amount: number | null;
   /** Explicit direction, never inferred from the sign of the input (owner rule: no ambiguity). */
   sign: 1 | -1;
-  reason: AdjustReason | '';
+  /** One of the ACTIVE category's MANUAL reasons — the sheet only renders those chips
+   * (medicine: `AdjustReason`; feed: DISTRIBUTION|ADJUSTMENT|CORRECTION; equipment:
+   * ADJUSTMENT|DISPOSED|CORRECTION), so this stays a plain string. */
+  reason: string;
   notes: string;
 }
 
