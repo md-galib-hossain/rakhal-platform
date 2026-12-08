@@ -14,14 +14,15 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg';
 import { MilkIcon } from '../assets/icons/MilkIcon.tsx';
+import { Glyph, type GlyphName } from '../components/internal/Glyph.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
+import { statusStyle, type StatusTone } from '../components/display/status-style.ts';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius, spacing } from '../theme/tokens.ts';
-import type { StatusTone } from '../components/display/status-style.ts';
-import type { MilkTankRow } from './inventory-model.ts';
+import { stockBadge, type MilkTankRow, type StockValue } from './inventory-model.ts';
 
 /** Tone → wash fill + mark colour, identical to `status-style.ts` (keeps badges and strips in sync). */
 const STRIP: Record<StatusTone, { fill: 'successTint' | 'warningTint' | 'destructiveTint' | 'infoTint' | 'muted'; mark: 'primaryText' | 'warningText' | 'destructiveText' | 'infoText' | 'mutedForeground' }> = {
@@ -31,6 +32,65 @@ const STRIP: Record<StatusTone, { fill: 'successTint' | 'warningTint' | 'destruc
   info: { fill: 'infoTint', mark: 'infoText' },
   neutral: { fill: 'muted', mark: 'mutedForeground' },
 };
+
+/* ------------------------------------------------------------------ stock badge (card top-right) */
+
+/**
+ * One glyph per stock value (owner sample, T-20261208-galib-04): In stock = check,
+ * Low stock = alert (exclamation), Out of stock = x (close). `StatusBadge` picks its mark by
+ * TONE, and the destructive tone is hard-mapped to exclamation there — the x belongs to stock
+ * specifically, so the badge resolves its own glyph here while reusing `statusStyle()` fills
+ * and mark colours, keeping badge and strip tones in lockstep.
+ */
+const STOCK_GLYPH: Record<StockValue, GlyphName> = {
+  adequate: 'check',
+  low: 'exclamation',
+  out: 'close',
+};
+
+/**
+ * Stock-status word + glyph for the top-right of a list card. Same metrics, tokens and colour
+ * rules as `StatusBadge` (word always `foreground` on the tint, mark decorative, radius.md so a
+ * wrapped Bangla word still reads as a badge). `maxWidth` keeps a long "Out of stock" at 200%
+ * font scale from crushing the name column — the word wraps inside the badge instead.
+ * No stock status → renders nothing (never a neutral placeholder badge).
+ */
+export function StockBadge({ status, testID }: { status: StockValue | null; testID?: string }) {
+  const { t } = useLocale();
+  const { colors } = useTheme();
+  if (!status) return null;
+  const badge = stockBadge(status);
+  if (!badge) return null;
+  const label = t(badge.labelKey);
+  const look = statusStyle({ tone: badge.tone });
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      style={{
+        alignSelf: 'flex-start',
+        flexShrink: 0,
+        maxWidth: '45%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+        minHeight: 28,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: radius.md,
+        backgroundColor: colors[look.fill],
+        ...(look.border ? { borderWidth: 1, borderColor: colors[look.border] } : null),
+      }}
+    >
+      <Glyph name={STOCK_GLYPH[status]} size={16} color={look.markColor} />
+      <Text role="label" color="foreground" style={{ flexShrink: 1 }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
 
 /* ------------------------------------------------------------------ milk can (hero visual) */
 

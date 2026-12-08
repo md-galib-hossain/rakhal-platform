@@ -4,8 +4,9 @@
  * (request-sequence guard, cursor append, RefreshControl) and the cattle-list debounce.
  *
  * - Search is server-side (`search` query param), debounced by the screen.
- * - Filters map to real query params: medicine `status`+`category`, feed `feedClass`,
- *   equipment `type`, milk `tankType`. Semen has no server filter (only search over batches).
+ * - Filters map to real query params (see `inventory-query.ts`): medicine `status`+`category`+
+ *   `stock`, feed `feedClass`+`stock`, equipment `type`+`stock`, milk `tankType`. Semen has no
+ *   server filter (only search over batches).
  * - A failed refresh keeps the loaded items on screen; a failed first load is the error state
  *   with retry. No page-level offline copy: the shell header `SyncStatusPill` is the app's only
  *   offline indicator (design guidelines, mobile.md §8).
@@ -13,8 +14,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { buildQuery, type InventoryFilters } from './inventory-query.ts';
 import {
-  INVENTORY_PAGE_LIMIT,
   parseInventoryList,
   parseInventoryPage,
   toEquipmentRow,
@@ -33,71 +34,7 @@ import {
 } from './inventory-model.ts';
 
 export type InventoryStatus = 'loading' | 'ready' | 'error';
-
-export interface InventoryFilters {
-  medicineStatus: string;
-  medicineCategory: string;
-  feedClass: string;
-  equipmentType: string;
-  milkTankType: string;
-}
-
-export const EMPTY_FILTERS: InventoryFilters = {
-  medicineStatus: '',
-  medicineCategory: '',
-  feedClass: '',
-  equipmentType: '',
-  milkTankType: '',
-};
-
-function countSet(value: string): number {
-  return value ? 1 : 0;
-}
-
-export function activeFilterCount(category: InventoryCategoryKey, filters: InventoryFilters): number {
-  switch (category) {
-    case 'medicine':
-      return countSet(filters.medicineStatus) + countSet(filters.medicineCategory);
-    case 'feed':
-      return countSet(filters.feedClass);
-    case 'equipment':
-      return countSet(filters.equipmentType);
-    case 'milk':
-      return countSet(filters.milkTankType);
-    default:
-      return 0;
-  }
-}
-
-/** Query params for the active category (server-side search + filters; empty values omitted). */
-export function buildQuery(
-  category: InventoryCategoryKey,
-  search: string,
-  filters: InventoryFilters,
-  cursor: string | null,
-): Record<string, string> {
-  // B1 (review, live-verified 2026-12-06): `GET /inventory/milk-tanks` is NOT cursor-paginated and
-  // its query DTO (`ListMilkTankQueryDto`: `tankType` + `includeArchived` only) runs under the
-  // whitelist pipe with forbidNonWhitelisted — `limit`/`cursor`/`search` all 400 with
-  // "property limit should not exist". Send ONLY the declared param, nothing else.
-  if (category === 'milk') {
-    return filters.milkTankType ? { tankType: filters.milkTankType } : {};
-  }
-  // The remaining four routes (medicines, feed-items, equipment, semen/batches) all extend
-  // CursorPaginationQueryDto with a `search` field (DTOs checked + live-verified).
-  const q: Record<string, string> = { limit: String(INVENTORY_PAGE_LIMIT) };
-  if (search) q.search = search;
-  if (cursor) q.cursor = cursor;
-  if (category === 'medicine') {
-    if (filters.medicineStatus) q.status = filters.medicineStatus;
-    if (filters.medicineCategory) q.category = filters.medicineCategory;
-  } else if (category === 'feed') {
-    if (filters.feedClass) q.feedClass = filters.feedClass;
-  } else if (category === 'equipment') {
-    if (filters.equipmentType) q.type = filters.equipmentType;
-  }
-  return q;
-}
+export type { InventoryFilters };
 
 export interface InventoryScreenData {
   status: InventoryStatus;

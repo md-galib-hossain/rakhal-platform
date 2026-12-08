@@ -3,6 +3,10 @@
  * `InventoryFilterSheet` (single-select chip groups per category, live apply), and tapping any
  * card opens `InventoryDetailSheet` (label/value rows) — reusing `SheetModal`, the same sheet
  * pattern as `TimelineEventDetailSheet`. No new routes are added in this read-only slice.
+ *
+ * T-20261208-galib-04: medicine/feed/equipment get a "Stock status" chip section (In/Low/Out,
+ * `?stock=`). Owner spec: THREE chips, no "All" chip — no selection already means all, and
+ * re-tapping the selected chip clears it (`toggleOff`).
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -20,19 +24,22 @@ import {
   MEDICINE_CATEGORY_OPTIONS,
   MEDICINE_STATUS_OPTIONS,
   MILK_TANK_TYPE_OPTIONS,
+  STOCK_STATUS_FILTER_OPTIONS,
   type InventoryCategoryKey,
   type SheetContent,
 } from './inventory-model.ts';
-import type { InventoryFilters } from './useInventoryScreen.ts';
+import type { InventoryFilters } from './inventory-query.ts';
 
 interface FilterSectionProps {
   title: string;
   options: readonly { value: string; labelKey: MessageKey }[];
   value: string;
   onSelect: (value: string) => void;
+  /** No "All" chip: re-tapping the selected chip clears back to "no selection" (= all). */
+  toggleOff?: boolean;
 }
 
-function FilterSection({ title, options, value, onSelect }: FilterSectionProps) {
+function FilterSection({ title, options, value, onSelect, toggleOff = false }: FilterSectionProps) {
   const { t } = useLocale();
   return (
     <View style={{ gap: spacing.sm }}>
@@ -45,7 +52,7 @@ function FilterSection({ title, options, value, onSelect }: FilterSectionProps) 
             key={option.value || 'all'}
             label={t(option.labelKey)}
             selected={value === option.value}
-            onPress={() => onSelect(option.value)}
+            onPress={() => onSelect(toggleOff && option.value === value ? '' : option.value)}
             testID={`inventory-filter-${title.replace(/\s+/g, '')}-${option.value || 'all'}`}
           />
         ))}
@@ -82,6 +89,13 @@ export function InventoryFilterSheet({ visible, category, filters, onChange, onC
       value: filters.medicineCategory,
       onSelect: (v) => onChange({ ...filters, medicineCategory: v }),
     });
+    sections.push({
+      title: t('inventory.filters.stock'),
+      options: STOCK_STATUS_FILTER_OPTIONS,
+      value: filters.medicineStock,
+      onSelect: (v) => onChange({ ...filters, medicineStock: v }),
+      toggleOff: true,
+    });
   } else if (category === 'feed') {
     sections.push({
       title: t('inventory.filters.feedClass'),
@@ -89,12 +103,26 @@ export function InventoryFilterSheet({ visible, category, filters, onChange, onC
       value: filters.feedClass,
       onSelect: (v) => onChange({ ...filters, feedClass: v }),
     });
+    sections.push({
+      title: t('inventory.filters.stock'),
+      options: STOCK_STATUS_FILTER_OPTIONS,
+      value: filters.feedStock,
+      onSelect: (v) => onChange({ ...filters, feedStock: v }),
+      toggleOff: true,
+    });
   } else if (category === 'equipment') {
     sections.push({
       title: t('inventory.filters.equipmentType'),
       options: EQUIPMENT_TYPE_OPTIONS,
       value: filters.equipmentType,
       onSelect: (v) => onChange({ ...filters, equipmentType: v }),
+    });
+    sections.push({
+      title: t('inventory.filters.stock'),
+      options: STOCK_STATUS_FILTER_OPTIONS,
+      value: filters.equipmentStock,
+      onSelect: (v) => onChange({ ...filters, equipmentStock: v }),
+      toggleOff: true,
     });
   } else if (category === 'milk') {
     sections.push({
@@ -105,7 +133,9 @@ export function InventoryFilterSheet({ visible, category, filters, onChange, onC
     });
   }
 
-  const hasActive = sections.some((s) => s.value !== (s.options[0]?.value ?? ''));
+  // '' is the clear sentinel in EVERY section (explicit "All" chip or toggle-off), so a section
+  // is active exactly when its value is non-empty.
+  const hasActive = sections.some((s) => s.value !== '');
 
   return (
     <SheetModal visible={visible} onRequestClose={onClose} testID="inventory-filter-sheet">
@@ -125,8 +155,11 @@ export function InventoryFilterSheet({ visible, category, filters, onChange, onC
                   ...filters,
                   medicineStatus: category === 'medicine' ? '' : filters.medicineStatus,
                   medicineCategory: category === 'medicine' ? '' : filters.medicineCategory,
+                  medicineStock: category === 'medicine' ? '' : filters.medicineStock,
                   feedClass: category === 'feed' ? '' : filters.feedClass,
+                  feedStock: category === 'feed' ? '' : filters.feedStock,
                   equipmentType: category === 'equipment' ? '' : filters.equipmentType,
+                  equipmentStock: category === 'equipment' ? '' : filters.equipmentStock,
                   milkTankType: category === 'milk' ? '' : filters.milkTankType,
                 })
               }

@@ -1,13 +1,18 @@
 /**
- * Read-only inventory cards (T-20261206-galib-05; restructured in T-20261206-galib-06).
+ * Read-only inventory cards (T-20261206-galib-05; restructured in T-20261206-galib-06;
+ * medicine/feed/equipment card anatomy redesigned in T-20261208-galib-04 to the owner's sample).
  *
- * Web anatomy, mobile-shaped (owner: "look at web how beautiful it is with real containers"):
- * every card is a `card` container ON the `background` page (fill difference + 1px border —
- * ADR-007 forbids shadows) built from the web pieces: a tinted header block with icon + chips
- * (`avatar-tint` rotation), key/value body rows (web info rows), stat tiles (web InfoTiles) and a
- * bottom stat strip (web nested "Stock" pill / "remaining straws" row). Milk tanks carry the can
- * fill visual + primary corner ribbon (web `milk-tank-card.tsx`). Colour is never alone: the
- * strips always show the number AND a badge word where the tone carries meaning.
+ * Stock-card anatomy (the three categories, one family with the shipped milk/semen cards):
+ * tinted icon tile LEFT (id-hash `iconTint`, type-appropriate glyph) · name (wraps — Bangla rule)
+ * · chips row under the name (type/category and whatever real fields the row has) · bottom meta
+ * row with the stock AMOUNT (colour from `stockNumberColor`, paired with the badge word) plus the
+ * category's one key secondary fact (medicine: expiry date, feed: supplier, equipment: type) ·
+ * stock BADGE top-right (glyph + word — colour never alone: check/exclamation/close per value) ·
+ * chevron affordance right, whole card tappable. The Received date left the medicine LIST card
+ * (owner 2026-12-08); it stays in the detail sheet, as do cost and the remaining fields.
+ *
+ * ADR-007: every card is a `card` container ON the `background` page — fill difference + 1px
+ * border, never a shadow.
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -16,22 +21,25 @@ import { FeedIcon } from '../assets/icons/FeedIcon.tsx';
 import { InventoryIcon } from '../assets/icons/InventoryIcon.tsx';
 import { PillIcon } from '../assets/icons/PillIcon.tsx';
 import { TankIcon } from '../assets/icons/TankIcon.tsx';
+import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat, type Formatters } from '../i18n/useFormat.ts';
 import { SAFE_PLACEHOLDER } from '../i18n/formatters.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { radius, spacing } from '../theme/tokens.ts';
+import { radius, spacing, type AnyColorName } from '../theme/tokens.ts';
 import {
   EQUIPMENT_TYPE_KEYS,
   FEED_CLASS_KEYS,
+  FEED_SUBTYPE_KEYS,
   MEDICINE_CATEGORY_KEYS,
   MEDICINE_TYPE_KEYS,
   expiryBadge,
   iconTint,
   semenTankNeedsRefill,
   stockBadge,
+  stockNumberColor,
   type EquipmentRow,
   type FeedRow,
   type MedicineRow,
@@ -45,6 +53,7 @@ import {
   MilkCanFill,
   StatStrip,
   StatTile,
+  StockBadge,
 } from './InventoryVisuals.tsx';
 
 /* ------------------------------------------------------------------ shared pieces */
@@ -157,14 +166,7 @@ export interface CardProps<T> {
   testID?: string;
 }
 
-function stockTone(status: ReturnType<typeof stockBadge>): 'success' | 'warning' | 'destructive' | 'neutral' {
-  if (status?.tone === 'destructive') return 'destructive';
-  if (status?.tone === 'warning') return 'warning';
-  if (status?.tone === 'success') return 'success';
-  return 'neutral';
-}
-
-/** Header row shared by the three stock categories: tint + name + chip line. */
+/** Header row shared by the three stock categories: tint + name + chip line + top-right badge. */
 function ItemHeader({
   id,
   kind,
@@ -193,6 +195,55 @@ function ItemHeader({
   );
 }
 
+/**
+ * Bottom meta row of a stock card (owner sample, T-20261208-galib-04): stock AMOUNT left,
+ * `stockNumberColor`-paired but always next to a unit and the header badge word (colour never
+ * alone), the one key secondary fact as a muted note, and the chevron affordance right.
+ * The hairline above mirrors the shipped KVRow separator — no shadow, no nested card (ADR-007).
+ */
+function CardMetaRow({
+  testID,
+  amount,
+  amountColor,
+  note,
+}: {
+  testID: string;
+  amount: string;
+  amountColor: AnyColorName;
+  note: string | null;
+}) {
+  const { colors, tokens } = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: tokens.spacing.sm,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+        paddingTop: tokens.spacing.sm,
+      }}
+    >
+      <View
+        testID={testID}
+        style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: tokens.spacing.sm }}
+      >
+        <Text role="title" weight="semibold" color={amountColor}>
+          {amount}
+        </Text>
+        {note ? (
+          <Text role="label" color="mutedForeground">
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      {/* Decorative affordance; the card is the single a11y element (CardShell label). */}
+      <Glyph name="chevronRight" size={16} color="mutedForeground" />
+    </View>
+  );
+}
+
 export function MedicineCard({ row, onOpen, testID }: CardProps<MedicineRow>) {
   const { t } = useLocale();
   const format = useFormat();
@@ -200,10 +251,13 @@ export function MedicineCard({ row, onOpen, testID }: CardProps<MedicineRow>) {
   const categoryLabel = t(MEDICINE_CATEGORY_KEYS[row.category] ?? MEDICINE_CATEGORY_KEYS['OTHER']!);
   const expiry = expiryBadge(row.expiryStatus);
   const stock = stockBadge(row.stockStatus);
+  const amount = stockSpeech(row.currentStock, row.unitSymbol, format);
+  // Received date intentionally NOT on the list card (owner 2026-12-08) — it stays in the
+  // detail sheet (buildMedicineDetail), like cost and the withdrawal fields.
   return (
     <CardShell
       testID={testID ?? `inventory-medicine-${row.id}`}
-      accessibilityLabel={`${row.name}, ${stockSpeech(row.currentStock, row.unitSymbol, format)}`}
+      accessibilityLabel={stock ? `${row.name}, ${amount}, ${t(stock.labelKey)}` : `${row.name}, ${amount}`}
       onPress={() => onOpen(row)}
     >
       <ItemHeader
@@ -218,27 +272,13 @@ export function MedicineCard({ row, onOpen, testID }: CardProps<MedicineRow>) {
             {expiry ? <MetaChip label={t(expiry.labelKey)} /> : null}
           </>
         }
+        right={<StockBadge status={row.stockStatus} testID={`inventory-medicine-badge-${row.id}`} />}
       />
-      <View>
-        <KVRow
-          label={t('inventory.field.costPerUnit')}
-          value={format.moneySafe(row.costPerUnit)}
-          testID={`inventory-medicine-cost-${row.id}`}
-        />
-        {row.purchaseDate ? (
-          <KVRow label={t('inventory.field.received')} value={format.dateSafe(new Date(row.purchaseDate))} />
-        ) : null}
-        {row.expiryDate ? (
-          <KVRow label={t('inventory.field.expiry')} value={format.dateSafe(new Date(row.expiryDate))} />
-        ) : null}
-      </View>
-      <StatStrip
+      <CardMetaRow
         testID={`inventory-medicine-stock-${row.id}`}
-        label={t('inventory.field.stock')}
-        value={format.numberSafe(row.currentStock)}
-        unit={row.unitSymbol || null}
-        tone={stockTone(stock)}
-        badge={stock ? { word: t(stock.labelKey), tone: stock.tone } : null}
+        amount={amount}
+        amountColor={stockNumberColor(row.stockStatus)}
+        note={row.expiryDate ? t('inventory.card.expiry', { date: format.dateSafe(new Date(row.expiryDate)) }) : null}
       />
     </CardShell>
   );
@@ -248,11 +288,13 @@ export function FeedCard({ row, onOpen, testID }: CardProps<FeedRow>) {
   const { t } = useLocale();
   const format = useFormat();
   const classLabel = t(FEED_CLASS_KEYS[row.feedClass] ?? FEED_CLASS_KEYS['OTHER']!);
+  const subTypeLabel = row.feedSubType ? FEED_SUBTYPE_KEYS[row.feedSubType] : undefined;
   const stock = stockBadge(row.stockStatus);
+  const amount = stockSpeech(row.currentStock, row.unitSymbol, format);
   return (
     <CardShell
       testID={testID ?? `inventory-feed-${row.id}`}
-      accessibilityLabel={`${row.name}, ${stockSpeech(row.currentStock, row.unitSymbol, format)}`}
+      accessibilityLabel={stock ? `${row.name}, ${amount}, ${t(stock.labelKey)}` : `${row.name}, ${amount}`}
       onPress={() => onOpen(row)}
     >
       <ItemHeader
@@ -262,35 +304,21 @@ export function FeedCard({ row, onOpen, testID }: CardProps<FeedRow>) {
         chips={
           <>
             <MetaChip label={classLabel} />
+            {subTypeLabel ? <MetaChip label={t(subTypeLabel)} /> : null}
             {row.batches.length > 0 ? (
               <MetaChip label={t('inventory.feed.lots', { count: format.numberSafe(row.batches.length) })} />
             ) : null}
           </>
         }
+        right={<StockBadge status={row.stockStatus} testID={`inventory-feed-badge-${row.id}`} />}
       />
-      <View>
-        <KVRow
-          label={t('inventory.field.costPerUnit')}
-          value={format.moneySafe(row.costPerUnit)}
-          testID={`inventory-feed-cost-${row.id}`}
-        />
-        {row.purchaseDate ? (
-          <KVRow label={t('inventory.field.received')} value={format.dateSafe(new Date(row.purchaseDate))} />
-        ) : null}
-        {row.kgEquivalent !== null ? (
-          <KVRow
-            label={t('inventory.feed.kgLabel')}
-            value={t('inventory.feed.kgEquivalent', { value: format.numberSafe(row.kgEquivalent) })}
-          />
-        ) : null}
-      </View>
-      <StatStrip
+      {/* Meta carries what feed actually has: the amount (above) + supplier when known.
+          Lot-level detail (codes, per-lot cost, received) stays in the detail sheet. */}
+      <CardMetaRow
         testID={`inventory-feed-stock-${row.id}`}
-        label={t('inventory.field.stock')}
-        value={format.numberSafe(row.currentStock)}
-        unit={row.unitSymbol || null}
-        tone={stockTone(stock)}
-        badge={stock ? { word: t(stock.labelKey), tone: stock.tone } : null}
+        amount={amount}
+        amountColor={stockNumberColor(row.stockStatus)}
+        note={row.supplier}
       />
     </CardShell>
   );
@@ -301,40 +329,26 @@ export function EquipmentCard({ row, onOpen, testID }: CardProps<EquipmentRow>) 
   const format = useFormat();
   const typeLabel = t(EQUIPMENT_TYPE_KEYS[row.type] ?? EQUIPMENT_TYPE_KEYS['OTHER']!);
   const stock = stockBadge(row.stockStatus);
+  const amount = stockSpeech(row.currentStock, row.unitSymbol ?? t('inventory.equipment.pieces'), format);
   return (
     <CardShell
       testID={testID ?? `inventory-equipment-${row.id}`}
-      accessibilityLabel={`${row.name}, ${format.numberSafe(row.currentStock)}`}
+      accessibilityLabel={stock ? `${row.name}, ${amount}, ${t(stock.labelKey)}` : `${row.name}, ${amount}`}
       onPress={() => onOpen(row)}
     >
       <ItemHeader
         id={row.id}
         kind="crate"
         name={row.name}
-        chips={
-          <>
-            <MetaChip label={typeLabel} />
-            {row.assetId ? <MetaChip label={row.assetId} /> : null}
-          </>
-        }
+        chips={row.assetId ? <MetaChip label={row.assetId} /> : null}
+        right={<StockBadge status={row.stockStatus} testID={`inventory-equipment-badge-${row.id}`} />}
       />
-      <View>
-        <KVRow
-          label={t('inventory.field.costPerUnit')}
-          value={format.moneySafe(row.costPerUnit)}
-          testID={`inventory-equipment-cost-${row.id}`}
-        />
-        {row.purchaseDate ? (
-          <KVRow label={t('inventory.field.received')} value={format.dateSafe(new Date(row.purchaseDate))} />
-        ) : null}
-      </View>
-      <StatStrip
+      {/* Equipment: stock + type (owner), asset id as a chip when the row carries one. */}
+      <CardMetaRow
         testID={`inventory-equipment-stock-${row.id}`}
-        label={t('inventory.field.stock')}
-        value={format.numberSafe(row.currentStock)}
-        unit={row.unitSymbol ?? t('inventory.equipment.pieces')}
-        tone={stockTone(stock)}
-        badge={stock ? { word: t(stock.labelKey), tone: stock.tone } : null}
+        amount={amount}
+        amountColor={stockNumberColor(row.stockStatus)}
+        note={typeLabel}
       />
     </CardShell>
   );
