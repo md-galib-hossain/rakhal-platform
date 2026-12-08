@@ -52,7 +52,10 @@ describe('CattleDetailService - cattleFinance', () => {
       error: jest.fn(),
     };
 
-    service = new CattleDetailService(mockPrisma, mockLogger);
+    service = new CattleDetailService(
+      mockPrisma as unknown as PrismaService,
+      mockLogger as unknown as LoggerService,
+    );
   });
 
   it('populates milk_sales in income_breakdown and monthly_chart when milk is produced and sold (single-pass)', async () => {
@@ -83,9 +86,7 @@ describe('CattleDetailService - cattleFinance', () => {
 
     // Single-pass: each table + effective milk rate queried once
     expect(mockPrisma.milkLogEntry.findMany).toHaveBeenCalledTimes(1);
-    expect(
-      mockPrisma.feedDistributionCattleItem.findMany,
-    ).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.feedDistributionCattleItem.findMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.saleLine.findFirst).toHaveBeenCalledTimes(1);
 
     // Check monthly chart
@@ -165,16 +166,8 @@ describe('CattleDetailService - cattleFinance', () => {
     mockPrisma.expense.findMany
       // BREEDING
       .mockResolvedValueOnce([
-        {
-          id: 'exp-1',
-          amount: 500,
-          expenseDate: new Date('2026-10-05T00:00:00Z'),
-        },
-        {
-          id: 'exp-2',
-          amount: 300,
-          expenseDate: new Date('2026-10-06T00:00:00Z'),
-        },
+        { id: 'exp-1', amount: 500, expenseDate: new Date('2026-10-05T00:00:00Z') },
+        { id: 'exp-2', amount: 300, expenseDate: new Date('2026-10-06T00:00:00Z') },
       ])
       // HEALTH
       .mockResolvedValueOnce([]);
@@ -209,9 +202,7 @@ describe('CattleDetailService - cattleFinance', () => {
     expect(res.income_breakdown.milk_sales).toBe(40000); // 500 * 80
     expect(res.expense_breakdown.feed).toBe(12000);
     expect(mockPrisma.milkLogEntry.aggregate).toHaveBeenCalledTimes(1);
-    expect(
-      mockPrisma.feedDistributionCattleItem.aggregate,
-    ).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.feedDistributionCattleItem.aggregate).toHaveBeenCalledTimes(1);
     expect(mockPrisma.saleLine.findFirst).toHaveBeenCalledTimes(1);
   });
 });
