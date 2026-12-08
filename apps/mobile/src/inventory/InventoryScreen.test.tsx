@@ -298,7 +298,12 @@ describe('InventoryScreen', () => {
       expect(urls.some((u) => /\/inventory\/equipment\?.*stock=adequate/.test(u))).toBe(true),
     );
     // Milk has no stock concept: the tank sheet must NOT offer a Stock status section.
+    // Await the sheet close before the next press: Done tears down RN's Modal with pending
+    // async work, and a back-to-back press overlaps the two act() scopes — React logs
+    // "You seem to have overlapping act() calls" and stops flushing renders, so every later
+    // mount() in the file stays on the provider fallback (screen.toJSON() === null forever).
     fireEvent.press(screen.getByTestId('inventory-filters-done'));
+    await waitFor(() => expect(screen.queryByTestId('inventory-filter-sheet')).toBeNull());
     fireEvent.press(screen.getByTestId('inventory-cat-milk'));
     await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-1')).toBeTruthy());
     fireEvent.press(screen.getByTestId('inventory-filters-button'));
