@@ -38149,6 +38149,19 @@
           },
           {
             "in": "query",
+            "name": "stock",
+            "required": false,
+            "schema": {
+              "enum": [
+                "out",
+                "low",
+                "adequate"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "includeArchived",
             "required": true,
             "schema": {
@@ -38681,6 +38694,19 @@
                 "FORAGE",
                 "CONCENTRATE",
                 "ADDITIVE"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stock",
+            "required": false,
+            "schema": {
+              "enum": [
+                "out",
+                "low",
+                "adequate"
               ],
               "type": "string"
             }
@@ -39532,6 +39558,19 @@
                 "active",
                 "expired",
                 "expiring_soon"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stock",
+            "required": false,
+            "schema": {
+              "enum": [
+                "out",
+                "low",
+                "adequate"
               ],
               "type": "string"
             }

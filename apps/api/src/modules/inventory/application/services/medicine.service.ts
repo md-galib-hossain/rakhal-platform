@@ -28,6 +28,7 @@ import {
   computeExpiryStatus,
   computeStockStatus,
   ExpiryStatus,
+  stockStatusCurrentStockFilter,
   StockStatus,
 } from '../../domain/medicine-status';
 import { AdjustStockDto } from '../../presentation/dto/adjust-stock.dto';
@@ -345,6 +346,16 @@ export class MedicineService {
       ...(query.includeArchived ? {} : { deletedAt: null }),
       ...(query.category ? { category: query.category } : {}),
       ...this.statusFilter(query.status),
+      // Mirror of computeStockStatus via a Prisma field reference — see
+      // stockStatusCurrentStockFilter for the branch lockstep guarantee.
+      ...(query.stock
+        ? {
+            currentStock: stockStatusCurrentStockFilter(
+              query.stock,
+              this.prisma.medicine.fields.lowStockThreshold,
+            ),
+          }
+        : {}),
       ...(query.search
         ? {
             OR: [

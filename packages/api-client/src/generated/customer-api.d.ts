@@ -18644,6 +18644,7 @@ export interface operations {
                 limit: components["schemas"]["Object"];
                 search?: string;
                 sortOrder: "asc" | "desc";
+                stock?: "out" | "low" | "adequate";
                 type?: "OTHER" | "EQUIPMENT" | "MACHINERY" | "TOOL" | "SUPPLY";
             };
             header?: never;
@@ -18888,6 +18889,7 @@ export interface operations {
                 limit: components["schemas"]["Object"];
                 search?: string;
                 sortOrder: "asc" | "desc";
+                stock?: "out" | "low" | "adequate";
             };
             header?: never;
             path?: never;
@@ -19268,6 +19270,7 @@ export interface operations {
                 search?: string;
                 sortOrder: "asc" | "desc";
                 status?: "active" | "expired" | "expiring_soon";
+                stock?: "out" | "low" | "adequate";
             };
             header?: never;
             path?: never;

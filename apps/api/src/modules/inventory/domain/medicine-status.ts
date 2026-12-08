@@ -25,6 +25,37 @@ export function computeStockStatus(
 }
 
 /**
+ * SQL mirror of {@link computeStockStatus} for list filtering (T-20261208-galib-04).
+ *
+ * Returns the prisma filter to place on a model's stock column so the rows it
+ * selects are exactly the rows {@link computeStockStatus} classifies as
+ * `stock` — used by Medicine and Equipment, whose `currentStock` /
+ * `lowStockThreshold` are real columns. FeedItem must NOT use this: its
+ * presented stock is the SUM of its `FeedItemBatch` lots (RAKHAL-450), so its
+ * list filter needs the aggregate-aware `$queryRaw` in
+ * `FeedItemService.stockStatusIds` instead.
+ *
+ * `lowStockThresholdFieldRef` is a Prisma *field reference*
+ * (`prisma.<model>.fields.lowStockThreshold`, GA since Prisma 4.3), which lets
+ * one typed `where` compare two columns — no raw SQL, and cursor pagination
+ * composes unchanged. Keep the branches in lockstep with the function above:
+ * `out` = stock ≤ 0 · `low` = 0 < stock ≤ threshold · `adequate` = stock > threshold.
+ */
+export function stockStatusCurrentStockFilter<F>(
+  stock: StockStatus,
+  lowStockThresholdFieldRef: F,
+): { gt?: number | F; lte?: number | F } {
+  switch (stock) {
+    case 'out':
+      return { lte: 0 };
+    case 'low':
+      return { gt: 0, lte: lowStockThresholdFieldRef };
+    case 'adequate':
+      return { gt: lowStockThresholdFieldRef };
+  }
+}
+
+/**
  * Classify shelf life relative to `now`.
  * `expired` once the date has passed, `expiring_soon` within
  * {@link EXPIRY_SOON_DAYS}, otherwise `ok`.

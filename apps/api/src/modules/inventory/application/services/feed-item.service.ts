@@ -21,7 +21,7 @@ import {
   NutritionValues,
   toNutritionValues,
 } from 'src/modules/feed/domain/nutrition-profile';
-import { computeStockStatus } from '../../domain/medicine-status';
+import { computeStockStatus, StockStatus } from '../../domain/medicine-status';
 import { resolveKgPerUnit } from './unit.service';
 import { CreateFeedItemDto } from '../../presentation/dto/create-feed-item.dto';
 import { CreateFeedItemBatchDto } from '../../presentation/dto/create-feed-item-batch.dto';
@@ -251,6 +251,25 @@ export class FeedItemService {
       farmId,
       ...(query.includeArchived ? {} : { deletedAt: null }),
       ...(query.feedClass ? { feedClass: query.feedClass } : {}),
+      // The presented `currentStock` is the SUM of the item's live lots
+      // (RAKHAL-450), not a FeedItem column, so the bucket filter must come from
+      // the lots: one parameterized `$queryRaw` resolves exactly the ids whose
+      // r6-rounded lot sum falls in `stock`'s bucket — the same derivation
+      // `present()` badges with — and they feed the typed `where` via `id.in`.
+      // Filtering inside the DB query keeps cursor pagination intact (no
+      // post-fetch page shrinking); see `stockStatusIds` for the exactness and
+      // cost notes.
+      ...(query.stock
+        ? {
+            id: {
+              in: await this.stockStatusIds(
+                farmId,
+                query.stock,
+                query.includeArchived === true,
+              ),
+            },
+          }
+        : {}),
       ...(query.search
         ? {
             OR: [
@@ -1053,6 +1072,60 @@ export class FeedItemService {
       _sum: { currentStock: true },
     });
     return r6(agg._sum.currentStock ?? 0);
+  }
+
+  /**
+   * Exact ids of this farm's feed items whose summed live-lot stock — the value
+   * `present()` derives as `currentStock` and badges via
+   * `computeStockStatus` — sits in `stock`'s bucket.
+   *
+   * FeedItem stores no stock column (RAKHAL-450: stock lives on the
+   * `FeedItemBatch` lots), so a column-comparison filter cannot express the
+   * buckets here. Instead one parameterized `$queryRaw` (same
+   * `Prisma.sql`-fragment pattern as `timeline.service`) sums each item's live
+   * lots, rounds to 6 decimals like `r6` above, and applies the bucket
+   * condition — kept in lockstep with `computeStockStatus`: `out` ≤ 0 <
+   * `low` ≤ `lowStockThreshold` < `adequate` (threshold on the product row).
+   *
+   * Cost: runs only when `?stock=` is present; farm-scoped on indexed
+   * `Forage.farmId`, lots fetched per item through the
+   * `FeedItemBatch(feedItemId, purchaseDate)` index. No new infrastructure,
+   * no always-on job (repo cost rule).
+   *
+   * `?stock=` exactness note (T-20261208-galib-04): the SQL ROUND(
+   * …::numeric, 6) mirrors the JS `r6` rounding so a selected row is exactly a
+   * row the UI badges with `stock`; this is why the filter cannot be a plain
+   * `batches: { none: … }` relation filter — that could only approximate `out`
+   * and nothing else, disagreeing with the badges for `low`/`adequate`.
+   */
+  private async stockStatusIds(
+    farmId: string,
+    stock: StockStatus,
+    includeArchived: boolean,
+  ): Promise<string[]> {
+    const bucket: Prisma.Sql =
+      stock === 'out'
+        ? Prisma.sql`lot.total <= 0`
+        : stock === 'low'
+          ? Prisma.sql`lot.total > 0 AND lot.total <= fi."lowStockThreshold"`
+          : Prisma.sql`lot.total > fi."lowStockThreshold"`;
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>(
+      Prisma.sql`
+        SELECT fi."id"
+        FROM "Forage" fi
+        CROSS JOIN LATERAL (
+          SELECT
+            ROUND(COALESCE(SUM(b."currentStock"), 0)::numeric, 6)::double precision
+            AS total
+          FROM "FeedItemBatch" b
+          WHERE b."feedItemId" = fi."id" AND b."deletedAt" IS NULL
+        ) lot
+        WHERE fi."farmId" = ${farmId}
+          ${includeArchived ? Prisma.empty : Prisma.sql`AND fi."deletedAt" IS NULL`}
+          AND ${bucket}
+      `,
+    );
+    return rows.map((row) => row.id);
   }
 
   // ---------------------------------------------------------------------------------------------
