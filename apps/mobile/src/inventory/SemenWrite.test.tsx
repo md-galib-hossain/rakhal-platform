@@ -275,6 +275,66 @@ describe('BatchFormSheet', () => {
     );
   }, 20000);
 
+  // T-20261208-galib-08: no tank selected -> locked placement rows + muted hints (never free
+  // text); assigning the tank turns them into the declared-slot pickers and drops the hints.
+  it('no tank: canister/goblet are locked rows with the pick-a-tank hint, not free text', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <BatchFormSheet visible mode="create" initial={null} tanks={[{ id: 't1', name: 'Dewar A', numCanisters: 2, numGoblets: 3 }]} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-batch-form')).toBeTruthy());
+    // Locked rows: accessibilityState.disabled, one muted hint each, plus the tank-field hint.
+    expect(screen.getByTestId('inventory-batch-field-canister').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('inventory-batch-field-goblet').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getAllByText('Pick a tank first to choose its canister and goblet slots', HIDDEN).length).toBe(2);
+    expect(screen.getAllByText('Pick a tank to enable canister and goblet slots', HIDDEN).length).toBe(1);
+    // NOT free text: the locked row is not a TextInput (a TextField would carry a value prop).
+    expect(screen.getByTestId('inventory-batch-field-canister').props.value).toBeUndefined();
+    // Tapping the locked row does not open a picker.
+    fireEvent.press(screen.getByTestId('inventory-batch-field-canister'));
+    expect(screen.queryByTestId('inventory-batch-canister-picker-C1')).toBeNull();
+    // Assign the tank -> hints drop, fields become the declared-slot pickers.
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-batch-field-tank')),
+      () => expect(screen.getByTestId('inventory-batch-tank-picker-t1')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-batch-tank-picker-t1')),
+      () => expect(within(screen.getByTestId('inventory-batch-field-tank')).queryByText('Dewar A')).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('inventory-batch-field-canister').props.accessibilityState).toMatchObject({ disabled: false }),
+    );
+    expect(screen.queryByText('Pick a tank first to choose its canister and goblet slots', HIDDEN)).toBeNull();
+    expect(screen.queryByText('Pick a tank to enable canister and goblet slots', HIDDEN)).toBeNull();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-batch-field-canister')),
+      () => expect(screen.getByTestId('inventory-batch-canister-picker-C1')).toBeTruthy(),
+    );
+    expect(screen.getByTestId('inventory-batch-canister-picker-C2')).toBeTruthy();
+  }, 20000);
+
+  it('edit with a tank row that is not loaded keeps the legacy text fallback (no locked row)', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <BatchFormSheet visible mode="edit" initial={batch} tanks={[{ id: 'other', name: 'Not mine', numCanisters: 6, numGoblets: 8 }]} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-batch-form')).toBeTruthy());
+    // tankId 't1' is set but its row is not in the loaded list: the free-text fallback stays
+    // (pre-08 semantics), never the noTank lock.
+    await waitFor(() => expect(String(screen.getByTestId('inventory-batch-field-canister').props.value ?? '')).toBe('C2'));
+    expect(String(screen.getByTestId('inventory-batch-field-goblet').props.value ?? '')).toBe('G5');
+    expect(screen.queryByText('Pick a tank first to choose its canister and goblet slots', HIDDEN)).toBeNull();
+  }, 20000);
+
   it('legacy value outside the declared slots falls back to the text field with a hint', async () => {
     const h = syncHarness({ handler: makeHandler() });
     await mount(

@@ -90,6 +90,9 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
  * plus a "No placement" clear item — placement stays optional. When the tank declares no counts, or
  * the stored value does not fit the declared slots, the free-text field stays with the stored value
  * and a one-line hint (no silent data loss — never dropped or overwritten).
+ * T-20261208-galib-08: with no tank selected (`noTank`) the field is a disabled select with the
+ * placeholder and a muted "pick a tank first" hint — never free text the user could type any number
+ * into, and not an error style (mirrors the mobile `SemenFormSheets` locked row).
  */
 function PlacementField({
   state,
@@ -99,6 +102,7 @@ function PlacementField({
   noPlacementLabel,
   textPlaceholder,
   outsideSlotsHint,
+  noTankHint,
   options,
   value,
   onChange,
@@ -110,10 +114,23 @@ function PlacementField({
   noPlacementLabel: string;
   textPlaceholder: string;
   outsideSlotsHint: string;
+  noTankHint: string;
   options: string[];
   value: string;
   onChange: (value: string) => void;
 }) {
+  if (state.kind === "noTank") {
+    // Radix `Select` root takes `disabled` (the trigger renders inert); the hint below points at
+    // the tank field. `LabeledSelectTrigger` spreads its props onto `SelectTrigger`.
+    return (
+      <div className="flex flex-col">
+        <Select disabled>
+          <LabeledSelectTrigger label={label} placeholder={selectPlaceholder} />
+        </Select>
+        <p className="mt-1 text-xs text-muted-foreground">{noTankHint}</p>
+      </div>
+    );
+  }
   if (state.kind === "select") {
     return (
       <Select
@@ -185,6 +202,7 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
   });
   const semenType = form.watch("semenType");
   const tankId = form.watch("tankId");
+  const hasTank = Boolean(tankId); // T-20261208-galib-08: placement needs a tank before slots make sense.
   const selectedTank: SemenTank | null = (tanksQuery.data ?? []).find((tank) => tank.id === tankId) ?? null;
 
   async function onSubmit(values: SemenBatchFormInput) {
@@ -359,16 +377,19 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
                 control={form.control}
                 name="tankId"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <LabeledSelectTrigger label={t("tank")} placeholder={t("selectTank")} />
-                    <SelectContent>
-                      {(tanksQuery.data ?? []).map((tank) => (
-                        <SelectItem key={tank.id} value={tank.id}>
-                          {tank.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex flex-col">
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <LabeledSelectTrigger label={t("tank")} placeholder={t("selectTank")} />
+                      <SelectContent>
+                        {(tanksQuery.data ?? []).map((tank) => (
+                          <SelectItem key={tank.id} value={tank.id}>
+                            {tank.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {hasTank ? null : <p className="mt-1 text-xs text-muted-foreground">{t("tankEnablesSlots")}</p>}
+                  </div>
                 )}
               />
               <Controller
@@ -376,13 +397,14 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
                 name="canister"
                 render={({ field }) => (
                   <PlacementField
-                    state={placementFieldState(field.value ?? "", selectedTank?.numCanisters)}
+                    state={placementFieldState(field.value ?? "", selectedTank?.numCanisters, hasTank)}
                     prefix="C"
                     label={t("canister")}
                     selectPlaceholder={t("selectCanister")}
                     noPlacementLabel={t("noPlacement")}
                     textPlaceholder={t("canisterPlaceholder")}
                     outsideSlotsHint={t("placementOutsideSlots")}
+                    noTankHint={t("placementNeedsTank")}
                     options={canisterSlotOptions(selectedTank?.numCanisters)}
                     value={field.value ?? ""}
                     onChange={field.onChange}
@@ -396,13 +418,14 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
                 name="goblet"
                 render={({ field }) => (
                   <PlacementField
-                    state={placementFieldState(field.value ?? "", selectedTank?.numGoblets)}
+                    state={placementFieldState(field.value ?? "", selectedTank?.numGoblets, hasTank)}
                     prefix="G"
                     label={t("goblet")}
                     selectPlaceholder={t("selectGoblet")}
                     noPlacementLabel={t("noPlacement")}
                     textPlaceholder={t("gobletPlaceholder")}
                     outsideSlotsHint={t("placementOutsideSlots")}
+                    noTankHint={t("placementNeedsTank")}
                     options={gobletSlotOptions(selectedTank?.numGoblets)}
                     value={field.value ?? ""}
                     onChange={field.onChange}

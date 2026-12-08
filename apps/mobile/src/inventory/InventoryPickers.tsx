@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
+import { FieldMessages } from '../components/forms/field-parts.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
@@ -27,12 +28,23 @@ export interface SelectRowProps {
   value: string | null;
   placeholder: string;
   error?: string;
+  /**
+   * Muted one-line hint under the row (T-20261208-galib-08) — informational, never an error tone.
+   * Rendered through FieldMessages so tests can query testID="field-hint".
+   */
+  hint?: string;
+  /**
+   * Locked look (T-20261208-galib-08): disabled press surface (presses ignored,
+   * accessibilityState.disabled) on the muted fill, no chevron — the field cannot open a picker
+   * yet (e.g. canister/goblet need a tank first). Not an error style.
+   */
+  locked?: boolean;
   onPress: () => void;
   testID: string;
 }
 
 /** Field-style trigger (label above, bordered value line, chevron) — same feel as TextField. */
-export function SelectRow({ label, value, placeholder, error, onPress, testID }: SelectRowProps) {
+export function SelectRow({ label, value, placeholder, error, hint, locked = false, onPress, testID }: SelectRowProps) {
   const { colors, tokens } = useTheme();
   return (
     <View style={{ gap: tokens.spacing.xs }}>
@@ -43,6 +55,7 @@ export function SelectRow({ label, value, placeholder, error, onPress, testID }:
         accessibilityRole="button"
         accessibilityLabel={label}
         pressedStyle="overlay"
+        disabled={locked}
         onPress={onPress}
         testID={testID}
         style={{
@@ -55,19 +68,20 @@ export function SelectRow({ label, value, placeholder, error, onPress, testID }:
           borderRadius: tokens.radius.md,
           borderWidth: 1,
           borderColor: error ? colors.destructive : colors.border,
-          backgroundColor: colors.card,
+          backgroundColor: locked ? colors.muted : colors.card,
         }}
       >
-        <Text role="body" color={value ? 'foreground' : 'mutedForeground'} style={{ flex: 1 }} numberOfLines={2}>
+        <Text role="body" color={value && !locked ? 'foreground' : 'mutedForeground'} style={{ flex: 1 }} numberOfLines={2}>
           {value ?? placeholder}
         </Text>
-        <Glyph name="chevronRight" size={16} color="mutedForeground" />
+        {locked ? null : <Glyph name="chevronRight" size={16} color="mutedForeground" />}
       </PressableSurface>
       {error ? (
         <Text role="caption" color="destructiveText">
           {error}
         </Text>
       ) : null}
+      <FieldMessages hint={hint} />
     </View>
   );
 }

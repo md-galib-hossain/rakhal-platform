@@ -103,4 +103,26 @@ describe("placementFieldState", () => {
     expect(placementFieldState("C9", 6)).toEqual({ kind: "text", outsideSlots: true });
     expect(placementFieldState("গবেলেট ১২", 8)).toEqual({ kind: "text", outsideSlots: true });
   });
+
+  // T-20261208-galib-08: with no tank selected, slots never make sense — locked select, not text.
+  it("returns the noTank state whenever hasTank is false, even with declared counts or a stored value", () => {
+    expect(placementFieldState("", 6, false)).toEqual({ kind: "noTank" });
+    expect(placementFieldState("C2", 6, false)).toEqual({ kind: "noTank" });
+    expect(placementFieldState("top shelf", 6, false)).toEqual({ kind: "noTank" });
+    expect(placementFieldState("", null, false)).toEqual({ kind: "noTank" });
+    expect(placementFieldState("", undefined, false)).toEqual({ kind: "noTank" });
+  });
+
+  it("defaults hasTank to true so existing two-argument callers keep the pre-08 semantics", () => {
+    expect(placementFieldState("top shelf", 6)).toEqual({ kind: "text", outsideSlots: true });
+    expect(placementFieldState("", 6)).toEqual({ kind: "select", slot: null });
+  });
+
+  it("with hasTank true keeps the select and text-fallback behaviour as before", () => {
+    expect(placementFieldState("", 6, true)).toEqual({ kind: "select", slot: null });
+    expect(placementFieldState("C2", 6, true)).toEqual({ kind: "select", slot: 2 });
+    expect(placementFieldState("top shelf", 6, true)).toEqual({ kind: "text", outsideSlots: true });
+    // a tank id not found in the loaded list degrades to the legacy text fallback, not to noTank
+    expect(placementFieldState("", null, true)).toEqual({ kind: "text", outsideSlots: false });
+  });
 });

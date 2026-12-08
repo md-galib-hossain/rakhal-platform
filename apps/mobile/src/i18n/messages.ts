@@ -1764,6 +1764,9 @@ export const en = {
   'inventory.semen.form.placementPlaceholder': 'Not set',
   'inventory.semen.form.noPlacement': 'No placement',
   'inventory.semen.form.placementOutsideSlots': 'Saved value is outside this tank’s declared slots — pick a slot or edit it here.',
+  // placement needs a tank first (T-20261208-galib-08)
+  'inventory.semen.form.placementNeedsTank': 'Pick a tank first to choose its canister and goblet slots',
+  'inventory.semen.form.tankEnablesSlots': 'Pick a tank to enable canister and goblet slots',
   'inventory.field.currency': '৳',
 
   // milk tank write flows (T-20261207-galib-07)
@@ -3588,6 +3591,9 @@ export const bn: Record<MessageKey, string> = {
   'inventory.semen.form.placementPlaceholder': 'সেট করা নেই',
   'inventory.semen.form.noPlacement': 'অবস্থান নেই',
   'inventory.semen.form.placementOutsideSlots': 'সংরক্ষিত মানটি এই ট্যাঙ্কের ঘোষিত স্লটের বাইরে — একটি স্লট বাছুন বা এখানে সম্পাদনা করুন।',
+  // placement needs a tank first (T-20261208-galib-08)
+  'inventory.semen.form.placementNeedsTank': 'প্রথমে একটি ট্যাঙ্ক বাছুন — তারপর তার ক্যানিস্টার ও গবলেট স্লট বাছতে পারবেন',
+  'inventory.semen.form.tankEnablesSlots': 'ক্যানিস্টার ও গবলেট স্লট বাছতে প্রথমে একটি ট্যাঙ্ক বাছুন',
   'inventory.field.currency': '৳',
 
   // milk tank write flows (T-20261207-galib-07)
