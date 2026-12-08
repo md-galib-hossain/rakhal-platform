@@ -4,7 +4,8 @@
  * REAL shape (flat `data`, sibling `meta`), verified against the live API on 2026-12-06.
  */
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act } from 'react';
 import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
@@ -556,4 +557,103 @@ describe('tank archive (T-20261208-galib-02: milk + semen tanks, soft-delete, no
     expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull();
     expect(screen.queryByTestId('inventory-detail-set-primary')).toBeNull();
   }, 20000);
+});
+
+describe('inventory empty-state controls (T-20261208-galib-06)', () => {
+  afterEach(async () => {
+    // Same rationale as SemenStorage.test.tsx: cleanup() is ASYNC — awaiting it lets
+    // SheetModal's effect cleanups (focus timer) run before the next mount's act() scope.
+    await cleanup();
+    restoreMount();
+  });
+
+  /**
+   * In RNTL 14.1 + React 19.3 an unawaited press leaves the async act() scope elevated
+   * ("overlapping act() calls") and wedges later mounts; await the press and flush an
+   * empty act() (pattern from SemenStorage.test.tsx, LESSONS 2026-12-08 galib-05).
+   */
+  async function press(testId: string) {
+    await fireEvent.press(screen.getByTestId(testId));
+    await act(async () => {});
+  }
+
+  it('medicine with 0 rows: search, filter and Add medicine stay visible above the empty state', async () => {
+    const handler: Handler = (url) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
+      if (/\/inventory\//.test(url)) return page([]);
+      return ok([]);
+    };
+    const h = syncHarness({ handler });
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
+    await waitFor(() => expect(screen.getByTestId('inventory-empty')).toBeTruthy());
+    expect(screen.getByTestId('inventory-sticky-controls')).toBeTruthy();
+    expect(screen.getByTestId('inventory-search')).toBeTruthy();
+    expect(screen.getByTestId('inventory-filters-button')).toBeTruthy();
+    expect(screen.getByTestId('inventory-add-medicine')).toBeTruthy();
+  });
+
+  it('semen with 0 tanks AND 0 batches: Add tank rides the controls row and opens the tank form', async () => {
+    const handler: Handler = (url, _b, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
+      if (method === 'GET' && /\/inventory\/semen\/tanks/.test(url)) return ok([]);
+      if (method === 'GET' && /\/inventory\/semen\/batches/.test(url)) return page([]);
+      if (method === 'GET') return ok([]);
+      return ok({});
+    };
+    const h = syncHarness({ handler });
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
+    await waitFor(() => expect(screen.getByTestId('screen-inventory')).toBeTruthy());
+    await press('inventory-cat-semen');
+    // The semen empty branch rendered (its controls are unique to it; medicine also shows
+    // an empty state with its own Add button before the switch).
+    await waitFor(() => expect(screen.getByTestId('inventory-add-tank')).toBeTruthy());
+    expect(screen.getByTestId('inventory-empty')).toBeTruthy();
+    expect(screen.getByTestId('inventory-sticky-controls')).toBeTruthy();
+    // Semen is searchable but NOT filterable (inventory-model.ts) — search must be there.
+    expect(screen.getByTestId('inventory-search')).toBeTruthy();
+    // Add batch stays reachable (controls' extra slot), never two Add-tank buttons.
+    expect(screen.getByTestId('inventory-add-batch')).toBeTruthy();
+    expect(screen.getAllByTestId('inventory-add-tank')).toHaveLength(1);
+
+    await press('inventory-add-tank');
+    await waitFor(() => expect(screen.getByTestId('inventory-tank-form')).toBeTruthy());
+    expect(within(screen.getByTestId('inventory-tank-form')).getByText('Add tank')).toBeTruthy();
+  });
+
+  it('semen with tanks: the heading Add is the only Add action (no duplicate Add tank in the controls)', async () => {
+    await open();
+    await press('inventory-cat-semen');
+    await waitFor(() => expect(screen.getByTestId('inventory-semen-tank-tank-1')).toBeTruthy());
+    // Heading buttons (plural testIDs, `inventory-add-${which}`); the singular controls-row
+    // Add tank renders ONLY when the tanks list is empty — never alongside the heading.
+    expect(screen.getAllByTestId('inventory-add-tanks')).toHaveLength(1);
+    expect(screen.getAllByTestId('inventory-add-batches')).toHaveLength(1);
+    expect(screen.queryByTestId('inventory-add-tank')).toBeNull();
+    expect(screen.queryByTestId('inventory-add-batch')).toBeNull();
+  });
+
+  it('milk with 0 tanks: filter button and gated Add tank stay visible above the empty state', async () => {
+    const handler: Handler = (url, _b, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
+      if (method === 'GET' && /\/inventory\/milk-tanks/.test(url)) return ok([]);
+      if (method === 'GET') return ok([]);
+      return ok({});
+    };
+    const h = syncHarness({ handler });
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
+    await waitFor(() => expect(screen.getByTestId('screen-inventory')).toBeTruthy());
+    await press('inventory-cat-milk');
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-add-tank')).toBeTruthy());
+    expect(screen.getByTestId('inventory-empty')).toBeTruthy();
+    expect(screen.getByTestId('inventory-sticky-controls')).toBeTruthy();
+    expect(screen.getByTestId('inventory-filters-button')).toBeTruthy();
+    // Milk's list DTO rejects `search` — the tab keeps having no search field.
+    expect(screen.queryByTestId('inventory-search')).toBeNull();
+  });
 });
