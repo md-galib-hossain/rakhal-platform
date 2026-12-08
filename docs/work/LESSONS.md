@@ -31,3 +31,9 @@ Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.
 - **Android Back (keyevent 4) with the IME open closes the whole SheetModal and loses the form.** Use Enter (keyevent 66) to blur a field. The IME can also reopen between taps and swallow them (`dumpsys input_method | findstr mInputShown`); tap the sheet header to dismiss it before pressing footer buttons.
 - **A drag that starts on the sticky search/filter header does not scroll the list** (the header owns the gesture). Start below it; on sheet bodies use x near the edge (e.g. 1020) so the drag does not start on a text input.
 - **A state-only busy guard allows a double-tap double-POST.** Use a synchronous `useRef` guard for one-shot actions such as set-primary.
+
+## 2026-12-08, Nexus / OpenCode session (device verification pass)
+
+- **Expo Go can silently serve a bundle from a different Metro port.** When Metro :8082 died, Expo Go kept running and later loaded the :8081 bundle from the main checkout - the milk Add-tank button simply vanished (the code was fine). Before trusting a device run, check the port is listening and was started from the worktree under test; restart with `expo start --port <p> --clear` and reload from that port.
+- **Repeated wrong demo passwords lock the account for 15 minutes.** Seed passwords are in `apps/api/prisma/seed.ts:92-97` (owner `DemoPass123`, manager `ManagerPass123`, worker and worker2 `WorkerPass123`). `User.lockedUntil` in the dev DB shows the lock; use `worker2@demo.rakhal.test` or wait instead of retrying.
+- **With the IME open, footer buttons move up.** On the login screen `login-submit` moved from [53,1390][1028,1537] to [53,1570][1028,1717] when the keyboard opened; a tap at the old coordinates silently hits the error area. Dump the current bounds before tapping, or blur the field with Enter (66) first.

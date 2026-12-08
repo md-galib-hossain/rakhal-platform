@@ -6,7 +6,7 @@ Verified 2026-11-15 on a Pixel 8 AVD (Android 17 image, Expo Go for SDK 58) agai
 1. Docker Desktop up with Postgres and Redis (`rakhal-postgres`, `rakhal-redis`), demo data seeded (`pnpm seed` in `apps/api`).
 2. `apps/api/.env` present (gitignored). In a git worktree copy it from the main checkout; drop a placeholder `SENTRY_DSN=https://<key>@...` line if the shell chokes on it.
 3. `pnpm start:dev` in `apps/api`. It listens on `PORT` from `.env` (5005 in the maintainer's setup, 5000 is the code default). Check `http://localhost:<port>/health`.
-4. Demo accounts: `owner@demo.rakhal.test` / `DemoPass123` (also `manager@` and `worker@`). The demo owner has many leftover `E2E ...` farms, so the farm picker is long.
+4. Demo accounts (from `apps/api/prisma/seed.ts:92-97`): `owner@demo.rakhal.test` / `DemoPass123`, `manager@demo.rakhal.test` / `ManagerPass123`, `worker@demo.rakhal.test` and `worker2@demo.rakhal.test` / `WorkerPass123`. The demo owner has many leftover `E2E ...` farms, so the farm picker is long. Repeated wrong passwords lock an account for 15 minutes (`User.lockedUntil`); switch to `worker2` or wait.
 
 ## 2. Metro / Expo Go
 ```bash
