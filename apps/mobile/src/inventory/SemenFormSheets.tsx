@@ -123,8 +123,13 @@ export function TankFormSheet({ visible, mode, initial, onClose, onSuccess }: Ta
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-            <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-tank-form-cancel" />
-            <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-tank-form-save" />
+            {/* Equal-width buttons filling the row (owner UX decision, galib-02). */}
+            <View style={{ flex: 1 }}>
+              <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-tank-form-cancel" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-tank-form-save" />
+            </View>
           </View>
         </View>
       </View>
@@ -241,8 +246,13 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-              <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-batch-form-cancel" />
-              <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-batch-form-save" />
+              {/* Equal-width buttons filling the row (owner UX decision, galib-02). */}
+              <View style={{ flex: 1 }}>
+                <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-batch-form-cancel" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-batch-form-save" />
+              </View>
             </View>
           </View>
         </View>
