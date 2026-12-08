@@ -1989,6 +1989,7 @@
       "menu": "Row actions",
       "viewDetails": "View Details",
       "edit": "Edit",
+      "adjustStock": "Adjust stock",
       "sell": "Sell",
       "archive": "Archive",
       "restore": "Restore",
@@ -2413,6 +2414,25 @@
         "save": "Save",
         "updatedToast": "Stock updated.",
         "genericError": "Something went wrong. Please try again."
+      },
+      "adjustStock": {
+        "title": "Adjust Stock",
+        "description": "Adjust the tracked stock for {name}. The change is recorded with a reason in the stock adjustment log.",
+        "currentStock": "Current stock: {value}{unit}",
+        "newStock": "Stock you actually count ({unit})",
+        "reason": "Reason",
+        "reasons": {
+          "DISTRIBUTION": "Distribution",
+          "ADJUSTMENT": "Adjustment",
+          "CORRECTION": "Correction"
+        },
+        "notes": "Notes",
+        "notesPlaceholder": "Optional — e.g. counted during physical check",
+        "noChangeError": "New stock is the same as current ({value}{unit}) — nothing to adjust.",
+        "cancel": "Cancel",
+        "apply": "Apply Adjustment",
+        "adjustedToast": "Stock adjusted.",
+        "genericError": "Something went wrong. Please try again."
       }
     },
     "milk": {
@@ -2764,6 +2784,25 @@
         "save": "Save Changes",
         "createdToast": "Item added.",
         "updatedToast": "Item updated.",
+        "genericError": "Something went wrong. Please try again."
+      },
+      "adjustStock": {
+        "title": "Adjust Stock",
+        "description": "Adjust the tracked stock for {name}. The change is recorded with a reason in the stock adjustment log.",
+        "currentStock": "Current stock: {value}{unit}",
+        "newStock": "Stock you actually count ({unit})",
+        "reason": "Reason",
+        "reasons": {
+          "ADJUSTMENT": "Adjustment",
+          "DISPOSED": "Disposed",
+          "CORRECTION": "Correction"
+        },
+        "notes": "Notes",
+        "notesPlaceholder": "Optional — e.g. counted during physical check",
+        "noChangeError": "New stock is the same as current ({value}{unit}) — nothing to adjust.",
+        "cancel": "Cancel",
+        "apply": "Apply Adjustment",
+        "adjustedToast": "Stock adjusted.",
         "genericError": "Something went wrong. Please try again."
       }
     }

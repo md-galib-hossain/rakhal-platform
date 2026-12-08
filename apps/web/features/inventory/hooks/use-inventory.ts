@@ -6,6 +6,8 @@ import { useCursorPager } from "@/lib/hooks/use-cursor-pager";
 import { useInfiniteCursorList } from "@/lib/hooks/use-infinite-cursor-list";
 import { inventoryApi } from "../api";
 import type {
+  AdjustEquipmentStockPayload,
+  AdjustFeedItemStockPayload,
   AdjustMedicineStockPayload,
   AdjustMilkTankVolumePayload,
   CreateEquipmentPayload,
@@ -217,6 +219,15 @@ export function useUpdateFeedItem() {
   const invalidate = useInvalidateFeedItem();
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateFeedItemPayload }) => inventoryApi.updateFeedItem(id, dto),
+    onSuccess: (_data, { id }) => invalidate(id),
+  });
+}
+
+/** Audited manual stock correction for a feed item (same shape as `useAdjustMedicineStock`). */
+export function useAdjustFeedItemStock() {
+  const invalidate = useInvalidateFeedItem();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: AdjustFeedItemStockPayload }) => inventoryApi.adjustFeedItemStock(id, dto),
     onSuccess: (_data, { id }) => invalidate(id),
   });
 }
@@ -493,6 +504,15 @@ export function useUpdateEquipment() {
   const invalidate = useInvalidateEquipment();
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateEquipmentPayload }) => inventoryApi.updateEquipment(id, dto),
+    onSuccess: (_data, { id }) => invalidate(id),
+  });
+}
+
+/** Audited manual stock correction for equipment (same shape as `useAdjustMedicineStock`). */
+export function useAdjustEquipmentStock() {
+  const invalidate = useInvalidateEquipment();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: AdjustEquipmentStockPayload }) => inventoryApi.adjustEquipmentStock(id, dto),
     onSuccess: (_data, { id }) => invalidate(id),
   });
 }
