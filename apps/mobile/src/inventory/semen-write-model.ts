@@ -21,6 +21,7 @@
  */
 import type { MessageKey } from '../i18n/messages.ts';
 import type { SemenBatchRow, SemenTankRow } from './inventory-model.ts';
+import { slotInDeclaredRange } from './semen-storage.ts';
 import { medicineErrorMessage } from './medicine-write-model.ts';
 
 export { medicineErrorMessage };
@@ -210,8 +211,43 @@ export function batchFormFromRow(row: SemenBatchRow): BatchFormValues {
 export interface TankPickOption {
   id: string;
   name: string;
+  /**
+   * The tank's declared slot counts (T-20261208-galib-07) — they drive the batch form's
+   * canister/goblet pickers. Optional so older callers that only pass id/name keep compiling;
+   * undefined behaves like "not declared" (free-text fallback).
+   */
+  numCanisters?: number | null;
+  numGoblets?: number | null;
 }
 
 export function toTankPickOptions(rows: readonly SemenTankRow[]): TankPickOption[] {
-  return rows.map((r) => ({ id: r.id, name: r.name }));
+  return rows.map((r) => ({ id: r.id, name: r.name, numCanisters: r.numCanisters, numGoblets: r.numGoblets }));
+}
+
+/* ------------------------------------------------------- canister/goblet placement fields */
+
+export type PlacementFieldKind = 'C' | 'G';
+
+/**
+ * UI state of ONE placement field (canister or goblet) in the batch form (T-20261208-galib-07).
+ * - `picker`: the selected tank declares a count AND the stored value is empty or resolves to a
+ *   declared slot — render the slot picker; `slot` is the preselected 1-based slot or null.
+ * - `text`: render the free-text field. `outsideSlots` true adds a one-line hint (the stored
+ *   value does not fit the tank's declared slots — never silently dropped or overwritten).
+ */
+export type PlacementFieldState =
+  | { kind: 'picker'; slot: number | null }
+  | { kind: 'text'; outsideSlots: boolean };
+
+export function placementFieldState(rawValue: string, declaredCount: number | null | undefined): PlacementFieldState {
+  const declared = declaredCount !== null && declaredCount !== undefined && Number.isFinite(declaredCount) && declaredCount >= 1 ? Math.floor(declaredCount) : null;
+  if (declared === null) return { kind: 'text', outsideSlots: false };
+  if (!rawValue.trim()) return { kind: 'picker', slot: null };
+  const slot = slotInDeclaredRange(rawValue, declared);
+  return slot !== null ? { kind: 'picker', slot } : { kind: 'text', outsideSlots: true };
+}
+
+/** Canonical stored label for a picked slot ("C2" / "G5") — exactly what `parseSlotNumber` reads. */
+export function slotLabel(prefix: PlacementFieldKind, slot: number): string {
+  return `${prefix}${slot}`;
 }

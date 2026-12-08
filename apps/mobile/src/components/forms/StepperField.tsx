@@ -38,6 +38,11 @@ export interface StepperFieldProps {
   /** Fraction digits kept; default 1. */
   decimals?: number;
   unit?: string;
+  /**
+   * Decorative leading adornment inside the value box (e.g. the ৳ currency symbol on a cost
+   * field, T-20261208-galib-07) — mirror of `unit` on the trailing edge. Not part of the value.
+   */
+  prefix?: string;
   /** Ghost "last value" shown as the placeholder. */
   placeholderValue?: number;
   /** Caller-formatted, e.g. "Last: 12.5 L". */
@@ -65,6 +70,7 @@ export function StepperField({
   max,
   decimals = 1,
   unit,
+  prefix,
   placeholderValue,
   hint,
   error,
@@ -178,6 +184,13 @@ export function StepperField({
         focused && !disabled ? focusRingStyle(colors) : null,
       ]}
     >
+      {prefix ? (
+        <View testID="stepper-field-prefix" style={{ flexShrink: 0, marginRight: spacing.sm }}>
+          <Text role="label" color="mutedForeground">
+            {prefix}
+          </Text>
+        </View>
+      ) : null}
       <TextInput
         ref={(node) => {
           innerRef.current = node;

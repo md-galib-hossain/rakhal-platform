@@ -5,6 +5,10 @@
  * validation-visibility contract), online-only writes (offline disables Save with the note).
  * Date-free — no DTO field is a date. The batch form's tank picker is a row sheet over the
  * already-loaded tanks plus an explicit "No tank" row (edit un-assigns via tankId: null).
+ * T-20261208-galib-07: canister/goblet are slot pickers ("C1".."Cn"/"G1".."Gn") when the selected
+ * tank declares numCanisters/numGoblets, with an explicit no-placement row; a stored value that
+ * does not fit the declared slots (or a tank without declared counts) falls back to the free-text
+ * field, with an out-of-slots hint — no silent data loss. The cost field shows the ৳ prefix.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -28,15 +32,20 @@ import {
   buildBatchPayload,
   buildTankPayload,
   medicineErrorMessage,
+  placementFieldState,
+  slotLabel,
   tankFormFromRow,
   validateBatchForm,
   validateTankForm,
   type BatchErrors,
   type BatchFormValues,
+  type PlacementFieldKind,
+  type PlacementFieldState,
   type TankErrors,
   type TankFormValues,
   type TankPickOption,
 } from './semen-write-model.ts';
+import { canisterSlotOptions, gobletSlotOptions } from './semen-storage.ts';
 
 /* ------------------------------------------------------------------ tank */
 
@@ -139,7 +148,48 @@ export function TankFormSheet({ visible, mode, initial, onClose, onSuccess }: Ta
 
 /* ------------------------------------------------------------------ batch */
 
-type BatchPickerKind = 'tank' | 'semenType' | 'targetSex' | null;
+type BatchPickerKind = 'tank' | 'semenType' | 'targetSex' | 'canister' | 'goblet' | null;
+
+/**
+ * One canister/goblet field of the batch form (T-20261208-galib-07): a slot picker over the
+ * selected tank's DECLARED counts when it declares them, else the legacy free-text field. A
+ * stored value that does not fit the declared slots falls back to the text field with a hint —
+ * never silently dropped. Both branches keep the caller's testID.
+ */
+function PlacementField(props: {
+  kind: PlacementFieldKind;
+  label: string;
+  state: PlacementFieldState;
+  rawValue: string;
+  onPick: (value: string) => void;
+  onText: (value: string) => void;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { t } = useLocale();
+  if (props.state.kind === 'picker') {
+    return (
+      <SelectRow
+        label={props.label}
+        value={props.state.slot !== null ? slotLabel(props.kind, props.state.slot) : null}
+        placeholder={t('inventory.semen.form.placementPlaceholder')}
+        onPress={props.onPress}
+        testID={props.testID}
+      />
+    );
+  }
+  return (
+    <TextField
+      label={props.label}
+      value={props.rawValue}
+      onChangeText={props.onText}
+      optional
+      hint={props.state.outsideSlots ? t('inventory.semen.form.placementOutsideSlots') : undefined}
+      autoCapitalize="none"
+      testID={props.testID}
+    />
+  );
+}
 
 export interface BatchFormSheetProps {
   visible: boolean;
@@ -178,6 +228,11 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
   }, []);
 
   const selectedTank = tanks.find((x) => x.id === values.tankId) ?? null;
+  // Slot pickers when the selected tank declares counts; free text (legacy/out-of-range/no tank) otherwise.
+  const canisterState = placementFieldState(values.canister, selectedTank?.numCanisters);
+  const gobletState = placementFieldState(values.goblet, selectedTank?.numGoblets);
+  const canisterOptions = canisterSlotOptions(selectedTank?.numCanisters);
+  const gobletOptions = gobletSlotOptions(selectedTank?.numGoblets);
   const typeOptions: PickerOption[] = SEMEN_TYPE_VALUES.map((value) => ({
     value,
     label: t(value === 'SEX_SORTED' ? 'inventory.semenType.sexSorted' : 'inventory.semenType.conventional'),
@@ -226,7 +281,7 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
           >
             <TextField label={t('inventory.form.name')} value={values.name} onChangeText={(v) => set('name', v)} error={errors.name} autoCapitalize="none" testID="inventory-batch-field-name" />
             <StepperField label={t('inventory.semen.form.strawQuantity')} value={values.strawQuantity} onChange={(v) => set('strawQuantity', v)} min={0} step={1} decimals={0} error={errors.strawQuantity} testID="inventory-batch-field-quantity" />
-            <StepperField label={t('inventory.field.costPerUnit')} value={values.costPerUnit} onChange={(v) => set('costPerUnit', v)} min={0} step={1} decimals={2} error={errors.costPerUnit} testID="inventory-batch-field-cost" />
+            <StepperField label={t('inventory.field.costPerUnit')} value={values.costPerUnit} onChange={(v) => set('costPerUnit', v)} min={0} step={1} decimals={2} prefix={t('inventory.field.currency')} error={errors.costPerUnit} testID="inventory-batch-field-cost" />
             <SelectRow label={t('inventory.semen.form.selectTank')} value={values.tankId ? selectedTank?.name ?? values.tankId : t('inventory.semen.noTank')} placeholder={t('inventory.semen.form.selectTank')} onPress={() => setPicker('tank')} testID="inventory-batch-field-tank" />
             <SelectRow label={t('inventory.semen.type')} value={values.semenType ? t(values.semenType === 'SEX_SORTED' ? 'inventory.semenType.sexSorted' : 'inventory.semenType.conventional') : null} placeholder={t('inventory.semen.type')} onPress={() => setPicker('semenType')} testID="inventory-batch-field-type" />
             <SelectRow label={t('inventory.semen.targetSex')} value={values.targetSex ? t(values.targetSex === 'FEMALE' ? 'inventory.targetSex.female' : 'inventory.targetSex.male') : null} placeholder={t('inventory.semen.targetSex')} onPress={() => setPicker('targetSex')} testID="inventory-batch-field-sex" />
@@ -235,8 +290,8 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
             <TextField label={t('inventory.semen.strawColor')} value={values.strawColor} onChangeText={(v) => set('strawColor', v)} optional autoCapitalize="none" testID="inventory-batch-field-color" />
             <StepperField label={t('inventory.semen.form.vitality')} value={values.initialVitalityPct} onChange={(v) => set('initialVitalityPct', v)} min={0} max={100} step={1} decimals={1} error={errors.initialVitalityPct} testID="inventory-batch-field-vitality" />
             <StepperField label={t('inventory.semen.form.lowStrawThreshold')} value={values.lowStrawThreshold} onChange={(v) => set('lowStrawThreshold', v)} min={0} step={1} decimals={0} error={errors.lowStrawThreshold} testID="inventory-batch-field-threshold" />
-            <TextField label={t('inventory.semen.canister')} value={values.canister} onChangeText={(v) => set('canister', v)} optional autoCapitalize="none" testID="inventory-batch-field-canister" />
-            <TextField label={t('inventory.semen.goblet')} value={values.goblet} onChangeText={(v) => set('goblet', v)} optional autoCapitalize="none" testID="inventory-batch-field-goblet" />
+            <PlacementField kind="C" label={t('inventory.semen.canister')} state={canisterState} rawValue={values.canister} onPick={(v) => set('canister', v)} onText={(v) => set('canister', v)} onPress={() => setPicker('canister')} testID="inventory-batch-field-canister" />
+            <PlacementField kind="G" label={t('inventory.semen.goblet')} state={gobletState} rawValue={values.goblet} onPick={(v) => set('goblet', v)} onText={(v) => set('goblet', v)} onPress={() => setPicker('goblet')} testID="inventory-batch-field-goblet" />
             <TextField label={t('inventory.field.notes')} value={values.notes} onChangeText={(v) => set('notes', v)} optional multiline autoCapitalize="none" testID="inventory-batch-field-notes" />
           </ScrollView>
           <View style={{ gap: tokens.spacing.sm }}>
@@ -268,6 +323,26 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
       />
       <OptionPickerSheet visible={picker === 'semenType'} title={t('inventory.semen.type')} options={typeOptions} value={values.semenType} onSelect={(v) => set('semenType', v)} onClose={() => setPicker(null)} testID="inventory-batch-picker-type" />
       <OptionPickerSheet visible={picker === 'targetSex'} title={t('inventory.semen.targetSex')} options={sexOptions} value={values.targetSex} onSelect={(v) => set('targetSex', v)} onClose={() => setPicker(null)} testID="inventory-batch-picker-sex" />
+      {/* Slot pickers (T-20261208-galib-07): canonical "C<n>"/"G<n>" values the storage map parses,
+          first row clears the placement (placement stays optional). */}
+      <ListPickerSheet
+        visible={picker === 'canister'}
+        title={t('inventory.semen.canister')}
+        items={canisterOptions.map((v) => ({ id: v, label: v }))}
+        noneLabel={t('inventory.semen.form.noPlacement')}
+        onSelect={(id) => set('canister', id)}
+        onClose={() => setPicker(null)}
+        testID="inventory-batch-canister-picker"
+      />
+      <ListPickerSheet
+        visible={picker === 'goblet'}
+        title={t('inventory.semen.goblet')}
+        items={gobletOptions.map((v) => ({ id: v, label: v }))}
+        noneLabel={t('inventory.semen.form.noPlacement')}
+        onSelect={(id) => set('goblet', id)}
+        onClose={() => setPicker(null)}
+        testID="inventory-batch-goblet-picker"
+      />
     </>
   );
 }

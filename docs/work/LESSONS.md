@@ -54,3 +54,7 @@ Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.
 ## 2026-12-08, OpenCode / codex session (T-20261208-galib-05, semen visual completion)
 
 - **fireEvent.press + immediate unmount wedges React's act scope in RNTL 14.1/React 19.3 — flush with an empty `await act(async () => {})` before unmounting.** RNTL 14.1 wraps every `fireEvent` in an async act whose scope pop lands on a microtask, so an unawaited press still holds the scope open; the next act's pop then interleaves, logs "overlapping act() calls" and leaves the scope permanently elevated — later `mount()`s never commit (`screen.toJSON()` stays null) and SheetModal's 100ms focus timer can outlive teardown in wedged states (crashing the worker after the Jest env dies). Fix: `await fireEvent.press(...)` (so its own act closes), then `await act(async () => {})` (`import { act } from 'react'`) before the next mount/unmount/cleanup.
+
+## 2026-12-08, OpenCode / codex session (T-20261208-galib-07)
+
+- **`apps/web/next-env.d.ts` is gitignored/generated and missing in a fresh worktree, so `pnpm typecheck` fails with TS2307 on `@/public/*.svg`/`*.png` imports whose files clearly exist.** Fix: copy `next-env.d.ts` from the main checkout into the worktree (Next regenerates it on the next `next build`/`next dev` anyway); no code change is involved.
