@@ -72,7 +72,7 @@ Mobile done = tsc + eslint + node tests + jest green, and a run on the emulator 
 ## Run it locally (Windows, Pixel 8 emulator)
 Full steps in `docs/mobile/device-testing.md`. Short form:
 1. Docker Desktop up (Postgres + Redis), `pnpm seed` once. Copy `apps/api/.env` (see rule 5), `pnpm start:dev` in `apps/api`, check `http://localhost:<port>/health`.
-2. Demo accounts (seed): `owner@demo.rakhal.test`, `manager@demo.rakhal.test`, `worker@demo.rakhal.test`, password `DemoPass123`. Choose "Demo Farm" (the owner also has many leftover `E2E ...` farms).
+2. Demo accounts (seed, `apps/api/prisma/seed.ts:92-97`): `owner@demo.rakhal.test` / `DemoPass123`, `manager@demo.rakhal.test` / `ManagerPass123`, `worker@demo.rakhal.test` and `worker2@demo.rakhal.test` / `WorkerPass123`. Choose "Demo Farm" (the owner also has many leftover `E2E ...` farms). Repeated wrong passwords lock an account for 15 minutes (`lockedUntil`); use the other worker or wait.
 3. In `apps/mobile`: `EXPO_PUBLIC_API_PORT=<port> pnpm exec expo start --port 8081 --clear`. Open `exp://<your LAN IP>:8081` in Expo Go on the emulator (`adb shell am start -a android.intent.action.VIEW -d exp://<ip>:8081 host.exp.exponent`). The app derives the API address from Metro's host; do **not** use `10.0.2.2` (it hangs on this emulator image).
 4. Expo Go cannot load the bundle with Wi-Fi off. Test offline by keeping the phone connected and stopping the API.
 5. The e2e suite and device tests share one dev database. Use far-future dates, create your own rows, delete them afterwards.
