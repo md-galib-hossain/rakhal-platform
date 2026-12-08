@@ -3,6 +3,8 @@
 import { apiFetch, apiFetchPage, apiUpload } from "@/lib/api/client";
 import type { CursorPage } from "@/types/api";
 import type {
+  AdjustEquipmentStockPayload,
+  AdjustFeedItemStockPayload,
   AdjustMedicineStockPayload,
   AdjustMilkTankVolumePayload,
   UpdateBatchNutritionPayload,
@@ -76,8 +78,8 @@ export const inventoryApi = {
   },
 
   /** `/inventory/feed-items*` — real backend routes (`feed-item.controller.ts`). No photo endpoints
-   * (see `types.ts#FeedItem` doc comment) and no separate adjust-stock route — `currentStock` goes
-   * through the normal update call. */
+   * (see `types.ts#FeedItem` doc comment); stock has two paths — the plain `updateFeedItem` PATCH
+   * and the audited `adjustFeedItemStock` below. */
   listFeedItems(filters: FeedItemListFilters, cursor?: string, limit = 20): Promise<CursorPage<FeedItem>> {
     return apiFetchPage<FeedItem>("/inventory/feed-items", {
       searchParams: { search: filters.search, feedClass: filters.feedClass, cursor, limit },
@@ -91,6 +93,11 @@ export const inventoryApi = {
   },
   updateFeedItem(id: string, dto: UpdateFeedItemPayload): Promise<FeedItem> {
     return apiFetch<FeedItem>(`/inventory/feed-items/${id}`, { method: "PATCH", body: dto });
+  },
+  /** Audited manual correction — signed delta + reason, one `FeedItemStockMovement` row per call
+   * (`POST :id/adjust-stock`, mirrors `adjustMedicineStock`; reasons exclude PURCHASE/SALE). */
+  adjustFeedItemStock(id: string, dto: AdjustFeedItemStockPayload): Promise<FeedItem> {
+    return apiFetch<FeedItem>(`/inventory/feed-items/${id}/adjust-stock`, { method: "POST", body: dto });
   },
   /** Restock — adds a lot to the product (`feed-item.controller.ts` `POST :id/batches`). */
   createFeedItemBatch(id: string, dto: CreateFeedItemBatchPayload): Promise<FeedItem> {
@@ -208,6 +215,11 @@ export const inventoryApi = {
   },
   updateEquipment(id: string, dto: UpdateEquipmentPayload): Promise<Equipment> {
     return apiFetch<Equipment>(`/inventory/equipment/${id}`, { method: "PATCH", body: dto });
+  },
+  /** Audited manual correction — signed delta + reason, one `EquipmentStockMovement` row per call
+   * (`POST :id/adjust-stock`, mirrors `adjustMedicineStock`; reasons exclude PURCHASE/SALE). */
+  adjustEquipmentStock(id: string, dto: AdjustEquipmentStockPayload): Promise<Equipment> {
+    return apiFetch<Equipment>(`/inventory/equipment/${id}/adjust-stock`, { method: "POST", body: dto });
   },
   archiveEquipment(id: string): Promise<Equipment> {
     return apiFetch<Equipment>(`/inventory/equipment/${id}/archive`, { method: "PATCH" });

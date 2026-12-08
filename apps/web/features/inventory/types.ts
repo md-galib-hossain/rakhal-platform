@@ -147,8 +147,10 @@ export interface MediaUrls {
  * photo route either) — the Figma "Add Forage" mock's photo dropzone and the card/detail images
  * have no backing field, so the frontend renders the same tinted-icon fallback every Medicine row
  * without a photo already uses, never an upload control. Also no `expiryDate`/withdrawal-day
- * fields (feed doesn't spoil like medicine) and no separate audited `adjust-stock` endpoint —
- * `currentStock` is a normal editable field on `PATCH /inventory/feed-items/:id`.
+ * fields (feed doesn't spoil like medicine). Stock has two paths: the ordinary `PATCH
+ * /inventory/feed-items/:id` (restock bookkeeping the owner edits directly) and the audited
+ * `POST /inventory/feed-items/:id/adjust-stock` (`AdjustFeedItemStockPayload`) for tracked
+ * corrections.
  */
 export type FeedClass = "FORAGE" | "CONCENTRATE" | "MINERAL" | "VITAMIN" | "ADDITIVE" | "OTHER";
 export type FeedSubType =
@@ -303,8 +305,21 @@ export interface UpdateBatchNutritionPayload {
 }
 
 /** `PATCH /inventory/feed-items/:id` body (`UpdateFeedItemDto`) — every field optional, including
- * `currentStock` (no separate adjust-stock endpoint for feed items, unlike medicine). */
+ * `currentStock` (a plain bookkeeping edit; the audited alternative is `adjust-stock`, below). */
 export type UpdateFeedItemPayload = Partial<CreateFeedItemPayload>;
+
+/** `POST /inventory/feed-items/:id/adjust-stock` body (`AdjustFeedItemStockDto`) — signed delta
+ * (positive top-up, negative removal; the backend rejects a negative resulting balance) writing an
+ * audited `FeedItemStockMovement` row per call. Mirrors Medicine's `AdjustMedicineStockPayload`
+ * with one narrower reason set: `PURCHASE`/`SALE` are excluded server-side (`@IsIn`) because
+ * bought-in stock arrives through `POST /purchasing/purchases` and sales are written by
+ * `SellInventoryUseCase` (RAKHAL-346) — system flows, not manual adjustments. */
+export type FeedItemAdjustReason = "DISTRIBUTION" | "ADJUSTMENT" | "CORRECTION";
+export interface AdjustFeedItemStockPayload {
+  adjustment: number;
+  reason: FeedItemAdjustReason;
+  notes?: string;
+}
 
 export type InventoryTabKey = "medicine" | "semen" | "milk" | "feed" | "others";
 
@@ -591,5 +606,16 @@ export interface CreateEquipmentPayload {
 }
 
 /** `PATCH /inventory/equipment/:id` body (`UpdateEquipmentDto`) — same shape, all optional, incl.
- * `currentStock` (equipment has no separate audited adjust-stock route, unlike Medicine). */
+ * `currentStock` (a plain bookkeeping edit; the audited alternative is `adjust-stock`, below). */
 export type UpdateEquipmentPayload = Partial<CreateEquipmentPayload>;
+
+/** `POST /inventory/equipment/:id/adjust-stock` body (`AdjustEquipmentStockDto`) — signed delta
+ * writing an audited `EquipmentStockMovement` row per call (same contract as feed's
+ * `AdjustFeedItemStockPayload`). Manual reasons only: `PURCHASE`/`SALE` are system flows excluded
+ * server-side via `@IsIn` (see that type's doc comment). */
+export type EquipmentAdjustReason = "ADJUSTMENT" | "DISPOSED" | "CORRECTION";
+export interface AdjustEquipmentStockPayload {
+  adjustment: number;
+  reason: EquipmentAdjustReason;
+  notes?: string;
+}

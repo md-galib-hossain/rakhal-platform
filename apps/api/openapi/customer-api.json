@@ -87,6 +87,61 @@
         ],
         "type": "object"
       },
+      "AdjustEquipmentStockDto": {
+        "properties": {
+          "adjustment": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "ADJUSTMENT",
+              "DISPOSED",
+              "CORRECTION"
+            ],
+            "type": "string"
+          },
+          "saleLineId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustment",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AdjustFeedItemStockDto": {
+        "properties": {
+          "adjustment": {
+            "type": "number"
+          },
+          "batchId": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "DISTRIBUTION",
+              "ADJUSTMENT",
+              "CORRECTION"
+            ],
+            "type": "string"
+          },
+          "saleLineId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustment",
+          "reason"
+        ],
+        "type": "object"
+      },
       "AdjustMilkTankVolumeDto": {
         "properties": {
           "activityType": {
@@ -38442,6 +38497,66 @@
         ]
       }
     },
+    "/api/v1/inventory/equipment/{id}/adjust-stock": {
+      "post": {
+        "operationId": "EquipmentController_adjustStock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustEquipmentStockDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EquipmentResponseDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/v1/inventory/equipment/{id}/archive": {
       "patch": {
         "operationId": "EquipmentController_archive",
@@ -38938,6 +39053,66 @@
         },
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FeedItemResponseDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/feed-items/{id}/adjust-stock": {
+      "post": {
+        "operationId": "FeedItemController_adjustStock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustFeedItemStockDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {

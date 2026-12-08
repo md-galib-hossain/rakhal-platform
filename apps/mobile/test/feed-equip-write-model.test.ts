@@ -12,11 +12,16 @@ import {
   EQUIPMENT_TYPE_VALUES,
   FEED_CLASS_VALUES,
   FEED_SUBTYPE_VALUES,
+  adjustStockEndpoint,
   buildEquipmentPayload,
   buildFeedCreatePayload,
   buildFeedUpdatePayload,
   equipmentFormFromRow,
+  EQUIPMENT_ADJUST_REASON_KEYS,
+  EQUIPMENT_ADJUST_REASON_VALUES,
   feedFormFromRow,
+  FEED_ADJUST_REASON_KEYS,
+  FEED_ADJUST_REASON_VALUES,
   filterIngredients,
   ingredientLabel,
   toIngredientOptions,
@@ -49,6 +54,26 @@ test('enums match the server', () => {
   assert.deepEqual(FEED_CLASS_VALUES, ['FORAGE', 'CONCENTRATE', 'MINERAL', 'VITAMIN', 'ADDITIVE', 'OTHER']);
   assert.equal(FEED_SUBTYPE_VALUES.length, 12);
   assert.deepEqual(EQUIPMENT_TYPE_VALUES, ['EQUIPMENT', 'MACHINERY', 'TOOL', 'SUPPLY', 'OTHER']);
+});
+
+test('manual adjust reasons: the MANUAL sets only (PURCHASE/SALE rejected over HTTP), labels resolve in both languages', () => {
+  assert.deepEqual(FEED_ADJUST_REASON_VALUES, ['DISTRIBUTION', 'ADJUSTMENT', 'CORRECTION']);
+  assert.deepEqual(EQUIPMENT_ADJUST_REASON_VALUES, ['ADJUSTMENT', 'DISPOSED', 'CORRECTION']);
+  for (const reason of [...FEED_ADJUST_REASON_VALUES, ...EQUIPMENT_ADJUST_REASON_VALUES]) {
+    assert.ok(!['PURCHASE', 'SALE'].includes(reason), reason);
+  }
+  for (const key of Object.values(FEED_ADJUST_REASON_KEYS)) {
+    assert.ok(messages.en[key] && messages.bn[key], String(key));
+  }
+  for (const key of Object.values(EQUIPMENT_ADJUST_REASON_KEYS)) {
+    assert.ok(messages.en[key] && messages.bn[key], String(key));
+  }
+});
+
+test('adjustStockEndpoint: the per-category POST paths (verified in openapi/customer-api.json)', () => {
+  assert.equal(adjustStockEndpoint('medicine', 'm1'), '/inventory/medicines/m1/adjust-stock');
+  assert.equal(adjustStockEndpoint('feed', 'f1'), '/inventory/feed-items/f1/adjust-stock');
+  assert.equal(adjustStockEndpoint('equipment', 'e1'), '/inventory/equipment/e1/adjust-stock');
 });
 
 test('feed subtype label keys resolve in both languages', () => {

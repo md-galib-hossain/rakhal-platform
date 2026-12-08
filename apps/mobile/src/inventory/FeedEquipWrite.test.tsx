@@ -12,7 +12,9 @@ import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { InventoryScreen } from './InventoryScreen.tsx';
+import { AdjustStockSheet } from './AdjustStockSheet.tsx';
 import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
+import type { AdjustStockTarget } from './feed-equip-write-model.ts';
 import type { EquipmentRow, FeedRow } from './inventory-model.ts';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -193,6 +195,108 @@ describe('EquipmentFormSheet', () => {
   }, 20000);
 });
 
+describe('AdjustStockSheet (feed + equipment categories, T-20261208-galib-02)', () => {
+  const feedTarget: AdjustStockTarget = { id: 'f1', currentStock: 400, unitSymbol: 'kg' };
+  const equipTarget: AdjustStockTarget = { id: 'e1', currentStock: 2, unitSymbol: 'kg' };
+
+  it('feed: decrease 50 DISTRIBUTION POSTs the signed body to the feed-item endpoint', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    const onSuccess = jest.fn();
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <AdjustStockSheet visible category="feed" row={feedTarget} onClose={() => {}} onSuccess={onSuccess} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-adjust-sheet')).toBeTruthy());
+    expect(JSON.stringify(screen.getByTestId('inventory-adjust-current').props.children ?? '')).toContain('400');
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-sheet')).getByText('Decrease')),
+      () => expect(screen.getByTestId('inventory-adjust-decrease').props.accessibilityState).toMatchObject({ checked: true }),
+    );
+    await tapUntil(
+      () => fireEvent.changeText(screen.getByTestId('inventory-adjust-amount'), '50'),
+      () => expect(String(screen.getByTestId('inventory-adjust-amount').props.value ?? '')).toBe('50'),
+    );
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-sheet')).getByTestId('inventory-adjust-reason-DISTRIBUTION')),
+      () => expect(screen.getByTestId('inventory-adjust-reason-DISTRIBUTION').props.accessibilityState).toMatchObject({ checked: true }),
+    );
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-apply')).getByText('Apply')),
+      () => expect(h.api.requests.some((r) => r.method === 'POST' && r.url.endsWith('/inventory/feed-items/f1/adjust-stock'))).toBe(true),
+      6,
+    );
+    const adj = h.api.requests.find((r) => r.url.endsWith('/inventory/feed-items/f1/adjust-stock'))!;
+    expect(adj.body).toEqual({ adjustment: -50, reason: 'DISTRIBUTION' });
+    expect('farmId' in (adj.body ?? {})).toBe(false);
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Stock updated'));
+  }, 20000);
+
+  it('equipment: decrease 1 DISPOSED POSTs the signed body to the equipment endpoint; notes included when typed', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <AdjustStockSheet visible category="equipment" row={equipTarget} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-adjust-sheet')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-sheet')).getByText('Decrease')),
+      () => expect(screen.getByTestId('inventory-adjust-decrease').props.accessibilityState).toMatchObject({ checked: true }),
+    );
+    await tapUntil(
+      () => fireEvent.changeText(screen.getByTestId('inventory-adjust-amount'), '1'),
+      () => expect(String(screen.getByTestId('inventory-adjust-amount').props.value ?? '')).toBe('1'),
+    );
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-sheet')).getByTestId('inventory-adjust-reason-DISPOSED')),
+      () => expect(screen.getByTestId('inventory-adjust-reason-DISPOSED').props.accessibilityState).toMatchObject({ checked: true }),
+    );
+    fireEvent.changeText(screen.getByTestId('inventory-adjust-notes'), 'broken blade');
+    await waitFor(() => expect(String(screen.getByTestId('inventory-adjust-notes').props.value ?? '')).toBe('broken blade'));
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-apply')).getByText('Apply')),
+      () => expect(h.api.requests.some((r) => r.method === 'POST' && r.url.endsWith('/inventory/equipment/e1/adjust-stock'))).toBe(true),
+      6,
+    );
+    const adj = h.api.requests.find((r) => r.url.endsWith('/inventory/equipment/e1/adjust-stock'))!;
+    expect(adj.body).toEqual({ adjustment: -1, reason: 'DISPOSED', notes: 'broken blade' });
+  }, 20000);
+
+  it('feed: over-removal guard blocks the request with the shared copy', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <AdjustStockSheet visible category="feed" row={feedTarget} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-adjust-sheet')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-sheet')).getByText('Decrease')),
+      () => expect(screen.getByTestId('inventory-adjust-decrease').props.accessibilityState).toMatchObject({ checked: true }),
+    );
+    await tapUntil(
+      () => fireEvent.changeText(screen.getByTestId('inventory-adjust-amount'), '999'),
+      () => expect(String(screen.getByTestId('inventory-adjust-amount').props.value ?? '')).toBe('999'),
+    );
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-sheet')).getByTestId('inventory-adjust-reason-CORRECTION')),
+      () => expect(screen.getByTestId('inventory-adjust-reason-CORRECTION').props.accessibilityState).toMatchObject({ checked: true }),
+    );
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-adjust-apply')).getByText('Apply')),
+      () => expect(screen.getAllByText(/cannot remove more than/i).length).toBeGreaterThan(0),
+    );
+    expect(h.api.requests.some((r) => /adjust-stock/.test(r.url))).toBe(false);
+  }, 20000);
+});
+
 describe('screen wiring for feed + equipment', () => {
   async function openTab(category: 'feed' | 'equipment', permissions?: string[]) {
     const h = syncHarness({ handler: makeHandler(permissions) });
@@ -208,33 +312,53 @@ describe('screen wiring for feed + equipment', () => {
     return h;
   }
 
-  it('Add buttons + detail Edit show for the owner; NO adjust action on either', async () => {
+  it('feed: Add + detail Edit/Adjust show; Adjust opens the sheet with the MANUAL reason chips', async () => {
     await openTab('feed');
     await waitFor(() => expect(screen.getByTestId('inventory-feed-f1')).toBeTruthy());
     expect(screen.getByTestId('inventory-add-feed')).toBeTruthy();
     fireEvent.press(screen.getByTestId('inventory-feed-f1'));
     await waitFor(() => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy());
     expect(screen.getByTestId('inventory-detail-edit')).toBeTruthy();
-    expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull(); // no adjust routes for feed
-  });
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-detail-adjust')),
+      () => expect(screen.getByTestId('inventory-adjust-sheet')).toBeTruthy(),
+    );
+    // Feed's MANUAL reasons only — PURCHASE/SALE are rejected over HTTP by the DTO @IsIn.
+    const sheet = screen.getByTestId('inventory-adjust-sheet');
+    for (const reason of ['DISTRIBUTION', 'ADJUSTMENT', 'CORRECTION']) {
+      expect(within(sheet).getByTestId(`inventory-adjust-reason-${reason}`)).toBeTruthy();
+    }
+    expect(within(sheet).queryByTestId('inventory-adjust-reason-PURCHASE')).toBeNull();
+    expect(within(sheet).queryByTestId('inventory-adjust-reason-SALE')).toBeNull();
+  }, 20000);
 
-  it('equipment: Add shows, detail has Edit only', async () => {
+  it('equipment: Add + detail Edit/Adjust show; Adjust offers ADJUSTMENT/DISPOSED/CORRECTION only', async () => {
     await openTab('equipment');
     await waitFor(() => expect(screen.getByTestId('inventory-equipment-e1')).toBeTruthy());
     expect(screen.getByTestId('inventory-add-equipment')).toBeTruthy();
     fireEvent.press(screen.getByTestId('inventory-equipment-e1'));
     await waitFor(() => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy());
     expect(screen.getByTestId('inventory-detail-edit')).toBeTruthy();
-    expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull();
-  });
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-detail-adjust')),
+      () => expect(screen.getByTestId('inventory-adjust-sheet')).toBeTruthy(),
+    );
+    const sheet = screen.getByTestId('inventory-adjust-sheet');
+    for (const reason of ['ADJUSTMENT', 'DISPOSED', 'CORRECTION']) {
+      expect(within(sheet).getByTestId(`inventory-adjust-reason-${reason}`)).toBeTruthy();
+    }
+    expect(within(sheet).queryByTestId('inventory-adjust-reason-PURCHASE')).toBeNull();
+    expect(within(sheet).queryByTestId('inventory-adjust-reason-SALE')).toBeNull();
+  }, 20000);
 
-  it('read-only role sees no Add on feed/equipment and no detail Edit', async () => {
+  it('read-only role sees no Add on feed/equipment and no detail Edit/Adjust', async () => {
     await openTab('feed', ['inventory.read']);
     await waitFor(() => expect(screen.getByTestId('inventory-feed-f1')).toBeTruthy());
     expect(screen.queryByTestId('inventory-add-feed')).toBeNull();
     fireEvent.press(screen.getByTestId('inventory-feed-f1'));
     await waitFor(() => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy());
     expect(screen.queryByTestId('inventory-detail-edit')).toBeNull();
+    expect(screen.queryByTestId('inventory-detail-adjust')).toBeNull();
   });
 
   it('offline disables Save on the feed form with the note', async () => {

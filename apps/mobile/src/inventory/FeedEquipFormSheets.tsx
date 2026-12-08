@@ -207,8 +207,13 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess }: Fe
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-              <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-feed-form-cancel" />
-              <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-feed-form-save" />
+              {/* Equal-width buttons filling the row (owner UX decision, galib-02). */}
+              <View style={{ flex: 1 }}>
+                <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-feed-form-cancel" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-feed-form-save" />
+              </View>
             </View>
           </View>
         </View>
@@ -329,8 +334,13 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-              <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-equipment-form-cancel" />
-              <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-equipment-form-save" />
+              {/* Equal-width buttons filling the row (owner UX decision, galib-02). */}
+              <View style={{ flex: 1 }}>
+                <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-equipment-form-cancel" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label={submitting ? t('inventory.form.saving') : t('inventory.form.save')} variant="primary" size="lg" loading={submitting} disabled={offline} onPress={() => void submit()} testID="inventory-equipment-form-save" />
+              </View>
             </View>
           </View>
         </View>

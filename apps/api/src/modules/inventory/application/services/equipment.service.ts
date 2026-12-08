@@ -306,6 +306,26 @@ export class EquipmentService {
     return this.present(equipment);
   }
 
+  /** Manual stock adjustment from the Inventory UI — logged to the Activity Log, mirroring
+   * `MedicineService.adjustStockManual`. Purchasing / sale flows call `adjustStock` directly
+   * and record their own events. */
+  async adjustStockManual(
+    farmId: string,
+    userId: string,
+    id: string,
+    dto: AdjustEquipmentStockDto,
+  ): Promise<PresentedEquipment> {
+    const equipment = await this.adjustStock(farmId, userId, id, dto);
+    const sign = dto.adjustment > 0 ? '+' : '';
+    await this.activity.record(
+      farmId,
+      userId,
+      'Equipment Stock Adjusted',
+      `Equipment "${equipment.name}" stock adjusted ${sign}${dto.adjustment} ${equipment.unit?.symbol ?? ''} (${dto.reason})${dto.notes ? ` — ${dto.notes}` : ''}.`,
+    );
+    return equipment;
+  }
+
   /** Multi-select delete (bulk-action dock, 2026-07-21) — one `updateMany`, silently skipping any
    * id outside this farm or already inactive rather than erroring the whole batch. */
   async removeMany(

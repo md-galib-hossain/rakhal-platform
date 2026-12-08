@@ -1794,6 +1794,16 @@ export const en = {
   'inventory.milk.primary.action': 'Set as primary',
   'inventory.milk.primary.saved': 'Primary tank updated',
   'inventory.milk.primary.failed': 'Could not set the primary tank. Try again.',
+
+  // manual adjust + archive (T-20261208-galib-02)
+  'inventory.adjust.reason.distribution': 'Distribution',
+  'inventory.adjust.reason.disposed': 'Disposed',
+  'inventory.action.archive': 'Archive',
+  'inventory.archive.title': 'Archive {name}?',
+  'inventory.archive.message': 'The tank will be removed from the active list. This cannot be undone.',
+  'inventory.archive.saved': 'Tank archived',
+  'inventory.archive.failed': 'Could not archive the tank. Try again.',
+  'inventory.archive.conflict': 'This tank changed elsewhere. Refresh and try again.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -3571,6 +3581,16 @@ export const bn: Record<MessageKey, string> = {
   'inventory.milk.primary.action': 'প্রধান হিসেবে ঠিক করুন',
   'inventory.milk.primary.saved': 'প্রধান ট্যাঙ্ক হালনাগাদ হয়েছে',
   'inventory.milk.primary.failed': 'প্রধান ট্যাঙ্ক ঠিক করা যায়নি। আবার চেষ্টা করুন।',
+
+  // manual adjust + archive (T-20261208-galib-02)
+  'inventory.adjust.reason.distribution': 'বিতরণ',
+  'inventory.adjust.reason.disposed': 'বাতিল',
+  'inventory.action.archive': 'আর্কাইভ',
+  'inventory.archive.title': '{name} আর্কাইভ করবেন?',
+  'inventory.archive.message': 'ট্যাঙ্কটি চলতি তালিকা থেকে সরে যাবে। এটি আর ফিরিয়ে আনা যাবে না।',
+  'inventory.archive.saved': 'ট্যাঙ্ক আর্কাইভ করা হয়েছে',
+  'inventory.archive.failed': 'ট্যাঙ্ক আর্কাইভ করা যায়নি। আবার চেষ্টা করুন।',
+  'inventory.archive.conflict': 'ট্যাঙ্কটি অন্যত্র পরিবর্তিত হয়েছে। রিফ্রেশ করে আবার চেষ্টা করুন।',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };

@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { RecordSaleDialog } from "@/features/sales/components/record-sale-wizard";
 import { useRestoreFeedItem } from "../hooks/use-inventory";
+import { FeedItemAdjustStockDialog } from "./feed-item-adjust-stock-dialog";
 import type { FeedItem } from "../types";
 
 /** Per-row menu (view / edit / archive / restore) — same anatomy as `MedicineRowActions`, plus a
@@ -44,6 +45,7 @@ export function FeedItemRowActions({
   const canUpdate = can("inventory.update");
   const canSell = can("finance.create");
   const [sellOpen, setSellOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
 
   async function handleRestore() {
     try {
@@ -65,6 +67,11 @@ export function FeedItemRowActions({
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => onView(feedItem)}>{t("viewDetails")}</DropdownMenuItem>
           {canUpdate ? <DropdownMenuItem onSelect={() => onEdit(feedItem)}>{t("edit")}</DropdownMenuItem> : null}
+          {/* Audited stock adjustment (T-20261208-galib-02) — dialog owned here like
+              `RecordSaleDialog`, so both the table row and the grid card get it for free. */}
+          {canUpdate && feedItem.isActive ? (
+            <DropdownMenuItem onSelect={() => setAdjustOpen(true)}>{t("adjustStock")}</DropdownMenuItem>
+          ) : null}
           {/* RAKHAL-361 — same "Sell" entry point as Medicine's row actions; see that file's doc
               comment for why this is honestly reachable-but-blocked (`SellInventoryUseCase` has no
               HTTP route yet). */}
@@ -85,6 +92,7 @@ export function FeedItemRowActions({
         onOpenChange={setSellOpen}
         initial={{ type: "PRODUCT", productSubtype: "INVENTORY", description: feedItem.name }}
       />
+      <FeedItemAdjustStockDialog feedItem={feedItem} open={adjustOpen} onOpenChange={setAdjustOpen} />
     </>
   );
 }

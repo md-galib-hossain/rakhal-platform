@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { RecordSaleDialog } from "@/features/sales/components/record-sale-wizard";
 import { useRestoreEquipment } from "../hooks/use-inventory";
+import { EquipmentAdjustStockDialog } from "./equipment-adjust-stock-dialog";
 import type { Equipment } from "../types";
 
 /** Per-row menu (edit / archive / restore) — same anatomy as `MedicineRowActions`. */
@@ -36,6 +37,7 @@ export function EquipmentRowActions({
   const canUpdate = can("inventory.update");
   const canSell = can("finance.create");
   const [sellOpen, setSellOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
 
   async function handleRestore() {
     try {
@@ -56,6 +58,11 @@ export function EquipmentRowActions({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {canUpdate ? <DropdownMenuItem onSelect={() => onEdit(equipment)}>{t("edit")}</DropdownMenuItem> : null}
+          {/* Audited stock adjustment (T-20261208-galib-02) — the dialog is owned here like
+              `RecordSaleDialog`, so both the table row and the grid card get it for free. */}
+          {canUpdate && equipment.isActive ? (
+            <DropdownMenuItem onSelect={() => setAdjustOpen(true)}>{t("adjustStock")}</DropdownMenuItem>
+          ) : null}
           {/* RAKHAL-361 — same "Sell" entry point as Medicine's row actions; see that file's doc
               comment for why this is honestly reachable-but-blocked. */}
           {canSell && equipment.isActive ? (
@@ -75,6 +82,7 @@ export function EquipmentRowActions({
         onOpenChange={setSellOpen}
         initial={{ type: "PRODUCT", productSubtype: "INVENTORY", description: equipment.name }}
       />
+      <EquipmentAdjustStockDialog equipment={equipment} open={adjustOpen} onOpenChange={setAdjustOpen} />
     </>
   );
 }

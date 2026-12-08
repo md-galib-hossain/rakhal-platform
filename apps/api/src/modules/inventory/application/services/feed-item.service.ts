@@ -907,6 +907,26 @@ export class FeedItemService {
     return presented;
   }
 
+  /** Manual stock adjustment from the Inventory UI — logged to the Activity Log, mirroring
+   * `MedicineService.adjustStockManual`. Distribution / purchasing / sale flows call `adjustStock`
+   * directly and record their own events. */
+  async adjustStockManual(
+    farmId: string,
+    userId: string,
+    id: string,
+    dto: AdjustFeedItemStockDto,
+  ) {
+    const feedItem = await this.adjustStock(farmId, userId, id, dto);
+    const sign = dto.adjustment > 0 ? '+' : '';
+    await this.activity.record(
+      farmId,
+      userId,
+      'Feed Item Stock Adjusted',
+      `Feed item "${feedItem.name}" stock adjusted ${sign}${dto.adjustment} ${feedItem.unit.symbol} (${dto.reason})${dto.notes ? ` — ${dto.notes}` : ''}.`,
+    );
+    return feedItem;
+  }
+
   /** Multi-select delete (bulk-action dock, 2026-07-21) — one `updateMany`, silently skipping any
    * id outside this farm or already inactive rather than erroring the whole batch. */
   async removeMany(

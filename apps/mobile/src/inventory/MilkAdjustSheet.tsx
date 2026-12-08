@@ -212,16 +212,21 @@ export function MilkAdjustSheet({ visible, row, onClose, onSuccess }: MilkAdjust
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-          <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-milk-adjust-cancel" />
-          <Button
-            label={submitting ? t('inventory.form.saving') : t('inventory.adjust.submit')}
-            variant="primary"
-            size="lg"
-            loading={submitting}
-            disabled={offline}
-            onPress={() => void submit()}
-            testID="inventory-milk-adjust-apply"
-          />
+          {/* Equal-width buttons filling the row (owner UX decision, galib-02). */}
+          <View style={{ flex: 1 }}>
+            <Button label={t('inventory.form.cancel')} variant="secondary" size="lg" onPress={onClose} testID="inventory-milk-adjust-cancel" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={submitting ? t('inventory.form.saving') : t('inventory.adjust.submit')}
+              variant="primary"
+              size="lg"
+              loading={submitting}
+              disabled={offline}
+              onPress={() => void submit()}
+              testID="inventory-milk-adjust-apply"
+            />
+          </View>
         </View>
       </View>
     </SheetModal>

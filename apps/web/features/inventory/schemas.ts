@@ -37,8 +37,9 @@ export type MedicineFormInput = z.infer<typeof medicineFormSchema>;
 
 /** Mirrors `CreateFeedItemDto`/`UpdateFeedItemDto` (verified live against
  * `rakhal-backend/src/modules/inventory/presentation/dto/{create,update}-feed-item.dto.ts`) — one
- * shape for both create and edit, unlike medicine there's no separate adjust-stock endpoint so
- * `currentStock` is a normal editable field in both modes. `ingredientId` is required — every feed
+ * shape for both create and edit, where `currentStock` stays a normal editable field; tracked
+ * corrections go through the separate audited adjust-stock endpoint instead (`feedItemAdjustStockFormSchema`).
+ * `ingredientId` is required — every feed
  * item links to a Feed Formulator catalogue/custom ingredient (`feed_taxonomy_unification`). */
 const optionalPct = z.number().min(0).max(100).nullable().optional();
 
@@ -173,8 +174,8 @@ export const semenBatchFormSchema = z.object({
 
 /** Mirrors `CreateEquipmentDto`/`UpdateEquipmentDto` (verified live against
  * `rakhal-backend/src/modules/inventory/presentation/dto/{create,update}-equipment.dto.ts`) — one
- * shape for both create and edit; `currentStock` stays editable in both modes (no separate
- * adjust-stock route, unlike Medicine). */
+ * shape for both create and edit; `currentStock` stays editable in both modes (tracked corrections
+ * go through the separate audited adjust-stock endpoint instead, `equipmentAdjustStockFormSchema`). */
 export const equipmentFormSchema = z.object({
   name: z.string().trim().min(1),
   assetId: z.string().trim().optional(),
@@ -187,4 +188,24 @@ export const equipmentFormSchema = z.object({
   notes: z.string().trim().optional(),
 });
 export type EquipmentFormInput = z.infer<typeof equipmentFormSchema>;
+
+/** Audited stock-adjust dialogs (feed + equipment) — not DTOs of their own, resolving to
+ * `AdjustFeedItemStockPayload`/`AdjustEquipmentStockPayload`. Same "absolute new value → computed
+ * delta" shape as `milkTankSyncFormSchema`: the user types the stock they actually count, the
+ * dialog posts `adjustment = newStock − currentStock`. Reasons are the manual sets only —
+ * `AdjustFeedItemStockDto`/`AdjustEquipmentStockDto` reject `PURCHASE`/`SALE` via `@IsIn` (system
+ * flows, see `types.ts`). */
+export const feedItemAdjustStockFormSchema = z.object({
+  newStock: z.number().min(0),
+  reason: z.enum(["DISTRIBUTION", "ADJUSTMENT", "CORRECTION"]),
+  notes: z.string().trim().optional(),
+});
+export type FeedItemAdjustStockFormInput = z.infer<typeof feedItemAdjustStockFormSchema>;
+
+export const equipmentAdjustStockFormSchema = z.object({
+  newStock: z.number().min(0),
+  reason: z.enum(["ADJUSTMENT", "DISPOSED", "CORRECTION"]),
+  notes: z.string().trim().optional(),
+});
+export type EquipmentAdjustStockFormInput = z.infer<typeof equipmentAdjustStockFormSchema>;
 export type SemenBatchFormInput = z.infer<typeof semenBatchFormSchema>;

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
+import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
@@ -121,6 +121,20 @@ async function open(opts: Parameters<typeof makeHandler>[0] = {}, locale: 'en' |
   await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>, { locale });
   await waitFor(() => expect(screen.getByTestId('screen-inventory')).toBeTruthy());
   return { h, urls };
+}
+
+async function tapUntil(tap: () => void, check: () => void, tries = 4): Promise<void> {
+  let lastError: unknown = null;
+  for (let i = 0; i < tries; i += 1) {
+    tap();
+    try {
+      await waitFor(check, { timeout: 1500 });
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 describe('InventoryScreen', () => {
@@ -374,4 +388,115 @@ describe('InventoryScreen', () => {
     expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId('inventory-load-more')).toBeNull());
   });
+});
+
+describe('tank archive (T-20261208-galib-02: milk + semen tanks, soft-delete, no restore)', () => {
+  it('milk: confirm sheet first, cancel sends nothing, confirm DELETEs /inventory/milk-tanks/:id with toast + reload', async () => {
+    const { h } = await open();
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-2')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-milk-mt-2')),
+      () => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy(),
+    );
+    expect(screen.getByTestId('inventory-detail-archive')).toBeTruthy();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-detail-archive')),
+      () => expect(screen.getByTestId('confirm-sheet')).toBeTruthy(),
+    );
+    expect(within(screen.getByTestId('confirm-sheet')).getByText('Archive Hold Tank?')).toBeTruthy();
+    expect(within(screen.getByTestId('confirm-sheet')).getByText(/cannot be undone/)).toBeTruthy();
+
+    // Cancel: the sheet closes, no DELETE went out.
+    const before = h.api.requests.filter((r) => r.method === 'DELETE').length;
+    fireEvent.press(screen.getByTestId('confirm-sheet-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('confirm-sheet')).toBeNull());
+    expect(h.api.requests.filter((r) => r.method === 'DELETE').length).toBe(before);
+
+    // Re-open + confirm: DELETE the verified OpenAPI route, detail closes, success toast, reload.
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-milk-mt-2')),
+      () => expect(screen.getByTestId('inventory-detail-archive')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-detail-archive')),
+      () => expect(screen.getByTestId('confirm-sheet')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('confirm-sheet-confirm')),
+      () => expect(h.api.requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/inventory/milk-tanks/mt-2'))).toBe(true),
+    );
+    expect('farmId' in (h.api.requests.find((r) => r.method === 'DELETE')?.body ?? {})).toBe(false);
+    await waitFor(() => expect(screen.queryByTestId('inventory-detail-sheet')).toBeNull());
+    await waitFor(() => expect(screen.getByText('Tank archived')).toBeTruthy());
+    await waitFor(() => {
+      const gets = h.api.requests.filter((r) => r.method === 'GET' && /\/inventory\/milk-tanks/.test(r.url));
+      expect(gets.length).toBeGreaterThanOrEqual(2);
+    });
+  }, 30000);
+
+  it('semen tank: confirm DELETEs /inventory/semen/tanks/:id (verified OpenAPI route)', async () => {
+    const { h } = await open();
+    fireEvent.press(screen.getByTestId('inventory-cat-semen'));
+    await waitFor(() => expect(screen.getByTestId('inventory-semen-tank-tank-1')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-semen-tank-tank-1')),
+      () => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-detail-archive')),
+      () => expect(screen.getByTestId('confirm-sheet')).toBeTruthy(),
+    );
+    expect(within(screen.getByTestId('confirm-sheet')).getByText('Archive Dewar A?')).toBeTruthy();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('confirm-sheet-confirm')),
+      () => expect(h.api.requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/inventory/semen/tanks/tank-1'))).toBe(true),
+    );
+    await waitFor(() => expect(screen.getByText('Tank archived')).toBeTruthy());
+  }, 30000);
+
+  it('a 409 on DELETE surfaces the tank conflict copy as a toast; detail stays open', async () => {
+    const handler: Handler = (url, _b, method) => {
+      if (url.endsWith('/auth/refresh')) return sessionReply(1);
+      if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
+      if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
+      if (method === 'GET' && /\/inventory\/milk-tanks/.test(url)) return ok(milkTanks);
+      if (method === 'DELETE') return fail(409, 'conflict');
+      if (method === 'GET') return ok([]);
+      return ok({});
+    };
+    const h = syncHarness({ handler });
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-2')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-milk-mt-2')),
+      () => expect(screen.getByTestId('inventory-detail-archive')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-detail-archive')),
+      () => expect(screen.getByTestId('confirm-sheet')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('confirm-sheet-confirm')),
+      () => expect(screen.getByText('This tank changed elsewhere. Refresh and try again.')).toBeTruthy(),
+      6,
+    );
+    // Failure path: the confirm sheet stays open (retryable, loading cleared) and the detail
+    // sheet behind it is still up — nothing was archived.
+    expect(screen.getByTestId('confirm-sheet')).toBeTruthy();
+    expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy();
+  }, 30000);
+
+  it('hidden without inventory.delete (worker)', async () => {
+    await open({ permissions: ['inventory.read'] });
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-2')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('inventory-milk-mt-2')),
+      () => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy(),
+    );
+    expect(screen.queryByTestId('inventory-detail-archive')).toBeNull();
+    expect(screen.queryByTestId('inventory-detail-edit')).toBeNull();
+  }, 20000);
 });
