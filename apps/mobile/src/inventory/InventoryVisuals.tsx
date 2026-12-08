@@ -159,6 +159,140 @@ export function MilkCanFill({
   );
 }
 
+/* ------------------------------------------------------------------ semen physical-storage visuals */
+
+/**
+ * LN2 dewar (the Semen hero visual, T-20261208-galib-05): the owner asked the card to read as the
+ * PHYSICAL model, so the vessel itself carries the numbers —
+ *   · body fill from the bottom = straw occupancy (strawInStock / strawCapacity),
+ *   · horizontal shelf lines = the canisters inside it (`canisterCount`, capped at 10 lines),
+ *   · the slim tube on the left = the LN2 sight gauge (`ln2Pct`), ticked at 25 / 50 / 75 %.
+ * Flat, outline-only, NO shadow (ADR-007). Purely decorative: `accessibilityElementsHidden`, and
+ * every figure it draws is also written as text in the card, so colour/level is never the only
+ * signal. `ln2Pct === null` (not recorded) draws an EMPTY gauge with a dash, never a guessed level.
+ */
+export function SemenDewarVisual({
+  occupancyPct,
+  ln2Pct,
+  liquidColor,
+  canisterCount = 0,
+  testID,
+  width = 92,
+  height = 120,
+}: {
+  occupancyPct: number;
+  ln2Pct: number | null;
+  liquidColor: string;
+  canisterCount?: number;
+  testID: string;
+  width?: number;
+  height?: number;
+}) {
+  const { colors } = useTheme();
+  const fill = Math.min(100, Math.max(0, occupancyPct));
+  // Dewar drawn in a 100x128 viewBox: body 24..76 wide, 26..122 tall; sight glass 12..20 wide.
+  const bodyTop = 26;
+  const bodyBottom = 122;
+  const bodyPath = 'M24 26 L76 26 L76 112 C76 118 70 122 64 122 L36 122 C30 122 24 118 24 112 Z';
+  const inner = bodyBottom - bodyTop;
+  const liquidTop = bodyBottom - (fill / 100) * inner;
+  const shelves = Math.min(10, Math.max(0, Math.floor(canisterCount)));
+  const gaugeTop = 32;
+  const gaugeBottom = 116;
+  const gaugeInner = gaugeBottom - gaugeTop;
+  const ln2 = ln2Pct === null ? null : Math.min(100, Math.max(0, ln2Pct));
+  const ln2Top = ln2 === null ? gaugeBottom : gaugeBottom - (ln2 / 100) * gaugeInner;
+  const id = `dewar-${(canId += 1)}`;
+  return (
+    <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width, height }}>
+      <Svg viewBox="0 0 100 128" width="100%" height="100%">
+        <Defs>
+          <ClipPath id={id}>
+            <Path d={bodyPath} />
+          </ClipPath>
+        </Defs>
+        {/* Lid + neck */}
+        <Rect x={36} y={8} width={28} height={9} rx={4} fill={colors.card} stroke={colors.inputBorder} strokeWidth={2.5} />
+        <Rect x={44} y={17} width={12} height={9} fill={colors.card} stroke={colors.inputBorder} strokeWidth={2.5} />
+        {/* Body wash, then the straw occupancy rising from the bottom */}
+        <Path d={bodyPath} fill={colors.muted} stroke="none" />
+        {fill > 0 ? <Rect x={24} y={liquidTop} width={52} height={bodyBottom - liquidTop} fill={liquidColor} clipPath={`url(#${id})`} /> : null}
+        {/* Canister shelves: one line per canister boundary (up to 10) */}
+        {Array.from({ length: Math.max(0, shelves - 1) }, (_, i) => {
+          const y = bodyTop + ((i + 1) / shelves) * inner;
+          return <Rect key={`shelf-${i}`} x={24} y={y} width={52} height={1.5} fill={colors.inputBorder} clipPath={`url(#${id})`} />;
+        })}
+        {/* Re-stroke the outline over the fill so the vessel edge stays crisp */}
+        <Path d={bodyPath} fill="none" stroke={colors.inputBorder} strokeWidth={2.5} />
+        {/* LN2 sight gauge: outline, ticks, level */}
+        <Rect x={12} y={gaugeTop} width={9} height={gaugeInner} rx={4.5} fill={colors.card} stroke={colors.inputBorder} strokeWidth={2} />
+        {ln2 === null ? null : (
+          <Rect x={13.5} y={ln2Top} width={6} height={gaugeBottom - ln2Top} rx={3} fill={colors.accentTeal} />
+        )}
+        {[25, 50, 75].map((tick) => (
+          <Rect key={`tick-${tick}`} x={21} y={gaugeBottom - (tick / 100) * gaugeInner} width={4} height={1.5} fill={colors.inputBorder} />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+/** Canister mark for the placement chip: a rack with three straws in it. */
+export function CanisterMark({ size = 14, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3} y={7} width={18} height={14} rx={3} stroke={color} strokeWidth={2} />
+      <Rect x={7} y={3} width={10} height={4} rx={2} stroke={color} strokeWidth={2} />
+      <Rect x={8} y={11} width={2} height={7} rx={1} fill={color} />
+      <Rect x={11} y={11} width={2} height={7} rx={1} fill={color} />
+      <Rect x={14} y={11} width={2} height={7} rx={1} fill={color} />
+    </Svg>
+  );
+}
+
+/** Goblet mark for the placement chip: the conical goblet a straw rack holds. */
+export function GobletMark({ size = 14, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M5 4h14l-2 10a5 5 0 01-5 4 5 5 0 01-5-4L5 4z" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+      <Rect x={11} y={18} width={2} height={3} fill={color} />
+    </Svg>
+  );
+}
+
+/**
+ * Straw count mark (T-20261208-galib-05): up to 5 straw strokes so the magnitude reads at a glance.
+ * Decorative: the exact number is always the text next to it.
+ */
+export function StrawMark({ count, color }: { count: number; color: string }) {
+  const strokes = Math.min(5, Math.max(1, Math.ceil(count / 10)));
+  const gap = 5;
+  const width = strokes * 3 + (strokes - 1) * (gap - 3);
+  return (
+    <Svg width={Math.max(12, width)} height={16} viewBox={`0 0 ${Math.max(12, width)} 16`} fill="none">
+      {Array.from({ length: strokes }, (_, i) => (
+        <Rect key={i} x={i * gap + 1} y={2} width={3} height={12} rx={1.5} fill={color} />
+      ))}
+    </Svg>
+  );
+}
+
+/**
+ * Cold (LN2) mark (T-20261208-galib-05): a six-spoke asterisk (vertical stroke + X) for the LN2
+ * sight row on the tank card. Decorative — the row always carries the word "LN2" and the % number.
+ * At 200% font scale the size is fixed (14dp) so the row stays on one line; the label wraps, the
+ * bar collapses and the number keeps its place.
+ */
+export function ColdMark({ size = 14, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={11} y={2} width={2} height={20} rx={1} fill={color} />
+      <Path d="M5 7.5 L19 16.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+      <Path d="M19 7.5 L5 16.5" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /* ------------------------------------------------------------------ stats panel */
 
 function StatIcon({ tone, testID }: { tone: 'info' | 'warning' | 'success'; testID: string }) {
@@ -395,13 +529,16 @@ export function StatTile({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Bottom stat strip (web nested "Stock" pill / green "remaining straws" row). */
+/** Bottom stat strip (web nested "Stock" pill / green "remaining straws" row). `mark` carries a
+ * decorative icon (e.g. `StrawMark`) so a magnitude glyph can lead the value; the number next to
+ * it stays the only figure (colour/shape never alone). */
 export function StatStrip({
   label,
   value,
   unit,
   tone,
   badge,
+  mark,
   testID,
 }: {
   label: string;
@@ -409,6 +546,7 @@ export function StatStrip({
   unit: string | null;
   tone: StatusTone;
   badge: { word: string; tone: StatusTone } | null;
+  mark?: ReactNode;
   testID: string;
 }) {
   const { colors } = useTheme();
@@ -441,6 +579,7 @@ export function StatStrip({
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, flexShrink: 0 }}>
+        {mark ?? null}
         <Text role="h1" weight="semibold" color={look.mark}>
           {value}
         </Text>
