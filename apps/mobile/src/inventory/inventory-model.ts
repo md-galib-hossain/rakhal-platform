@@ -195,6 +195,18 @@ export const MILK_TANK_TYPE_OPTIONS: readonly { value: string; labelKey: Message
   { value: 'WITHHOLDING', labelKey: 'inventory.milkType.withholding' },
 ];
 
+/**
+ * Stock-status filter chips (T-20261208-galib-04), owner chip order In/Low/Out. Deliberately
+ * NO "All" entry: the section uses re-tap-to-clear, and "no selection" already means all
+ * (the `stock` param is simply omitted — same values as the API's `?stock=` whitelist).
+ * Labels reuse the card badge keys, so chip text and badge word can never drift.
+ */
+export const STOCK_STATUS_FILTER_OPTIONS: readonly { value: StockValue; labelKey: MessageKey }[] = [
+  { value: 'adequate', labelKey: 'inventory.stock.adequate' },
+  { value: 'low', labelKey: 'inventory.stock.low' },
+  { value: 'out', labelKey: 'inventory.stock.out' },
+];
+
 /* ------------------------------------------------------------------ row shapes */
 
 export interface MedicineRow {

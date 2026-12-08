@@ -268,6 +268,49 @@ describe('InventoryScreen', () => {
     expect(screen.getByTestId('inventory-filter-count')).toBeTruthy();
   });
 
+  it('medicine stock filter: chip re-queries with ?stock=, re-tap clears, count badge follows', async () => {
+    const { urls } = await open();
+    await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('inventory-filters-button'));
+    await waitFor(() => expect(screen.getByTestId('inventory-filter-sheet')).toBeTruthy());
+    const sheet = screen.getByTestId('inventory-filter-sheet');
+    // Owner spec: a Stock status section with exactly the three chips, no "All" chip of its own.
+    expect(within(sheet).getByText('Stock status')).toBeTruthy();
+    const lastMedicine = () => urls.filter((u) => /\/inventory\/medicines/.test(u)).pop() ?? '';
+    fireEvent.press(within(sheet).getByText('Out of stock'));
+    await waitFor(() => expect(lastMedicine()).toMatch(/[?&]stock=out/));
+    expect(screen.getByTestId('inventory-filter-count')).toBeTruthy();
+    expect(screen.getByTestId('inventory-filters-clear')).toBeTruthy();
+    // Re-tap the selected chip: back to "no selection" = all (stock param omitted again).
+    fireEvent.press(within(screen.getByTestId('inventory-filter-sheet')).getByText('Out of stock'));
+    await waitFor(() => expect(lastMedicine()).not.toMatch(/stock=/));
+    await waitFor(() => expect(screen.queryByTestId('inventory-filter-count')).toBeNull());
+  });
+
+  it('equipment and feed sheets get the stock chips; milk does not', async () => {
+    const { urls } = await open();
+    fireEvent.press(screen.getByTestId('inventory-cat-equipment'));
+    await waitFor(() => expect(screen.getByTestId('inventory-equipment-eq-1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('inventory-filters-button'));
+    await waitFor(() => expect(screen.getByTestId('inventory-filter-sheet')).toBeTruthy());
+    fireEvent.press(within(screen.getByTestId('inventory-filter-sheet')).getByText('In stock'));
+    await waitFor(() =>
+      expect(urls.some((u) => /\/inventory\/equipment\?.*stock=adequate/.test(u))).toBe(true),
+    );
+    // Milk has no stock concept: the tank sheet must NOT offer a Stock status section.
+    // Await the sheet close before the next press: Done tears down RN's Modal with pending
+    // async work, and a back-to-back press overlaps the two act() scopes — React logs
+    // "You seem to have overlapping act() calls" and stops flushing renders, so every later
+    // mount() in the file stays on the provider fallback (screen.toJSON() === null forever).
+    fireEvent.press(screen.getByTestId('inventory-filters-done'));
+    await waitFor(() => expect(screen.queryByTestId('inventory-filter-sheet')).toBeNull());
+    fireEvent.press(screen.getByTestId('inventory-cat-milk'));
+    await waitFor(() => expect(screen.getByTestId('inventory-milk-mt-1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('inventory-filters-button'));
+    await waitFor(() => expect(screen.getByTestId('inventory-filter-sheet')).toBeTruthy());
+    expect(within(screen.getByTestId('inventory-filter-sheet')).queryByText('Stock status')).toBeNull();
+  });
+
   it('feed and equipment render; equipment falls back to "pcs" without a unit', async () => {
     await open();
     fireEvent.press(screen.getByTestId('inventory-cat-feed'));

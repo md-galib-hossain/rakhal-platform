@@ -8,7 +8,11 @@ import { Equipment, EquipmentType, Prisma, Unit } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { CursorPage, getCursorArgs, toCursorPage } from 'src/common/pagination';
-import { computeStockStatus, StockStatus } from '../../domain/medicine-status';
+import {
+  computeStockStatus,
+  stockStatusCurrentStockFilter,
+  StockStatus,
+} from '../../domain/medicine-status';
 import { CreateEquipmentDto } from '../../presentation/dto/create-equipment.dto';
 import { ListEquipmentQueryDto } from '../../presentation/dto/list-equipment-query.dto';
 import { UpdateEquipmentDto } from '../../presentation/dto/update-equipment.dto';
@@ -123,6 +127,16 @@ export class EquipmentService {
       farmId,
       ...(query.includeArchived ? {} : { deletedAt: null }),
       ...(query.type ? { type: query.type } : {}),
+      // Mirror of computeStockStatus (the same derivation `present()` uses) via
+      // a Prisma field reference — see stockStatusCurrentStockFilter.
+      ...(query.stock
+        ? {
+            currentStock: stockStatusCurrentStockFilter(
+              query.stock,
+              this.prisma.equipment.fields.lowStockThreshold,
+            ),
+          }
+        : {}),
       ...(query.search
         ? {
             OR: [

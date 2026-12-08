@@ -64,7 +64,8 @@ import {
   type SheetContent,
 } from './inventory-model.ts';
 import { InventoryDetailSheet, InventoryFilterSheet } from './InventorySheets.tsx';
-import { EMPTY_FILTERS, activeFilterCount, useInventoryScreen, type InventoryFilters } from './useInventoryScreen.ts';
+import { EMPTY_FILTERS, activeFilterCount, type InventoryFilters } from './inventory-query.ts';
+import { useInventoryScreen } from './useInventoryScreen.ts';
 
 const INVENTORY_PERMISSION = TABS.find((tab) => tab.key === 'inventory')?.permission ?? 'inventory.read';
 type Translate = TranslateFn;
