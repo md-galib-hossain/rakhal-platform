@@ -11,7 +11,7 @@
  * Gated by the same permission the tab bar uses (`inventory.read`, from the nav config), so a deep
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, SectionList, TextInput, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -43,6 +43,8 @@ import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { EquipmentCard, FeedCard, MedicineCard, MilkTankCard, SemenBatchCard, SemenTankCard } from './InventoryCards.tsx';
 import { MilkStatsPanel, SectionHeading, computeMilkTotals } from './InventoryVisuals.tsx';
+import { SemenStorageMapSheet } from './SemenStorageMap.tsx';
+import { buildStorageMap, type TankStorageMap } from './semen-storage.ts';
 import { PillIcon, TankIcon } from '../assets/icons/index.ts';
 import {
   DEFAULT_CATEGORY,
@@ -359,6 +361,16 @@ function InventoryContent() {
   const data = useInventoryScreen(category, search, filters);
   const cfg = INVENTORY_CATEGORIES.find((c) => c.key === category) ?? INVENTORY_CATEGORIES[0]!;
   const filterCount = activeFilterCount(category, filters);
+
+  // Semen storage map (T-20261208-galib-05): one placement grid per tank, built over the LOADED
+  // batches and rebuilt only when either list changes. The map is a view of loaded batches only
+  // (cursor pagination) — the map sheet states that caveat and offers Load-more.
+  const storageMaps = useMemo(() => {
+    const maps = new Map<string, TankStorageMap>();
+    for (const row of data.semenTanks) maps.set(row.id, buildStorageMap(row, data.semenBatches));
+    return maps;
+  }, [data.semenTanks, data.semenBatches]);
+  const [storageMapTank, setStorageMapTank] = useState<SemenTankRow | null>(null);
 
   // Debounce the search box before hitting the server-side `search` param.
   useEffect(() => {
@@ -846,7 +858,9 @@ function InventoryContent() {
                 <View style={{ paddingHorizontal: tokens.spacing.md }}>
                   <SemenTankCard
                     row={item.row}
+                    map={storageMaps.get(item.row.id) ?? buildStorageMap(item.row, data.semenBatches)}
                     onOpen={(tank) => openDetailSheet(buildSemenTankDetail(tank, t, format), { tank })}
+                    onOpenMap={() => setStorageMapTank(item.row)}
                   />
                 </View>
               );
@@ -1207,6 +1221,19 @@ function InventoryContent() {
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}
+      />
+      {/* Semen storage map (T-20261208-galib-05): `key` resets the selected canister per tank; the
+          sheet stays mounted so SheetModal owns the exit animation. Load-more rides the SAME batch
+          cursor as the list footer (hasMore/loadingMore/loadMore). */}
+      <SemenStorageMapSheet
+        key={storageMapTank?.id ?? 'none'}
+        visible={storageMapTank !== null}
+        tank={storageMapTank}
+        map={storageMapTank ? storageMaps.get(storageMapTank.id) ?? buildStorageMap(storageMapTank, data.semenBatches) : null}
+        hasMoreBatches={data.hasMore}
+        loadingMoreBatches={data.loadingMore}
+        onLoadMoreBatches={data.loadMore}
+        onClose={() => setStorageMapTank(null)}
       />
     </View>
   );

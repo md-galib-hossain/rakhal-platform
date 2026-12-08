@@ -49,12 +49,17 @@ import {
 } from './inventory-model.ts';
 import {
   CornerBadge,
+  ColdMark,
   KVRow,
   MilkCanFill,
+  SemenDewarVisual,
   StatStrip,
   StatTile,
   StockBadge,
+  StrawMark,
 } from './InventoryVisuals.tsx';
+import { PlacementChip, StorageMapRow } from './SemenStorageMap.tsx';
+import { ln2Pct, strawOccupancyPct, type TankStorageMap } from './semen-storage.ts';
 
 /* ------------------------------------------------------------------ shared pieces */
 
@@ -416,51 +421,146 @@ export function MilkTankCard({ row, onOpen, testID }: CardProps<MilkTankRow>) {
 
 /* ------------------------------------------------------------------ semen cards */
 
-export function SemenTankCard({ row, onOpen, testID }: CardProps<SemenTankRow>) {
+/**
+ * Tank hero card (T-20261208-galib-05: physical-storage redesign). The card is ONE container with
+ * TWO tap targets — the body (detail sheet, the stable `inventory-semen-tank-*` id) and the
+ * canister/goblet row below it (storage map). They are siblings, not nested pressables: a nested
+ * button inside an `accessible` parent disappears from TalkBack on Android, and the map must be
+ * reachable by keyboard and screen reader too.
+ *
+ * The body reads the physical model instead of key/value text: an LN2 dewar figure whose fill is
+ * straw occupancy and whose shelf lines are the canisters (`SemenDewarVisual`), an LN2 sight bar,
+ * and the temperature. Every figure the drawing states, the text states too (colour never alone).
+ */
+export function SemenTankCard({
+  row,
+  map,
+  onOpen,
+  onOpenMap,
+  testID,
+}: CardProps<SemenTankRow> & { map: TankStorageMap; onOpenMap: () => void }) {
   const { t } = useLocale();
+  const { colors, tokens } = useTheme();
   const format = useFormat();
   const needsRefill = semenTankNeedsRefill(row);
-  const pct = row.strawCapacity > 0 ? (row.strawInStock / row.strawCapacity) * 100 : 0;
+  const occupancy = strawOccupancyPct(row.strawInStock, row.strawCapacity);
+  const ln2 = ln2Pct(row.ln2LevelPct);
+  const capacityText = `${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`;
   return (
-    <CardShell
-      testID={testID ?? `inventory-semen-tank-${row.id}`}
-      accessibilityLabel={`${row.name}, ${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`}
-      onPress={() => onOpen(row)}
-    >
-      <ItemHeader
-        id={row.id}
-        kind="tank"
-        name={row.name}
-        chips={
-          row.storageLocation ? (
-            <MetaChip label={t('inventory.semen.locatedAt', { location: row.storageLocation })} />
-          ) : (
-            <MetaChip label={t('inventory.semen.noLocation')} />
-          )
-        }
-        right={
-          <Text role="title" weight="semibold" color={needsRefill ? 'warningText' : 'infoText'} style={{ flexShrink: 0 }}>
-            {`${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`}
-          </Text>
-        }
-      />
-      <View>
-        <KVRow label={t('inventory.semen.strawInStock')} value={`${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}`} />
-        <KVRow label={t('inventory.semen.availableCapacity')} value={format.numberSafe(row.availableCapacity)} />
-        {row.currentTempC !== null ? (
-          <KVRow label={t('inventory.semen.temp')} value={t('inventory.semen.tempValue', { value: format.numberSafe(row.currentTempC) })} />
-        ) : null}
-        {row.ln2LevelPct !== null ? <KVRow label={t('inventory.semen.ln2')} value={`${format.numberSafe(row.ln2LevelPct)}%`} /> : null}
+    <View style={{ gap: tokens.spacing.xs }}>
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderTopLeftRadius: tokens.radius.lg,
+          borderTopRightRadius: tokens.radius.lg,
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
+        }}
+      >
+        <PressableSurface
+          accessibilityRole="button"
+          accessibilityLabel={`${row.name}, ${format.numberSafe(row.strawInStock)} / ${format.numberSafe(row.strawCapacity)}, ${t(needsRefill ? 'inventory.semen.needsRefill' : 'inventory.semen.stable')}`}
+          pressedStyle="overlay"
+          onPress={() => onOpen(row)}
+          testID={testID ?? `inventory-semen-tank-${row.id}`}
+          style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}
+        >
+          <ItemHeader
+            id={row.id}
+            kind="tank"
+            name={row.name}
+            chips={
+              row.storageLocation ? (
+                <MetaChip label={t('inventory.semen.locatedAt', { location: row.storageLocation })} />
+              ) : (
+                <MetaChip label={t('inventory.semen.noLocation')} />
+              )
+            }
+            right={
+              <Text role="title" weight="semibold" color={needsRefill ? 'warningText' : 'infoText'} style={{ flexShrink: 0 }}>
+                {capacityText}
+              </Text>
+            }
+          />
+          <View style={{ flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'center' }}>
+            <SemenDewarVisual
+              occupancyPct={occupancy}
+              ln2Pct={ln2}
+              canisterCount={map.canisterCount}
+              liquidColor={needsRefill ? colors.warningEdge : colors.info}
+              testID={`inventory-semen-dewar-${row.id}`}
+            />
+            <View style={{ flex: 1, minWidth: 0, gap: tokens.spacing.xs + 2 }}>
+              <Text role="h1" weight="semibold" color={needsRefill ? 'warningText' : 'infoText'}>
+                {format.numberSafe(row.strawInStock)}
+              </Text>
+              <Text role="caption" color="mutedForeground">
+                {t('inventory.semen.occupancy', {
+                  inStock: format.numberSafe(row.strawInStock),
+                  capacity: format.numberSafe(row.strawCapacity),
+                })}
+              </Text>
+              {/* LN2 sight row: mark + word + bar + the number, so the bar is never the only
+                  signal and there is no second redundant caption row. Unrecorded = a dash. */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+                <ColdMark size={14} color={ln2 === null ? colors.mutedForeground : colors.accentTeal} />
+                <Text role="caption" color="mutedForeground" style={{ flexShrink: 0 }}>
+                  {t('inventory.semen.ln2')}
+                </Text>
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: 24,
+                    height: 6,
+                    borderRadius: radius.full,
+                    borderWidth: 1,
+                    borderColor: colors.inputBorder,
+                    backgroundColor: colors.background,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {ln2 === null ? null : (
+                    <View style={{ width: `${ln2}%`, height: 4, borderRadius: radius.full, backgroundColor: colors.accentTeal }} />
+                  )}
+                </View>
+                <Text role="caption" weight="semibold" color="foreground" style={{ flexShrink: 0 }}>
+                  {ln2 === null ? '-' : `${format.numberSafe(ln2)}%`}
+                </Text>
+              </View>
+              {row.currentTempC !== null ? (
+                <Text role="caption" color="mutedForeground">
+                  {`${t('inventory.semen.temp')}: ${t('inventory.semen.tempValue', { value: format.numberSafe(row.currentTempC) })}`}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <StatStrip
+            testID={`inventory-semen-status-${row.id}`}
+            label={t('inventory.semen.capacityTitle')}
+            value={`${occupancy}%`}
+            unit={null}
+            tone={needsRefill ? 'warning' : 'info'}
+            badge={{ word: t(needsRefill ? 'inventory.semen.needsRefill' : 'inventory.semen.stable'), tone: needsRefill ? 'warning' : 'info' }}
+          />
+        </PressableSurface>
       </View>
-      <StatStrip
-        testID={`inventory-semen-status-${row.id}`}
-        label={t('inventory.semen.capacityTitle')}
-        value={`${Math.round(pct)}%`}
-        unit={null}
-        tone={needsRefill ? 'warning' : 'info'}
-        badge={{ word: t(needsRefill ? 'inventory.semen.needsRefill' : 'inventory.semen.stable'), tone: needsRefill ? 'warning' : 'info' }}
-      />
-    </CardShell>
+      {/* The interactive placement affordance: same container, its own control (48dp). */}
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderTopWidth: 0,
+          borderBottomLeftRadius: tokens.radius.lg,
+          borderBottomRightRadius: tokens.radius.lg,
+          padding: tokens.spacing.sm,
+        }}
+      >
+        <StorageMapRow map={map} tankId={row.id} onPress={onOpenMap} />
+      </View>
+    </View>
   );
 }
 
@@ -471,7 +571,7 @@ export function SemenBatchCard({
   testID,
 }: CardProps<SemenBatchRow> & { tankName: string | null }) {
   const { t } = useLocale();
-  const { tokens } = useTheme();
+  const { colors, tokens } = useTheme();
   const format = useFormat();
   const typeValue = row.semenType
     ? `${t(row.semenType === 'SEX_SORTED' ? 'inventory.semenType.sexSorted' : 'inventory.semenType.conventional')}${
@@ -494,17 +594,27 @@ export function SemenBatchCard({
           <>
             {row.batchCode ? <MetaChip label={row.batchCode} /> : null}
             {row.strawColor ? <MetaChip label={row.strawColor} /> : null}
+            {row.initialVitalityPct !== null ? (
+              <MetaChip label={t('inventory.semen.vitalityValue', { value: format.numberSafe(row.initialVitalityPct) })} />
+            ) : null}
           </>
         }
       />
+      {/* WHERE it physically is: tank (dewar mark) + the canister/goblet placement chip. The
+          placement used to be two key/value rows and two stat tiles (owner: "simple card with
+          texts"); it is now one marker with an icon per level of the model. */}
+      <View style={{ gap: tokens.spacing.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
+          <TankIcon size={14} color={colors.primaryText} />
+          <Text role="label" weight="semibold" color="foreground">
+            {tankName ?? t('inventory.semen.noTank')}
+          </Text>
+        </View>
+        <PlacementChip canister={row.canister} goblet={row.goblet} testID={`inventory-semen-placement-${row.id}`} />
+      </View>
       <View>
         <KVRow label={t('inventory.semen.breed')} value={row.breed ?? SAFE_PLACEHOLDER} />
         <KVRow label={t('inventory.semen.type')} value={typeValue} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.xs }}>
-        <StatTile label={t('inventory.semen.tank')} value={tankName ?? t('inventory.semen.noTank')} />
-        <StatTile label={t('inventory.semen.canister')} value={row.canister ?? SAFE_PLACEHOLDER} />
-        <StatTile label={t('inventory.semen.goblet')} value={row.goblet ?? SAFE_PLACEHOLDER} />
       </View>
       <StatStrip
         testID={`inventory-semen-straw-${row.id}`}
@@ -513,6 +623,7 @@ export function SemenBatchCard({
         unit={null}
         tone={row.lowStraw ? 'destructive' : 'success'}
         badge={row.lowStraw ? { word: t('inventory.semen.lowStraw'), tone: 'destructive' } : null}
+        mark={<StrawMark count={row.strawQuantity} color={row.lowStraw ? colors.destructiveText : colors.primaryText} />}
       />
     </CardShell>
   );
