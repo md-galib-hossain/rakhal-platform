@@ -347,6 +347,13 @@ function InventoryContent() {
   const canCreate = can(permissions, 'inventory.create');
   const canUpdate = can(permissions, 'inventory.update');
   const canDelete = can(permissions, 'inventory.delete');
+  // Detail-sheet action gating (T-20261208-galib-03): Edit/Adjust need `inventory.update`, Archive
+  // needs `inventory.delete`. Archive used to sit INSIDE the canUpdate block, so a role with
+  // delete-but-not-update lost it; the block now opens for either permission, each action gated
+  // individually.
+  const hasDetailRow = detailRow !== null || detailFeed !== null || detailEquip !== null || detailTank !== null || detailBatch !== null || detailMilk !== null;
+  const showEditRow = canUpdate && hasDetailRow;
+  const showArchive = canDelete && (detailMilk !== null || detailTank !== null);
 
   const data = useInventoryScreen(category, search, filters);
   const cfg = INVENTORY_CATEGORIES.find((c) => c.key === category) ?? INVENTORY_CATEGORIES[0]!;
@@ -999,64 +1006,75 @@ function InventoryContent() {
         content={detail}
         onClose={closeDetailSheet}
         actions={
-          canUpdate && (detailRow || detailFeed || detailEquip || detailTank || detailBatch || detailMilk) ? (
+          // Owner rule (T-20261208-galib-03): in an action ROW every button shares the row equally
+          // and it fills the full width — 2 buttons → 50/50, 1 button → 100%. `Button` has no
+          // `style` prop, so each row button gets its own flex-1 wrapper View. The
+          // single buttons below (set-primary / archive) live on the outer column, where the
+          // default `alignItems: 'stretch'` already gives them 100% width (same as Close).
+          showEditRow || showArchive ? (
             <View style={{ gap: tokens.spacing.sm }}>
-              <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-                <Button
-                  label={t('inventory.action.edit')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => {
-                    if (detailRow) {
-                      const row = detailRow;
-                      setFormTarget({ mode: 'edit', row });
-                    } else if (detailFeed) {
-                      const row = detailFeed;
-                      setFeedFormTarget({ mode: 'edit', row });
-                    } else if (detailEquip) {
-                      const row = detailEquip;
-                      setEquipmentFormTarget({ mode: 'edit', row });
-                    } else if (detailTank) {
-                      const row = detailTank;
-                      setTankFormTarget({ mode: 'edit', row });
-                    } else if (detailBatch) {
-                      const row = detailBatch;
-                      setBatchFormTarget({ mode: 'edit', row });
-                    } else if (detailMilk) {
-                      const row = detailMilk;
-                      setMilkFormTarget({ mode: 'edit', row });
-                    }
-                    closeDetailSheet();
-                  }}
-                  testID="inventory-detail-edit"
-                />
-                {/* Adjust exists for ALL THREE stock categories (medicine since galib-04; feed +
-                    equipment since the API routes landed, galib-02) plus MILK (volume). */}
-                {detailRow || detailFeed || detailEquip || detailMilk ? (
-                  <Button
-                    label={t(detailMilk ? 'inventory.milk.adjust.action' : 'inventory.action.adjust')}
-                    variant="primary"
-                    size="md"
-                    onPress={() => {
-                      if (detailMilk) {
-                        const row = detailMilk;
-                        setMilkAdjustTarget(row);
-                      } else if (detailRow) {
-                        const row = detailRow;
-                        setAdjustTarget({ category: 'medicine', row });
-                      } else if (detailFeed) {
-                        const row = detailFeed;
-                        setAdjustTarget({ category: 'feed', row });
-                      } else if (detailEquip) {
-                        const row = detailEquip;
-                        setAdjustTarget({ category: 'equipment', row });
-                      }
-                      closeDetailSheet();
-                    }}
-                    testID="inventory-detail-adjust"
-                  />
-                ) : null}
-              </View>
+              {showEditRow ? (
+                <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Button
+                      label={t('inventory.action.edit')}
+                      variant="secondary"
+                      size="md"
+                      onPress={() => {
+                        if (detailRow) {
+                          const row = detailRow;
+                          setFormTarget({ mode: 'edit', row });
+                        } else if (detailFeed) {
+                          const row = detailFeed;
+                          setFeedFormTarget({ mode: 'edit', row });
+                        } else if (detailEquip) {
+                          const row = detailEquip;
+                          setEquipmentFormTarget({ mode: 'edit', row });
+                        } else if (detailTank) {
+                          const row = detailTank;
+                          setTankFormTarget({ mode: 'edit', row });
+                        } else if (detailBatch) {
+                          const row = detailBatch;
+                          setBatchFormTarget({ mode: 'edit', row });
+                        } else if (detailMilk) {
+                          const row = detailMilk;
+                          setMilkFormTarget({ mode: 'edit', row });
+                        }
+                        closeDetailSheet();
+                      }}
+                      testID="inventory-detail-edit"
+                    />
+                  </View>
+                  {/* Adjust exists for ALL THREE stock categories (medicine since galib-04; feed +
+                      equipment since the API routes landed, galib-02) plus MILK (volume). */}
+                  {detailRow || detailFeed || detailEquip || detailMilk ? (
+                    <View style={{ flex: 1 }}>
+                      <Button
+                        label={t(detailMilk ? 'inventory.milk.adjust.action' : 'inventory.action.adjust')}
+                        variant="primary"
+                        size="md"
+                        onPress={() => {
+                          if (detailMilk) {
+                            const row = detailMilk;
+                            setMilkAdjustTarget(row);
+                          } else if (detailRow) {
+                            const row = detailRow;
+                            setAdjustTarget({ category: 'medicine', row });
+                          } else if (detailFeed) {
+                            const row = detailFeed;
+                            setAdjustTarget({ category: 'feed', row });
+                          } else if (detailEquip) {
+                            const row = detailEquip;
+                            setAdjustTarget({ category: 'equipment', row });
+                          }
+                          closeDetailSheet();
+                        }}
+                        testID="inventory-detail-adjust"
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
               {canUpdate && detailMilk && !detailMilk.isPrimary ? (
                 <Button
                   label={t('inventory.milk.primary.action')}
@@ -1067,9 +1085,10 @@ function InventoryContent() {
                   testID="inventory-detail-set-primary"
                 />
               ) : null}
-              {/* Archive — tanks only (milk + semen), gated on inventory.delete. Both are
-                  soft-deletes with NO restore route, so it confirms via ConfirmSheet. */}
-              {canDelete && (detailMilk || detailTank) ? (
+              {/* Archive — tanks only (milk + semen), gated on inventory.delete alone (it no
+                  longer depends on inventory.update, see the flags above). Both are soft-deletes
+                  with NO restore route, so it confirms via ConfirmSheet. */}
+              {showArchive ? (
                 <Button
                   label={t('inventory.action.archive')}
                   variant="destructive"
