@@ -234,12 +234,22 @@ export type PlacementFieldKind = 'C' | 'G';
  *   declared slot — render the slot picker; `slot` is the preselected 1-based slot or null.
  * - `text`: render the free-text field. `outsideSlots` true adds a one-line hint (the stored
  *   value does not fit the tank's declared slots — never silently dropped or overwritten).
+ * - `noTank` (T-20261208-galib-08): NO tank is selected — the physical model needs the tank
+ *   before slots make sense, so the field renders as a locked, disabled-looking select row with
+ *   a muted hint ("pick a tank first"), never as free text the user could type any number into.
  */
 export type PlacementFieldState =
   | { kind: 'picker'; slot: number | null }
-  | { kind: 'text'; outsideSlots: boolean };
+  | { kind: 'text'; outsideSlots: boolean }
+  | { kind: 'noTank' };
 
-export function placementFieldState(rawValue: string, declaredCount: number | null | undefined): PlacementFieldState {
+/**
+ * `hasTank` (T-20261208-galib-08) is the form-level "is any tank selected" flag — pass
+ * `tankId !== NO_TANK`. Defaults to true so existing two-argument callers keep the pre-08
+ * semantics (a missing tank row degrades to the legacy text fallback, not to `noTank`).
+ */
+export function placementFieldState(rawValue: string, declaredCount: number | null | undefined, hasTank: boolean = true): PlacementFieldState {
+  if (!hasTank) return { kind: 'noTank' };
   const declared = declaredCount !== null && declaredCount !== undefined && Number.isFinite(declaredCount) && declaredCount >= 1 ? Math.floor(declaredCount) : null;
   if (declared === null) return { kind: 'text', outsideSlots: false };
   if (!rawValue.trim()) return { kind: 'picker', slot: null };

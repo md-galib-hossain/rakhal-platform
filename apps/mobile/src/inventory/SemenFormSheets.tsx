@@ -9,6 +9,9 @@
  * tank declares numCanisters/numGoblets, with an explicit no-placement row; a stored value that
  * does not fit the declared slots (or a tank without declared counts) falls back to the free-text
  * field, with an out-of-slots hint — no silent data loss. The cost field shows the ৳ prefix.
+ * T-20261208-galib-08: with NO tank selected the placement fields are NOT free text — they render
+ * as locked, disabled-looking select rows with a muted "pick a tank first" hint (the physical
+ * model needs the tank before slots make sense); the tank field carries the same hint.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -26,6 +29,7 @@ import { ListPickerSheet, OptionPickerSheet, SelectRow, type PickerOption } from
 import {
   EMPTY_BATCH_FORM,
   EMPTY_TANK_FORM,
+  NO_TANK,
   SEMEN_TYPE_VALUES,
   TARGET_SEX_VALUES,
   batchFormFromRow,
@@ -155,6 +159,9 @@ type BatchPickerKind = 'tank' | 'semenType' | 'targetSex' | 'canister' | 'goblet
  * selected tank's DECLARED counts when it declares them, else the legacy free-text field. A
  * stored value that does not fit the declared slots falls back to the text field with a hint —
  * never silently dropped. Both branches keep the caller's testID.
+ * T-20261208-galib-08: with no tank selected (`noTank`) the field is a LOCKED select row with the
+ * muted "pick a tank first" hint — never free text the user could type any number into, and not
+ * an error style. Tapping does nothing (the hint points at the tank field above).
  */
 function PlacementField(props: {
   kind: PlacementFieldKind;
@@ -167,6 +174,19 @@ function PlacementField(props: {
   testID: string;
 }) {
   const { t } = useLocale();
+  if (props.state.kind === 'noTank') {
+    return (
+      <SelectRow
+        label={props.label}
+        value={null}
+        placeholder={t('inventory.semen.form.placementPlaceholder')}
+        hint={t('inventory.semen.form.placementNeedsTank')}
+        locked
+        onPress={props.onPress}
+        testID={props.testID}
+      />
+    );
+  }
   if (props.state.kind === 'picker') {
     return (
       <SelectRow
@@ -228,9 +248,11 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
   }, []);
 
   const selectedTank = tanks.find((x) => x.id === values.tankId) ?? null;
-  // Slot pickers when the selected tank declares counts; free text (legacy/out-of-range/no tank) otherwise.
-  const canisterState = placementFieldState(values.canister, selectedTank?.numCanisters);
-  const gobletState = placementFieldState(values.goblet, selectedTank?.numGoblets);
+  const hasTank = values.tankId !== NO_TANK;
+  // T-20261208-galib-08: no tank selected -> locked placement rows (noTank); slot pickers when the
+  // selected tank declares counts; free text (legacy/out-of-range) otherwise.
+  const canisterState = placementFieldState(values.canister, selectedTank?.numCanisters, hasTank);
+  const gobletState = placementFieldState(values.goblet, selectedTank?.numGoblets, hasTank);
   const canisterOptions = canisterSlotOptions(selectedTank?.numCanisters);
   const gobletOptions = gobletSlotOptions(selectedTank?.numGoblets);
   const typeOptions: PickerOption[] = SEMEN_TYPE_VALUES.map((value) => ({
@@ -282,7 +304,7 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
             <TextField label={t('inventory.form.name')} value={values.name} onChangeText={(v) => set('name', v)} error={errors.name} autoCapitalize="none" testID="inventory-batch-field-name" />
             <StepperField label={t('inventory.semen.form.strawQuantity')} value={values.strawQuantity} onChange={(v) => set('strawQuantity', v)} min={0} step={1} decimals={0} error={errors.strawQuantity} testID="inventory-batch-field-quantity" />
             <StepperField label={t('inventory.field.costPerUnit')} value={values.costPerUnit} onChange={(v) => set('costPerUnit', v)} min={0} step={1} decimals={2} prefix={t('inventory.field.currency')} error={errors.costPerUnit} testID="inventory-batch-field-cost" />
-            <SelectRow label={t('inventory.semen.form.selectTank')} value={values.tankId ? selectedTank?.name ?? values.tankId : t('inventory.semen.noTank')} placeholder={t('inventory.semen.form.selectTank')} onPress={() => setPicker('tank')} testID="inventory-batch-field-tank" />
+            <SelectRow label={t('inventory.semen.form.selectTank')} value={values.tankId ? selectedTank?.name ?? values.tankId : t('inventory.semen.noTank')} placeholder={t('inventory.semen.form.selectTank')} hint={hasTank ? undefined : t('inventory.semen.form.tankEnablesSlots')} onPress={() => setPicker('tank')} testID="inventory-batch-field-tank" />
             <SelectRow label={t('inventory.semen.type')} value={values.semenType ? t(values.semenType === 'SEX_SORTED' ? 'inventory.semenType.sexSorted' : 'inventory.semenType.conventional') : null} placeholder={t('inventory.semen.type')} onPress={() => setPicker('semenType')} testID="inventory-batch-field-type" />
             <SelectRow label={t('inventory.semen.targetSex')} value={values.targetSex ? t(values.targetSex === 'FEMALE' ? 'inventory.targetSex.female' : 'inventory.targetSex.male') : null} placeholder={t('inventory.semen.targetSex')} onPress={() => setPicker('targetSex')} testID="inventory-batch-field-sex" />
             <TextField label={t('inventory.form.batchCode')} value={values.batchCode} onChangeText={(v) => set('batchCode', v)} optional autoCapitalize="none" testID="inventory-batch-field-code" />

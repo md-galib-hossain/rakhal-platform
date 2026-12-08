@@ -231,6 +231,27 @@ test('placementFieldState: legacy/out-of-range value falls back to text WITH the
   assert.deepEqual(placementFieldState('গবেলেট ১২', 8), { kind: 'text', outsideSlots: true });
 });
 
+// --- no-tank lock (T-20261208-galib-08) --------------------------------------------------------
+
+test('placementFieldState: no tank selected -> noTank, regardless of stored value or counts', () => {
+  assert.deepEqual(placementFieldState('', 6, false), { kind: 'noTank' });
+  assert.deepEqual(placementFieldState('C2', 6, false), { kind: 'noTank' });
+  assert.deepEqual(placementFieldState('top shelf', null, false), { kind: 'noTank' });
+  assert.deepEqual(placementFieldState('C9', 0, false), { kind: 'noTank' });
+  // default keeps the pre-08 two-argument semantics
+  assert.deepEqual(placementFieldState('', 6), { kind: 'picker', slot: null });
+  assert.deepEqual(placementFieldState('', null), { kind: 'text', outsideSlots: false });
+});
+
+test('semen placement no-tank hint keys exist in both languages', () => {
+  for (const key of [
+    'inventory.semen.form.placementNeedsTank',
+    'inventory.semen.form.tankEnablesSlots',
+  ] as const) {
+    assert.ok(messages.en[key] && messages.bn[key], key);
+  }
+});
+
 test('slotLabel builds the canonical picker value the storage map parses', () => {
   assert.equal(slotLabel('C', 2), 'C2');
   assert.equal(slotLabel('G', 12), 'G12');

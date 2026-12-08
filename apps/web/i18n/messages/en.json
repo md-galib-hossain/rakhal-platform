@@ -2697,6 +2697,8 @@
         "selectGoblet": "Select goblet",
         "noPlacement": "No placement",
         "placementOutsideSlots": "Saved value is outside this tank’s declared slots — pick a slot or edit it here.",
+        "placementNeedsTank": "Pick a tank first to choose its canister and goblet slots",
+        "tankEnablesSlots": "Pick a tank to enable canister and goblet slots",
         "note": "Note",
         "notesPlaceholder": "Write any additional information here e.g. 'High pedigree, handle with extra care'",
         "cancel": "Cancel",
