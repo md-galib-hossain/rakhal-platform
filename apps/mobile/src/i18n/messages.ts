@@ -1760,6 +1760,11 @@ export const en = {
   'inventory.semen.form.savedBatch': 'Batch saved',
   'inventory.semen.form.tankFailed': 'Could not save the tank. Try again.',
   'inventory.semen.form.batchFailed': 'Could not save the batch. Try again.',
+  // straw-batch slot pickers + taka cost (T-20261208-galib-07)
+  'inventory.semen.form.placementPlaceholder': 'Not set',
+  'inventory.semen.form.noPlacement': 'No placement',
+  'inventory.semen.form.placementOutsideSlots': 'Saved value is outside this tank’s declared slots — pick a slot or edit it here.',
+  'inventory.field.currency': '৳',
 
   // milk tank write flows (T-20261207-galib-07)
   'inventory.milk.form.addTitle': 'Add tank',
@@ -3579,6 +3584,11 @@ export const bn: Record<MessageKey, string> = {
   'inventory.semen.form.savedBatch': 'ব্যাচ সংরক্ষিত হয়েছে',
   'inventory.semen.form.tankFailed': 'ট্যাঙ্ক সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
   'inventory.semen.form.batchFailed': 'ব্যাচ সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
+  // straw-batch slot pickers + taka cost (T-20261208-galib-07)
+  'inventory.semen.form.placementPlaceholder': 'সেট করা নেই',
+  'inventory.semen.form.noPlacement': 'অবস্থান নেই',
+  'inventory.semen.form.placementOutsideSlots': 'সংরক্ষিত মানটি এই ট্যাঙ্কের ঘোষিত স্লটের বাইরে — একটি স্লট বাছুন বা এখানে সম্পাদনা করুন।',
+  'inventory.field.currency': '৳',
 
   // milk tank write flows (T-20261207-galib-07)
   'inventory.milk.form.addTitle': 'ট্যাঙ্ক যোগ করুন',

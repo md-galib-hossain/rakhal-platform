@@ -52,6 +52,41 @@ export function parseSlotNumber(raw: string | null | undefined): number | null {
   return Number.isSafeInteger(value) && value >= 1 ? value : null;
 }
 
+/**
+ * Picker/write-side slot helpers (T-20261208-galib-07): the batch form's canister/goblet pickers
+ * offer exactly the slots a tank DECLARES, stored as the canonical labels the parser above reads
+ * ("C2" → 2). Options are capped at the same render guard as the map so a picker can never offer
+ * a slot the storage map cannot draw; a tank declaring more than the cap is a typo by the same
+ * reasoning as the map's cap.
+ */
+export function canisterSlotOptions(numCanisters: number | null | undefined): string[] {
+  return slotOptions(numCanisters, 'C', SEMEN_MAP_MAX_CANISTERS);
+}
+
+export function gobletSlotOptions(numGoblets: number | null | undefined): string[] {
+  return slotOptions(numGoblets, 'G', SEMEN_MAP_MAX_GOBLETS);
+}
+
+function slotOptions(count: number | null | undefined, prefix: string, cap: number): string[] {
+  if (count === null || count === undefined || !Number.isFinite(count) || count < 1) return [];
+  const last = Math.min(Math.floor(count), cap);
+  return Array.from({ length: last }, (_, i) => `${prefix}${i + 1}`);
+}
+
+/**
+ * The 1-based slot a stored placement label points at, ONLY when the tank declares a count and the
+ * label parses into `1..declaredCount` ("C2" with 6 canisters → 2; "canister 9" with 6 → null;
+ * anything unparseable → null). The batch form uses this to preselect a picker option and to
+ * decide when a legacy free-text value must fall back to the TextField (no silent data loss).
+ */
+export function slotInDeclaredRange(raw: string | null | undefined, declaredCount: number | null | undefined): number | null {
+  const slot = parseSlotNumber(raw);
+  if (slot === null || declaredCount === null || declaredCount === undefined || !Number.isFinite(declaredCount) || declaredCount < 1) {
+    return null;
+  }
+  return slot <= Math.floor(declaredCount) ? slot : null;
+}
+
 /** Straw occupancy of a tank as a 0..100 percentage, clamped (capacity 0 or unknown → 0). */
 export function strawOccupancyPct(inStock: number, capacity: number): number {
   if (!Number.isFinite(inStock) || !Number.isFinite(capacity) || capacity <= 0) return 0;

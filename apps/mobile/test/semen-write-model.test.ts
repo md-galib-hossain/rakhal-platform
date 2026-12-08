@@ -13,6 +13,8 @@ import {
   batchFormFromRow,
   buildBatchPayload,
   buildTankPayload,
+  placementFieldState,
+  slotLabel,
   tankFormFromRow,
   toTankPickOptions,
   validateBatchForm,
@@ -187,13 +189,49 @@ test('batchFormFromRow round-trips the row', () => {
   assert.equal(body.tankId, 't1');
 });
 
-test('toTankPickOptions maps loaded tanks', () => {
+test('toTankPickOptions maps loaded tanks with their declared slot counts', () => {
   const opts = toTankPickOptions([
     {
       id: 't1', name: 'A', strawCapacity: 1, strawInStock: 0, availableCapacity: 1,
       currentTempC: null, ln2LevelPct: null, storageLocation: null, modelManufacturer: null,
+      numCanisters: 6, numGoblets: 40,
+    },
+    {
+      id: 't2', name: 'B', strawCapacity: 1, strawInStock: 0, availableCapacity: 1,
+      currentTempC: null, ln2LevelPct: null, storageLocation: null, modelManufacturer: null,
       numCanisters: null, numGoblets: null,
     },
   ]);
-  assert.deepEqual(opts, [{ id: 't1', name: 'A' }]);
+  assert.deepEqual(opts, [
+    { id: 't1', name: 'A', numCanisters: 6, numGoblets: 40 },
+    { id: 't2', name: 'B', numCanisters: null, numGoblets: null },
+  ]);
+});
+
+// --- placement field state (T-20261208-galib-07) ---------------------------------------------
+
+test('placementFieldState: tank without declared counts keeps the free-text field, no hint', () => {
+  assert.deepEqual(placementFieldState('', null), { kind: 'text', outsideSlots: false });
+  assert.deepEqual(placementFieldState('C2', null), { kind: 'text', outsideSlots: false });
+  assert.deepEqual(placementFieldState('গবেলেট ১২', 0), { kind: 'text', outsideSlots: false });
+  assert.deepEqual(placementFieldState('C2', undefined), { kind: 'text', outsideSlots: false });
+});
+
+test('placementFieldState: picker mode with empty value or a value inside the declared slots', () => {
+  assert.deepEqual(placementFieldState('', 6), { kind: 'picker', slot: null });
+  assert.deepEqual(placementFieldState('C2', 6), { kind: 'picker', slot: 2 });
+  // non-canonical stored labels normalise onto their slot in picker mode
+  assert.deepEqual(placementFieldState('canister-3', 6), { kind: 'picker', slot: 3 });
+  assert.deepEqual(placementFieldState('গোবলেট ১২', 40), { kind: 'picker', slot: 12 });
+});
+
+test('placementFieldState: legacy/out-of-range value falls back to text WITH the hint', () => {
+  assert.deepEqual(placementFieldState('top shelf', 6), { kind: 'text', outsideSlots: true });
+  assert.deepEqual(placementFieldState('C9', 6), { kind: 'text', outsideSlots: true });
+  assert.deepEqual(placementFieldState('গবেলেট ১২', 8), { kind: 'text', outsideSlots: true });
+});
+
+test('slotLabel builds the canonical picker value the storage map parses', () => {
+  assert.equal(slotLabel('C', 2), 'C2');
+  assert.equal(slotLabel('G', 12), 'G12');
 });

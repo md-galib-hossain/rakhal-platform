@@ -15,10 +15,14 @@ import { CattlePicker } from "@/components/shared/cattle-picker";
 import { Textarea } from "@rakhal/ui/ui/textarea";
 import { Button } from "@rakhal/ui/ui/button";
 import { useCreateSemenBatch, useSemenTanks, useUpdateSemenBatch } from "../hooks/use-inventory";
+import { placementFieldState, canisterSlotOptions, gobletSlotOptions, slotLabel, type PlacementFieldState, type PlacementPrefix } from "../semen-placement";
 import { semenBatchFormSchema, type SemenBatchFormInput } from "../schemas";
-import type { CreateSemenBatchPayload, SemenBatch } from "../types";
+import type { CreateSemenBatchPayload, SemenBatch, SemenTank } from "../types";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
+
+/** Sentinel for the "No placement" select item — Radix `SelectItem` rejects an empty-string value. */
+const NO_PLACEMENT = "__none__";
 
 /** Suggested straw-color values with a swatch preview — `strawColor` is a plain string column on
  * the wire (see `types.ts` doc comment), not a backend enum, so these are convenience presets rather
@@ -80,6 +84,69 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * One canister/goblet placement field of the batch form (T-20261208-galib-07, mirroring the mobile
+ * `SemenFormSheets.tsx` pickers). When the selected tank DECLARES a count, a slot `<Select>` over
+ * exactly the declared slots, stored as the canonical "C2"/"G5" labels the placement parser reads,
+ * plus a "No placement" clear item — placement stays optional. When the tank declares no counts, or
+ * the stored value does not fit the declared slots, the free-text field stays with the stored value
+ * and a one-line hint (no silent data loss — never dropped or overwritten).
+ */
+function PlacementField({
+  state,
+  prefix,
+  label,
+  selectPlaceholder,
+  noPlacementLabel,
+  textPlaceholder,
+  outsideSlotsHint,
+  options,
+  value,
+  onChange,
+}: {
+  state: PlacementFieldState;
+  prefix: PlacementPrefix;
+  label: string;
+  selectPlaceholder: string;
+  noPlacementLabel: string;
+  textPlaceholder: string;
+  outsideSlotsHint: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (state.kind === "select") {
+    return (
+      <Select
+        value={state.slot !== null ? slotLabel(prefix, state.slot) : ""}
+        onValueChange={(next) => onChange(next === NO_PLACEMENT ? "" : next)}
+      >
+        <LabeledSelectTrigger label={label} placeholder={selectPlaceholder} />
+        <SelectContent>
+          <SelectItem value={NO_PLACEMENT}>{noPlacementLabel}</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
+  return (
+    <div className="flex flex-col">
+      <LabeledInput
+        id={prefix === "C" ? "canister" : "goblet"}
+        label={label}
+        placeholder={textPlaceholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {state.outsideSlots ? <p className="mt-1 text-xs text-muted-foreground">{outsideSlotsHint}</p> : null}
+    </div>
+  );
+}
+
+/**
  * Add/Edit Straw Batch drawer — Figma "Add Straw" (732:23249, `get_design_context`): "Batch Info" /
  * "Straw Inventory" / "Storage Location Info" / "Note" sections. **Real gap vs the mock, flagged not
  * faked**: the mock has no batch-name input at all, but `CreateSemenBatchDto.name` is required — a
@@ -117,6 +184,8 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
     defaultValues: toFormDefaults(batch),
   });
   const semenType = form.watch("semenType");
+  const tankId = form.watch("tankId");
+  const selectedTank: SemenTank | null = (tanksQuery.data ?? []).find((tank) => tank.id === tankId) ?? null;
 
   async function onSubmit(values: SemenBatchFormInput) {
     try {
@@ -302,10 +371,44 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
                   </Select>
                 )}
               />
-              <LabeledInput id="canister" label={t("canister")} placeholder={t("canisterPlaceholder")} {...form.register("canister")} />
+              <Controller
+                control={form.control}
+                name="canister"
+                render={({ field }) => (
+                  <PlacementField
+                    state={placementFieldState(field.value ?? "", selectedTank?.numCanisters)}
+                    prefix="C"
+                    label={t("canister")}
+                    selectPlaceholder={t("selectCanister")}
+                    noPlacementLabel={t("noPlacement")}
+                    textPlaceholder={t("canisterPlaceholder")}
+                    outsideSlotsHint={t("placementOutsideSlots")}
+                    options={canisterSlotOptions(selectedTank?.numCanisters)}
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <LabeledInput id="goblet" label={t("goblet")} placeholder={t("gobletPlaceholder")} {...form.register("goblet")} />
+              <Controller
+                control={form.control}
+                name="goblet"
+                render={({ field }) => (
+                  <PlacementField
+                    state={placementFieldState(field.value ?? "", selectedTank?.numGoblets)}
+                    prefix="G"
+                    label={t("goblet")}
+                    selectPlaceholder={t("selectGoblet")}
+                    noPlacementLabel={t("noPlacement")}
+                    textPlaceholder={t("gobletPlaceholder")}
+                    outsideSlotsHint={t("placementOutsideSlots")}
+                    options={gobletSlotOptions(selectedTank?.numGoblets)}
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
             </div>
           </div>
 

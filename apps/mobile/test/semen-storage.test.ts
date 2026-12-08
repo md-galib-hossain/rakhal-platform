@@ -8,8 +8,11 @@ import assert from 'node:assert/strict';
 import {
   SEMEN_MAP_MAX_CANISTERS,
   buildStorageMap,
+  canisterSlotOptions,
+  gobletSlotOptions,
   ln2Pct,
   parseSlotNumber,
+  slotInDeclaredRange,
   storageAffordance,
   strawOccupancyPct,
 } from '../src/inventory/semen-storage.ts';
@@ -210,4 +213,41 @@ test('ln2Pct clamps to a percentage and keeps unknown as null', () => {
   assert.equal(ln2Pct(-3), 0);
   assert.equal(ln2Pct(null), null);
   assert.equal(ln2Pct(Number.NaN), null);
+});
+
+// --- picker/write-side slot helpers (T-20261208-galib-07) -----------------------------------
+
+test('slot options are the canonical "C<n>"/"G<n>" labels for a declared count, 1-based', () => {
+  assert.deepEqual(canisterSlotOptions(3), ['C1', 'C2', 'C3']);
+  assert.deepEqual(gobletSlotOptions(2), ['G1', 'G2']);
+  // every option round-trips through the storage-map parser
+  for (const value of canisterSlotOptions(6)) assert.equal(parseSlotNumber(value), Number(value.slice(1)));
+  for (const value of gobletSlotOptions(6)) assert.equal(parseSlotNumber(value), Number(value.slice(1)));
+});
+
+test('slot options are empty when the tank does not declare a usable count', () => {
+  assert.deepEqual(canisterSlotOptions(null), []);
+  assert.deepEqual(canisterSlotOptions(0), []);
+  assert.deepEqual(gobletSlotOptions(undefined), []);
+  assert.deepEqual(gobletSlotOptions(-2), []);
+});
+
+test('slot options are capped at the storage-map render guard', () => {
+  assert.equal(canisterSlotOptions(5000).length, SEMEN_MAP_MAX_CANISTERS);
+  assert.equal(canisterSlotOptions(5000).at(-1), `C${SEMEN_MAP_MAX_CANISTERS}`);
+});
+
+test('slotInDeclaredRange resolves a stored label only inside the declared range', () => {
+  assert.equal(slotInDeclaredRange('C2', 6), 2);
+  // non-canonical labels still resolve when they point at a real slot (same as the map)
+  assert.equal(slotInDeclaredRange('canister 3', 6), 3);
+  assert.equal(slotInDeclaredRange('গবেলেট ১২', 40), 12);
+  assert.equal(slotInDeclaredRange('G1', 6), 1);
+  // out of range, unparseable, blank, or no declared count → null (text fallback)
+  assert.equal(slotInDeclaredRange('C9', 6), null);
+  assert.equal(slotInDeclaredRange('top shelf', 6), null);
+  assert.equal(slotInDeclaredRange('', 6), null);
+  assert.equal(slotInDeclaredRange(null, 6), null);
+  assert.equal(slotInDeclaredRange('C2', null), null);
+  assert.equal(slotInDeclaredRange('C2', 0), null);
 });
