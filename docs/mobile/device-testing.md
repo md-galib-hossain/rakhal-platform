@@ -8,6 +8,27 @@ Verified 2026-11-15 on a Pixel 8 AVD (Android 17 image, Expo Go for SDK 58) agai
 3. `pnpm start:dev` in `apps/api`. It listens on `PORT` from `.env` (5005 in the maintainer's setup, 5000 is the code default). Check `http://localhost:<port>/health`.
 4. Demo accounts (from `apps/api/prisma/seed.ts:92-97`): `owner@demo.rakhal.test` / `DemoPass123`, `manager@demo.rakhal.test` / `ManagerPass123`, `worker@demo.rakhal.test` and `worker2@demo.rakhal.test` / `WorkerPass123`. The demo owner has many leftover `E2E ...` farms, so the farm picker is long. Repeated wrong passwords lock an account for 15 minutes (`User.lockedUntil`); switch to `worker2` or wait.
 
+### 1a. Which Postgres is which (the "invisible data" trap)
+Verified 2026-12-09. `apps/api/.env` DATABASE_URL points at `localhost:5432/rakhal-dev-local`, and that is the
+**Docker container** `rakhal-postgres` (`docker ps` shows it publishing `0.0.0.0:5432->5432`; the container is
+created with `POSTGRES_DB=rakhal-dev-local`). The dev API, `pnpm seed` and the whole e2e suite all read that
+same `.env`, so they all share this one database.
+
+The trap: a machine can end up with **two** local Postgres instances (e.g. a standalone Windows Postgres
+service alongside the Docker one). Seeding or inserting rows into the wrong instance is completely invisible
+to the API — the symptom is not a connection error but "missing" data everywhere: the e2e harness throws
+"did you run pnpm seed?", demo farms look empty, e2e fails en masse, even though the other instance holds
+the rows.
+
+How to check before seeding or debugging:
+- `docker ps` — is `rakhal-postgres` up, and which host port does it publish?
+- `netstat -ano | findstr :<port>` — which PID actually listens on the port from `.env`?
+- `docker exec rakhal-postgres psql -U postgres -d rakhal-dev-local -c "select 1"` — the container answers on
+  the published port.
+
+Compare against the host and port in `apps/api/.env`; those two must match, and a row just inserted must be
+visible through the same URL.
+
 ## 2. Metro / Expo Go
 ```bash
 cd apps/mobile
@@ -71,7 +92,7 @@ Pixel 8 AVD (Android 17), Expo Go SDK 58, against local API on port 5005.
 
 Pixel 8 AVD, Expo Go SDK 58, API on 5005, Demo Farm (owner@demo.rakhal.test / DemoPass123). Metro from the task worktree; a changed branch needs a fresh bundle: `adb shell pm clear host.exp.exponent` then `adb shell am start -a android.intent.action.VIEW -d "exp://<LAN IP>:<port>" host.exp.exponent` (Continue on the first-run dev menu, then Reload). Force-stopping alone resumes a cached bundle.
 
-Working recipe: `adb shell uiautomator dump /sdcard/ui.xml` + `adb pull` and parse bounds/testIDs (screenshots are optional); drive with `input tap`/`input text`; Enter blurs, Back closes the sheet; scroll from below the sticky header / at x�1020 inside sheets.
+Working recipe: `adb shell uiautomator dump /sdcard/ui.xml` + `adb pull` and parse bounds/testIDs (screenshots are optional); drive with `input tap`/`input text`; Enter blurs, Back closes the sheet; scroll from below the sticky header / at x1020 inside sheets.
 
 Verified per slice (add/edit + permission-gated entry points; online-only, Save disabled offline):
 - Medicine: create, edit, adjust stock (reasons exclude PURCHASE/SALE), detail actions; E2E test rows removed via API.

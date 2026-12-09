@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 
 /**
@@ -229,5 +230,37 @@ describe('Inventory manual adjust-stock (e2e)', () => {
       .set(...auth(worker))
       .send({ adjustment: 1, reason: 'ADJUSTMENT' })
       .expect(403);
+  });
+
+  it('equipment: concurrent adjustments never lose one — exactly one wins the guard', async () => {
+    const item = await createEquipment(10);
+    const prisma = ctx.app.get(PrismaService);
+
+    // Two over-drawing adjustments race the same row; each alone would fit
+    // (10 ≥ 6). The old read-outside-the-transaction code would accept BOTH
+    // (each read 10 and wrote the absolute 4, losing one audit movement).
+    // The guarded update inside the transaction accepts exactly one
+    // (-6 → 4) and rejects the other (4 < 6 → "Stock cannot go below zero").
+    const statuses = await Promise.all(
+      [-6, -6].map((adjustment) =>
+        request(server())
+          .post(api(`/inventory/equipment/${item.id}/adjust-stock`))
+          .set(...auth(owner))
+          .send({ adjustment, reason: 'DISPOSED' })
+          .then((res) => res.status),
+      ),
+    );
+    expect(statuses.sort()).toEqual([201, 400]);
+
+    const row = await prisma.equipment.findUniqueOrThrow({
+      where: { id: item.id },
+    });
+    expect(row.currentStock).toBe(4);
+    // One race lost the guard, so exactly one audit movement exists for the pair.
+    const movements = await prisma.equipmentStockMovement.findMany({
+      where: { equipmentId: item.id },
+    });
+    expect(movements).toHaveLength(1);
+    expect(movements[0].balanceAfter).toBe(4);
   });
 });

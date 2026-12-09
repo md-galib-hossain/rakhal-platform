@@ -389,6 +389,50 @@ test("e: stale active claim and unresolved blocked_by warn but do not fail", () 
   );
 });
 
+test("merged PR: an active/review claim with a merged branch warns instead of failing overlap", () => {
+  const merged = claim({
+    id: "T2",
+    branch: "feat/t2",
+    agent: "agent-b",
+    status: "review",
+    paths: ["apps/demo/**"],
+  });
+  // Without merged-branch knowledge this fails rule d (the old behaviour).
+  assert.ok(
+    run([claim(), merged], { branch: BRANCH, changed: ["apps/demo/a.ts"] }).errors.length > 0,
+  );
+  // With it: warning, no error, and the next task can claim the same paths.
+  const r = run([claim(), merged], {
+    branch: BRANCH,
+    changed: ["apps/demo/a.ts"],
+    mergedBranches: ["feat/t2"],
+  });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.warnings.length, 1);
+  assert.match(
+    r.warnings[0],
+    /claim T2 was merged via a PR on branch feat\/t2 but is still review\. Run: node scripts\/work\.mjs status T2 done/,
+  );
+
+  // A merged branch list that does not contain the rival keeps failing (genuinely
+  // conflicting active work is still an error).
+  const r2 = run([claim(), merged], {
+    branch: BRANCH,
+    changed: ["apps/demo/a.ts"],
+    mergedBranches: ["feat/other"],
+  });
+  assert.ok(r2.errors.length > 0);
+  assert.deepEqual(r2.warnings, []);
+
+  // A merged branch is also not hijacked as "no claim for this branch" — the claim
+  // still matches its own merged PR's finishing check (rule b).
+  assert.deepEqual(
+    run([merged], { branch: "feat/t2", changed: ["apps/demo/a.ts"], mergedBranches: ["feat/t2"] })
+      .errors,
+    [],
+  );
+});
+
 test("errors from rule a are returned even without a branch", () => {
   assert.ok(run([loadClaim("T9.md", text({ status: "nope" }))]).errors.length > 0);
 });

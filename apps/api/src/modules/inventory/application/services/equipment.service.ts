@@ -261,7 +261,9 @@ export class EquipmentService {
   /**
    * Apply a signed stock delta and record an audit movement, atomically.
    * Rejects adjustments that would drive stock below zero. Mirrors
-   * `MedicineService.adjustStock`.
+   * `MedicineService.adjustStock`. Concurrency-safe: the below-zero guard and
+   * the delta are applied in one guarded `updateMany` inside the transaction,
+   * so two concurrent adjustments can never lose one.
    */
   /**
    * `tx` lets a caller (e.g. a future atomic sale/purchase use case, RAKHAL-341)
@@ -276,20 +278,34 @@ export class EquipmentService {
     dto: AdjustEquipmentStockDto,
     tx?: Prisma.TransactionClient,
   ): Promise<PresentedEquipment> {
-    const existing = await this.getOrThrow(farmId, id, tx ?? this.prisma);
-    const balanceAfter = existing.currentStock + dto.adjustment;
-
-    if (dto.adjustment === 0) {
-      throw new BadRequestException('Adjustment must be non-zero');
-    }
-    if (balanceAfter < 0) {
-      throw new BadRequestException('Stock cannot go below zero');
-    }
-
     const write = async (client: Prisma.TransactionClient) => {
-      const updatedEquipment = await client.equipment.update({
+      // Read + guard + write all INSIDE the transaction: the guarded `updateMany`
+      // applies the delta atomically (`currentStock >= -adjustment` and the
+      // `increment` are one statement), so two concurrent adjustments can never
+      // lose one — the old code read `currentStock` outside the transaction and
+      // wrote the absolute sum back, a classic lost update. A count of 0 means
+      // either the row is gone or the guard tripped; disambiguate with a read in
+      // the same transaction (the guard failure surfaces as the same
+      // "Stock cannot go below zero" a sequential caller would get).
+      const existing = await client.equipment.findFirst({
+        where: { id, farmId },
+        include: { unit: true },
+      });
+      if (!existing) {
+        throw new NotFoundException('Equipment item not found');
+      }
+      if (dto.adjustment === 0) {
+        throw new BadRequestException('Adjustment must be non-zero');
+      }
+      const applied = await client.equipment.updateMany({
+        where: { id, farmId, currentStock: { gte: -dto.adjustment } },
+        data: { currentStock: { increment: dto.adjustment } },
+      });
+      if (applied.count === 0) {
+        throw new BadRequestException('Stock cannot go below zero');
+      }
+      const updatedEquipment = await client.equipment.findUniqueOrThrow({
         where: { id },
-        data: { currentStock: balanceAfter },
         include: { unit: true },
       });
       await client.equipmentStockMovement.create({
@@ -298,7 +314,7 @@ export class EquipmentService {
           farmId,
           reason: dto.reason,
           delta: dto.adjustment,
-          balanceAfter,
+          balanceAfter: updatedEquipment.currentStock,
           notes: dto.notes,
           saleLineId: dto.saleLineId ?? null,
           createdBy: userId,
@@ -315,7 +331,7 @@ export class EquipmentService {
       equipmentId: id,
       farmId,
       delta: dto.adjustment,
-      balanceAfter,
+      balanceAfter: equipment.currentStock,
     });
     return this.present(equipment);
   }
