@@ -66,14 +66,26 @@ describe('Rate limiting (RAKHAL-111)', () => {
     return found;
   }
 
-  /** `@ThrottleExpensive()` = 10/min. Fire 11 and keep every status. */
+  /**
+   * `@ThrottleExpensive()` = 10/min. Fire `times` and keep every status.
+   *
+   * Reports v2 (RPT-08) retired the old `POST /reports/generate` route; the
+   * throttled generation route is now `POST /reports`. An unknown `templateId`
+   * keeps each call cheap (404 after the guards) — the tier budget is spent by
+   * the throttler guard before the controller runs either way (RAKHAL-111).
+   */
   async function hammerReports(user: AuthedUser, times: number) {
     const codes: number[] = [];
     for (let i = 0; i < times; i++) {
       const res = await request(server)
-        .post(`${ctx.prefix}/reports/generate`)
+        .post(`${ctx.prefix}/reports`)
         .set(...bearer(user))
-        .send({ reportId: 'rpt_daily_milk', format: 'CSV' });
+        .send({
+          templateId: 'rpt_daily_milk',
+          period: { preset: 'today' },
+          scope: { kind: 'ALL_ELIGIBLE' },
+          selectedMetricIds: ['milk.total_litres'],
+        });
       codes.push(res.status);
     }
     return codes;
@@ -88,9 +100,14 @@ describe('Rate limiting (RAKHAL-111)', () => {
     // The rejected request must be self-describing: before this ticket the
     // filter had no 429 row and returned code INTERNAL_ERROR alongside a 429.
     const blocked = await request(server)
-      .post(`${ctx.prefix}/reports/generate`)
+      .post(`${ctx.prefix}/reports`)
       .set(...bearer(owner))
-      .send({ reportId: 'rpt_daily_milk', format: 'CSV' });
+      .send({
+        templateId: 'rpt_daily_milk',
+        period: { preset: 'today' },
+        scope: { kind: 'ALL_ELIGIBLE' },
+        selectedMetricIds: ['milk.total_litres'],
+      });
 
     expect(blocked.status).toBe(429);
     expect(blocked.body.success).toBe(false);
@@ -105,9 +122,14 @@ describe('Rate limiting (RAKHAL-111)', () => {
     // carrier-grade-NAT case: one abusive account must not lock out everyone
     // sharing its egress IP.
     const other = await request(server)
-      .post(`${ctx.prefix}/reports/generate`)
+      .post(`${ctx.prefix}/reports`)
       .set(...bearer(manager))
-      .send({ reportId: 'rpt_daily_milk', format: 'CSV' });
+      .send({
+        templateId: 'rpt_daily_milk',
+        period: { preset: 'today' },
+        scope: { kind: 'ALL_ELIGIBLE' },
+        selectedMetricIds: ['milk.total_litres'],
+      });
 
     expect(other.status).not.toBe(429);
   });
@@ -121,9 +143,14 @@ describe('Rate limiting (RAKHAL-111)', () => {
     const codes: number[] = [];
     for (let i = 0; i < 12; i++) {
       const res = await request(server)
-        .post(`${ctx.prefix}/reports/generate`)
+        .post(`${ctx.prefix}/reports`)
         .set('Authorization', forged)
-        .send({ reportId: 'rpt_daily_milk', format: 'CSV' });
+        .send({
+          templateId: 'rpt_daily_milk',
+          period: { preset: 'today' },
+          scope: { kind: 'ALL_ELIGIBLE' },
+          selectedMetricIds: ['milk.total_litres'],
+        });
       codes.push(res.status);
     }
 

@@ -173,8 +173,13 @@ describe('Feed item ↔ ingredient linkage (e2e)', () => {
       .expect(201);
     const feedItemId = feedItem.body.data.id as string;
 
+    // `confirm` scopes to the farm's ACTIVE herd (`activeHerd`), so an arbitrary
+    // `findFirst` can land on one of the sold/archived cows previous e2e runs
+    // left behind — the entry then falls out of scope and the request 400s with
+    // "No determinable quantity/source…" instead of reaching the kg-per-unit
+    // check. Pick an ACTIVE animal explicitly (RAKHAL-397/398 herd-scope).
     const cow = await prisma.cattle.findFirst({
-      where: { farmId: owner.farmId },
+      where: { farmId: owner.farmId, herdStatus: 'ACTIVE', deletedAt: null },
       select: { id: true },
     });
     if (!cow) throw new Error('demo farm has no cattle to feed in this test');

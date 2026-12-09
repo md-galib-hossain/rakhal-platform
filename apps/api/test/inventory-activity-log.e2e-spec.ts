@@ -219,7 +219,7 @@ describe('Inventory → Activity Log (e2e)', () => {
     const tank = await request(server())
       .post(api('/inventory/semen/tanks'))
       .set(...auth(owner))
-      .send({ name: tankName, strawCapacity: 200, currentTempC: -196 })
+      .send({ name: tankName, strawCapacity: 200 })
       .expect(201);
     await expectEntry('Semen Tank Added', tankName, '200 straws');
 
