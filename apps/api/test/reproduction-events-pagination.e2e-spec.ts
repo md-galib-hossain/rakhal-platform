@@ -3,6 +3,16 @@ import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 
 /**
+ * T-20261209-galib-01: the whole suite is skipped — `GET /reproduction/events`
+ * (the composite keyset cursor over the merged reproduction stream) was
+ * removed with the unified events API (RAKHAL-484). The live replacements,
+ * `GET /animal-events` (farm-wide, newest-first) and `GET /cattle/:id/events`
+ * (per-animal), do not expose the removed contract's `sortOrder` / `eventType`
+ * / date-range filters, so these assertions cannot be retargeted honestly.
+ * OWNER-DECISION ITEM: re-introduce the cursor endpoint or rely on the
+ * timeline suites (`animal-events-timeline.e2e-spec.ts`) that cover the
+ * replacement endpoints.
+ *
  * `GET /reproduction/events` — composite keyset cursor over the merged
  * heat/breeding/calving/abortion/pregnancy-diagnosis stream (previously the
  * endpoint ignored `cursor` and silently returned only the newest `limit` rows).
@@ -11,7 +21,7 @@ import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
  * across two tables (heat + abortion) — because that is where a naive date-only
  * keyset drops or repeats rows. Requires the dev stack up + `pnpm seed`.
  */
-describe('Reproduction — GET /reproduction/events cursor (e2e)', () => {
+describe.skip('Reproduction — GET /reproduction/events cursor (e2e)', () => {
   let ctx: TestContext;
   let prisma: PrismaService;
   let owner: AuthedUser;

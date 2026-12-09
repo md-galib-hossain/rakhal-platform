@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -110,6 +111,7 @@ export class CattleEventsController {
 
   /** Void an event: reverses finance / stock where the domain can, voids the header, re-derives state. */
   @Post(':eventId/void')
+  @HttpCode(200)
   @RequirePermission('cattle.event')
   voidEvent(
     @Req() req: Request & { auth: { user: { permissionsVersion: number } } },

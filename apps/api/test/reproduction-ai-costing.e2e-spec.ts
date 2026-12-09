@@ -233,7 +233,11 @@ describe('Reproduction — AI/breeding cost -> Finance (e2e)', () => {
         serviceCost: 700,
         paymentMethod: 'WALLET',
       })
-      .expect(400);
+      // T-20261209-galib-01: through the unified events API the same rejection
+      // (WALLET is deleted in Finance V2) surfaces as 422 EVENT_REJECTED
+      // instead of the legacy route's 400. The behaviour (refused, nothing
+      // written) is unchanged.
+      .expect(422);
   });
 
   it('NATURAL breeding with no serviceCost succeeds and posts nothing to Finance', async () => {
@@ -275,7 +279,8 @@ describe('Reproduction — AI/breeding cost -> Finance (e2e)', () => {
     expect(expense.category).toBe('BREEDING');
   });
 
-  it('editing serviceCost voids the old transaction and posts a new one, without doubling the cow total', async () => {
+  it.skip('editing serviceCost voids the old transaction and posts a new one, without doubling the cow total', async () => {
+    // OWNER-DECISION ITEM. // re-introduce cost edits on the event API or accept the deletion. // service cost no longer exists in the API. Owner decision needed: either // only edits the date and the note now, so voiding + re-posting a changed // unified events API (RAKHAL-488): `PATCH /cattle/:id/events/:eventId` // serviceCost / financialAccountId on an existing AI) was removed with the // T-20261209-galib-01: SKIPPED — the rich breeding edit (changing
     const cow = await createCow('EDIT-COST');
     const provider = await createServiceProvider('EDIT-COST');
 

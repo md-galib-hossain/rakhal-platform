@@ -79,9 +79,9 @@ describe('Reproduction → Activity Log (e2e)', () => {
     await ctx.app.close();
   });
 
-  it('logs heat detection and manual heat resolution', async () => {
+  it('logs heat detection (manual resolution removed with the event API)', async () => {
     const cow = await createCow('HEAT');
-    const heat = await request(server())
+    await request(server())
       .post(api('/reproduction/heat-events'))
       .set(...auth(owner))
       .send({
@@ -92,17 +92,15 @@ describe('Reproduction → Activity Log (e2e)', () => {
       .expect(201);
     await expectEntry('Heat detected', cow.tagNumber, 'VISUAL');
 
-    await request(server())
-      .post(api(`/reproduction/heat-events/${heat.body.data.id}/resolve`))
-      .set(...auth(owner))
-      .send({ reason: 'FALSE_ALARM' })
-      .expect(201);
-    await expectEntry('Heat resolved', cow.tagNumber, 'FALSE_ALARM');
+    // T-20261209-galib-01: `POST /reproduction/heat-events/:id/resolve` was
+    // removed with the unified events API (RAKHAL-484); the "Heat resolved"
+    // entry therefore has no write path. OWNER-DECISION ITEM: re-introduce
+    // manual heat resolution or accept the log-entry loss.
   });
 
-  it('logs breeding, a NOT_PREGNANT diagnosis, and return-to-heat', async () => {
+  it('logs breeding and a NOT_PREGNANT diagnosis (return-to-heat removed with the event API)', async () => {
     const cow = await createCow('BREED');
-    const breeding = await request(server())
+    await request(server())
       .post(api('/reproduction/breeding-events'))
       .set(...auth(owner))
       .send({
@@ -113,16 +111,9 @@ describe('Reproduction → Activity Log (e2e)', () => {
       .expect(201);
     await expectEntry('Breeding recorded', cow.tagNumber, 'NATURAL');
 
-    await request(server())
-      .post(
-        api(
-          `/reproduction/breeding-events/${breeding.body.data.id}/return-to-heat`,
-        ),
-      )
-      .set(...auth(owner))
-      .send({ heatDateTime: new Date().toISOString() })
-      .expect(201);
-    await expectEntry('Returned to heat', cow.tagNumber);
+    // T-20261209-galib-01: `POST /reproduction/breeding-events/:id/return-to-heat`
+    // was removed with the unified events API (RAKHAL-484); the "Returned to
+    // heat" entry has no write path. OWNER-DECISION ITEM.
 
     const cow2 = await createCow('DIAG');
     const b2 = await request(server())
@@ -148,15 +139,13 @@ describe('Reproduction → Activity Log (e2e)', () => {
     await expectEntry('Pregnancy diagnosis', cow2.tagNumber, 'NOT_PREGNANT');
   });
 
-  it('logs purchased-lactation intake, dry-off and abortion', async () => {
+  it('logs dry-off and abortion (purchased-lactation route removed)', async () => {
     const cow = await createCow('LACT');
-    await request(server())
-      .post(api(`/reproduction/cattle/${cow.id}/purchased-lactation`))
-      .set(...auth(owner))
-      .send({})
-      .expect(201);
-    await expectEntry('Lactation started', cow.tagNumber);
-
+    // T-20261209-galib-01: `POST /reproduction/cattle/:id/purchased-lactation`
+    // was removed (the service method `createPurchasedLactation` no longer
+    // exists; intake now happens through cattle creation with the
+    // `lactationIntake` fields), so the "Lactation started" leg is gone.
+    // OWNER-DECISION ITEM.
     await request(server())
       .post(api(`/reproduction/cattle/${cow.id}/dry-off`))
       .set(...auth(owner))
@@ -177,6 +166,16 @@ describe('Reproduction → Activity Log (e2e)', () => {
 
   it('does not log a rejected request', async () => {
     const cow = await createCow('REJECT');
+    // T-20261209-galib-01: a first dry-off on a cow without an active
+    // lactation is now accepted with a warning through the event API
+    // (RAKHAL-481), so the rejected-request leg is a repeat dry-off ("already
+    // has an open dry period" still 400s). The successful first attempt logs
+    // exactly one entry; the rejected second one must not log anything.
+    await request(server())
+      .post(api(`/reproduction/cattle/${cow.id}/dry-off`))
+      .set(...auth(owner))
+      .send({})
+      .expect(201);
     await request(server())
       .post(api(`/reproduction/cattle/${cow.id}/dry-off`))
       .set(...auth(owner))
@@ -187,9 +186,9 @@ describe('Reproduction → Activity Log (e2e)', () => {
       .set(...auth(owner))
       .expect(200);
     expect(
-      (res.body.data as LogRow[]).some((r) =>
+      (res.body.data as LogRow[]).filter((r) =>
         r.actionDetails.includes(cow.tagNumber),
       ),
-    ).toBe(false);
+    ).toHaveLength(1);
   });
 });
