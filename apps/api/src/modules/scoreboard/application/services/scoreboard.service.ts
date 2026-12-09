@@ -1,13 +1,18 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { HerdStatus } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { JoinScoreboardDto } from '../../presentation/dto/join-scoreboard.dto';
 import { LeaderboardQueryDto } from '../../presentation/dto/leaderboard-query.dto';
 
-// RAKHAL-269: lifecycle exits (sold/deceased) are now fully captured by
-// `isActive: false` — ProductionStatus dropped those values (trimmed to
-// MILKING|DRY), so the separate EXCLUDED_STATUS check is gone, `isActive:
-// true` alone is sufficient.
+// RAKHAL-269/397: lifecycle exits are captured by `herdStatus` + `deletedAt`
+// (the herd-membership/soft-delete split, `cattle/domain/herd-scope.ts`).
+// `Cattle.isActive` no longer exists — the stale filter crashed every
+// scoreboard read with a PrismaClientValidationError (500).
+const ACTIVE_HERD = {
+  herdStatus: HerdStatus.ACTIVE,
+  deletedAt: null,
+} as const;
 const TOP_TIER_AQR = 90;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -63,7 +68,7 @@ export class ScoreboardService {
 
     const herdWhere = {
       farmId,
-      isActive: true,
+      ...ACTIVE_HERD,
       aqrScore: { not: null },
     };
 
@@ -119,7 +124,7 @@ export class ScoreboardService {
   ) {
     const where = {
       farmId: { in: scopedFarmIds },
-      isActive: true,
+      ...ACTIVE_HERD,
       aqrScore: { not: null },
     };
     const offset = (query.page - 1) * query.per_page;
