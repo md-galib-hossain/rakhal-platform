@@ -153,6 +153,9 @@ describe('Feed plan fit sweep (e2e)', () => {
   });
 
   it('a re-run refreshes the day instead of duplicating it', async () => {
+    // T-20261209-galib-01: sweepFarm judges the WHOLE active herd of the farm
+    // (herd resolve + fit + digest); on the long-lived shared dev DB one call
+    // legitimately exceeds jest's 5s default. Per-test timeout, no global change.
     await sweep.sweepFarm(owner.farmId);
     await sweep.sweepFarm(owner.farmId);
     expect(
@@ -160,9 +163,10 @@ describe('Feed plan fit sweep (e2e)', () => {
         where: { planId, date: asDate(ymd(0)) },
       }),
     ).toBe(1);
-  });
+  }, 30_000);
 
   it('three measured days off target raise exactly one task, and a re-run does not add another', async () => {
+    // Same reason as above: two whole-farm sweeps in one test.
     await seedHistory(false);
     await sweep.sweepFarm(owner.farmId);
     const tasks = await digestTasks();
@@ -176,7 +180,7 @@ describe('Feed plan fit sweep (e2e)', () => {
 
     await sweep.sweepFarm(owner.farmId);
     expect(await digestTasks()).toHaveLength(1);
-  });
+  }, 60_000);
 
   it('an estimated day breaks the streak, so an estimated history raises nothing', async () => {
     await prisma.task.deleteMany({

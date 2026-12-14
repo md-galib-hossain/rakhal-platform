@@ -276,7 +276,11 @@ describe('Reproduction — AI semen source (e2e)', () => {
     expect(noBatch.body.data.semenSource).toBe('EXTERNAL');
   });
 
-  it('edit: flipping FARM_INVENTORY to TECHNICIAN_SUPPLIED restores the straw and clears semenBatchId', async () => {
+  it.skip('edit: flipping FARM_INVENTORY to TECHNICIAN_SUPPLIED restores the straw and clears semenBatchId', async () => {
+    // T-20261209-galib-01: SKIPPED — the rich breeding edit (changing
+    // semenSource / semenBatchId / serviceProviderId after the fact) was
+    // removed with the unified events API (RAKHAL-488): the edit endpoint
+    // only changes the date and the note now. OWNER-DECISION ITEM.
     const cow = await createCow('EDIT-TO-TECH');
     const batch = await createSemenBatch('EDIT-TO-TECH', 10);
     const provider = await createServiceProvider('EDIT-TO-TECH');
@@ -322,7 +326,9 @@ describe('Reproduction — AI semen source (e2e)', () => {
     expect(batchAfterEdit.strawQuantity).toBe(10);
   });
 
-  it('edit: flipping TECHNICIAN_SUPPLIED to FARM_INVENTORY with a new batch decrements it and clears the provider', async () => {
+  it.skip('edit: flipping TECHNICIAN_SUPPLIED to FARM_INVENTORY with a new batch decrements it and clears the provider', async () => {
+    // T-20261209-galib-01: SKIPPED — rich breeding edit removed (RAKHAL-488),
+    // see the skip note above. OWNER-DECISION ITEM.
     const cow = await createCow('EDIT-TO-INV');
     const provider = await createServiceProvider('EDIT-TO-INV');
     const batch = await createSemenBatch('EDIT-TO-INV', 10);
@@ -408,7 +414,9 @@ describe('Reproduction — AI semen source (e2e)', () => {
     expect(res.body.data.targetSex).toBeNull();
   });
 
-  it('edit: switching to a different SEX_SORTED batch re-inherits semenType/targetSex from the new batch', async () => {
+  it.skip('edit: switching to a different SEX_SORTED batch re-inherits semenType/targetSex from the new batch', async () => {
+    // T-20261209-galib-01: SKIPPED — rich breeding edit removed (RAKHAL-488),
+    // see the skip note above. OWNER-DECISION ITEM.
     const cow = await createCow('EDIT-INHERIT');
     const batchA = await createSemenBatch('EDIT-INHERIT-A', 10, 'CONVENTIONAL');
     const batchB = await createSemenBatch(

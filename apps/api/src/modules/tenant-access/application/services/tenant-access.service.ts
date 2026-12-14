@@ -89,4 +89,14 @@ export class TenantAccessService {
       },
     );
   }
+
+  /**
+   * Drop one user's cached farm context so a membership change (RAKHAL-405
+   * class: a removed member must be refused on the very next request, not up
+   * to 5 minutes later). Same immediacy contract as the admin
+   * suspend/reactivate cache-bust.
+   */
+  async invalidateFarmContext(userId: string, farmId: string): Promise<void> {
+    await this.cache.delete(`tenant:farm-context:${userId}:${farmId}`);
+  }
 }

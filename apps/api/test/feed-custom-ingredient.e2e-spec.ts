@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { PrismaService } from '../src/core/database/prisma/prisma.service';
+import { SubscriptionAccessService } from '../src/modules/subscription/application/services/subscription-access.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 
 /**
@@ -12,6 +14,7 @@ import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
  */
 describe('Feed Formulator — custom ingredient (e2e)', () => {
   let ctx: TestContext;
+  let prisma: PrismaService;
   let owner: AuthedUser;
   let neighbor: AuthedUser;
 
@@ -24,12 +27,40 @@ describe('Feed Formulator — custom ingredient (e2e)', () => {
 
   beforeAll(async () => {
     ctx = await createTestApp();
+    prisma = ctx.app.get(PrismaService);
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
     neighbor = await loginAs(
       ctx,
       'neighbor@demo.rakhal.test',
       'NeighborPass123',
     );
+
+    // T-20261209-galib-01: the neighbour farm's seeded Starter subscription
+    // expires (farm-subscriptions-extra.json: startsAt -18d, expiresAt +12d).
+    // On a long-lived dev DB it has long expired and the lifecycle
+    // auto-provisioned an ACTIVE Free row (no feed.formulator), which 403s
+    // every neighbour request below and made the suite dependent on the age
+    // of the shared DB. Self-contain: pin farm2 to an active Starter and bust
+    // the 5-minute entitlement cache.
+    const starter = await prisma.subscriptionPlan.findFirstOrThrow({
+      where: { name: 'Starter' },
+      select: { id: true },
+    });
+    await prisma.farmSubscription.updateMany({
+      where: { farmId: neighbor.farmId },
+      data: { status: 'EXPIRED' },
+    });
+    await prisma.farmSubscription.create({
+      data: {
+        farmId: neighbor.farmId,
+        subscriptionPlanId: starter.id,
+        status: 'ACTIVE',
+        startsAt: new Date(),
+      },
+    });
+    await ctx.app
+      .get(SubscriptionAccessService)
+      .invalidateFarm(neighbor.farmId);
   }, 30_000);
 
   afterAll(async () => {

@@ -83,7 +83,11 @@ describe('Reproduction - void a breeding / AI event (e2e)', () => {
         financialAccountId: cashAccountId,
       })
       .expect(201);
-    return res.body.data as { id: string; financeTransactionId: string };
+    return res.body.data as {
+      id: string;
+      animalEventId: string | null;
+      financeTransactionId: string;
+    };
   }
 
   const voidIt = (id: string, body: object = { reason: 'Wrong cow' }) =>
@@ -139,12 +143,14 @@ describe('Reproduction - void a breeding / AI event (e2e)', () => {
       .expect(200);
     expect(finance.body.data.expense_breakdown.breeding ?? 0).toBe(0);
 
-    // the pregnancy-check task is cancelled
+    // the pregnancy-check task is cancelled. T-20261209-galib-01: through the
+    // unified events API (RAKHAL-484) the check task is keyed by the animal
+    // event header id, not the breeding detail row.
     const task = await prisma.task.findFirstOrThrow({
       where: {
         farmId: owner.farmId,
-        sourceEventType: 'BREEDING_EVENT',
-        sourceEventId: ai.id,
+        sourceEventType: 'ANIMAL_EVENT',
+        sourceEventId: ai.animalEventId,
       },
     });
     expect(task.status).toBe('CANCELLED');
@@ -164,12 +170,18 @@ describe('Reproduction - void a breeding / AI event (e2e)', () => {
       ai.id,
     );
 
+    // T-20261209-galib-01: the old farm-wide `GET /reproduction/events` feed
+    // was removed with the unified events API (RAKHAL-484); the per-animal
+    // timeline `GET /cattle/:id/events` is its live replacement and hides
+    // VOIDED events unless `includeVoided` is passed. The voided header id —
+    // not the legacy detail id — is what the timeline stores.
+    // timeline stores. The envelope hoists `{ items, meta }` to `data`.
     const feed = await request(server())
-      .get(api(`/reproduction/events?cattleId=${cow.id}&eventType=breeding`))
+      .get(api(`/cattle/${cow.id}/events`))
       .set(...auth(owner))
       .expect(200);
     expect(feed.body.data.map((e: { id: string }) => e.id)).not.toContain(
-      ai.id,
+      ai.animalEventId,
     );
 
     const profile = await prisma.reproductionProfile.findUnique({
@@ -218,12 +230,17 @@ describe('Reproduction - void a breeding / AI event (e2e)', () => {
     const ai = await recordAi(cow.id, batch.id);
     await voidIt(ai.id).expect(200);
 
-    await voidIt(ai.id).expect(400);
+    // T-20261209-galib-01: the void/edit now go through the unified event API
+    // (`POST /cattle/:id/events/:eventId/void`, `PATCH /cattle/:id/events/:eventId`,
+    // rewritten by the legacy shim), whose event-specific rejections are 422,
+    // not the legacy routes' 400. The behaviour (both refused, nothing written)
+    // is unchanged.
+    await voidIt(ai.id).expect(422);
     await request(server())
       .patch(api(`/reproduction/breeding-events/${ai.id}`))
       .set(...auth(owner))
       .send({ notes: 'still editing' })
-      .expect(400);
+      .expect(422);
     // straw was only restored once
     expect(
       (await prisma.semenBatch.findUniqueOrThrow({ where: { id: batch.id } }))

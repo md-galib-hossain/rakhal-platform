@@ -57,25 +57,28 @@ describe('Reproduction — derived state recompute (e2e)', () => {
     const cow = await createCow('CASCADE');
     const now = Date.now();
 
+    // T-20261209-galib-01: past-dated — the unified events API rejects
+    // future-dated events (NOT_FUTURE hard rule, 422), so the whole chain
+    // (breeding → diagnosis → calving) now sits in the past.
     const breedingRes = await request(server())
       .post(api('/reproduction/breeding-events'))
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
-        breedingDate: new Date(now).toISOString(),
+        breedingDate: new Date(now - 280 * 86_400_000).toISOString(),
         breedingMethod: 'NATURAL',
       })
       .expect(201);
     const breedingEventId = breedingRes.body.data.id;
 
-    const expectedCalvingDate = new Date(now + 280 * 86_400_000).toISOString();
+    const expectedCalvingDate = new Date(now - 86_400_000).toISOString();
     const diagRes = await request(server())
       .post(api('/reproduction/pregnancy-diagnoses'))
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
         breedingEventId,
-        diagnosisDate: new Date(now + 5 * 86_400_000).toISOString(),
+        diagnosisDate: new Date(now - 5 * 86_400_000).toISOString(),
         result: 'PREGNANT',
         diagnosisMethod: 'ULTRASOUND',
         expectedCalvingDate,
@@ -130,12 +133,13 @@ describe('Reproduction — derived state recompute (e2e)', () => {
     const cow = await createCow('IDEMPOTENT');
     const now = Date.now();
 
+    // T-20261209-galib-01: past-dated — see the cascade test above.
     const breedingRes = await request(server())
       .post(api('/reproduction/breeding-events'))
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
-        breedingDate: new Date(now).toISOString(),
+        breedingDate: new Date(now - 280 * 86_400_000).toISOString(),
         breedingMethod: 'NATURAL',
       })
       .expect(201);
@@ -147,10 +151,10 @@ describe('Reproduction — derived state recompute (e2e)', () => {
       .send({
         cattleId: cow.id,
         breedingEventId,
-        diagnosisDate: new Date(now + 5 * 86_400_000).toISOString(),
+        diagnosisDate: new Date(now - 5 * 86_400_000).toISOString(),
         result: 'PREGNANT',
         diagnosisMethod: 'ULTRASOUND',
-        expectedCalvingDate: new Date(now + 280 * 86_400_000).toISOString(),
+        expectedCalvingDate: new Date(now - 86_400_000).toISOString(),
       })
       .expect(201);
 

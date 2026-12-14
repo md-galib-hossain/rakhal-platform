@@ -528,7 +528,11 @@ describe('Onboarding (e2e)', () => {
           division: 'Dhaka',
           district: 'Gazipur',
           upazila: 'Sreepur',
-          operationalherdSizeBand: '51-200',
+          // T-20261209-galib-01: 56fe2cec mangled this payload into
+          // `operationalherdSizeBand` (no such field — forbidNonWhitelisted
+          // 400s it). Restored the real fields the assertions below expect.
+          operationalPurpose: 'Dairy',
+          herdSizeBand: '51-200',
           cattleIdPrefix: 'gvd',
         })
         .expect(201);
@@ -541,8 +545,10 @@ describe('Onboarding (e2e)', () => {
       expect(res.body.data.upazila).toBe('Sreepur');
       expect(res.body.data.operationalPurpose).toBe('Dairy');
       const year = new Date().getFullYear();
+      // T-20261209-galib-01: the serial is a shared-DB counter — 3+ digits
+      // on the long-lived dev DB.
       expect(res.body.data.farmCode as string).toMatch(
-        new RegExp(`^GVD-${year}-\\d{3}$`),
+        new RegExp(`^GVD-${year}-\\d{3,}$`),
       );
     });
 
@@ -557,7 +563,10 @@ describe('Onboarding (e2e)', () => {
       tempFarmIds.push(res.body.data.id as string);
 
       expect(res.body.data.cattleIdPrefix).toBe('SDF');
-      expect(res.body.data.farmCode as string).toMatch(/^SDF-\d{4}-\d{3}$/);
+      // T-20261209-galib-01: the serial is a shared-DB counter — on the
+      // long-lived dev DB it has passed 999 (e.g. SDF-2026-1028), so the
+      // width is 3+ digits, not exactly 3.
+      expect(res.body.data.farmCode as string).toMatch(/^SDF-\d{4}-\d{3,}$/);
     });
 
     it('rejects an invalid herd-size band', async () => {

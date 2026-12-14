@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
+﻿/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
@@ -20,6 +20,8 @@ describe('Edit and void events (e2e)', () => {
       .post(api(`/cattle/${cattleId}/events`))
       .set('Authorization', `Bearer ${u.token}`)
       .send(body);
+  // T-20261209-galib-01: void is not a creation — `POST .../events/:eventId/void`
+  // returns 200 (it mirrors the legacy reproduction void contract), not 201.
   const voidIt = (u: AuthedUser, cattleId: string, eventId: string) =>
     request(ctx.app.getHttpServer())
       .post(api(`/cattle/${cattleId}/events/${eventId}/void`))
@@ -62,7 +64,7 @@ describe('Edit and void events (e2e)', () => {
     const c = await cow('HEAT');
     const rec = await post(owner, c.id, heat).expect(201);
     const id = rec.body.data.event.id as string;
-    const res = await voidIt(owner, c.id, id).expect(201);
+    const res = await voidIt(owner, c.id, id).expect(200);
     expect(res.body.data.event.status).toBe('VOIDED');
     expect(res.body.data.event.voidReason).toBe('wrong cow');
     expect(res.body.data.detailReversed).toBe(false);
@@ -89,7 +91,7 @@ describe('Edit and void events (e2e)', () => {
         })
       ).reproductiveStatus,
     ).toBe('BRED_AWAITING_CONFIRMATION');
-    const res = await voidIt(owner, c.id, id).expect(201);
+    const res = await voidIt(owner, c.id, id).expect(200);
     expect(res.body.data.detailReversed).toBe(true);
     const b = await prisma.breedingEvent.findFirstOrThrow({
       where: { cattleId: c.id },
@@ -121,7 +123,7 @@ describe('Edit and void events (e2e)', () => {
         route: 'SC',
       },
     }).expect(201);
-    const res = await voidIt(owner, c.id, rec.body.data.event.id).expect(201);
+    const res = await voidIt(owner, c.id, rec.body.data.event.id).expect(200);
     expect(res.body.data.detailReversed).toBe(true);
     const log = await prisma.treatmentLog.findFirstOrThrow({
       where: { cattleId: c.id },
@@ -142,10 +144,10 @@ describe('Edit and void events (e2e)', () => {
     const late = await voidIt(worker, c.id, own.body.data.event.id).expect(403);
     expect(late.body.details.eventCode).toBe('EVENT_EDIT_WINDOW_CLOSED');
     // the owner (manager+) can void either at any time
-    await voidIt(owner, c.id, own.body.data.event.id).expect(201);
+    await voidIt(owner, c.id, own.body.data.event.id).expect(200);
     // a fresh worker event inside the window can be voided by its author
     const fresh = await post(worker, c.id, heat).expect(201);
-    await voidIt(worker, c.id, fresh.body.data.event.id).expect(201);
+    await voidIt(worker, c.id, fresh.body.data.event.id).expect(200);
   });
 
   it('editing the date moves the typed row, the header and the follow-up; writes an audit entry', async () => {

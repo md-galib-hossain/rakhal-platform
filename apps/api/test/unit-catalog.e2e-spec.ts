@@ -48,7 +48,19 @@ describe('Unit catalog (e2e)', () => {
       expect(units.length).toBeGreaterThanOrEqual(12);
       expect(units.some((u) => u.id === 'unit_kg')).toBe(true);
       expect(units.some((u) => u.id === 'unit_bag')).toBe(true);
-      expect(units.every((u) => u.isSystemDefault)).toBe(true);
+      // T-20261209-galib-01: the list merges the system catalogue with THIS
+      // farm's custom units (shared dev DB has some) — every row must be
+      // either a system default or a farm-scoped custom, never another
+      // farm's.
+      expect(units.every((u) => u.isSystemDefault || u.farmId !== null)).toBe(
+        true,
+      );
+      expect(
+        [
+          units.find((u) => u.id === 'unit_kg'),
+          units.find((u) => u.id === 'unit_bag'),
+        ].every((u) => u !== undefined && u.isSystemDefault),
+      ).toBe(true);
     });
 
     it('filters by dimension', async () => {

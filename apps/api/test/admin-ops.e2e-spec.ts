@@ -75,11 +75,12 @@ describe('Admin operations (e2e)', () => {
         counts: Record<string, number>;
       }[];
     }>(res);
+    // Reports V2 (RPT-08) retired the BullMQ reports pipeline; the ops board
+    // now lists exactly the three live queues.
     expect(body.queues.map((q) => q.name).sort()).toEqual([
       'email-queue',
       'notification-occurrence', // RAKHAL-498
       'outbox-queue',
-      'reports-queue',
     ]);
     for (const q of body.queues) {
       expect(typeof q.paused).toBe('boolean');

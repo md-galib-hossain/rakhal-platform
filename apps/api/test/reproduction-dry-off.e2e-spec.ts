@@ -129,7 +129,7 @@ describe('Reproduction — dry-off recording (e2e)', () => {
     expect(res.body.data.reason).toBeNull();
   });
 
-  it('400s when the cow has no active lactation', async () => {
+  it('accepts a dry-off on a cow with no active lactation and warns (event API, RAKHAL-481)', async () => {
     const cow = await prisma.cattle.create({
       data: {
         farmId: owner.farmId,
@@ -139,11 +139,25 @@ describe('Reproduction — dry-off recording (e2e)', () => {
       },
     });
 
-    await request(server())
+    // T-20261209-galib-01: through the unified events API (RAKHAL-481) a
+    // missing active lactation is a WARN stored on the event header
+    // (`DRY_OFF_NO_LACTATION`, domain/findings.ts), not a 400 — the legacy
+    // route's hard failure survives only outside the event API.
+    const res = await request(server())
       .post(api(`/reproduction/cattle/${cow.id}/dry-off`))
       .set(...auth(owner))
       .send({})
-      .expect(400);
+      .expect(201);
+
+    const header = await prisma.animalEvent.findUniqueOrThrow({
+      where: { id: (res.body.data as { animalEventId: string }).animalEventId },
+    });
+    expect(header.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'DRY_OFF_NO_LACTATION' }),
+      ]),
+    );
+    expect(header.status).toBe('ACTIVE');
   });
 
   it('400s on a second dry-off while one is already open', async () => {

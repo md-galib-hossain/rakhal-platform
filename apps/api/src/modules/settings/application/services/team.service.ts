@@ -12,6 +12,7 @@ import { emailConfig } from 'src/core/config/env';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { PermissionService } from 'src/modules/permission/application/services/permission.service';
+import { TenantAccessService } from 'src/modules/tenant-access/application/services/tenant-access.service';
 import { SubscriptionAccessService } from 'src/modules/subscription/application/services/subscription-access.service';
 import { TransactionalEmailService } from 'src/modules/email/application/services/transactional-email.service';
 import { EmailTemplate } from 'src/modules/email/domain/enums/email-template.enum';
@@ -35,6 +36,7 @@ export class TeamService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionService,
+    private readonly tenantAccess: TenantAccessService,
     private readonly subscriptionAccess: SubscriptionAccessService,
     private readonly txEmail: TransactionalEmailService,
     @Inject(emailConfig.KEY)
@@ -309,6 +311,10 @@ export class TeamService {
 
     await this.prisma.farmMember.delete({ where: { id: member.id } });
     await this.permissions.invalidateForFarm(member.userId, farmId);
+    // T-20261209-galib-01: the 5-minute farm-context cache embeds the
+    // membership check — bust it too, or the removed member keeps access on
+    // their very next request (same immediacy contract as admin suspension).
+    await this.tenantAccess.invalidateFarmContext(member.userId, farmId);
 
     this.log.info('Team member removed', { memberId, farmId });
     return { id: member.id, removed: true };

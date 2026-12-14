@@ -5,6 +5,8 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { trimString } from 'src/common/dto';
 
 /** Body of `PATCH /cattle/:id/events/:eventId` (RAKHAL-488): the date and the note. */
 export class EditEventDto {
@@ -25,6 +27,9 @@ export class EditEventDto {
 
 /** Body of `POST /cattle/:id/events/:eventId/void`. */
 export class VoidEventDto {
+  // Trim before the IsNotEmpty check so a whitespace-only reason is rejected
+  // (same hygiene the legacy `VoidBreedingEventDto` enforced with `trimString`).
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(500)

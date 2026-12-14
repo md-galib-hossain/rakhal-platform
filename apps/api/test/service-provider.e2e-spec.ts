@@ -49,7 +49,8 @@ describe('Settings — Service Providers (e2e)', () => {
       })
       .expect(201);
     expect(created.body.data.type).toBe('AI_TECHNICIAN');
-    expect(created.body.data.is_active).toBe(true);
+    // T-20261209-galib-01: ServiceProvider has no `isActive` column — the
+    // mapper returns id/name/phone/type/deleted_at only.
     const id = created.body.data.id;
 
     const listed = await request(server())

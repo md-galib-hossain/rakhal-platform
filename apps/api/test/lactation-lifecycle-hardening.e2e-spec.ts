@@ -159,8 +159,11 @@ describe('Lactation lifecycle hardening — dry-off/calving/lifecycle-exit/withd
   it('3. calving without a prior dry-off auto-closes the still-ACTIVE lactation with MISSING_DRY_OFF_RECORD, visible on the response', async () => {
     const { cow, lactation: missedLactation } =
       await createMilkingCow('NODRYOFF');
+    // T-20261209-galib-01: past-dated — the unified events API rejects
+    // future-dated events (NOT_FUTURE hard rule, 422). Now between the
+    // lactation start (now-200d, see createMilkingCow) and today.
     const calvingDate = new Date(
-      Date.now() + (3000 + Math.floor(Math.random() * 1000)) * 86_400_000,
+      Date.now() - (100 + Math.floor(Math.random() * 10)) * 86_400_000,
     );
 
     const res = await request(server())

@@ -101,9 +101,15 @@ describe('Subscription enforcement (e2e)', () => {
   it('downgrading to Free 403s the Pro modules but keeps /subscription readable', async () => {
     await setPlan(freePlanId);
 
+    // T-20261209-galib-01: the reports *list* is deliberately not
+    // feature-gated (RPT-08: existing reports stay readable on Free; only
+    // generating is Pro). The gated reports write path (`POST /reports/preview`,
+    // `reports.generate`) is the honest 403 target — guards run before body
+    // validation, so an empty body still reaches the feature guard.
     await request(ctx.app.getHttpServer())
-      .get(`${ctx.prefix}/reports`)
+      .post(`${ctx.prefix}/reports/preview`)
       .set(...bearer(owner))
+      .send({})
       .expect(403);
     await request(ctx.app.getHttpServer())
       .get(`${ctx.prefix}/scoreboard/highlights`)

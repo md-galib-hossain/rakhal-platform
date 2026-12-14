@@ -21,17 +21,23 @@ describe('Task lifecycle hardening (e2e)', () => {
   const api = (p: string): string => `${ctx.prefix}${p}`;
   const server = () => ctx.app.getHttpServer();
 
+  // T-20261209-galib-01: unique names — the shared dev DB holds many overdue
+  // tasks from past runs of this suite, and a fixed name would leave every
+  // list assertion at the mercy of pagination.
   const createTask = async (extra: Record<string, unknown> = {}) => {
+    const name = `RAKHAL-405 test task ${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 7)}`;
     const res = await request(server())
       .post(api('/tasks'))
       .set(...auth(owner))
       .send({
-        name: 'RAKHAL-405 test task',
+        name,
         dueAt: new Date(Date.now() + 86_400_000).toISOString(),
         ...extra,
       })
       .expect(201);
-    return res.body.data as { id: string };
+    return res.body.data as { id: string; name: string };
   };
 
   beforeAll(async () => {
@@ -122,8 +128,15 @@ describe('Task lifecycle hardening (e2e)', () => {
     const overdueDue = new Date(Date.now() - 3_600_000).toISOString();
     const task = await createTask({ dueAt: overdueDue });
 
+    // T-20261209-galib-01: search pins the assertion to this suite's own task
+    // — the shared dev DB has hundreds of stale overdue tasks and the list
+    // is cursor-paginated, so a bare `filter=overdue` can hide ours entirely.
     const before = await request(server())
-      .get(api('/tasks?filter=overdue'))
+      .get(
+        api(
+          `/tasks?filter=overdue&limit=100&search=${encodeURIComponent(task.name)}`,
+        ),
+      )
       .set(...auth(owner))
       .expect(200);
     const beforeIds = (before.body.data as Array<{ id: string }>).map(
@@ -138,7 +151,11 @@ describe('Task lifecycle hardening (e2e)', () => {
       .expect(201);
 
     const after = await request(server())
-      .get(api('/tasks?filter=overdue'))
+      .get(
+        api(
+          `/tasks?filter=overdue&limit=100&search=${encodeURIComponent(task.name)}`,
+        ),
+      )
       .set(...auth(owner))
       .expect(200);
     const afterIds = (after.body.data as Array<{ id: string }>).map(
