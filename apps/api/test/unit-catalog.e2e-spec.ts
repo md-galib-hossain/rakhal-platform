@@ -52,13 +52,14 @@ describe('Unit catalog (e2e)', () => {
       // farm's custom units (shared dev DB has some) — every row must be
       // either a system default or a farm-scoped custom, never another
       // farm's.
+      expect(units.every((u) => u.isSystemDefault || u.farmId !== null)).toBe(
+        true,
+      );
       expect(
-        units.every((u) => u.isSystemDefault || u.farmId !== null),
-      ).toBe(true);
-      expect(
-        [units.find((u) => u.id === 'unit_kg'), units.find((u) => u.id === 'unit_bag')].every(
-          (u) => u !== undefined && u.isSystemDefault,
-        ),
+        [
+          units.find((u) => u.id === 'unit_kg'),
+          units.find((u) => u.id === 'unit_bag'),
+        ].every((u) => u !== undefined && u.isSystemDefault),
       ).toBe(true);
     });
 

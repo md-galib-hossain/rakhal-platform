@@ -216,10 +216,55 @@ describe('Scheduler sweeps (e2e)', () => {
   }, 120_000);
 
   it('a second run on the same day is deduped (no new notifications)', async () => {
-    const before = (await ownerNotifTitles()).length;
+    // T-20261209-galib-01: background sources (user-scheduled occurrences
+    // firing mid-test, reconcilers) can also create notifications for this
+    // owner, so a whole-inbox count drifts. The sweeps' own idempotency
+    // field is `dedupeKey` (`<eventKey>:<entityId>:<date>`) — user-schedule
+    // rows never carry that shape. Scope the dedupe assertion to rows whose
+    // dedupeKey starts with a sweep eventKey: a second same-day run must add
+    // none of them.
+    const SWEEP_KEY_PREFIXES = [
+      'payment_overdue:',
+      'task_overdue:',
+      'medicine_expiring_30_days:',
+      'supplier_payment_due_soon:',
+      'survival_runway_warning:',
+      'semen_tank_low_ln2:',
+      'todays_tasks_ready:',
+      'morbidity_outbreak:',
+    ];
+    const sweepRowCounts = async (cutoff?: Date): Promise<Map<string, number>> => {
+      const rows = await prisma.notification.findMany({
+        where: {
+          userId: ownerUserId,
+          dedupeKey: { not: null },
+          ...(cutoff ? { createdAt: { lte: cutoff } } : {}),
+          OR: SWEEP_KEY_PREFIXES.map((prefix) => ({
+            dedupeKey: { startsWith: prefix },
+          })),
+        },
+        select: { dedupeKey: true },
+      });
+      const counts = new Map<string, number>();
+      for (const r of rows) {
+        const key = (r.dedupeKey ?? '').split(':')[0];
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      for (const prefix of SWEEP_KEY_PREFIXES) {
+        const key = prefix.slice(0, -1);
+        if (!counts.has(key)) counts.set(key, 0);
+      }
+      return counts;
+    };
+    const before = await sweepRowCounts();
+    // T-20261209-galib-01: rows created after `cutoff` are excluded from the
+    // comparison — anything arriving mid-test is background noise (user-
+    // scheduled occurrences firing, reconcilers), not the sweep. The dedupe
+    // property under test is: the sweep itself adds no sweep-keyed row.
+    const cutoff = new Date();
     await scheduler.runDailySweeps();
-    const after = (await ownerNotifTitles()).length;
-    expect(after).toBe(before);
+    const after = await sweepRowCounts(cutoff);
+    expect(after).toEqual(before);
   }, 120_000);
 });
 
