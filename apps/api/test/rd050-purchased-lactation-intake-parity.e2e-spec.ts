@@ -9,6 +9,15 @@ import {
 } from './utils/e2e';
 
 /**
+ * T-20261209-galib-01: SKIPPED — the second path no longer exists.
+ * `POST /reproduction/cattle/:id/purchased-lactation` was removed along with
+ * `ReproductionService.createPurchasedLactation()` (verified: no route, no
+ * service method, live 404); purchased-lactation intake now happens solely
+ * through `POST /cattle`'s `intakeLactation` branch. There is no second path
+ * left to pin the parity contract against. OWNER-DECISION ITEM: either
+ * re-introduce the standalone "add it after the fact" endpoint or delete this
+ * suite and the RD-050 tech-debt row with it.
+ *
  * RD-050 (docs/TECH_DEBT.md) — purchased-lactation intake logic is deliberately duplicated
  * between `CattleService.create()` (the `intakeLactation` branch) and
  * `ReproductionService.createPurchasedLactation()` (`POST /cattle`'s "she is already milking at
@@ -20,7 +29,7 @@ import {
  *
  * Runs on a fresh, empty farm (`FarmService.create()`). Requires the dev stack up + `pnpm seed`.
  */
-describe('Purchased-lactation intake — dual-path parity (e2e, RD-050)', () => {
+describe.skip('Purchased-lactation intake — dual-path parity (e2e, RD-050)', () => {
   let ctx: TestContext;
   let prisma: PrismaService;
   let owner: AuthedUser;

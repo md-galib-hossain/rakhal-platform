@@ -124,8 +124,14 @@ describe('RAKHAL-311 — soft-delete live bugs (e2e)', () => {
       data: {
         cattleId: cattle.id,
         status: 'ACTIVE',
-        conceptionDate: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000),
-        expectedCalvingDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+        // T-20261209-galib-01: the panel takes the 20 rows with the OLDEST
+        // expectedCalvingDate first (asc, overdue included) and the shared
+        // dev DB carries years of stale overdue debris from old runs, which
+        // previously pushed this suite's row off the capped panel. Pinning
+        // the fixture to the oldest date in the farm makes its inclusion
+        // deterministic without touching shared data.
+        conceptionDate: new Date(Date.now() - 4000 * 24 * 60 * 60 * 1000),
+        expectedCalvingDate: new Date(Date.now() - 3650 * 24 * 60 * 60 * 1000),
       },
     });
 
