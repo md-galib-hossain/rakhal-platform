@@ -16,7 +16,7 @@ Rakhal: a dairy-farm SaaS for Bangladesh (Bangla-first, currency BDT). One pnpm 
 | `packages/domain` | pure TS: money, numbers, dates, digits, locale | zero deps |
 | `packages/ui`, `admin-api-client`, `config` | web UI primitives, admin client, shared tsconfig/eslint | |
 
-The root `README.md` describes the admin app only and is out of date. Packages export TypeScript source (no `dist`).
+Packages export TypeScript source (no `dist`).
 
 ## Read before you start
 - `docs/work/README.md` (claims, lifecycle, where knowledge goes) and `docs/work/LESSONS.md` (traps already hit).
