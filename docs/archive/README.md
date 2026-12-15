@@ -11,4 +11,4 @@ root [`AGENTS.md`](../../AGENTS.md) and [`docs/work/README.md`](../work/README.m
 | `CURRENT_STATE.md` | Running changelog of the old frontend repo (last entry 2026-11-04) | `docs/mobile/HANDOVER.md`, PR descriptions, `docs/work/LESSONS.md` |
 | `auth_implementation_stage.md` | Resumable tracker for the auth/authorization implementation — **all stages completed** | ADRs + `apps/api/docs/TEMPLATE_OVERVIEW.md` |
 | `plan.md` | The auth/authorization design plan that fed the stage tracker | ADRs + `apps/api/docs/TEMPLATE_OVERVIEW.md` |
-| `migration/` | Dated migration status snapshots, wave diffs, baselines and commit maps (M0–M6) | `docs/migration/README.md` + the numbered guides (still in place) + `docs/decisions/ADR-004-migration-strategy.md` |
+| `migration/` | Dated migration status snapshots, wave diffs and commit maps (M0–M6). **`baseline/web-routes-92e24e8.txt` stays at `docs/migration/baseline/`** — CI's web route-parity gate (`web.yml`) reads it literally; the other M0 baselines are archived. | `docs/migration/README.md` + the numbered guides (still in place) + `docs/decisions/ADR-004-migration-strategy.md` |
