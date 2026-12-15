@@ -42,7 +42,7 @@ possible and mechanical. The consumer app must not regress while it happens.
   separator (delete-only) [#13](https://github.com/md-galib-hossain/rakhal-platform/pull/13).
   Gate screens for switch, checkbox and radio-group were added first in
   [#8](https://github.com/md-galib-hossain/rakhal-platform/pull/8) (28 to 36 screenshots). Details:
-  `M3-wave1-diff-2026-11-12.md`.
+  `../archive/migration/M3-wave1-diff-2026-11-12.md`.
 - Lessons: overlapping import lines make open dedupe PRs conflict, so land them one at a time; relative sibling
   imports (`./button`) are not caught by an `@/components/ui/x` rewrite, so grep for them;
   `@radix-ui/react-separator` is still declared in `apps/web/package.json` and is now unused (remove in a
@@ -78,7 +78,7 @@ possible and mechanical. The consumer app must not regress while it happens.
   `inputClassName`/`containerClassName`/`error` props and styling.
   Delete-only: combobox [#36](https://github.com/md-galib-hossain/rakhal-platform/pull/36).
   Docs/proposal: [#14](https://github.com/md-galib-hossain/rakhal-platform/pull/14). Details:
-  `M3-wave2-diff-2026-11-13.md`.
+  `../archive/migration/M3-wave2-diff-2026-11-13.md`.
 - Wave 2 lessons: the relative-import trap recurs per shared sibling (`./input` in `select.tsx`, `./popover`
   and `./calendar` in the web-only date pickers, `./select` in `labeled-field.tsx`) — grep every component
   for `from "\./<name>"` before any swap, not just the first one; a `vi.mock("@/components/ui/x", ...)` path
@@ -111,7 +111,7 @@ possible and mechanical. The consumer app must not regress while it happens.
   [#53](https://github.com/md-galib-hossain/rakhal-platform/pull/53) (swap) — adds
   `tracking-tight tabular-nums`, changing admin's 1 live dashboard page's numeral rendering, also unverified
   by screenshot. Docs/proposal: [#38](https://github.com/md-galib-hossain/rakhal-platform/pull/38). Details:
-  `M3-wave4-diff-2026-11-14.md`.
+  `../archive/migration/M3-wave4-diff-2026-11-14.md`.
 - Wave 4 lessons: `page-card`/`stat-card`/`empty-state`/`page-header` were the first reconciliations where
   admin already had live consumers on the pre-reconciliation (unreconciled) shared behaviour, unlike every
   wave 1/2 case — reconciling toward web therefore changed admin's current rendering the moment the PR merged,
@@ -124,7 +124,7 @@ possible and mechanical. The consumer app must not regress while it happens.
   No admin consumer; not gate-covered, same fallback as wave 2's `timeline`/`sonner` (full unit-test suite +
   byte-identical logic otherwise). This closes wave 4 completely — all 12 `shared/*` components now come from
   `@rakhal/ui`.
-- **Wave 5: done (2026-11-15).** All 11 components in `M3-wave5-diff-2026-11-14.md`'s scope now come from
+- **Wave 5: done (2026-11-15).** All 11 components in `../archive/migration/M3-wave5-diff-2026-11-14.md`'s scope now come from
   `@rakhal/ui`; no local copy is left in `apps/web/components/ui`/`components/shared` for any of them.
   Proposal/analysis: [#56](https://github.com/md-galib-hossain/rakhal-platform/pull/56). Zero-seam swaps:
   bulk-action-dock [#57](https://github.com/md-galib-hossain/rakhal-platform/pull/57),

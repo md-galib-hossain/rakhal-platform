@@ -45,7 +45,7 @@ Purpose-built for Bangladesh smallholder-to-mid dairy operations specifically �
 
 ## Evidence on Hand
 
-- Live, running product with an extensive operational history (`docs/CURRENT_STATE.md`, `docs/PROJECT_PROGRESS.md`) — real backend, real demo farm data (seeded demo owner/manager/worker accounts), not a mockup.
+- Live, running product with an extensive operational history (`docs/archive/CURRENT_STATE.md`, `docs/archive/PROJECT_PROGRESS.md`) — real backend, real demo farm data (seeded demo owner/manager/worker accounts), not a mockup.
 - No testimonials, case studies, press, or external marketing proof on hand; do not fabricate any for this product context.
 
 ## Product Principles
