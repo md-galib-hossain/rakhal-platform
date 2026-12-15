@@ -1,29 +1,33 @@
 @AGENTS.md
 
-# Rakhal Consumer Frontend — Claude Code memory (auto-loaded)
+# Rakhal Web — Claude Code memory (auto-loaded)
 
 Next.js 16 (App Router) + React 19 + Tailwind v4 web app for **Rakhal** (dairy-farm SaaS, Bangla-first,
-currency ৳). Consumes the NestJS backend at `../rakhal-backend` via `/api/v1` (customer surface only).
+currency ৳). Consumes the NestJS backend in `apps/api` via `/api/v1` (customer surface only).
 **Scale level: MS. Do not redesign — follow the established plan.**
 
-## ⚠️ Parallel agents — read FIRST
-**`docs/IN_FLIGHT.md` is the live concurrency lock.** Claim your ticket there before touching anything;
-stay out of files another active row claims. Hot shared files (tokens/`globals.css`, `components/**`,
-`lib/**`, `i18n/messages/*`, `package.json`, docs) are append-only + re-`Read` before each `Edit`.
+## ⚠️ Parallel agents — claim FIRST (root AGENTS.md protocol)
+Task state lives in `docs/work/claims/<id>.md`, not in this directory. Before editing anything:
+`node scripts/work.mjs list` → take an `open` claim → branch from `origin/develop` → commit the claim
+file first. Stay inside your claim's `paths`. Never edit files covered by another `active`/`review`
+claim; if you need one, extend your claim's `paths` in the same PR.
 
-## On a fresh start, read in order
-1. `docs/IN_FLIGHT.md` — who's doing what right now
-2. `docs/CURRENT_STATE.md` — snapshot + next task
-3. `docs/PROJECT_PROGRESS.md` — ticket board **(source of truth — claim an RFE ticket)**
-4. `docs/ARCHITECTURE.md` — stack, folder rules, API/auth contract, perf budgets, **Definition of Done**
-5. `docs/DESIGN_SYSTEM.md` — tokens, component inventory, **Figma access protocol**
+Historical task boards from the old `rakhal-consumer-frontend` repo (IN_FLIGHT, PROJECT_PROGRESS,
+CURRENT_STATE) are archived in [`docs/archive/`](../../docs/archive/README.md) — read-only history,
+do not claim tickets there.
+
+## Read first
+1. Root [`AGENTS.md`](../../AGENTS.md) — ground rules, commands, claim protocol.
+2. `docs/ARCHITECTURE.md` — stack, folder rules, API/auth contract, perf budgets, **Definition of Done**
+3. `docs/DESIGN_SYSTEM.md` — tokens, component inventory, **Figma access protocol**
 
 Engineering law (outranks preferences): `D:\Projects\Templates\02-FRONTEND-WEB-ENGINEERING-FRAMEWORK.md`
-+ `04-UNIVERSAL-ENGINEERING-RULES.md`. Backend spec: Swagger `http://localhost:3000/api/docs` >
-`D:\Projects\Rakhal\docs\Rakhal_API.md` > `Rakhal_PRD_v3_Complete.md`.
++ `04-UNIVERSAL-ENGINEERING-RULES.md`. Backend spec: OpenAPI `apps/api/openapi/customer-api.json`
+(the running API is authoritative) > `D:\Projects\Rakhal\docs\Rakhal_API.md` > `Rakhal_PRD_v3_Complete.md`.
 
 ## Hard rules (violations = review-blockers)
-- **Never guess API shapes** — check Swagger/the API doc; unclear → stop and note it in PROJECT_PROGRESS "gaps" table.
+- **Never guess API shapes** — check `apps/api/openapi/customer-api.json` and the real response from
+  the running API; unclear → stop and report it in the PR.
 - All fetches through `lib/api/client.ts` via the feature's `api.ts`; **cursor** pagination (not page numbers);
   no `farmId` in bodies; tokens never in localStorage.
 - Server Components by default; `'use client'` only at interactive leaves with a justification comment.
@@ -38,5 +42,6 @@ Engineering law (outranks preferences): `D:\Projects\Templates\02-FRONTEND-WEB-E
 
 ## Done = all green
 `pnpm lint` + `pnpm typecheck` + `pnpm build` + `pnpm test` (+ Playwright for auth/money/critical flows) +
-both locales render + docs updated (`PROJECT_PROGRESS.md`, `CURRENT_STATE.md`) + IN_FLIGHT row released.
-Full DoD: `docs/ARCHITECTURE.md` §8.
+both locales render, then follow the AGENTS.md claim lifecycle: PR open → `status <id> review`;
+last commit before merge → `status <id> done`, update the plan row and `docs/mobile/HANDOVER.md` if
+applicable, add `docs/work/LESSONS.md` traps. Full DoD: `docs/ARCHITECTURE.md` §8.
