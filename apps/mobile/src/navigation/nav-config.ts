@@ -45,6 +45,36 @@ export function tabByHref(href: string): TabConfig | undefined {
   return TABS.find((tab) => tab.href === href);
 }
 
+/** Tabs drawn in the bottom bar itself. Every other tab, plus the extra screens, lives in the More sheet. */
+export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'events'];
+
+export type MoreItemKey = 'inventory' | 'tasks' | 'feed' | 'settings';
+
+export interface MoreItem {
+  key: MoreItemKey;
+  /** Where the item goes. Inventory and Settings are hidden tabs; Tasks and Feed are stack screens. */
+  href: '/inventory' | '/tasks' | '/feed' | '/more';
+  labelKey: MessageKey;
+  permission: Permission | null;
+}
+
+/** Items in the More sheet, in display order. Same permission keys as the screens behind them. */
+export const MORE_ITEMS: readonly MoreItem[] = [
+  { key: 'inventory', href: '/inventory', labelKey: 'nav.inventory', permission: 'inventory.read' },
+  { key: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
+  { key: 'feed', href: '/feed', labelKey: 'feed.title', permission: 'feed.read' },
+  { key: 'settings', href: '/more', labelKey: 'nav.settings', permission: null },
+];
+
+export function visibleMoreItems(granted: readonly Permission[] | null | undefined): MoreItem[] {
+  return MORE_ITEMS.filter((item) => can(granted, item.permission));
+}
+
+/** True while the current path is one of the screens reached through More (so the More button shows as active). */
+export function isMorePath(pathname: string): boolean {
+  return MORE_ITEMS.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+}
+
 export const DEFAULT_TAB: TabConfig = TABS[0] as TabConfig;
 
 /** Where to land on relaunch: the stored tab when it still exists and is permitted, else Home. */

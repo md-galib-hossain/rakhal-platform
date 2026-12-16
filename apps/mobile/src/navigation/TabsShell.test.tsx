@@ -75,9 +75,9 @@ const tabIds = () =>
   ['home', 'cattle', 'milk', 'events', 'inventory', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
 
 describe('tabs shell', () => {
-  it('owner (*) sees all six tabs in PRD order, Home selected', async () => {
+  it('owner (*) sees Home, Animal, Milk, Events and More only (no Inventory in the bar), Home selected', async () => {
     await open(handler(['*']));
-    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'events', 'inventory', 'more']));
+    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'events', 'more']));
     expect(screen.getByTestId('tab-home').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('tab-milk').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId('tab-list').props.accessibilityLabel).toBe('Main menu');
@@ -112,6 +112,35 @@ describe('tabs shell', () => {
     const tab = await screen.findByTestId('tab-home');
     const style = Object.assign({}, ...[tab.props.style].flat(5).filter(Boolean)) as { minHeight?: number };
     expect(style.minHeight).toBeGreaterThanOrEqual(56);
+  });
+});
+
+describe('more menu', () => {
+  it('More opens a sheet with the remaining items, permission-filtered, and navigates on choice', async () => {
+    await open(handler(['*']));
+    expect(screen.queryByTestId('more-menu-inventory')).toBeNull();
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('tab-more'));
+    });
+    expect(await screen.findByTestId('more-menu-inventory')).toBeTruthy();
+    expect(screen.getByTestId('more-menu-tasks')).toBeTruthy();
+    expect(screen.getByTestId('more-menu-feed')).toBeTruthy();
+    expect(screen.getByTestId('more-menu-settings')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('more-menu-inventory'));
+    });
+    expect(mockPush).toHaveBeenCalledWith('/inventory');
+  });
+
+  it('a worker without inventory or feed permission sees only Tasks and Settings in the menu', async () => {
+    await open(handler(['milk.read', 'task.read']));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('tab-more'));
+    });
+    expect(await screen.findByTestId('more-menu-tasks')).toBeTruthy();
+    expect(screen.getByTestId('more-menu-settings')).toBeTruthy();
+    expect(screen.queryByTestId('more-menu-inventory')).toBeNull();
+    expect(screen.queryByTestId('more-menu-feed')).toBeNull();
   });
 });
 
