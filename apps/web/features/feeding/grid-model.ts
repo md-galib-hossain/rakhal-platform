@@ -115,6 +115,28 @@ export function buildInitialLines(cow: GridCow, section: FeedGridSection | undef
   return lines;
 }
 
+/**
+ * Adds a feed plan (a saved template) to a row WITHOUT discarding what the farmer already added by hand: the row's
+ * old plan lines are replaced by the new plan's, hand-added lines stay unless the plan now covers the same source
+ * (the plan's kg wins). A plan is only a shortcut for "these feeds in these amounts" — never a lock.
+ */
+export function mergePlanLines(current: RowLine[], planLines: RowLine[]): RowLine[] {
+  const planned = new Set(planLines.filter((l) => l.source).map((l) => sourceKey(l.source as RowSource)));
+  const extras = current.filter(
+    (l) => !l.planLineId && !(l.source && planned.has(sourceKey(l.source))),
+  );
+  return [...planLines, ...extras];
+}
+
+/** Adds `source` to a row, or — when the row already has it — sets its kg (only if `kg` is given). Never duplicates. */
+export function upsertSourceLine(current: RowLine[], source: RowSource, kg: string | null): RowLine[] {
+  const key = sourceKey(source);
+  const idx = current.findIndex((l) => l.source != null && sourceKey(l.source) === key);
+  if (idx < 0) return [...current, { key: newLineKey(), source, kg: kg ?? "" }];
+  if (kg == null) return current;
+  return current.map((l, i) => (i === idx ? { ...l, kg } : l));
+}
+
 export function initialRefusal(cow: GridCow): string {
   const total = cow.drafts.reduce((s, d) => s + (d.refusal_kg ?? 0), 0);
   return total > 0 ? String(total) : "";
