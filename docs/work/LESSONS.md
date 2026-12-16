@@ -84,3 +84,11 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **`POST /feed/grid/confirm` with `entries` is scoped to exactly those cows; without `entries` it confirms the whole farm's drafts and carried-forward defaults.** Always send `entries` from the screen. Each entry's `lines[]` needs `planLineId`, `sourceType` and `feedItemId` or `feedStockId`; the cow-level `refusalKg` is split across lines by the server. A cow may be confirmed several times a day, so the screen skips cows with `confirmed_offered_kg > 0` to avoid double feeding.
 - **`apps/mobile/src/i18n/messages.ts` has CRLF line endings.** A string replace on `"\n\n"` silently matches nothing: detect `\r\n` first (the node parity test would not catch missing keys until a screen uses them).
 - **Never press a state-changing button on the owner's own farm during a device run.** The emulator's stored session was `GALIB_DAIRY_1`, not Demo Farm; confirm draws real stock. Check the farm name before a write.
+
+## 2026-12-16, Claude Code session (T3 device verification)
+
+- **A new farm has no feeding entitlement.** `POST /farms` then any `/feed/plans` call answers `403 Feature is not enabled`; use Demo Farm with your own prefixed rows (cows, feed item, plan) and delete them after. `POST /feed/plans` lines need `feedItemId`; a feed item needs a `nutrition` profile (`dmPct`, `cpPct`, `meMjPerKgDm`) and `feedClass` FORAGE/CONCENTRATE/...; cattle archive takes `reason` sold|deceased|culled|archived.
+- **Retrying a throttled `/auth/login` extends the block** (Redis key `throttle:<hash>:blk`, ~9 min). Stop calling, cache the refresh token, and scope with `POST /auth/refresh`.
+- **Git Bash mangles `/sdcard/...` in adb arguments.** Set `MSYS_NO_PATHCONV=1`, or `uiautomator dump` and `cat` fail.
+- **Expo Go can show a stale bundle after a Metro restart.** After `--clear`, force-stop Expo Go (`adb shell am force-stop host.exp.exponent`) and reopen the `exp://` URL; check by scrolling, not by trusting the first screenshot.
+- **Demo Farm preselects a huge program.** The Feeding screen opens on an E2E mixture with 8,560 pending animals; pick your own chip before Confirm.
