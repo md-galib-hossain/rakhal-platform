@@ -244,7 +244,7 @@ pure TS, hand-written Intl-free i18n (`bn` default, Latin digits default), Inter
 | Push | (1) native FCM token via `expo-notifications` `getDevicePushTokenAsync`; (2) Expo Push Service | **(1)**: `RegisterDeviceDto.provider` accepts only `fcm`; Expo push tokens are not FCM tokens and would need a new backend provider. Needs Firebase project, `google-services.json` via EAS secrets (APNs key for iOS) and a **dev client / EAS build** (Android remote push does not work in Expo Go). Register after login, `DELETE` on logout |
 | Camera/photos | `expo-image-picker` / `expo-camera` | defer to the sickness-report slice; `POST /cattle/{id}/photo`, `GET /media/{id}/url` exist |
 | Animation | Reanimated + Gesture Handler | defer; add on concrete need |
-| Builds | EAS vs local | **EAS** for dev client and releases, never on PRs (ADR-005 #7); cost question D4 |
+| Builds | EAS vs local | EAS free tier for dev client and releases when available; **build locally** (`eas build --local`) when free-tier limits would be exceeded; **never paid EAS builds** (D4 resolved 2026-12-16); never on PRs (ADR-005 #7) |
 | Monitoring | Sentry | open (D5) |
 
 ---
@@ -314,7 +314,7 @@ MVP route inventory [V, `customer-api.json`]: `auth/{login,refresh,logout,me,me/
 1. **D1 Login identity: RESOLVED, revised (2026-11-15).** Owner: everyone has an email and there is no SMS provider yet, so no phone number for now; users log in with **email or username + password**. Phone numbers for all users come later with an SMS provider. (An earlier answer asking for phone + worker PIN first is superseded.)
 2. **D2 Refresh change (open; every mobile login depends on it, see 2.2) and session length.** Approve WP5a (refresh token in the body for `X-Client: mobile`, no CSRF for non-cookie clients) and a 7-day or longer mobile session (PRD 23.4).
 3. **D3 Platforms and identity.** Android only first, or iOS too? Bundle id/package name, EAS project, Play and Apple accounts. (Windows cannot run iOS locally.)
-4. **D4 EAS cost and scale.** Is the free tier enough for dev builds? Answer before WP12 (cost rule).
+4. **D4 EAS cost and scale: RESOLVED (2026-12-16).** Owner: **billing is not approved.** Use the EAS **free tier** for dev-client and release builds; when the free tier's queue or build limits are exceeded, **build locally** (`eas build --local`) instead — never spend on EAS builds without a new owner decision. (Revises the earlier "EAS for dev client and releases" stance in the WP12 build row; PRs still never build.)
 5. **D5 Monitoring.** Sentry for mobile now or in WP13?
 6. **D6 Offline scope.** Confirm queueable writes for v1: milk log, sickness report, task complete. Is online-only acceptable for feed-grid confirm (it deducts stock and cost)?
 7. **D7 Backend sync shape.** Per-route `Idempotency-Key` (smaller, matches finance/reports) or the documented `/sync/push` + `/sync/pull` (one engine, larger backend change)? **Decided 2026-11-15 by the owner: per-route `Idempotency-Key`** (ADR-006).
