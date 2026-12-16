@@ -248,6 +248,49 @@ export function mergePlanLines(current: readonly FeedLine[], planLines: readonly
   return [...planLines, ...extras];
 }
 
+/**
+ * "Remove plan" for one animal: her plan lines become her own lines at the same kg (no `planLineId`, so the server treats
+ * them like anything added by hand). A plan line with no batch cannot be fed, so it is dropped. The shared plan is untouched.
+ */
+export function detachPlan(lines: readonly FeedLine[]): FeedLine[] {
+  const out: FeedLine[] = [];
+  for (const l of lines) {
+    if (!l.planLineId) {
+      out.push(l);
+    } else if (l.source) {
+      out.push({ key: `x:${sourceKey(l.source)}`, name: l.name, source: l.source, kg: l.kg });
+    }
+  }
+  return out;
+}
+
+/** True for a real calendar day written `YYYY-MM-DD`. */
+export function isValidDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const d = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
+export function hasSource(lines: readonly FeedLine[], source: LineSource): boolean {
+  const key = sourceKey(source);
+  return lines.some((l) => l.source !== null && sourceKey(l.source) === key);
+}
+
+/** The picker's checkbox: adds `source` (0 kg until a quantity is typed) or removes it, whichever line it is. */
+export function toggleSourceLine(lines: readonly FeedLine[], source: LineSource, name: string): FeedLine[] {
+  if (!hasSource(lines, source)) return upsertLine(lines, source, name, null);
+  const key = sourceKey(source);
+  return lines.filter((l) => !(l.source !== null && sourceKey(l.source) === key));
+}
+
+export type PickerFilter = 'all' | 'plans' | 'items';
+
+/** Case-insensitive search of the picker over names (feed class too for items). */
+export function matchesQuery(query: string, ...texts: string[]): boolean {
+  const q = query.trim().toLowerCase();
+  return q === '' || texts.some((t) => t.toLowerCase().includes(q));
+}
+
 export function setLineKg(lines: readonly FeedLine[], key: string, kg: number | null): FeedLine[] {
   return lines.map((l) => (l.key === key ? { ...l, kg: kg === null ? 0 : clampKg(kg) } : l));
 }
@@ -315,6 +358,8 @@ export interface SourceOption {
   name: string;
   /** Kg on hand when the API gave a kg equivalent; null = unknown (the server still checks stock). */
   stockKg: number | null;
+  /** `FORAGE` / `CONCENTRATE` / ... as the inventory returns it. */
+  feedClass: string;
 }
 
 export interface PlanOptionLine {
