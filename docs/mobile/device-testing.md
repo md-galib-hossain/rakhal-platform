@@ -102,3 +102,9 @@ Verified per slice (add/edit + permission-gated entry points; online-only, Save 
 Not covered on device: worker-role gating, offline toggle (both jest-covered), TalkBack, dark theme, 200% font scale, iOS.
 
 Cleanup: mobile login needs `X-Client: mobile` to return `refreshToken`; `POST /auth/refresh {refreshToken, farmId}` scopes the access token; then `DELETE` the test row. `GET /inventory/milk-tanks` takes no pagination params (`?limit=` 400s).
+
+## Feed grid (T3 / WP11), checked on the device 2026-12-16
+- Open: More, Feeding. Day navigation (Next day disabled on today), program chips from `sections`, one card per animal with planned kg, fit badge (icon + text), refusal stepper; sticky "Confirm as planned (n)".
+- Seen on the Pixel 8 emulator (Expo Go, API 5005, owner account, farm `GALIB_DAIRY_1`): the screen loaded the real `GET /feed/grid` payload and listed 6 animals to feed. **The confirm button was NOT pressed on the device**: it draws real stock and cost from that farm. Confirm is covered by jest against a fake server only (`src/feed/FeedScreen.test.tsx`).
+- Not covered on device: confirm success and refusal (stock short), offline-disabled state, Bangla, dark theme, 200% font scale, TalkBack, a worker-role account without `feed.distribution-log`.
+- To test a confirm safely: use a farm you may change, create your own plan and stock, use a far-future date, then void the distribution (`POST /feed/grid/distributions/{id}/cattle/{itemId}/void`).
