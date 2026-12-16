@@ -283,3 +283,6 @@ Verified today (apps/api): feed stock can already be raised online through `POST
 
 ### Rollout if accepted
 T3 ships online-only first (unchanged). Then separate claims: (a) backend: per-group confirm, refusal reason code, idempotent confirm, e2e; (b) mobile: day-grid pull, `feed.confirm` outbox row, failed-row actions; (c) restock request, only if chosen in question 3. ADR section 2 table gets the new row in the PR that implements (a).
+
+### Owner answer (2026-12-16, chat): question 3
+Ship **"Add stock" + "Resend" only**. The restock-request entity is deferred; revisit after T2 (push) exists and only if workers without `inventory.update` get stuck in practice. Questions 1, 2 and 4 are still open, and the amendment as a whole is still PROPOSED.
