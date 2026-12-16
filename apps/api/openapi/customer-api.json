@@ -13571,6 +13571,57 @@
         ],
         "type": "object"
       },
+      "HealthGridCellDto": {
+        "properties": {
+          "days": {
+            "type": "number"
+          },
+          "doneAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "skipped",
+              "inactive",
+              "overdue",
+              "today",
+              "upcoming"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stepNumber": {
+            "nullable": true,
+            "type": "number"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId",
+          "state",
+          "days",
+          "title",
+          "status",
+          "stepNumber",
+          "dueDate",
+          "doneAt"
+        ],
+        "type": "object"
+      },
       "HealthGridColumnDto": {
         "properties": {
           "dayNumber": {
