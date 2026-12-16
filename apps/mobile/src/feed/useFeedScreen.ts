@@ -211,6 +211,19 @@ export function useFeedScreen(today: string) {
     [tick],
   );
 
+  /** Cancel in the picker: put one animal back exactly as she was when it opened (lines, plan, tick). */
+  const restoreCow = useCallback((cattleId: string, snap: { lines: FeedLine[]; planName: string | null; ticked: boolean }) => {
+    setSavedMessage(null);
+    setLinesByCow((prev) => ({ ...prev, [cattleId]: snap.lines }));
+    setPlanNames((prev) => ({ ...prev, [cattleId]: snap.planName }));
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (snap.ticked) next.add(cattleId);
+      else next.delete(cattleId);
+      return next;
+    });
+  }, []);
+
   const clearLines = useCallback((cattleId: string) => {
     setSavedMessage(null);
     setLinesByCow((prev) => ({ ...prev, [cattleId]: [] }));
@@ -290,6 +303,7 @@ export function useFeedScreen(today: string) {
     removePlan,
     toggleSource,
     clearLines,
+    restoreCow,
     setSelectedMany,
     search,
     setSearch,

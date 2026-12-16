@@ -4,23 +4,23 @@
  * "Extra"), so an animal can be fed with a plan, without one, or both. One bar saves the day for every ticked animal.
  * The server owns nutrients, cost and stock; this screen shows what it returns. Offline: Save is disabled with a reason.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
-import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
-import { TextField } from '../components/forms/TextField.tsx';
+import { DatePill } from '../components/forms/DatePill.tsx';
+import { FilterChips } from '../components/forms/FilterChips.tsx';
+import { SearchField } from '../components/forms/SearchField.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../components/picker/index.ts';
 import { Text } from '../components/primitives/Text.tsx';
-import { CalendarIcon } from '../cattle/CattleIcons.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { isConfirmedToday, isValidDay, totalKg, type FeedCow } from './feed-model.ts';
+import { isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
 import { FeedConfigSheet } from './FeedConfigSheet.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
 
@@ -116,7 +116,7 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen 
           onPress={onOpen}
           disabled={disabled}
           testID={`feed-open-${cow.cattle_id}`}
-          style={{ flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}
+          style={{ flex: 1, minHeight: 56, borderRadius: tokens.radius.md, flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}
         >
           <View
             style={{
@@ -176,9 +176,6 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const f = useFeedScreen(today);
   const [configFor, setConfigFor] = useState<string | null>(null);
   const [pickDate, setPickDate] = useState(false);
-  const [dateDraft, setDateDraft] = useState(f.date);
-
-  useEffect(() => setDateDraft(f.date), [f.date]);
 
   if (f.load === 'error' && !f.grid) {
     return <ErrorState title={t('feed.loadFailedTitle')} onRetry={f.retry} testID="feed-error" />;
@@ -195,46 +192,35 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const configCow = configFor ? (f.cows.find((c) => c.cattle_id === configFor) ?? null) : null;
 
   // The header scrolls with the list: with the stats, filters and search it would otherwise leave no room for the cards.
+  // Order and gaps follow the Milk screen: KPIs, then search + date side by side, then the filter chips.
   const header = (
-    <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
-      {/* Same field as Date of Birth in Add Animal: text field with the calendar as its trailing action. */}
-      <TextField
-        label={t('feed.date')}
-        value={dateDraft}
-        onChangeText={(v) => {
-          setDateDraft(v);
-          if (isValidDay(v)) f.setDate(v);
-        }}
-        onBlur={() => setDateDraft(f.date)}
-        placeholder={t('feed.datePlaceholder')}
-        keyboardType="numbers-and-punctuation"
-        trailingAction={{
-          icon: <CalendarIcon size={18} color={colors.primary} />,
-          onPress: () => setPickDate(true),
-          accessibilityLabel: t('feed.pickDate'),
-          testID: 'feed-date-button',
-        }}
-        testID="feed-date-input"
-      />
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
+    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, gap: tokens.spacing.sm }}>
+      <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
         <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" />
         <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" />
         <StatTile label={t('feed.statsPending')} value={format.number(f.pendingCount)} testID="feed-stat-pending" />
       </View>
 
-      <ChipGroup accessibilityLabel={t('feed.filter')}>
-        <Chip label={t('feed.filterAll')} selected={f.filter === 'all'} onPress={() => f.setFilter('all')} testID="feed-filter-all" />
-        <Chip
-          label={t('feed.filterPending')}
-          selected={f.filter === 'pending'}
-          onPress={() => f.setFilter('pending')}
-          testID="feed-filter-pending"
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
+        <SearchField value={f.search} onChangeText={f.setSearch} placeholder={t('feed.search')} testID="feed-search" />
+        <DatePill
+          label={format.dateSafe(new Date(`${f.date}T00:00:00`))}
+          accessibilityLabel={`${t('feed.pickDate')}: ${f.date}`}
+          onPress={() => setPickDate(true)}
+          testID="feed-date-button"
         />
-        <Chip label={t('feed.filterFed')} selected={f.filter === 'fed'} onPress={() => f.setFilter('fed')} testID="feed-filter-fed" />
-      </ChipGroup>
+      </View>
 
-      <TextField label={t('feed.search')} value={f.search} onChangeText={f.setSearch} autoCapitalize="none" />
+      <FilterChips
+        accessibilityLabel={t('feed.filter')}
+        selected={f.filter}
+        onSelect={f.setFilter}
+        options={[
+          { key: 'all', label: t('feed.filterAll'), count: format.number(f.cows.length), testID: 'feed-filter-all' },
+          { key: 'pending', label: t('feed.filterPending'), count: format.number(f.pendingCount), testID: 'feed-filter-pending' },
+          { key: 'fed', label: t('feed.filterFed'), count: format.number(f.fedCount), testID: 'feed-filter-fed' },
+        ]}
+      />
 
       <PressableSurface
         accessibilityRole="checkbox"
@@ -249,7 +235,8 @@ export function FeedScreen({ today }: FeedScreenProps) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: tokens.spacing.sm,
-          paddingHorizontal: tokens.spacing.xs,
+          paddingHorizontal: tokens.spacing.sm,
+          borderRadius: tokens.radius.md,
         }}
       >
         <View
@@ -295,7 +282,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
           initialNumToRender={10}
           windowSize={7}
           extraData={[f.linesByCow, f.planNames, f.selected]}
-          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}
+          contentContainerStyle={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.md, gap: tokens.spacing.sm }}
           ListEmptyComponent={
             <Text color="mutedForeground" testID="feed-no-match">
               {t('feed.noMatch')}

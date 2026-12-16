@@ -283,7 +283,8 @@ export function toggleSourceLine(lines: readonly FeedLine[], source: LineSource,
   return lines.filter((l) => !(l.source !== null && sourceKey(l.source) === key));
 }
 
-export type PickerFilter = 'all' | 'plans' | 'items';
+/** `all`, `plans`, or `class:<FEED_CLASS>` (one feed class, e.g. `class:CONCENTRATE`). */
+export type PickerFilter = string;
 
 /** Case-insensitive search of the picker over names (feed class too for items). */
 export function matchesQuery(query: string, ...texts: string[]): boolean {

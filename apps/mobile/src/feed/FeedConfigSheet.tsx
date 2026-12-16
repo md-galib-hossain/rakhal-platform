@@ -102,9 +102,16 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
   const title = cow ? (cow.name ? `${cow.tag_number} · ${cow.name}` : cow.tag_number) : '';
 
   return (
-    <SheetModal visible={cow !== null} onRequestClose={view === 'edit' ? onClose : () => setView('edit')} testID="feed-config-sheet">
+    <SheetModal
+      visible={cow !== null}
+      onRequestClose={view === 'edit' ? onClose : () => setView('edit')}
+      testID="feed-config-sheet"
+      // The picker has a fixed header and footer around its own scrolling list, so it fills a fixed-height sheet.
+      scrollable={view !== 'add'}
+      heightFraction={view === 'add' ? 0.88 : undefined}
+    >
       {cow === null ? null : view === 'add' ? (
-        <FeedPickerView cow={cow} f={f} onDone={() => setView('edit')} />
+        <FeedPickerView cow={cow} f={f} onDone={() => setView('edit')} onCancel={() => setView('edit')} />
       ) : view === 'detach' ? (
         <View style={{ gap: tokens.spacing.md }} testID="feed-detach-view">
           <SheetTitle>{t('feed.detachTitle')}</SheetTitle>
