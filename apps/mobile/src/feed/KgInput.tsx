@@ -3,9 +3,12 @@
  * (no stepper). Keeps a local draft so "2." can be typed; invalid keystrokes and values above `max` are ignored.
  */
 import { useEffect, useState } from 'react';
+import { TextInput, View } from 'react-native';
 import { TextField } from '../components/forms/TextField.tsx';
 import { parseDecimalInput, toInputString } from '../components/forms/decimal-input.ts';
+import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useTheme } from '../providers/ThemeProvider.tsx';
 
 export interface KgInputProps {
   label: string;
@@ -16,11 +19,14 @@ export interface KgInputProps {
   max: number;
   hint?: string;
   disabled?: boolean;
+  /** A boxed number with the unit inside (no label above): for rows where the name is already beside it. */
+  compact?: boolean;
   testID?: string;
 }
 
-export function KgInput({ label, accessibilityName, value, onChange, max, hint, disabled, testID }: KgInputProps) {
+export function KgInput({ label, accessibilityName, value, onChange, max, hint, disabled, compact = false, testID }: KgInputProps) {
   const { digits } = useLocale();
+  const { colors, tokens } = useTheme();
   const [draft, setDraft] = useState(() => toInputString(value, 2, digits));
 
   // The value changed from outside (a refetch after saving): show it, unless the draft already means the same number.
@@ -37,6 +43,42 @@ export function KgInput({ label, accessibilityName, value, onChange, max, hint, 
     setDraft(text);
     onChange(parsed.value);
   };
+
+  if (compact) {
+    return (
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          width: 112,
+          height: tokens.touchTarget.min,
+          paddingHorizontal: tokens.spacing.sm,
+          gap: tokens.spacing.xs,
+          borderRadius: tokens.radius.md,
+          borderWidth: 1,
+          borderColor: colors.inputBorder,
+          backgroundColor: disabled ? colors.muted : colors.card,
+        }}
+      >
+        <TextInput
+          testID={testID}
+          value={draft}
+          onChangeText={handle}
+          editable={!disabled}
+          keyboardType="decimal-pad"
+          inputMode="decimal"
+          selectTextOnFocus
+          accessibilityLabel={accessibilityName ?? label}
+          placeholder="0"
+          placeholderTextColor={colors.mutedForeground}
+          style={{ flex: 1, minWidth: 0, textAlign: 'right', color: colors.foreground, fontSize: 16, fontWeight: '700', paddingVertical: 0 }}
+        />
+        <Text role="caption" color="mutedForeground">
+          kg
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <TextField
