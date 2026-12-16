@@ -24,7 +24,6 @@ import {
   removeLine,
   sectionOfCow,
   setLineKg,
-  shiftDay,
   toPlanOption,
   totalKg,
   upsertLine,
@@ -106,7 +105,7 @@ export function useFeedScreen(today: string) {
     void fetchGrid(date);
   }, [date, fetchGrid]);
 
-  /** Feed items and plans for the add sheet: fetched the first time an animal is opened, kept for the session. */
+  /** Feed items and plans for the add sheet: fetched once the grid has loaded, kept for the session. */
   const loadSources = useCallback(async () => {
     setSourcesState('loading');
     try {
@@ -130,8 +129,8 @@ export function useFeedScreen(today: string) {
   }, [client]);
 
   useEffect(() => {
-    if (sourcesState === 'idle' && expandedId) void loadSources();
-  }, [sourcesState, expandedId, loadSources]);
+    if (sourcesState === 'idle' && load === 'ready') void loadSources();
+  }, [sourcesState, load, loadSources]);
 
   const retrySources = useCallback(() => setSourcesState('idle'), []);
 
@@ -229,8 +228,7 @@ export function useFeedScreen(today: string) {
   return {
     date,
     isToday,
-    goPrev: () => setDate((d) => shiftDay(d, -1)),
-    goNext: () => setDate((d) => (d >= today ? d : shiftDay(d, 1))),
+    setDate: (d: string) => setDate(d > today ? today : d),
     grid,
     load,
     retry: () => void fetchGrid(date),

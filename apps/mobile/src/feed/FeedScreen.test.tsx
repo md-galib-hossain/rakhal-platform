@@ -153,10 +153,10 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
 
     // c3: no plan. Open her, add Soybean meal, set 3 kg.
-    await press('feed-open-c3');
     await press('feed-add-c3');
     await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
     await press('feed-item-soy');
+    await press('feed-edit-c3');
     const kg = screen.getByTestId('feed-kg-x:FEED_ITEM:soy');
     await act(async () => {
       fireEvent.changeText(kg, '3');
@@ -164,12 +164,11 @@ describe('FeedScreen', () => {
     expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(true);
 
     // c1: plan animal. Add the same item as an Extra.
-    await press('feed-open-c1');
     await press('feed-add-c1');
     await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
     await press('feed-item-soy');
-    expect(screen.getByText('Extra')).toBeTruthy();
-    expect(screen.getByText('Plan')).toBeTruthy();
+    expect(screen.getByText(/Soybean meal · Extra/)).toBeTruthy();
+    expect(screen.getAllByText(/Silage · Plan/).length).toBeGreaterThan(0);
 
     await press('feed-confirm');
     await waitFor(() => expect(screen.getByTestId('feed-saved')).toBeTruthy());

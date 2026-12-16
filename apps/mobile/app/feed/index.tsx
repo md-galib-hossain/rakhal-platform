@@ -16,7 +16,7 @@ export default function FeedRoute() {
   const format = useFormat();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.card }} edges={['top', 'bottom']}>
       <View
         style={{
           flexDirection: 'row',

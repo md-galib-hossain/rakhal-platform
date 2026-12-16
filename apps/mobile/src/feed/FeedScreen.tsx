@@ -7,7 +7,6 @@
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
-import { IconButton } from '../components/actions/IconButton.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -16,6 +15,7 @@ import { StepperField } from '../components/forms/StepperField.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
+import { DatePickerSheet } from '../components/picker/index.ts';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -80,7 +80,7 @@ function Checkbox({ checked, label, onPress, testID }: { checked: boolean; label
 function StatTile({ label, value, testID }: { label: string; value: string; testID: string }) {
   const { tokens } = useTheme();
   return (
-    <Card testID={testID} style={{ flex: 1, gap: tokens.spacing.xs }}>
+    <Card testID={testID} style={{ flexGrow: 1, flexBasis: 96, gap: tokens.spacing.xs }}>
       <Text color="mutedForeground">{label}</Text>
       <Text role="title" weight="semibold">
         {value}
@@ -112,10 +112,10 @@ function LineRow({ line, hasPlan, disabled, onKg, onRemove }: LineRowProps) {
             <StatusBadge tone={line.planLineId ? 'success' : 'info'} label={line.planLineId ? t('feed.tagPlan') : t('feed.tagExtra')} />
           ) : null}
         </View>
-        <IconButton
-          icon="close"
+        <Button
+          label={t('feed.removeShort')}
           variant="ghost"
-          accessibilityLabel={t('feed.removeLine', { name: line.name })}
+          size="md"
           onPress={onRemove}
           disabled={disabled}
           testID={`feed-remove-${line.key}`}
@@ -201,7 +201,7 @@ function CowCard({
           testID={`feed-open-${cow.cattle_id}`}
           style={{ flex: 1, minHeight: tokens.touchTarget.min, justifyContent: 'center', gap: tokens.spacing.xs }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacing.xs }}>
             <Text role="label" weight="semibold" style={{ flexShrink: 1 }}>
               {title}
             </Text>
@@ -226,6 +226,40 @@ function CowCard({
 
       {cow.program_conflict ? <StatusBadge tone="warning" label={t('feed.programConflict')} /> : null}
 
+      {!expanded ? (
+        <View style={{ gap: tokens.spacing.xs }} testID={`feed-summary-${cow.cattle_id}`}>
+          {lines.length === 0 ? <Text color="mutedForeground">{t('feed.noLinesShort')}</Text> : null}
+          {lines.map((line) => (
+            <View key={line.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+              <Text style={{ flexShrink: 1 }}>
+                {line.name}
+                {hasPlan ? ` · ${line.planLineId ? t('feed.tagPlan') : t('feed.tagExtra')}` : ''}
+              </Text>
+              <Text weight="semibold">{t('feed.kgValue', { kg: format.number(line.source ? line.kg : 0, { fractionDigits: 1 }) })}</Text>
+            </View>
+          ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm, marginTop: tokens.spacing.xs }}>
+            <Button
+              label={t('feed.editFeed')}
+              variant="secondary"
+              size="md"
+              onPress={onToggleOpen}
+              disabled={disabled}
+              testID={`feed-edit-${cow.cattle_id}`}
+            />
+            <Button
+              label={t('feed.addFeed')}
+              variant="secondary"
+              size="md"
+              leadingIcon="plus"
+              onPress={onAdd}
+              disabled={disabled}
+              testID={`feed-add-${cow.cattle_id}`}
+            />
+          </View>
+        </View>
+      ) : null}
+
       {expanded ? (
         <View style={{ gap: tokens.spacing.md }} testID={`feed-body-${cow.cattle_id}`}>
           {lines.length === 0 ? <Text color="mutedForeground">{t('feed.noLines')}</Text> : null}
@@ -247,6 +281,7 @@ function CowCard({
             disabled={disabled}
             testID={`feed-add-${cow.cattle_id}`}
           />
+          <Button label={t('feed.doneEditing')} variant="ghost" onPress={onToggleOpen} testID={`feed-done-${cow.cattle_id}`} />
           {total > 0 ? (
             <StepperField
               label={t('feed.refusal')}
@@ -370,6 +405,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const format = useFormat();
   const f = useFeedScreen(today);
   const [addFor, setAddFor] = useState<string | null>(null);
+  const [pickDate, setPickDate] = useState(false);
 
   const dayLabel = useMemo(() => format.date(new Date(`${f.date}T12:00:00+06:00`), 'long'), [format, f.date]);
 
@@ -387,15 +423,30 @@ export function FeedScreen({ today }: FeedScreenProps) {
   // The header scrolls with the list: with the stats, filters and search it would otherwise leave no room for the cards.
   const header = (
     <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-        <Button label={t('feed.prevDay')} variant="secondary" size="md" onPress={f.goPrev} testID="feed-prev-day" />
-        <Text role="label" weight="semibold" testID="feed-day-label" style={{ flexShrink: 1, textAlign: 'center' }}>
-          {f.isToday ? `${t('feed.today')} · ${dayLabel}` : dayLabel}
+      <PressableSurface
+        accessibilityRole="button"
+        accessibilityLabel={`${t('feed.pickDate')}: ${dayLabel}`}
+        pressedStyle="overlay"
+        onPress={() => setPickDate(true)}
+        testID="feed-date-button"
+        style={{
+          minHeight: tokens.touchTarget.min,
+          borderWidth: 1,
+          borderColor: colors.inputBorder,
+          borderRadius: tokens.radius.md,
+          paddingHorizontal: tokens.spacing.md,
+          paddingVertical: tokens.spacing.sm,
+          justifyContent: 'center',
+          gap: tokens.spacing.xs,
+        }}
+      >
+        <Text color="mutedForeground">{f.isToday ? t('feed.today') : t('feed.pickDate')}</Text>
+        <Text role="label" weight="semibold" testID="feed-day-label">
+          {dayLabel}
         </Text>
-        <Button label={t('feed.nextDay')} variant="secondary" size="md" disabled={f.isToday} onPress={f.goNext} testID="feed-next-day" />
-      </View>
+      </PressableSurface>
 
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
         <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" />
         <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" />
         <StatTile label={t('feed.statsPending')} value={format.number(f.pendingCount)} testID="feed-stat-pending" />
@@ -496,6 +547,17 @@ export function FeedScreen({ today }: FeedScreenProps) {
       ) : null}
 
       <AddFeedSheet cow={addCow} f={f} onClose={() => setAddFor(null)} />
+      <DatePickerSheet
+        visible={pickDate}
+        onClose={() => setPickDate(false)}
+        value={f.date}
+        maxDate={today}
+        title={t('feed.pickDate')}
+        onConfirmSingle={(d) => {
+          if (d) f.setDate(d);
+          setPickDate(false);
+        }}
+      />
     </View>
   );
 }
