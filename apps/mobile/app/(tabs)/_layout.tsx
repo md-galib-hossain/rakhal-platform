@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/auth/AuthProvider.tsx';
 import { AppHeader } from '../../src/navigation/AppHeader.tsx';
 import { BAR_TAB_KEYS, TABS, isMorePath, visibleTabs } from '../../src/navigation/nav-config.ts';
-import { MoreMenuSheet } from '../../src/navigation/MoreMenuSheet.tsx';
+import { MoreExpansion } from '../../src/navigation/MoreExpansion.tsx';
 import { TabButton } from '../../src/navigation/TabButton.tsx';
 import { useLastTab } from '../../src/navigation/useLastTab.ts';
 import { useLocale } from '../../src/providers/LocaleProvider.tsx';
@@ -15,7 +15,7 @@ const moreTab = TABS.find((tab) => tab.key === 'more') as (typeof TABS)[number];
 
 /**
  * Shell (WP6): header + routed screen + bottom tab bar. The bar shows Home, Animal, Milk, Events and More; More opens an
- * animated bottom-sheet menu with the rest (Inventory, Tasks, Feed, Settings). All routes are always registered (so a deep
+ * animated expansion of the bar itself (the bar stays visible) with the rest (Inventory, Tasks, Feed, Settings). All routes are always registered (so a deep
  * link resolves to the screen's PermissionGate instead of "not found"); only tabs the account may see are drawn.
  */
 export default function TabsLayout() {
@@ -26,6 +26,10 @@ export default function TabsLayout() {
   useLastTab();
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+  // Any navigation (a bar tab, or a More item) collapses the expansion.
+  useEffect(() => setMoreOpen(false), [pathname]);
 
   const visible = new Set(visibleTabs(permissions).map((tab) => tab.key));
 
@@ -36,6 +40,7 @@ export default function TabsLayout() {
       <TabList
         accessibilityRole="tablist"
         accessibilityLabel={t('nav.tabsLabel')}
+        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
         style={{
           flexDirection: 'row',
           backgroundColor: colors.card,
@@ -54,10 +59,11 @@ export default function TabsLayout() {
           tab={moreTab}
           visible
           isFocused={moreOpen || isMorePath(pathname)}
-          onPress={() => setMoreOpen(true)}
+          expanded={moreOpen}
+          onPress={() => setMoreOpen((open) => !open)}
         />
       </TabList>
-      <MoreMenuSheet visible={moreOpen} pathname={pathname} onClose={() => setMoreOpen(false)} />
+      <MoreExpansion open={moreOpen} barHeight={barHeight} pathname={pathname} onClose={closeMore} />
     </Tabs>
   );
 }

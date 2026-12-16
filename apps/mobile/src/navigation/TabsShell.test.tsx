@@ -123,6 +123,10 @@ describe('more menu', () => {
       fireEvent.press(await screen.findByTestId('tab-more'));
     });
     expect(await screen.findByTestId('more-menu-inventory')).toBeTruthy();
+    // It expands the bar: the bar and its tabs stay on screen, and More reports expanded.
+    expect(screen.getByTestId('tab-home')).toBeTruthy();
+    expect(screen.getByTestId('tab-milk')).toBeTruthy();
+    expect(screen.getByTestId('tab-more').props.accessibilityState).toMatchObject({ expanded: true });
     expect(screen.getByTestId('more-menu-tasks')).toBeTruthy();
     expect(screen.getByTestId('more-menu-feed')).toBeTruthy();
     expect(screen.getByTestId('more-menu-settings')).toBeTruthy();
@@ -130,6 +134,27 @@ describe('more menu', () => {
       fireEvent.press(screen.getByTestId('more-menu-inventory'));
     });
     expect(mockPush).toHaveBeenCalledWith('/inventory');
+  });
+
+  it('items are as tall as bar tabs; pressing More again, or the scrim, collapses it', async () => {
+    await open(handler(['*']));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('tab-more'));
+    });
+    const item = await screen.findByTestId('more-menu-inventory');
+    const style = Object.assign({}, ...[item.props.style].flat(5).filter(Boolean)) as { minHeight?: number };
+    expect(style.minHeight).toBeGreaterThanOrEqual(56);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('more-menu-inventory')).toBeNull());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('more-expansion-scrim'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('more-menu-inventory')).toBeNull());
   });
 
   it('a worker without inventory or feed permission sees only Tasks and Settings in the menu', async () => {

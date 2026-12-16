@@ -25,17 +25,22 @@ import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import type { TabConfig, TabKey } from './nav-config.ts';
+import type { MoreItemKey, TabConfig, TabKey } from './nav-config.ts';
 
 export interface TabButtonProps {
-  tab: TabConfig;
+  /** A bar tab, or a More-menu item (same look and size). */
+  tab: Pick<TabConfig, 'labelKey'> & { key: TabKey | MoreItemKey };
+  /** Overrides the default `tab-<key>` test id. */
+  testID?: string;
+  /** Set on the More button: whether the expansion is open. */
+  expanded?: boolean;
   visible: boolean;
   /** Injected by `TabTrigger asChild`. */
   isFocused?: boolean;
   onPress?: PressableProps['onPress'];
 }
 
-function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean): ReactNode {
+function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocused: boolean): ReactNode {
   const size = 22;
   switch (key) {
     case 'home':
@@ -60,7 +65,7 @@ function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean):
   }
 }
 
-export function TabButton({ tab, visible, isFocused = false, onPress }: TabButtonProps) {
+export function TabButton({ tab, visible, isFocused = false, onPress, testID, expanded }: TabButtonProps) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   if (!visible) return null;
@@ -73,10 +78,10 @@ export function TabButton({ tab, visible, isFocused = false, onPress }: TabButto
     <PressableSurface
       accessibilityRole="tab"
       accessibilityLabel={t(tab.labelKey)}
-      accessibilityState={{ selected: isFocused }}
+      accessibilityState={expanded === undefined ? { selected: isFocused } : { selected: isFocused, expanded }}
       pressedStyle="overlay"
       onPress={onPress}
-      testID={`tab-${tab.key}`}
+      testID={testID ?? `tab-${tab.key}`}
       style={{
         flex: 1,
         minHeight: tokens.touchTarget.primary,
@@ -86,7 +91,7 @@ export function TabButton({ tab, visible, isFocused = false, onPress }: TabButto
       }}
     >
       <View
-        testID={`tab-${tab.key}-bar`}
+        testID={`${testID ?? `tab-${tab.key}`}-bar`}
         style={{
           position: 'absolute',
           top: 0,
@@ -98,7 +103,7 @@ export function TabButton({ tab, visible, isFocused = false, onPress }: TabButto
         }}
       />
       <View
-        testID={`tab-${tab.key}-pill`}
+        testID={`${testID ?? `tab-${tab.key}`}-pill`}
         style={{
           paddingHorizontal: tokens.spacing.md,
           paddingVertical: 2,
