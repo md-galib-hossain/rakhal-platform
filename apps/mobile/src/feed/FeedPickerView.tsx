@@ -232,6 +232,7 @@ export function FeedPickerView({
             <Button
               label={t('common.cancel')}
               variant="secondary"
+              size="lg"
               fullWidth
               onPress={() => {
                 f.restoreCow(cow.cattle_id, snapshot.current);
@@ -241,7 +242,7 @@ export function FeedPickerView({
             />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label={t('feed.doneEditing')} fullWidth onPress={onDone} testID="feed-add-back" />
+            <Button label={t('feed.doneEditing')} size="lg" fullWidth onPress={onDone} testID="feed-add-back" />
           </View>
         </View>
       </View>

@@ -29,6 +29,7 @@ export function FilterChips<K extends string>({ options, selected, onSelect, acc
   return (
     <ScrollView
       horizontal
+      style={{ flexGrow: 0 }}
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={accessibilityLabel}
       contentContainerStyle={{ gap: tokens.spacing.xs, paddingVertical: 2 }}
