@@ -239,3 +239,47 @@ Code in `apps/mobile/src/offline/`; the core is plain TypeScript behind a small 
 3. Decide the retention for `done` outbox rows (7 days proposed) and a cap on the outbox size (proposed 500 rows, then block new queued
    writes with a message).
 4. Owner: accept the D6 scope (section 2) and the version-check deviation from PRD 3.3 (section 6).
+
+## Proposed amendment (2026-12-16): offline feed grid confirm and restock request
+
+**Status: PROPOSED, not accepted.** Section 2 still lists "Feed grid confirm (WP11)" as online-only, and WP11 / task T3 ship online-only. This note records the design the owner asked for so it can be accepted, changed or rejected. Nothing below is built. Accepting it means an owner decision (plan D6 follow-up), then new claims for the backend and mobile work.
+
+### Why it was online-only
+`FeedFeedingGridService.confirm()` (verified in code) checks stock for every feed source before writing, rejects the whole confirm on any shortfall, then in one transaction draws exact stock lots, writes the per-lot cost snapshot and the distribution. A cow can be confirmed more than once a day; each confirm is voidable and a void re-credits the same lots. The server computes cost; the phone never does. Two offline phones can therefore both act on a stale stock level.
+
+### Proposed rule: first request to reach the server wins, a refused one has no effect
+1. The phone queues one outbox row per confirm: `endpoint 'feed.confirm'`, `POST /feed/grid/confirm`, body unchanged (`date`, cows with `offered_kg`, `refusal_kg`; **no `cost_tk` from the phone**: the server stays the only source of cost), row UUID as `Idempotency-Key`.
+2. The server runs the existing stock check and transaction. **Enough stock:** the confirm is written once, the row becomes `done`. **Not enough stock:** the existing check throws before anything is written, so there is no feeding row, no stock draw, no cost line and no finance entry. Nothing to roll back.
+3. The refusal is a 4xx with a specific, machine-readable reason (feed source, kg needed, kg available). Per the existing sender rules a 4xx fails only that row. The row is **kept** as `failed` (icon + text), never auto-deleted, until the user taps Discard or fixes and resends it. The reason is shown in `SyncSheet`; a push notification (WP12/T2, needs the dev client) can point to it.
+4. Replay and double-tap are one confirm (idempotency key). Order of arrival, not order in the barn, decides who wins; the UI says so.
+
+### Gaps and how this design closes them
+| Gap | Proposal |
+|---|---|
+| One short source fails every cow in the batch | Server resolves and confirms per source group; only the short group is refused, the rest are written. Response lists which groups were saved and which refused. Backend change plus e2e spec. |
+| User fed the cows but the confirm was refused, so the books understate feed used | Failed row stays visible with "Fix and resend" (after restock) and "Discard"; Discard asks for a reason that the Activity Log records. Real consumption is recorded when the user resends. Chronic gaps mean the stock level was wrong: use stock adjust (below), not code. |
+| Stock shown on the phone is stale while offline | Pull the day grid with its stock snapshot; show "stock as of HH:MM". The phone never blocks a confirm for stock, only the server decides. |
+| Both users fed the same cow | Both confirms may succeed today (several per day are allowed). Open question: add a server-side warning, not a block, when a cow already has a confirm on the same date and the new one came from a queued row. |
+| Late discovery of a refusal | Row state in the header pill (`needs review`); push once T2 exists. |
+| Void while offline | Online-only (as submitted milk edits): a void re-credits lots and is a stock and cost change. |
+
+### Restock inside the app
+Verified today (apps/api): feed stock can already be raised online through `POST /inventory/feed-items/:id/batches` (new batch), `POST /inventory/feed-items/:id/adjust-stock` (manual adjust; mobile has add/edit but, to confirm, not yet every adjust path), and recorded as a purchase (`purchasing` module, permission `purchasing.create`, with payables). **There is no restock request entity.** Proposal in two parts:
+1. **Restock now (no new backend):** a refused row's detail sheet gets a "Add stock" action for users with `inventory.update`, going to the existing online feed batch / adjust form, then "Resend". Online-only.
+2. **Restock request (new backend, optional, owner decides):** a small farm-scoped record (feed item, kg needed, note, status `open` / `fulfilled` / `cancelled`, requested by, fulfilled by), a notification to users holding `inventory.update` or `purchasing.create`, and an idempotent `POST`. It affects no stock or money, so it could be a queued write; that needs a new row in section 2. It would be created from a refused row ("Request restock") so the numbers (kg short) come from the server's refusal reason. Fulfilling it links to the batch or purchase that raised the stock.
+
+### Cons (what the owner accepts)
+- The farm record can lag behind the barn: feeding is real the moment it happens, the record exists only after sync and only if stock allows.
+- Stock, cost and nutrition screens are stale until the queue drains.
+- Server change: idempotent confirm with per-group results, a specific refusal code, an e2e spec; larger and riskier than milk because it touches stock and cost.
+- Concurrent devices can still both pass the check on their own sync order; only the second to arrive is refused. Acceptable, but the rule is arrival order.
+- Restock request adds a new entity, notifications and a permission decision (D9-style owner item).
+
+### Decisions the owner must make
+1. Accept queued feed confirm with the "refuse and keep failed row" rule? (Alternatives: B negative stock with a flag; C partial draw with a recorded shortfall. Both rejected for now: they weaken the stock invariant.)
+2. Per-source-group confirm in the backend?
+3. Restock request: build it, or ship only "Add stock" + "Resend" first?
+4. Warn when a cow is confirmed twice on the same date from a queued row?
+
+### Rollout if accepted
+T3 ships online-only first (unchanged). Then separate claims: (a) backend: per-group confirm, refusal reason code, idempotent confirm, e2e; (b) mobile: day-grid pull, `feed.confirm` outbox row, failed-row actions; (c) restock request, only if chosen in question 3. ADR section 2 table gets the new row in the PR that implements (a).
