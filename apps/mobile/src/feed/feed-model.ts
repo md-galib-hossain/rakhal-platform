@@ -55,7 +55,8 @@ export interface FeedGrid {
 
 /** One line of a confirm entry (`FeedEntryLineDto`). */
 export interface ConfirmLine {
-  planLineId: string;
+  /** Set for a line that came from a plan; absent for anything added by hand (an "extra"). */
+  planLineId?: string;
   sourceType: string;
   feedItemId?: string;
   feedStockId?: string;
@@ -161,4 +162,210 @@ export function shiftDay(day: string, deltaDays: number): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d + deltaDays));
   return date.toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Per-animal feed lines (T-20261216-galib-04). A feed plan is only a TEMPLATE: it pre-fills an animal's lines, which the
+// user may change, remove, or add to. An animal with no plan is fed from whatever is added. Same rule as the web grid.
+// ---------------------------------------------------------------------------------------------------------------
+
+export const MAX_LINE_KG = 300;
+
+export interface LineSource {
+  sourceType: 'FEED_ITEM' | 'FEED_STOCK';
+  itemId: string;
+}
+
+/** One feed line of one animal. `planLineId` set = from her plan ("Plan"); unset = added by hand ("Extra"). */
+export interface FeedLine {
+  key: string;
+  planLineId?: string;
+  name: string;
+  /** null = a plan line whose recipe has no batch yet: shown, cannot be fed. */
+  source: LineSource | null;
+  kg: number;
+}
+
+/** An animal's plan section, if any. */
+export function sectionOfCow(grid: FeedGrid, cattleId: string): FeedSection | null {
+  return grid.sections.find((s) => s.cattle_ids.includes(cattleId)) ?? null;
+}
+
+function toLineSource(src: FeedSourceRef | null): LineSource | null {
+  if (!src) return null;
+  if (src.source_type === 'FEED_ITEM' && src.feed_item_id) return { sourceType: 'FEED_ITEM', itemId: src.feed_item_id };
+  if (src.source_type === 'FEED_STOCK' && src.feed_stock_id) return { sourceType: 'FEED_STOCK', itemId: src.feed_stock_id };
+  return null;
+}
+
+export const sourceKey = (s: LineSource): string => `${s.sourceType}:${s.itemId}`;
+
+export function clampKg(kg: number): number {
+  if (!Number.isFinite(kg) || kg < 0) return 0;
+  return Math.min(round2(kg), MAX_LINE_KG);
+}
+
+/**
+ * The lines an animal opens with: her plan's lines at her planned kg. An animal already fed today keeps her plan lines
+ * listed at 0 kg, so a second feeding is a deliberate act and never silently doubles the day.
+ */
+export function initialLines(cow: FeedCow, section: FeedSection | null): FeedLine[] {
+  if (!section) return [];
+  const fed = isConfirmedToday(cow);
+  return section.lines.map((line) => ({
+    key: `p:${line.line_id}`,
+    planLineId: line.line_id,
+    name: line.name,
+    source: toLineSource(line.source),
+    kg: fed ? 0 : clampKg(cow.planned_kg_by_line[line.line_id] ?? line.prefill_kg),
+  }));
+}
+
+/** Adds `source`, or sets its kg when the animal already has it (`kg` null = leave an existing line alone). */
+export function upsertLine(
+  lines: readonly FeedLine[],
+  source: LineSource,
+  name: string,
+  kg: number | null,
+  planLineId?: string,
+): FeedLine[] {
+  const key = sourceKey(source);
+  const idx = lines.findIndex((l) => l.source !== null && sourceKey(l.source) === key);
+  if (idx < 0) {
+    return [...lines, { key: `x:${key}`, planLineId, name, source, kg: kg === null ? 0 : clampKg(kg) }];
+  }
+  if (kg === null) return [...lines];
+  return lines.map((l, i) => (i === idx ? { ...l, kg: clampKg(kg) } : l));
+}
+
+/**
+ * Applies a plan (template) to an animal without losing what was added by hand: the old plan lines are replaced by the
+ * new ones, extras stay unless the plan now covers the same source (the plan's kg wins).
+ */
+export function mergePlanLines(current: readonly FeedLine[], planLines: readonly FeedLine[]): FeedLine[] {
+  const planned = new Set(planLines.flatMap((l) => (l.source ? [sourceKey(l.source)] : [])));
+  const extras = current.filter((l) => !l.planLineId && !(l.source && planned.has(sourceKey(l.source))));
+  return [...planLines, ...extras];
+}
+
+export function setLineKg(lines: readonly FeedLine[], key: string, kg: number | null): FeedLine[] {
+  return lines.map((l) => (l.key === key ? { ...l, kg: kg === null ? 0 : clampKg(kg) } : l));
+}
+
+export function removeLine(lines: readonly FeedLine[], key: string): FeedLine[] {
+  return lines.filter((l) => l.key !== key);
+}
+
+/** Σ kg of the lines that can be fed (a line with no batch counts for nothing). */
+export function totalKg(lines: readonly FeedLine[]): number {
+  return round2(lines.reduce((sum, l) => sum + (l.source && l.kg > 0 ? l.kg : 0), 0));
+}
+
+export function feedableLineEntries(lines: readonly FeedLine[]): ConfirmLine[] {
+  const out: ConfirmLine[] = [];
+  for (const l of lines) {
+    if (!l.source || l.kg <= 0) continue;
+    const entry: ConfirmLine = { sourceType: l.source.sourceType, offeredKg: round2(l.kg) };
+    if (l.planLineId) entry.planLineId = l.planLineId;
+    if (l.source.sourceType === 'FEED_ITEM') entry.feedItemId = l.source.itemId;
+    else entry.feedStockId = l.source.itemId;
+    out.push(entry);
+  }
+  return out;
+}
+
+/** Animals ticked on open: on a plan and not fed yet (as on the web). Fed animals are never pre-ticked. */
+export function defaultSelection(grid: FeedGrid): string[] {
+  return grid.cows.filter((c) => !isConfirmedToday(c) && sectionOfCow(grid, c.cattle_id) !== null).map((c) => c.cattle_id);
+}
+
+/**
+ * Entries for `POST /feed/grid/confirm`: each ticked animal that has at least one feedable line, with the refusal the user
+ * weighed back (clamped to what was offered). Never a cost: cost is the server's.
+ */
+export function buildEntries(
+  cattleIds: readonly string[],
+  linesByCow: Readonly<Record<string, readonly FeedLine[]>>,
+  refusals: Readonly<Record<string, number | null>>,
+): ConfirmEntry[] {
+  const entries: ConfirmEntry[] = [];
+  for (const cattleId of cattleIds) {
+    const lines = feedableLineEntries(linesByCow[cattleId] ?? []);
+    if (lines.length === 0) continue;
+    const offered = round2(lines.reduce((sum, l) => sum + l.offeredKg, 0));
+    const entry: ConfirmEntry = { cattleId, lines };
+    const refusal = refusals[cattleId];
+    if (refusal !== null && refusal !== undefined && refusal > 0) entry.refusalKg = Math.min(round2(refusal), offered);
+    entries.push(entry);
+  }
+  return entries;
+}
+
+export type FeedFilter = 'all' | 'pending' | 'fed';
+
+export function filterByStatus(cows: readonly FeedCow[], filter: FeedFilter): FeedCow[] {
+  if (filter === 'all') return [...cows];
+  return cows.filter((c) => (filter === 'fed' ? isConfirmedToday(c) : !isConfirmedToday(c)));
+}
+
+// ---- add-feed sheet options (read from the inventory / plans lists) ---------------------------------------------------
+
+export interface SourceOption {
+  id: string;
+  name: string;
+  /** Kg on hand when the API gave a kg equivalent; null = unknown (the server still checks stock). */
+  stockKg: number | null;
+}
+
+export interface PlanOptionLine {
+  id: string;
+  name: string;
+  feedItemId: string;
+  kgPerDay: number;
+}
+
+export interface PlanOption {
+  id: string;
+  name: string;
+  /** Lines that can be applied here (bought feed items). Prepared recipes need a batch picked on the web. */
+  lines: PlanOptionLine[];
+  skippedLines: number;
+}
+
+function rec(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+/** `GET /feed/plans` row → option. Only lines of type FEED_ITEM are applicable on the phone. */
+export function toPlanOption(raw: Record<string, unknown>): PlanOption | null {
+  const id = typeof raw.id === 'string' ? raw.id : null;
+  const name = typeof raw.name === 'string' ? raw.name : null;
+  if (!id || !name) return null;
+  const lines: PlanOptionLine[] = [];
+  let skipped = 0;
+  const rawLines = Array.isArray(raw.lines) ? raw.lines : [];
+  for (const entry of rawLines) {
+    const l = rec(entry);
+    if (!l) continue;
+    const feedItemId = typeof l.feed_item_id === 'string' ? l.feed_item_id : null;
+    const lineId = typeof l.id === 'string' ? l.id : null;
+    const kg = typeof l.kg_per_day === 'number' ? l.kg_per_day : Number(l.kg_per_day);
+    if (l.line_type !== 'FEED_ITEM' || !feedItemId || !lineId || !Number.isFinite(kg)) {
+      skipped += 1;
+      continue;
+    }
+    lines.push({ id: lineId, name: typeof l.name === 'string' && l.name ? l.name : '…', feedItemId, kgPerDay: kg });
+  }
+  return { id, name, lines, skippedLines: skipped };
+}
+
+/** A plan's applicable lines as feed lines at the plan's daily kg, each tagged with its plan line id. */
+export function planToLines(plan: PlanOption): FeedLine[] {
+  return plan.lines.map((l) => ({
+    key: `p:${l.id}`,
+    planLineId: l.id,
+    name: l.name,
+    source: { sourceType: 'FEED_ITEM' as const, itemId: l.feedItemId },
+    kg: clampKg(l.kgPerDay),
+  }));
 }
