@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { TasksIcon } from '../assets/icons/index.ts';
+import { LayersIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -216,6 +217,41 @@ export function MoreScreen() {
               </Text>
               <Text role="caption" color="mutedForeground">
                 {t('more.tasksDesc')}
+              </Text>
+            </View>
+          </View>
+          <Glyph name="chevronRight" size={16} color="mutedForeground" />
+        </PressableSurface>
+      ) : null}
+
+      {can(permissions, 'feed.read') ? (
+        <PressableSurface
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.title')}
+          pressedStyle="overlay"
+          onPress={() => router.push('/feed')}
+          testID="more-feed-row"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingVertical: tokens.spacing.md,
+            paddingHorizontal: tokens.spacing.lg,
+            borderRadius: tokens.radius.lg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+            minHeight: tokens.touchTarget.min,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, flex: 1 }}>
+            <LayersIcon size={22} color={colors.foreground} />
+            <View style={{ flex: 1 }}>
+              <Text role="label" weight="semibold" color="foreground">
+                {t('feed.title')}
+              </Text>
+              <Text role="caption" color="mutedForeground">
+                {t('feed.moreDesc')}
               </Text>
             </View>
           </View>
