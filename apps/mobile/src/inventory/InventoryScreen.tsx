@@ -41,9 +41,10 @@ import { toTankPickOptions } from './semen-write-model.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import type { TranslateFn } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { EquipmentCard, FeedCard, MedicineCard, MilkTankCard, SemenBatchCard, SemenTankCard } from './InventoryCards.tsx';
+import { EquipmentCard, FeedCard, MedicineCard, MilkTankCard, SemenBatchCard } from './InventoryCards.tsx';
+import { SemenTankCard } from './SemenTankTree.tsx';
+import { batchesOutsideTanks } from './semen-tree-model.ts';
 import { MilkStatsPanel, SectionHeading, computeMilkTotals } from './InventoryVisuals.tsx';
-import { SemenStorageMapSheet } from './SemenStorageMap.tsx';
 import { buildStorageMap, type TankStorageMap } from './semen-storage.ts';
 import { PillIcon, TankIcon } from '../assets/icons/index.ts';
 import {
@@ -362,15 +363,14 @@ function InventoryContent() {
   const cfg = INVENTORY_CATEGORIES.find((c) => c.key === category) ?? INVENTORY_CATEGORIES[0]!;
   const filterCount = activeFilterCount(category, filters);
 
-  // Semen storage map (T-20261208-galib-05): one placement grid per tank, built over the LOADED
-  // batches and rebuilt only when either list changes. The map is a view of loaded batches only
-  // (cursor pagination) — the map sheet states that caveat and offers Load-more.
+  // Semen tank tree (T-20261216-galib-03): one placement grid per tank, built over the LOADED
+  // batches and rebuilt only when either list changes. A view of loaded batches only (cursor
+  // pagination) — the tank card says so while the cursor has more.
   const storageMaps = useMemo(() => {
     const maps = new Map<string, TankStorageMap>();
     for (const row of data.semenTanks) maps.set(row.id, buildStorageMap(row, data.semenBatches));
     return maps;
   }, [data.semenTanks, data.semenBatches]);
-  const [storageMapTank, setStorageMapTank] = useState<SemenTankRow | null>(null);
 
   // Debounce the search box before hitting the server-side `search` param.
   useEffect(() => {
@@ -785,7 +785,7 @@ function InventoryContent() {
       // section headings are in-flow items so exactly ONE header (the controls) is ever stuck,
       // like the Animal page (multiple sticky headers overlap on Android otherwise).
       type SemenEntry =
-        | { kind: 'heading'; which: 'tanks' | 'batches' }
+        | { kind: 'heading'; which: 'tanks' | 'unassigned' }
         | { kind: 'tank'; row: SemenTankRow }
         | { kind: 'batch'; row: SemenBatchRow };
       const entries: SemenEntry[] = [];
@@ -793,9 +793,12 @@ function InventoryContent() {
         entries.push({ kind: 'heading', which: 'tanks' });
         for (const row of data.semenTanks) entries.push({ kind: 'tank', row });
       }
-      if (data.semenBatches.length > 0) {
-        entries.push({ kind: 'heading', which: 'batches' });
-        for (const row of data.semenBatches) entries.push({ kind: 'batch', row });
+      // Batches with no tank (or a tank that is not in the list) are the ONLY ones listed on their
+      // own; every other batch is inside its tank's tree above.
+      const unassigned = batchesOutsideTanks(data.semenBatches, data.semenTanks);
+      if (unassigned.length > 0) {
+        entries.push({ kind: 'heading', which: 'unassigned' });
+        for (const row of unassigned) entries.push({ kind: 'batch', row });
       }
       const tanksEmptyHint =
         data.semenTanks.length === 0 && data.semenBatches.length > 0 ? (
@@ -815,31 +818,30 @@ function InventoryContent() {
             </Text>
           </View>
         ) : null;
-      const batchesEmptyHint =
-        data.semenBatches.length === 0 && data.semenTanks.length > 0 ? (
-          <View
-            testID="inventory-semen-batches-empty"
-            style={{
-              marginHorizontal: tokens.spacing.md,
-              marginTop: tokens.spacing.sm,
-              borderWidth: 1,
-              borderStyle: 'dashed',
-              borderColor: colors.border,
-              borderRadius: tokens.radius.lg,
-              padding: tokens.spacing.md,
-              alignItems: 'center',
-            }}
-          >
-            <Text role="label" color="mutedForeground">
-              {t('inventory.semen.batchesEmpty')}
-            </Text>
-          </View>
-        ) : null;
       body = (
         <SectionList<SemenEntry, { key: string; data: SemenEntry[] }>
           testID="inventory-semen-list"
           sections={[{ key: 'items', data: entries }]}
-          renderSectionHeader={() => renderStickyControls(tanksEmptyHint)}
+          renderSectionHeader={() =>
+            renderStickyControls(
+              <>
+                {canCreate ? (
+                  <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, alignItems: 'flex-start' }}>
+                    <Button
+                      label={t('inventory.semen.form.addBatchTitle')}
+                      leadingIcon="plus"
+                      variant="secondary"
+                      size="md"
+                      fullWidth={false}
+                      onPress={() => setBatchFormTarget({ mode: 'create' })}
+                      testID="inventory-add-batch"
+                    />
+                  </View>
+                ) : null}
+                {tanksEmptyHint}
+              </>,
+            )
+          }
           renderItem={({ item }: { item: SemenEntry }) => {
             if (item.kind === 'heading') {
               return (
@@ -851,8 +853,8 @@ function InventoryContent() {
                 >
                   <SectionHeading
                     testID={`inventory-semen-heading-${item.which}`}
-                    title={item.which === 'tanks' ? t('inventory.semen.tanksTitle') : t('inventory.semen.batchesTitleShort')}
-                    countText={format.numberSafe(item.which === 'tanks' ? data.semenTanks.length : data.semenBatches.length)}
+                    title={item.which === 'tanks' ? t('inventory.semen.tanksTitle') : t('inventory.semen.tree.unassignedTitle')}
+                    countText={format.numberSafe(item.which === 'tanks' ? data.semenTanks.length : unassigned.length)}
                     icon={
                       item.which === 'tanks' ? (
                         <TankIcon size={16} color={colors.primaryText} />
@@ -861,17 +863,15 @@ function InventoryContent() {
                       )
                     }
                     action={
-                      canCreate ? (
+                      canCreate && item.which === 'tanks' ? (
                         <Button
-                          label={item.which === 'tanks' ? t('inventory.semen.form.addTankTitle') : t('inventory.semen.form.addBatchTitle')}
+                          label={t('inventory.semen.form.addTankTitle')}
                           leadingIcon="plus"
                           variant="secondary"
                           size="md"
                           fullWidth={false}
-                          onPress={() =>
-                            item.which === 'tanks' ? setTankFormTarget({ mode: 'create' }) : setBatchFormTarget({ mode: 'create' })
-                          }
-                          testID={`inventory-add-${item.which}`}
+                          onPress={() => setTankFormTarget({ mode: 'create' })}
+                          testID="inventory-add-tanks"
                         />
                       ) : undefined
                     }
@@ -885,8 +885,17 @@ function InventoryContent() {
                   <SemenTankCard
                     row={item.row}
                     map={storageMaps.get(item.row.id) ?? buildStorageMap(item.row, data.semenBatches)}
-                    onOpen={(tank) => openDetailSheet(buildSemenTankDetail(tank, t, format), { tank })}
-                    onOpenMap={() => setStorageMapTank(item.row)}
+                    hasMoreBatches={data.hasMore}
+                    onOpenTank={(tank) => openDetailSheet(buildSemenTankDetail(tank, t, format), { tank })}
+                    onOpenBatch={(batchId) => {
+                      const batch = data.semenBatches.find((b) => b.id === batchId);
+                      if (batch) {
+                        openDetailSheet(
+                          buildSemenBatchDetail(batch, batch.tankId ? tankNameById.get(batch.tankId) ?? null : null, t, format),
+                          { batch },
+                        );
+                      }
+                    }}
                   />
                 </View>
               );
@@ -913,7 +922,6 @@ function InventoryContent() {
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={
             <>
-              {batchesEmptyHint}
               {loadMoreFooter}
             </>
           }
@@ -1245,19 +1253,6 @@ function InventoryContent() {
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}
-      />
-      {/* Semen storage map (T-20261208-galib-05): `key` resets the selected canister per tank; the
-          sheet stays mounted so SheetModal owns the exit animation. Load-more rides the SAME batch
-          cursor as the list footer (hasMore/loadingMore/loadMore). */}
-      <SemenStorageMapSheet
-        key={storageMapTank?.id ?? 'none'}
-        visible={storageMapTank !== null}
-        tank={storageMapTank}
-        map={storageMapTank ? storageMaps.get(storageMapTank.id) ?? buildStorageMap(storageMapTank, data.semenBatches) : null}
-        hasMoreBatches={data.hasMore}
-        loadingMoreBatches={data.loadingMore}
-        onLoadMoreBatches={data.loadMore}
-        onClose={() => setStorageMapTank(null)}
       />
     </View>
   );
