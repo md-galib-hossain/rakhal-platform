@@ -1,5 +1,5 @@
 /**
- * SectionHeading (T-20261216-claude-03): the row wraps so a heading action (Add tank) drops to its own
+ * SectionHeading (T-20261216-claude-04): the row wraps so a heading action (Add tank) drops to its own
  * line instead of squeezing the title into a narrow column that splits Bangla words mid-conjunct at
  * 200% font scale. Layout itself is verified on the emulator; this guards the wrap + min title width.
  */
