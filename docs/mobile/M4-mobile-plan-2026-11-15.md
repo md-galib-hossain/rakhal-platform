@@ -318,7 +318,7 @@ MVP route inventory [V, `customer-api.json`]: `auth/{login,refresh,logout,me,me/
 5. **D5 Monitoring.** Sentry for mobile now or in WP13?
 6. **D6 Offline scope.** Confirm queueable writes for v1: milk log, sickness report, task complete. Is online-only acceptable for feed-grid confirm (it deducts stock and cost)?
 7. **D7 Backend sync shape.** Per-route `Idempotency-Key` (smaller, matches finance/reports) or the documented `/sync/push` + `/sync/pull` (one engine, larger backend change)? **Decided 2026-11-15 by the owner: per-route `Idempotency-Key`** (ADR-006).
-8. **D8 Firebase.** Who owns the Firebase project, and confirm the untracked service-account key under `D:\Projects\Rakhal\conf` is rotated into EAS secrets before WP12.
+8. **D8 Firebase: RESOLVED (2026-12-16).** Project `rakhal-cff95` is owned by **mdgalib23@gmail.com**. A new service-account key was generated and uploaded to EAS as `GOOGLE_SERVICE_ACCOUNT_KEY` (file-type, visibility secret, environments: development + preview + production, project `@mdgalibhossain/rakhal`). No active key existed in IAM to revoke; the loose key file under `D:\Projects\Rakhal\conf` and its download copy were deleted. WP12 push work may proceed; agents still never handle the key itself.
 9. **D9 Carried-over WP3 items** awaiting owner confirmation (`wp3-component-spec.md` section 7: icons, haptics, number pad, toast, undo), Bangla copy proofread, lime accent token, light logo/icon/splash, `@rakhal/tokens` (Q4).
 10. **D10 `@rakhal/validation` timing.** Extract shared zod schemas after m3 web work finishes, or keep schemas separate per app?
 
