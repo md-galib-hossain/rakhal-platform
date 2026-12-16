@@ -286,3 +286,8 @@ T3 ships online-only first (unchanged). Then separate claims: (a) backend: per-g
 
 ### Owner answer (2026-12-16, chat): question 3
 Ship **"Add stock" + "Resend" only**. The restock-request entity is deferred; revisit after T2 (push) exists and only if workers without `inventory.update` get stuck in practice. Questions 1, 2 and 4 are still open, and the amendment as a whole is still PROPOSED.
+
+### Owner answers (2026-12-16, chat): questions 2 and 4
+- **Question 2, per-source-group confirm: YES.** A short source group is refused alone; groups with enough stock are saved. The response lists saved and refused groups.
+- **Question 4, warn on a second confirm for the same cow and date: YES, as a warning only, never a block, and only for confirms that arrive from a queued row.** Real two-a-day feedings stay allowed.
+- Question 1 (accept "refuse and keep a failed row") was not answered in this exchange and stays open. The amendment as a whole is still PROPOSED and nothing is built; T3 ships online-only first.
