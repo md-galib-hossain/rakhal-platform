@@ -246,21 +246,3 @@ export function buildStorageMap(
     totalBatchCount: inTank.length,
   };
 }
-
-/**
- * The tank card's affordance line: what the grid looks like, in the order a farmer reads it.
- * Pure so the wording inputs (declared vs inferred, nothing set yet) are node-testable.
- */
-export function storageAffordance(map: TankStorageMap): {
-  key: 'inventory.semen.map.canistersAndGoblets' | 'inventory.semen.map.canistersOnly' | 'inventory.semen.map.gobletsOnly' | 'inventory.semen.map.noSlots';
-  params: Record<string, string | number>;
-} {
-  const hasCanisters = map.canisterCount > 0;
-  const hasGoblets = map.gobletCount > 0;
-  if (hasCanisters && hasGoblets) {
-    return { key: 'inventory.semen.map.canistersAndGoblets', params: { canisters: map.canisterCount, goblets: map.gobletCount } };
-  }
-  if (hasCanisters) return { key: 'inventory.semen.map.canistersOnly', params: { canisters: map.canisterCount } };
-  if (hasGoblets) return { key: 'inventory.semen.map.gobletsOnly', params: { goblets: map.gobletCount } };
-  return { key: 'inventory.semen.map.noSlots', params: {} };
-}
