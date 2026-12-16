@@ -164,6 +164,22 @@ describe('more menu', () => {
     await waitFor(() => expect(screen.queryByTestId('more-menu-inventory')).toBeNull());
   });
 
+  it('hides the header and screen from screen readers only while More is open', async () => {
+    await open(handler(['milk.read', 'task.read', 'inventory.read']));
+    const content = () => screen.getByTestId('tabs-content', { includeHiddenElements: true });
+    await screen.findByTestId('tabs-content', { includeHiddenElements: true });
+    expect(content().props.importantForAccessibility).toBe('auto');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await screen.findByTestId('more-menu-inventory');
+    expect(content().props.importantForAccessibility).toBe('no-hide-descendants');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await waitFor(() => expect(content().props.importantForAccessibility).toBe('auto'));
+  });
+
   it('a worker without inventory or feed permission sees only Tasks and Settings in the menu', async () => {
     await open(handler(['milk.read', 'task.read']));
     await act(async () => {
