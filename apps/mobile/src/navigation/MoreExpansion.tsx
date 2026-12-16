@@ -7,8 +7,18 @@
  */
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Animated,
+  BackHandler,
+  Easing,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { sheetDurations, SHEET_BACKDROP_OPACITY } from '../components/internal/sheet-motion.ts';
 import { useReduceMotion } from '../components/internal/useReduceMotion.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -18,6 +28,8 @@ import { TabButton } from './TabButton.tsx';
 
 /** The bar has five columns; panel items use the same column width so sizes match. */
 const COLUMN_WIDTH = '20%';
+/** Stacked (large font scale): two wide columns, so a whole word like "Inventory" fits at full size. */
+const STACKED_COLUMN_WIDTH = '50%';
 
 export interface MoreExpansionProps {
   open: boolean;
@@ -32,6 +44,7 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const items = visibleMoreItems(permissions);
+  const stacked = shouldStack(useWindowDimensions().fontScale);
 
   const [mounted, setMounted] = useState(open);
   const [panelHeight, setPanelHeight] = useState(0);
@@ -131,7 +144,7 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
         }}
       >
         {items.map((item) => (
-          <View key={item.key} style={{ width: COLUMN_WIDTH }}>
+          <View key={item.key} testID={`more-column-${item.key}`} style={{ width: stacked ? STACKED_COLUMN_WIDTH : COLUMN_WIDTH }}>
             <TabButton
               tab={{ key: item.key, labelKey: item.labelKey }}
               testID={`more-menu-${item.key}`}
