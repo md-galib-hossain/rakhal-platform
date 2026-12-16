@@ -123,3 +123,7 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **There is no in-app theme switch.** Dark follows the system: `adb shell cmd uimode night yes|no`. The language switch is More > Settings (বাং / EN); restore both when you finish. The floating gear on screenshots is Expo Go's dev-menu button, not part of the app.
 - **adb taps on a sheet that is still open hit the sheet, not the tab bar.** Take a screenshot before each navigation step after any Back press.
 - **Correction (same session): a "same top as Milk/Animal/Home" request includes the bottom tab bar.** A stack route outside `app/(tabs)` has no bar, however you dress its header. Screens reached from More must be hidden tabs: add a `TABS` entry (not in `BAR_TAB_KEYS`) and a file in `app/(tabs)/`; the shell then supplies `AppHeader` and the bar, and `isMorePath` keeps More highlighted. `test/permissions-nav.test.ts` lists every tab for `*`. `app/tasks.tsx` is still a stack route without the bar.
+
+## 2026-12-16, Claude Code session (T-20261216-galib-12, Tasks bottom bar)
+
+- **Every More item must be a hidden tab, not a stack route.** Tasks had the same bug as Feeding (no bottom bar). Now `app/(tabs)/tasks.tsx` + a `TABS` entry. Adding a tab changes `visibleTabs`, so `test/permissions-nav.test.ts` expectations (owner `*`, worker with `task.read`) must list it; it is hidden from the bar through `BAR_TAB_KEYS`. Claim T2 (WP12) will fill the placeholder body.

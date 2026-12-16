@@ -9,14 +9,14 @@
 import type { MessageKey } from '../i18n/messages.ts';
 import { can, type Permission } from '../permissions/can.ts';
 
-export type TabKey = 'home' | 'cattle' | 'milk' | 'events' | 'inventory' | 'feed' | 'more';
+export type TabKey = 'home' | 'cattle' | 'milk' | 'events' | 'inventory' | 'feed' | 'tasks' | 'more';
 
 export interface TabConfig {
   key: TabKey;
   /** expo-router route name inside `app/(tabs)` (`index` is Home). */
   routeName: string;
   /** Absolute path used for navigation and for restoring the last tab. */
-  href: '/' | '/cattle' | '/milk' | '/events' | '/inventory' | '/feed' | '/more';
+  href: '/' | '/cattle' | '/milk' | '/events' | '/inventory' | '/feed' | '/tasks' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -34,6 +34,7 @@ export const TABS: readonly TabConfig[] = [
     permission: 'inventory.read',
   },
   { key: 'feed', routeName: 'feed', href: '/feed', labelKey: 'feed.title', permission: 'feed.read' },
+  { key: 'tasks', routeName: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'more', routeName: 'more', href: '/more', labelKey: 'nav.more', permission: null },
 ];
 
@@ -53,7 +54,7 @@ export type MoreItemKey = 'inventory' | 'tasks' | 'feed' | 'settings';
 
 export interface MoreItem {
   key: MoreItemKey;
-  /** Where the item goes. Inventory, Feed and Settings are hidden tabs (the bottom bar stays); Tasks is a stack screen. */
+  /** Where the item goes. Inventory, Tasks, Feed and Settings are hidden tabs (the bottom bar stays). */
   href: '/inventory' | '/tasks' | '/feed' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
