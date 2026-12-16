@@ -16,7 +16,6 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import {
   buildEntries,
   defaultSelection,
-  detachPlan,
   filterByStatus,
   filterCows,
   initialLines,
@@ -193,10 +192,10 @@ export function useFeedScreen(today: string) {
     [tick, sources],
   );
 
-  /** Per animal only: the lines stay (now her own), the shared plan and the other animals on it are not touched. */
-  const removePlan = useCallback((cattleId: string, clearFeed = false) => {
+  /** "Remove all" for one animal: no feed lines and no plan, for this day only. The shared plan and the other animals are not touched. */
+  const removePlan = useCallback((cattleId: string) => {
     setSavedMessage(null);
-    setLinesByCow((prev) => ({ ...prev, [cattleId]: clearFeed ? [] : detachPlan(prev[cattleId] ?? []) }));
+    setLinesByCow((prev) => ({ ...prev, [cattleId]: [] }));
     setPlanNames((prev) => ({ ...prev, [cattleId]: null }));
   }, []);
 

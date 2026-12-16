@@ -165,7 +165,7 @@ describe('FeedScreen', () => {
 
     // c3: no plan. Open her, add Soybean meal, set 3 kg.
     await press('feed-open-c3');
-    expect(screen.getByTestId('feed-no-plan-note')).toBeTruthy();
+    expect(screen.getByTestId('feed-no-lines')).toBeTruthy();
     await press('feed-add-line');
     await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
     await press('feed-item-soy');
@@ -218,34 +218,16 @@ describe('FeedScreen', () => {
     expect(entries[0]?.lines).toEqual([{ planLineId: 'l1', sourceType: 'FEED_ITEM', feedItemId: 'item-1', offeredKg: 7.5 }]);
   });
 
-  it('Remove plan, keep the feed: keeps her lines as her own (no plan line id sent) and leaves the other animal on the plan', async () => {
+  it('Remove all empties her plan feed for the day, so other items can be added instead; the other animal keeps the plan', async () => {
     const posts: Array<Record<string, unknown>> = [];
     const h = syncHarness({ handler: serverHandler({ posts }) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-open-c1')).toBeTruthy());
     await press('feed-open-c1');
-    await press('feed-detach-plan');
-    expect(screen.getByTestId('feed-detach-view')).toBeTruthy();
-    await press('feed-detach-keep');
-    expect(screen.getByTestId('feed-no-plan-note')).toBeTruthy();
-    expect(screen.getByTestId('feed-kg-x:FEED_ITEM:item-1')).toBeTruthy();
-    await press('feed-config-done');
-    expect(screen.getByTestId('feed-plan-c1').props.children).toBe('No plan');
-    expect(screen.getByTestId('feed-plan-c2').props.children).toBe('Plan: Lactating TMR');
-    await press('feed-confirm');
-    await waitFor(() => expect(screen.getByTestId('feed-saved')).toBeTruthy());
-    const entries = (posts[0] as { entries: Array<{ cattleId: string; lines: Array<Record<string, unknown>> }> }).entries;
-    expect(entries[0]?.lines).toEqual([{ sourceType: 'FEED_ITEM', feedItemId: 'item-1', offeredKg: 10 }]);
-  });
-
-  it('Remove plan and its feed clears her lines and opens the picker, where one item can be checked and removed again', async () => {
-    const posts: Array<Record<string, unknown>> = [];
-    const h = syncHarness({ handler: serverHandler({ posts }) });
-    await render(h);
-    await waitFor(() => expect(screen.getByTestId('feed-open-c1')).toBeTruthy());
-    await press('feed-open-c1');
-    await press('feed-detach-plan');
-    await press('feed-detach-confirm');
+    await press('feed-remove-all');
+    expect(screen.queryByTestId('feed-line-p:l1')).toBeNull();
+    expect(screen.queryByTestId('feed-plan-banner')).toBeNull();
+    await press('feed-add-line');
     await waitFor(() => expect(screen.getByTestId('feed-add-view')).toBeTruthy());
     await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
     expect(screen.getByTestId('feed-item-soy').props.accessibilityState.checked).toBe(false);
@@ -327,7 +309,7 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-open-c1')).toBeTruthy());
     await press('feed-open-c1');
     await press('feed-remove-p:l1');
-    await waitFor(() => expect(screen.getByText('Nothing added yet. Tap Add feed.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('feed-no-lines')).toBeTruthy());
     await press('feed-config-done');
     await press('feed-confirm'); // nothing to save: button is disabled
     expect(posts).toHaveLength(0);

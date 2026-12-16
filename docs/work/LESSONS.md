@@ -108,3 +108,9 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **A screen header inside a `FlatList` must not repeat the list's horizontal padding** (`contentContainerStyle` already pads it): the feeding header sat 16dp further in than the cards. Render the empty state in a padded wrapper instead.
 - **Buttons side by side need the same `size`.** Default size differs between variants; pass `size="lg"` to both or the pair has two heights.
 - **To test a worktree on the emulator without touching the main checkout:** `pnpm install --frozen-lockfile --offline` in the worktree, `EXPO_PUBLIC_API_PORT=5005 pnpm exec expo start --port 8082`, open `exp://<LAN IP>:8082` in Expo Go. adb lives at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (not on PATH).
+
+## 2026-12-16, Claude Code session (T-20261216-galib-10, feed sheet redesign)
+
+- **Do not model the owner's workflow as a state machine of confirmations.** The per-animal sheet had "Remove plan" -> choose keep/remove -> detach: three screens for what the owner called "remove all the plan's items, once, and feed something else". Prefer the direct action (a "Remove all" button, per-line remove) and let the existing picker do the rest; when a flow needs a dialog to explain itself, it is probably the wrong flow.
+- **Edit rows follow the list-row pattern, not stacked form fields:** name + tag on the left, a boxed number input with the unit inside, an icon remove button on the right (`KgInput compact`). A full-width `TextField` with a label per line makes a long form of tall blocks.
+- **Never drive the emulator with blind taps right after `am start`:** the bundle was still loading and the taps hit Android's home bar (Google Lens opened). Wait for a screenshot that shows the app before tapping coordinates.
