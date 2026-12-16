@@ -363,7 +363,7 @@ function InventoryContent() {
   const cfg = INVENTORY_CATEGORIES.find((c) => c.key === category) ?? INVENTORY_CATEGORIES[0]!;
   const filterCount = activeFilterCount(category, filters);
 
-  // Semen tank tree (T-20261216-galib-03): one placement grid per tank, built over the LOADED
+  // Semen tank tree (T-20261216-claude-02): one placement grid per tank, built over the LOADED
   // batches and rebuilt only when either list changes. A view of loaded batches only (cursor
   // pagination) — the tank card says so while the cursor has more.
   const storageMaps = useMemo(() => {

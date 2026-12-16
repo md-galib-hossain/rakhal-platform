@@ -1,5 +1,5 @@
 /**
- * The Semen tab's tank card (T-20261216-galib-03): ONE card per tank that shows what is physically
+ * The Semen tab's tank card (T-20261216-claude-02): ONE card per tank that shows what is physically
  * inside it, top to bottom — tank → canisters → goblets → straw batches — so a farmer never has to
  * match a tank list against a separate batch list.
  *

@@ -1,5 +1,5 @@
 /**
- * Semen tank tree tests (T-20261216-galib-03): the tank card mounted directly over a grid built by
+ * Semen tank tree tests (T-20261216-claude-02): the tank card mounted directly over a grid built by
  * the pure `buildStorageMap`, plus the screen wiring — batches live INSIDE their tank (canister →
  * goblet → batch), only tank-less batches get their own group, and tapping a batch in the tree
  * opens its detail sheet. Covered: the three counts, expand/collapse, loose + unmapped placements,

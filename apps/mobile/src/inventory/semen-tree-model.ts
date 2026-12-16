@@ -1,5 +1,5 @@
 /**
- * Pure helpers of the Semen tank tree (T-20261216-galib-03), kept free of React Native imports so
+ * Pure helpers of the Semen tank tree (T-20261216-claude-02), kept free of React Native imports so
  * they run under `node --test`.
  */
 import type { SemenBatchRow, SemenTankRow } from './inventory-model.ts';
