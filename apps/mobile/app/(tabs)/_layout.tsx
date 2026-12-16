@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'expo-router';
+import { View } from 'react-native';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/auth/AuthProvider.tsx';
@@ -35,8 +36,16 @@ export default function TabsLayout() {
 
   return (
     <Tabs style={{ flex: 1, backgroundColor: colors.card }} options={{ backBehavior: 'initialRoute' }}>
-      <AppHeader />
-      <TabSlot style={{ flex: 1 }} />
+      {/* While More is open the scrim covers the header and screen; hide them from screen readers too. */}
+      <View
+        style={{ flex: 1 }}
+        importantForAccessibility={moreOpen ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={moreOpen}
+        testID="tabs-content"
+      >
+        <AppHeader />
+        <TabSlot style={{ flex: 1 }} />
+      </View>
       <TabList
         accessibilityRole="tablist"
         accessibilityLabel={t('nav.tabsLabel')}
