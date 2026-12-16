@@ -71,7 +71,8 @@ function LineEditor({ line, showTag, disabled, f, cattleId }: { line: FeedLine; 
         <StatusBadge tone="warning" label={t('feed.noBatch')} />
       ) : (
         <KgInput
-          label={t('feed.kgFor', { name: line.name })}
+          label={t('feed.quantity')}
+          accessibilityName={t('feed.kgFor', { name: line.name })}
           value={line.kg}
           onChange={(kg) => f.changeKg(cattleId, line.key, kg)}
           max={MAX_LINE_KG}

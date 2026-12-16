@@ -9,6 +9,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 
 export interface KgInputProps {
   label: string;
+  accessibilityName?: string;
   /** null = empty. */
   value: number | null;
   onChange: (kg: number | null) => void;
@@ -18,7 +19,7 @@ export interface KgInputProps {
   testID?: string;
 }
 
-export function KgInput({ label, value, onChange, max, hint, disabled, testID }: KgInputProps) {
+export function KgInput({ label, accessibilityName, value, onChange, max, hint, disabled, testID }: KgInputProps) {
   const { digits } = useLocale();
   const [draft, setDraft] = useState(() => toInputString(value, 2, digits));
 
@@ -40,6 +41,7 @@ export function KgInput({ label, value, onChange, max, hint, disabled, testID }:
   return (
     <TextField
       label={label}
+      accessibilityName={accessibilityName}
       value={draft}
       onChangeText={handle}
       unit="kg"
