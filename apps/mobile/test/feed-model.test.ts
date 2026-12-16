@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildConfirmEntries,
+  buildEntries,
+  defaultSelection,
+  initialLines,
+  mergePlanLines,
+  planToLines,
+  sectionOfCow,
+  toPlanOption,
+  totalKg,
+  upsertLine,
+  type FeedLine,
   cowsOfSection,
   feedableLines,
   filterCows,
@@ -146,5 +156,69 @@ describe('feed model', () => {
     assert.equal(fitTone('ok'), 'success');
     assert.equal(fitTone('warn'), 'warning');
     assert.equal(fitTone('bad'), 'destructive');
+  });
+});
+
+describe('per-animal feed lines: a plan is only a template', () => {
+  const grid: FeedGrid = { date: '2026-12-16', sections: [section], cows: [cow('c1'), cow('c2'), cow('c3')] };
+
+  it('a plan animal opens with her plan lines, an animal on no plan opens empty', () => {
+    const planCow = grid.cows[0] as FeedCow;
+    const lines = initialLines(planCow, sectionOfCow(grid, planCow.cattle_id));
+    assert.equal(lines.length, section.lines.length);
+    assert.ok(lines.every((l) => l.planLineId));
+    assert.deepEqual(initialLines(planCow, null), []);
+  });
+
+  it('an animal already fed today keeps her plan lines at 0 kg (no silent double day)', () => {
+    const fedCow = cow('c1', { confirmed_offered_kg: 12 });
+    const lines = initialLines(fedCow, section);
+    assert.ok(lines.every((l) => l.kg === 0));
+    assert.deepEqual(defaultSelection({ ...grid, cows: [fedCow] }), []);
+  });
+
+  it('extras sit beside plan lines; the confirm payload tags only plan lines with planLineId', () => {
+    const base = initialLines(cow('c1'), section);
+    const withExtra = upsertLine(base, { sourceType: 'FEED_ITEM', itemId: 'soy' }, 'Soybean', null);
+    const extra = upsertLine(withExtra, { sourceType: 'FEED_ITEM', itemId: 'soy' }, 'Soybean', 2); // second add = set kg
+    assert.equal(extra.length, base.length + 1);
+    const entries = buildEntries(['c1'], { c1: extra }, {});
+    const soy = entries[0]?.lines.find((l) => l.feedItemId === 'soy');
+    assert.ok(soy);
+    assert.equal(soy.planLineId, undefined);
+    assert.equal(soy.offeredKg, 2);
+    assert.ok(entries[0]?.lines.some((l) => l.planLineId));
+  });
+
+  it('an animal on no plan can be fed from extras alone; a zero-kg or batch-less line is not sent', () => {
+    const lines: FeedLine[] = [
+      { key: 'a', name: 'Grass', source: { sourceType: 'FEED_ITEM', itemId: 'g' }, kg: 5 },
+      { key: 'b', name: 'Zero', source: { sourceType: 'FEED_ITEM', itemId: 'z' }, kg: 0 },
+      { key: 'c', name: 'No batch', source: null, kg: 3 },
+    ];
+    assert.equal(totalKg(lines), 5);
+    const entries = buildEntries(['x'], { x: lines }, { x: 9 });
+    assert.equal(entries[0]?.lines.length, 1);
+    assert.equal(entries[0]?.refusalKg, 5); // clamped to what was offered
+    assert.deepEqual(buildEntries(['y'], { y: [] }, {}), []);
+  });
+
+  it('applying a plan keeps extras and replaces old plan lines', () => {
+    const current: FeedLine[] = [
+      { key: 'p:old', planLineId: 'old', name: 'Old', source: { sourceType: 'FEED_ITEM', itemId: 'o' }, kg: 4 },
+      { key: 'x:soy', name: 'Soy', source: { sourceType: 'FEED_ITEM', itemId: 'soy' }, kg: 2 },
+    ];
+    const plan = toPlanOption({
+      id: 'pl',
+      name: 'Dry cow',
+      lines: [
+        { id: 'pl1', line_type: 'FEED_ITEM', feed_item_id: 'hay', kg_per_day: 8, name: 'Hay' },
+        { id: 'pl2', line_type: 'PREPARED', concentration_id: 'c1', kg_per_day: 3, name: 'TMR' },
+      ],
+    });
+    assert.ok(plan);
+    assert.equal(plan.skippedLines, 1);
+    const merged = mergePlanLines(current, planToLines(plan));
+    assert.deepEqual(merged.map((l) => l.key), ['p:pl1', 'x:soy']);
   });
 });

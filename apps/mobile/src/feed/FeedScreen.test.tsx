@@ -61,6 +61,15 @@ const grid = {
       program_conflict: false,
       planned_kg_by_line: { l1: 10 },
     },
+    {
+      cattle_id: 'c3',
+      name: 'Karnaphuli',
+      tag_number: 'TAG-103',
+      confirmed_offered_kg: null,
+      fit: null,
+      program_conflict: false,
+      planned_kg_by_line: {},
+    },
   ],
 };
 
@@ -70,6 +79,10 @@ function serverHandler(opts: { permissions?: string[]; confirm?: Handler; posts?
     if (url.endsWith('/auth/me')) return ok({ permissions: opts.permissions ?? ['*'] });
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo', role: 'OWNER' }]);
     if (method === 'GET' && /\/feed\/grid(\?|$)/.test(url)) return ok(grid);
+    if (method === 'GET' && /\/inventory\/feed-items/.test(url)) {
+      return ok([{ id: 'soy', name: 'Soybean meal', currentStock: 40, kgEquivalent: 40, batches: [] }]);
+    }
+    if (method === 'GET' && /\/feed\/plans/.test(url)) return ok([]);
     if (method === 'POST' && url.endsWith('/feed/grid/confirm')) {
       opts.posts?.push(body ?? {});
       return (
@@ -91,27 +104,34 @@ async function render(h: ReturnType<typeof syncHarness>, locale: 'en' | 'bn' = '
   );
 }
 
+async function press(testID: string) {
+  await act(async () => {
+    fireEvent.press(screen.getByTestId(testID));
+  });
+}
+
 describe('FeedScreen', () => {
-  it('shows the program, the animal to feed and the animal already fed', async () => {
+  it('lists every animal: the plan animal ticked, the fed one and the one without a plan not', async () => {
     const h = syncHarness({ handler: serverHandler({}) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
-    expect(screen.getByTestId('feed-section-plan1:HERD:')).toBeTruthy();
     expect(screen.getByTestId('feed-cow-c1')).toBeTruthy();
-    expect(screen.getByTestId('feed-refusal-c1')).toBeTruthy();
-    expect(screen.getByTestId('feed-fed-c2')).toBeTruthy(); // already fed: badge, no refusal input
-    expect(screen.queryByTestId('feed-refusal-c2')).toBeNull();
-    expect(screen.getByText('Confirm as planned (1)')).toBeTruthy();
+    expect(screen.getByTestId('feed-cow-c2')).toBeTruthy();
+    expect(screen.getByTestId('feed-cow-c3')).toBeTruthy();
+    expect(screen.getByTestId('feed-fed-c2')).toBeTruthy();
+    expect(screen.getByTestId('feed-tick-c1').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(false);
+    expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(false);
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(screen.getAllByText('Plan: Lactating TMR', { exact: false })).toHaveLength(2);
   });
 
-  it('confirms only the pending cow with its planned lines, no cost sent, and shows the server cost', async () => {
+  it('saves the ticked plan animal with her plan line, no cost sent, and shows the server cost', async () => {
     const posts: Array<Record<string, unknown>> = [];
     const h = syncHarness({ handler: serverHandler({ posts }) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-confirm')).toBeTruthy());
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('feed-confirm'));
-    });
+    await press('feed-confirm');
     await waitFor(() => expect(screen.getByTestId('feed-saved')).toBeTruthy());
     expect(posts).toHaveLength(1);
     expect(posts[0]).toEqual({
@@ -126,7 +146,53 @@ describe('FeedScreen', () => {
     expect(JSON.stringify(posts[0])).not.toContain('cost');
   });
 
-  it('a refused confirm shows the server reason and keeps the screen usable (nothing was written)', async () => {
+  it('an animal on no plan is fed from an added item, and a plan animal gets an Extra beside her plan line', async () => {
+    const posts: Array<Record<string, unknown>> = [];
+    const h = syncHarness({ handler: serverHandler({ posts }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+
+    // c3: no plan. Open her, add Soybean meal, set 3 kg.
+    await press('feed-add-c3');
+    await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
+    await press('feed-item-soy');
+    await press('feed-edit-c3');
+    const kg = screen.getByTestId('feed-kg-x:FEED_ITEM:soy');
+    await act(async () => {
+      fireEvent.changeText(kg, '3');
+    });
+    expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(true);
+
+    // c1: plan animal. Add the same item as an Extra.
+    await press('feed-add-c1');
+    await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
+    await press('feed-item-soy');
+    expect(screen.getByText(/Soybean meal · Extra/)).toBeTruthy();
+    expect(screen.getAllByText(/Silage · Plan/).length).toBeGreaterThan(0);
+
+    await press('feed-confirm');
+    await waitFor(() => expect(screen.getByTestId('feed-saved')).toBeTruthy());
+    const entries = (posts[0] as { entries: Array<{ cattleId: string; lines: Array<Record<string, unknown>> }> }).entries;
+    const c3 = entries.find((e) => e.cattleId === 'c3');
+    expect(c3?.lines).toEqual([{ sourceType: 'FEED_ITEM', feedItemId: 'soy', offeredKg: 3 }]);
+    // c1's extra has 0 kg so it is not sent; her plan line still is.
+    const c1 = entries.find((e) => e.cattleId === 'c1');
+    expect(c1?.lines).toEqual([{ planLineId: 'l1', sourceType: 'FEED_ITEM', feedItemId: 'item-1', offeredKg: 10 }]);
+  });
+
+  it('a plan line can be removed, so a plan animal is not forced to eat the plan', async () => {
+    const posts: Array<Record<string, unknown>> = [];
+    const h = syncHarness({ handler: serverHandler({ posts }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c1')).toBeTruthy());
+    await press('feed-open-c1');
+    await press('feed-remove-p:l1');
+    await waitFor(() => expect(screen.getByText('Nothing added yet. Tap Add feed.')).toBeTruthy());
+    await press('feed-confirm'); // nothing to save: button is disabled
+    expect(posts).toHaveLength(0);
+  });
+
+  it('a refused save shows the server reason and keeps the screen usable (nothing was written)', async () => {
     const posts: Array<Record<string, unknown>> = [];
     const h = syncHarness({
       handler: serverHandler({
@@ -136,23 +202,19 @@ describe('FeedScreen', () => {
     });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-confirm')).toBeTruthy());
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('feed-confirm'));
-    });
+    await press('feed-confirm');
     await waitFor(() => expect(screen.getByTestId('feed-failure')).toBeTruthy());
     expect(screen.getByText(/Not enough stock: 5 kg available/)).toBeTruthy();
     expect(screen.queryByTestId('feed-saved')).toBeNull();
     expect(screen.getByTestId('feed-cow-c1')).toBeTruthy();
   });
 
-  it('a user without feed.distribution-log sees a reason and cannot confirm', async () => {
+  it('a user without feed.distribution-log sees a reason and cannot save', async () => {
     const posts: Array<Record<string, unknown>> = [];
     const h = syncHarness({ handler: serverHandler({ permissions: ['feed.read'], posts }) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-blocked-reason')).toBeTruthy());
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('feed-confirm'));
-    });
+    await press('feed-confirm');
     expect(posts).toHaveLength(0);
   });
 
@@ -160,6 +222,7 @@ describe('FeedScreen', () => {
     const h = syncHarness({ handler: serverHandler({}) });
     await render(h, 'bn');
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
-    expect(screen.queryByText('Confirm as planned (1)')).toBeNull();
+    expect(screen.queryByText('Save daily feeding')).toBeNull();
+    expect(screen.getByText('দৈনিক খাদ্য সংরক্ষণ করুন')).toBeTruthy();
   });
 });
