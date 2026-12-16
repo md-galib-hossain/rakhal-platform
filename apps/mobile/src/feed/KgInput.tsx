@@ -25,7 +25,7 @@ export interface KgInputProps {
 }
 
 export function KgInput({ label, accessibilityName, value, onChange, max, hint, disabled, compact = false, testID }: KgInputProps) {
-  const { digits } = useLocale();
+  const { digits, t } = useLocale();
   const { colors, tokens } = useTheme();
   const [draft, setDraft] = useState(() => toInputString(value, 2, digits));
 
@@ -74,7 +74,7 @@ export function KgInput({ label, accessibilityName, value, onChange, max, hint, 
           style={{ flex: 1, minWidth: 0, textAlign: 'right', color: colors.foreground, fontSize: 16, fontWeight: '700', paddingVertical: 0 }}
         />
         <Text role="caption" color="mutedForeground">
-          kg
+          {t('feed.kgUnit')}
         </Text>
       </View>
     );
@@ -86,7 +86,7 @@ export function KgInput({ label, accessibilityName, value, onChange, max, hint, 
       accessibilityName={accessibilityName}
       value={draft}
       onChangeText={handle}
-      unit="kg"
+      unit={t('feed.kgUnit')}
       hint={hint}
       keyboardType="decimal-pad"
       inputMode="decimal"
