@@ -248,6 +248,29 @@ export function mergePlanLines(current: readonly FeedLine[], planLines: readonly
   return [...planLines, ...extras];
 }
 
+/**
+ * "Remove plan" for one animal: her plan lines become her own lines at the same kg (no `planLineId`, so the server treats
+ * them like anything added by hand). A plan line with no batch cannot be fed, so it is dropped. The shared plan is untouched.
+ */
+export function detachPlan(lines: readonly FeedLine[]): FeedLine[] {
+  const out: FeedLine[] = [];
+  for (const l of lines) {
+    if (!l.planLineId) {
+      out.push(l);
+    } else if (l.source) {
+      out.push({ key: `x:${sourceKey(l.source)}`, name: l.name, source: l.source, kg: l.kg });
+    }
+  }
+  return out;
+}
+
+/** True for a real calendar day written `YYYY-MM-DD`. */
+export function isValidDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const d = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
 export function setLineKg(lines: readonly FeedLine[], key: string, kg: number | null): FeedLine[] {
   return lines.map((l) => (l.key === key ? { ...l, kg: kg === null ? 0 : clampKg(kg) } : l));
 }

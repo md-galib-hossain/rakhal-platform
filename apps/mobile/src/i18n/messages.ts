@@ -1910,6 +1910,20 @@ export const en = {
   'feed.noItems': 'No feed items yet. Add them in Inventory.',
   'feed.stockKg': '{kg} kg in stock',
   'feed.alreadyAdded': 'Already added',
+  'feed.date': 'Date',
+  'feed.datePlaceholder': 'YYYY-MM-DD',
+  'feed.configureFor': 'Feed for {name}',
+  'feed.kgUnit': 'kg',
+  'feed.fromPlan': 'From feed plan',
+  'feed.addedByYou': 'Added',
+  'feed.planLabel': 'Feed plan',
+  'feed.planNote': 'Changes here are for this animal only. The plan and other animals are not changed.',
+  'feed.noPlanNote': 'No feed plan. Add the feed items this animal gets.',
+  'feed.removePlan': 'Remove plan',
+  'feed.detachTitle': 'Remove the feed plan?',
+  'feed.detachMessage': '{animal} keeps the same feed items and amounts, but they are no longer linked to {plan}. You can then change them freely. The plan itself and other animals are not changed.',
+  'feed.detachConfirm': 'Remove plan',
+  'feed.totalLabel': 'Total',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -3803,6 +3817,20 @@ export const bn: Record<MessageKey, string> = {
   'feed.noItems': 'এখনও কোনো খাদ্য আইটেম নেই। ইনভেন্টরিতে যোগ করুন।',
   'feed.stockKg': 'মজুত {kg} কেজি',
   'feed.alreadyAdded': 'আগেই যোগ করা হয়েছে',
+  'feed.date': 'তারিখ',
+  'feed.datePlaceholder': 'YYYY-MM-DD',
+  'feed.configureFor': '{name}-এর খাদ্য',
+  'feed.kgUnit': 'কেজি',
+  'feed.fromPlan': 'ফিড প্ল্যান থেকে',
+  'feed.addedByYou': 'যোগ করা',
+  'feed.planLabel': 'ফিড প্ল্যান',
+  'feed.planNote': 'এখানকার পরিবর্তন শুধু এই পশুর জন্য। প্ল্যান ও অন্য পশু বদলায় না।',
+  'feed.noPlanNote': 'কোনো ফিড প্ল্যান নেই। এই পশুর খাদ্য আইটেম যোগ করুন।',
+  'feed.removePlan': 'প্ল্যান সরান',
+  'feed.detachTitle': 'ফিড প্ল্যান সরাবেন?',
+  'feed.detachMessage': '{animal}-এর খাদ্য আইটেম ও পরিমাণ একই থাকবে, কিন্তু {plan}-এর সঙ্গে আর যুক্ত থাকবে না। এরপর স্বাধীনভাবে বদলাতে পারবেন। প্ল্যান ও অন্য পশু বদলায় না।',
+  'feed.detachConfirm': 'প্ল্যান সরান',
+  'feed.totalLabel': 'মোট',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };

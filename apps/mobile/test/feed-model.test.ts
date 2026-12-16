@@ -4,6 +4,9 @@ import {
   buildConfirmEntries,
   buildEntries,
   defaultSelection,
+  detachPlan,
+  feedableLineEntries,
+  isValidDay,
   initialLines,
   mergePlanLines,
   planToLines,
@@ -220,5 +223,32 @@ describe('per-animal feed lines: a plan is only a template', () => {
     assert.equal(plan.skippedLines, 1);
     const merged = mergePlanLines(current, planToLines(plan));
     assert.deepEqual(merged.map((l) => l.key), ['p:pl1', 'x:soy']);
+  });
+});
+
+describe('detachPlan / isValidDay (T-20261216-galib-07)', () => {
+  it('turns plan lines into the animal\'s own lines at the same kg and drops a line with no batch', () => {
+    const lines: FeedLine[] = [
+      { key: 'p:l1', planLineId: 'l1', name: 'Silage', source: { sourceType: 'FEED_ITEM', itemId: 'a' }, kg: 4 },
+      { key: 'p:l2', planLineId: 'l2', name: 'Mix', source: null, kg: 2 },
+      { key: 'x:FEED_ITEM:b', name: 'Soy', source: { sourceType: 'FEED_ITEM', itemId: 'b' }, kg: 1 },
+    ];
+    const out = detachPlan(lines);
+    assert.deepEqual(
+      out.map((l) => [l.key, l.planLineId, l.kg]),
+      [
+        ['x:FEED_ITEM:a', undefined, 4],
+        ['x:FEED_ITEM:b', undefined, 1],
+      ],
+    );
+    assert.equal(lines[0]?.planLineId, 'l1'); // input untouched
+    assert.deepEqual(feedableLineEntries(out).map((l) => l.planLineId), [undefined, undefined]);
+  });
+
+  it('accepts only real calendar days', () => {
+    assert.equal(isValidDay('2026-12-16'), true);
+    assert.equal(isValidDay('2026-02-30'), false);
+    assert.equal(isValidDay('2026-1-5'), false);
+    assert.equal(isValidDay('2026-12-1'), false);
   });
 });

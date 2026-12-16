@@ -16,6 +16,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import {
   buildEntries,
   defaultSelection,
+  detachPlan,
   filterByStatus,
   filterCows,
   initialLines,
@@ -49,6 +50,10 @@ function linesFromGrid(grid: FeedGrid): Record<string, FeedLine[]> {
   return Object.fromEntries(grid.cows.map((c) => [c.cattle_id, initialLines(c, sectionOfCow(grid, c.cattle_id))]));
 }
 
+function planNamesFromGrid(grid: FeedGrid): Record<string, string | null> {
+  return Object.fromEntries(grid.cows.map((c) => [c.cattle_id, sectionOfCow(grid, c.cattle_id)?.plan_name ?? null]));
+}
+
 export function useFeedScreen(today: string) {
   const { client, permissions } = useAuth();
   const sync = useSync();
@@ -60,7 +65,7 @@ export function useFeedScreen(today: string) {
   const [load, setLoad] = useState<LoadState>('loading');
   const [linesByCow, setLinesByCow] = useState<Record<string, FeedLine[]>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [planNames, setPlanNames] = useState<Record<string, string | null>>({});
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [refusals, setRefusals] = useState<Record<string, number | null>>({});
@@ -87,6 +92,7 @@ export function useFeedScreen(today: string) {
         if (seq !== requestSeq.current) return; // a newer day was requested
         setGrid(res.data);
         setLinesByCow(linesFromGrid(res.data));
+        setPlanNames(planNamesFromGrid(res.data));
         setSelected(new Set(defaultSelection(res.data)));
         setRefusals({});
         setLoad('ready');
@@ -101,7 +107,6 @@ export function useFeedScreen(today: string) {
   useEffect(() => {
     setFailure(null);
     setSavedMessage(null);
-    setExpandedId(null);
     void fetchGrid(date);
   }, [date, fetchGrid]);
 
@@ -181,9 +186,17 @@ export function useFeedScreen(today: string) {
         name: l.source ? (names.get(l.source.itemId) ?? l.name) : l.name,
       }));
       setLinesByCow((prev) => ({ ...prev, [cattleId]: mergePlanLines(prev[cattleId] ?? [], lines) }));
+      setPlanNames((prev) => ({ ...prev, [cattleId]: plan.name }));
     },
     [tick, sources],
   );
+
+  /** Per animal only: the lines stay (now her own), the shared plan and the other animals on it are not touched. */
+  const removePlan = useCallback((cattleId: string) => {
+    setSavedMessage(null);
+    setLinesByCow((prev) => ({ ...prev, [cattleId]: detachPlan(prev[cattleId] ?? []) }));
+    setPlanNames((prev) => ({ ...prev, [cattleId]: null }));
+  }, []);
 
   const setRefusal = useCallback((cattleId: string, kg: number | null) => {
     setRefusals((prev) => ({ ...prev, [cattleId]: kg }));
@@ -243,8 +256,8 @@ export function useFeedScreen(today: string) {
     fedCount,
     pendingCount: cows.length - fedCount,
     toggleSelected,
-    expandedId,
-    setExpandedId,
+    planNames,
+    removePlan,
     search,
     setSearch,
     filter,
