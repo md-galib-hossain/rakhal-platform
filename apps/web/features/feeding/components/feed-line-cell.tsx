@@ -84,6 +84,8 @@ export function FeedLineCell({
   total,
 }: Props) {
   const t = useTranslations("feeding.grid.unified");
+  // Only label lines when a plan is in play, so a cow fed without a plan sees no jargon.
+  const hasPlan = lines.some((l) => l.planLineId);
 
   return (
     <div className="flex w-full max-w-[440px] flex-col gap-1.5">
@@ -102,9 +104,19 @@ export function FeedLineCell({
           <div key={line.key} className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <span className="flex min-w-0 flex-1 flex-col">
-                <TruncatedText className="text-sm font-medium text-foreground">
-                  {name}
-                </TruncatedText>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <TruncatedText className="text-sm font-medium text-foreground">{name}</TruncatedText>
+                  {hasPlan ? (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold",
+                        line.planLineId ? "bg-primary/10 text-primary" : "bg-info-tint text-info",
+                      )}
+                    >
+                      {line.planLineId ? t("planBadge") : t("extraBadge")}
+                    </span>
+                  ) : null}
+                </span>
                 {noBatch ? (
                   <span className="flex items-center gap-1 text-xs text-warning">
                     <AlertTriangle className="size-3" aria-hidden />
