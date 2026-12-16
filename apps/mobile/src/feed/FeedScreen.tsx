@@ -101,8 +101,9 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const blockedReason = !f.canConfirm ? t('feed.noConfirmPermission') : f.offline ? t('feed.offlineReason') : null;
   const confirmDisabled = blockedReason !== null || f.pendingCount === 0 || f.submitting;
 
-  return (
-    <View style={{ flex: 1 }} testID="feed-screen">
+  // The header (day nav, program chips, search, banners) is the list's header, not a sibling of it: with many
+  // programs the chips alone fill the screen, and a fixed header left the cards and Confirm bar unreachable.
+  const header = (
       <View style={{ padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
           <Button label={t('feed.prevDay')} variant="secondary" size="md" onPress={f.goPrev} testID="feed-prev-day" />
@@ -147,12 +148,20 @@ export function FeedScreen({ today }: FeedScreenProps) {
         {f.savedMessage ? <StatusBadge tone="success" label={f.savedMessage} testID="feed-saved" /> : null}
         {f.failure ? <StatusBadge tone="destructive" label={f.failure} testID="feed-failure" /> : null}
       </View>
+  );
 
+  return (
+    <View style={{ flex: 1 }} testID="feed-screen">
       {sections.length === 0 ? (
-        <EmptyState title={t('feed.emptyTitle')} description={t('feed.emptyDesc')} testID="feed-empty" />
+        <>
+          {header}
+          <EmptyState title={t('feed.emptyTitle')} description={t('feed.emptyDesc')} testID="feed-empty" />
+        </>
       ) : (
         <FlatList
           data={f.visibleCows}
+          ListHeaderComponent={header}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(c) => c.cattle_id}
           initialNumToRender={12}
           windowSize={7}
