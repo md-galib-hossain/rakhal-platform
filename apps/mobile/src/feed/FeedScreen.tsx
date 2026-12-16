@@ -194,7 +194,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   // The header scrolls with the list: with the stats, filters and search it would otherwise leave no room for the cards.
   // Order and gaps follow the Milk screen: KPIs, then search + date side by side, then the filter chips.
   const header = (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, gap: tokens.spacing.sm }}>
+    <View style={{ paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, gap: tokens.spacing.sm }}>
       <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
         <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" />
         <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" />
@@ -202,7 +202,9 @@ export function FeedScreen({ today }: FeedScreenProps) {
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-        <SearchField value={f.search} onChangeText={f.setSearch} placeholder={t('feed.search')} testID="feed-search" />
+        <View style={{ flex: 1 }}>
+          <SearchField value={f.search} onChangeText={f.setSearch} placeholder={t('feed.search')} testID="feed-search" />
+        </View>
         <DatePill
           label={format.dateSafe(new Date(`${f.date}T00:00:00`))}
           accessibilityLabel={`${t('feed.pickDate')}: ${f.date}`}
@@ -269,10 +271,10 @@ export function FeedScreen({ today }: FeedScreenProps) {
   return (
     <View style={{ flex: 1 }} testID="feed-screen">
       {f.cows.length === 0 ? (
-        <>
+        <View style={{ paddingHorizontal: tokens.spacing.md }}>
           {header}
           <EmptyState title={t('feed.emptyTitle')} description={t('feed.emptyDesc')} testID="feed-empty" />
-        </>
+        </View>
       ) : (
         <FlatList
           data={f.visibleCows}

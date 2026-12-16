@@ -1,7 +1,7 @@
 /**
  * SearchField: the search box the Animal and Milk lists use (magnifier, borderless input on a `card` fill with a 1px
  * border, a clear button once there is text). One shared piece so every list searches the same way (LESSONS: reuse the
- * existing control, do not build a second one). Height is the 48dp touch target. Controlled by the caller.
+ * existing control, do not build a second one). Height is the 48dp touch target. Controlled by the caller. It sizes to its parent's width and never grows tall: in a row, wrap it in a `flex: 1` View.
  */
 import { TextInput, View } from 'react-native';
 import { SearchIcon } from '../../cattle/CattleIcons.tsx';
@@ -25,7 +25,6 @@ export function SearchField({ value, onChangeText, placeholder, testID, accessib
   return (
     <View
       style={{
-        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         height: tokens.touchTarget.min,
