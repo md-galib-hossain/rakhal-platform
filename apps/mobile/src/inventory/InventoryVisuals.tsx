@@ -371,7 +371,18 @@ export function SectionHeading({
 }) {
   const { colors } = useTheme();
   return (
-    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
+    <View
+      testID={testID}
+      style={{
+        flexDirection: 'row',
+        // Wrap so the action drops to its own line when the title would be squeezed (200% font
+        // scale, Bangla): a narrow title column splits Bangla words mid-conjunct.
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingVertical: spacing.xs,
+      }}
+    >
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -388,7 +399,7 @@ export function SectionHeading({
       >
         {icon}
       </View>
-      <Text role="title" weight="semibold" color="foreground" style={{ flex: 1 }}>
+      <Text role="title" weight="semibold" color="foreground" style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 120 }}>
         {title}
       </Text>
       {countText ? (
