@@ -30,7 +30,7 @@ test('canAny: any one of the permissions is enough; an empty list is no requirem
 });
 
 test('owner (*) sees every tab, in PRD order', () => {
-  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'events', 'inventory', 'feed', 'more']);
+  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'events', 'inventory', 'feed', 'tasks', 'more']);
 });
 
 test('inventory.read alone adds only the Inventory tab', () => {
@@ -38,7 +38,7 @@ test('inventory.read alone adds only the Inventory tab', () => {
 });
 
 test('a worker with only milk and task permissions sees no Cattle or Events tab', () => {
-  assert.deepEqual(keys(['milk.read', 'milk.log', 'task.read', 'task.complete']), ['home', 'milk', 'more']);
+  assert.deepEqual(keys(['milk.read', 'milk.log', 'task.read', 'task.complete']), ['home', 'milk', 'tasks', 'more']);
 });
 
 test('unknown permissions (not loaded, no cache) show only the always-on tabs, never a guess', () => {
