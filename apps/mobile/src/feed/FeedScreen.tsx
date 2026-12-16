@@ -189,6 +189,9 @@ export function FeedScreen({ today }: FeedScreenProps) {
 
   const blockedReason = !f.canConfirm ? t('feed.noConfirmPermission') : f.offline ? t('feed.offlineReason') : null;
   const saveDisabled = blockedReason !== null || f.savableCount === 0 || f.submitting;
+  // Select all skips animals already fed today (a bulk save must never double their day).
+  const unfedVisible = f.visibleCows.filter((c) => !isConfirmedToday(c)).map((c) => c.cattle_id);
+  const allTicked = unfedVisible.length > 0 && unfedVisible.every((id) => f.selected.has(id));
   const configCow = configFor ? (f.cows.find((c) => c.cattle_id === configFor) ?? null) : null;
 
   // The header scrolls with the list: with the stats, filters and search it would otherwise leave no room for the cards.
@@ -232,6 +235,44 @@ export function FeedScreen({ today }: FeedScreenProps) {
       </ChipGroup>
 
       <TextField label={t('feed.search')} value={f.search} onChangeText={f.setSearch} autoCapitalize="none" />
+
+      <PressableSurface
+        accessibilityRole="checkbox"
+        accessibilityLabel={t('feed.selectAll')}
+        accessibilityState={{ checked: allTicked }}
+        pressedStyle="overlay"
+        onPress={() => f.setSelectedMany(unfedVisible, !allTicked)}
+        disabled={unfedVisible.length === 0}
+        testID="feed-select-all"
+        style={{
+          minHeight: tokens.touchTarget.min,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: tokens.spacing.sm,
+          paddingHorizontal: tokens.spacing.xs,
+        }}
+      >
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: tokens.radius.sm,
+            borderWidth: 2,
+            borderColor: allTicked ? colors.primary : colors.inputBorder,
+            backgroundColor: allTicked ? colors.primary : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {allTicked ? <Glyph name="check" size={16} color="primaryForeground" /> : null}
+        </View>
+        <Text role="label" weight="semibold" style={{ flex: 1 }}>
+          {allTicked ? t('feed.clearSelection') : t('feed.selectAll')}
+        </Text>
+        <Text color="mutedForeground" testID="feed-selected-of">
+          {t('feed.selectedOf', { count: format.number(f.tickedCount), total: format.number(f.cows.length) })}
+        </Text>
+      </PressableSurface>
 
       {f.savedMessage ? <StatusBadge tone="success" label={f.savedMessage} testID="feed-saved" /> : null}
       {f.failure ? <StatusBadge tone="destructive" label={f.failure} testID="feed-failure" /> : null}

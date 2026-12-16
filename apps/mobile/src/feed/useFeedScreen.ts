@@ -23,6 +23,7 @@ import {
   mergePlanLines,
   planToLines,
   removeLine,
+  toggleSourceLine,
   sectionOfCow,
   setLineKg,
   toPlanOption,
@@ -124,6 +125,7 @@ export function useFeedScreen(today: string) {
           id: r.id,
           name: r.name,
           stockKg: r.kgEquivalent ?? (r.unitSymbol === 'kg' ? r.currentStock : null),
+          feedClass: r.feedClass,
         })),
       );
       setPlans(parseInventoryPage(plansRes.data, plansRes.meta, toPlanOption).items);
@@ -192,10 +194,38 @@ export function useFeedScreen(today: string) {
   );
 
   /** Per animal only: the lines stay (now her own), the shared plan and the other animals on it are not touched. */
-  const removePlan = useCallback((cattleId: string) => {
+  const removePlan = useCallback((cattleId: string, clearFeed = false) => {
     setSavedMessage(null);
-    setLinesByCow((prev) => ({ ...prev, [cattleId]: detachPlan(prev[cattleId] ?? []) }));
+    setLinesByCow((prev) => ({ ...prev, [cattleId]: clearFeed ? [] : detachPlan(prev[cattleId] ?? []) }));
     setPlanNames((prev) => ({ ...prev, [cattleId]: null }));
+  }, []);
+
+  /** The picker's checkbox for a feed item. */
+  const toggleSource = useCallback(
+    (cattleId: string, source: SourceOption) => {
+      setSavedMessage(null);
+      tick(cattleId);
+      const ref: LineSource = { sourceType: 'FEED_ITEM', itemId: source.id };
+      setLinesByCow((prev) => ({ ...prev, [cattleId]: toggleSourceLine(prev[cattleId] ?? [], ref, source.name) }));
+    },
+    [tick],
+  );
+
+  const clearLines = useCallback((cattleId: string) => {
+    setSavedMessage(null);
+    setLinesByCow((prev) => ({ ...prev, [cattleId]: [] }));
+  }, []);
+
+  /** Select all / clear all for the given animals (the screen passes the visible, not-yet-fed ones). */
+  const setSelectedMany = useCallback((ids: readonly string[], on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   }, []);
 
   const setRefusal = useCallback((cattleId: string, kg: number | null) => {
@@ -258,6 +288,9 @@ export function useFeedScreen(today: string) {
     toggleSelected,
     planNames,
     removePlan,
+    toggleSource,
+    clearLines,
+    setSelectedMany,
     search,
     setSearch,
     filter,

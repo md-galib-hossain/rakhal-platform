@@ -169,6 +169,7 @@ describe('FeedScreen', () => {
     await press('feed-add-line');
     await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
     await press('feed-item-soy');
+    await press('feed-add-back');
     await act(async () => {
       fireEvent.changeText(screen.getByTestId('feed-kg-x:FEED_ITEM:soy'), '3');
     });
@@ -184,6 +185,7 @@ describe('FeedScreen', () => {
     await press('feed-add-line');
     await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
     await press('feed-item-soy');
+    await press('feed-add-back');
     expect(screen.getByText('Added')).toBeTruthy();
     expect(screen.getByText('From feed plan')).toBeTruthy();
     await press('feed-config-done');
@@ -216,7 +218,7 @@ describe('FeedScreen', () => {
     expect(entries[0]?.lines).toEqual([{ planLineId: 'l1', sourceType: 'FEED_ITEM', feedItemId: 'item-1', offeredKg: 7.5 }]);
   });
 
-  it('removing the plan keeps her lines as her own (no plan line id sent) and leaves the other animal on the plan', async () => {
+  it('Remove plan, keep the feed: keeps her lines as her own (no plan line id sent) and leaves the other animal on the plan', async () => {
     const posts: Array<Record<string, unknown>> = [];
     const h = syncHarness({ handler: serverHandler({ posts }) });
     await render(h);
@@ -224,7 +226,7 @@ describe('FeedScreen', () => {
     await press('feed-open-c1');
     await press('feed-detach-plan');
     expect(screen.getByTestId('feed-detach-view')).toBeTruthy();
-    await press('feed-detach-confirm');
+    await press('feed-detach-keep');
     expect(screen.getByTestId('feed-no-plan-note')).toBeTruthy();
     expect(screen.getByTestId('feed-kg-x:FEED_ITEM:item-1')).toBeTruthy();
     await press('feed-config-done');
@@ -234,6 +236,61 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-saved')).toBeTruthy());
     const entries = (posts[0] as { entries: Array<{ cattleId: string; lines: Array<Record<string, unknown>> }> }).entries;
     expect(entries[0]?.lines).toEqual([{ sourceType: 'FEED_ITEM', feedItemId: 'item-1', offeredKg: 10 }]);
+  });
+
+  it('Remove plan and its feed clears her lines and opens the picker, where one item can be checked and removed again', async () => {
+    const posts: Array<Record<string, unknown>> = [];
+    const h = syncHarness({ handler: serverHandler({ posts }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c1')).toBeTruthy());
+    await press('feed-open-c1');
+    await press('feed-detach-plan');
+    await press('feed-detach-confirm');
+    await waitFor(() => expect(screen.getByTestId('feed-add-view')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
+    expect(screen.getByTestId('feed-item-soy').props.accessibilityState.checked).toBe(false);
+    await press('feed-item-soy');
+    expect(screen.getByTestId('feed-item-soy').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('feed-picker-count')).toHaveTextContent('1 added');
+    await press('feed-add-back');
+    expect(screen.queryByTestId('feed-line-p:l1')).toBeNull();
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('feed-kg-x:FEED_ITEM:soy'), '4');
+    });
+    await press('feed-config-done');
+    await press('feed-confirm');
+    await waitFor(() => expect(screen.getByTestId('feed-saved')).toBeTruthy());
+    const entries = (posts[0] as { entries: Array<{ cattleId: string; lines: Array<Record<string, unknown>> }> }).entries;
+    expect(entries.find((e) => e.cattleId === 'c1')?.lines).toEqual([{ sourceType: 'FEED_ITEM', feedItemId: 'soy', offeredKg: 4 }]);
+  });
+
+  it('the picker searches by name', async () => {
+    const h = syncHarness({ handler: serverHandler({}) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+    await press('feed-open-c3');
+    await press('feed-add-line');
+    await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('feed-picker-search'), 'zzz');
+    });
+    expect(screen.queryByTestId('feed-item-soy')).toBeNull();
+    expect(screen.getByTestId('feed-picker-empty')).toBeTruthy();
+  });
+
+  it('Select all ticks every animal not fed today, and again clears them', async () => {
+    const h = syncHarness({ handler: serverHandler({}) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-select-all')).toBeTruthy());
+    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('1 of 3 selected');
+    await press('feed-select-all');
+    expect(screen.getByTestId('feed-tick-c1').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(false); // already fed: skipped
+    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('2 of 3 selected');
+    await press('feed-select-all');
+    expect(screen.getByTestId('feed-tick-c1').props.accessibilityState.checked).toBe(false);
+    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('0 of 3 selected');
   });
 
   it('a plan line can be removed, so a plan animal is not forced to eat the plan', async () => {

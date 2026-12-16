@@ -1,7 +1,7 @@
 /**
  * Feed configuration sheet (T-20261216-galib-07): everything about ONE animal's feeding, opened from her card.
  * Three views in one sheet (a second Modal on top of a Modal is unreliable on Android): the lines (edit), the picker
- * that adds a feed item or applies a plan template (add), and the "remove plan" explanation (detach).
+ * (`FeedPickerView`: add or remove feed items, apply a plan template) and the "remove plan" choice (detach).
  * Every change is per animal and only ever changes what is sent to `POST /feed/grid/confirm`: the shared plan and the
  * other animals on it are never touched. The bottom bar of the screen still saves the day.
  */
@@ -9,14 +9,14 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
-import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { FeedPickerView } from './FeedPickerView.tsx';
 import { KgInput } from './KgInput.tsx';
-import { MAX_LINE_KG, fitTone, totalKg, type FeedCow, type FeedLine, type PlanOption, type SourceOption } from './feed-model.ts';
+import { MAX_LINE_KG, fitTone, totalKg, type FeedCow, type FeedLine } from './feed-model.ts';
 import type { useFeedScreen } from './useFeedScreen.ts';
 
 type Feed = ReturnType<typeof useFeedScreen>;
@@ -84,92 +84,6 @@ function LineEditor({ line, showTag, disabled, f, cattleId }: { line: FeedLine; 
   );
 }
 
-function AddView({ cow, f, onBack }: { cow: FeedCow; f: Feed; onBack: () => void }) {
-  const { t } = useLocale();
-  const { tokens } = useTheme();
-  const format = useFormat();
-  const have = new Set((f.linesByCow[cow.cattle_id] ?? []).flatMap((l) => (l.source ? [l.source.itemId] : [])));
-
-  const pickItem = (s: SourceOption) => {
-    f.addSource(cow.cattle_id, s);
-    onBack();
-  };
-  const pickPlan = (p: PlanOption) => {
-    f.applyPlan(cow.cattle_id, p);
-    onBack();
-  };
-
-  return (
-    <View style={{ gap: tokens.spacing.md }} testID="feed-add-view">
-      <SheetTitle>{t('feed.addSheetTitle', { animal: cow.name ?? cow.tag_number })}</SheetTitle>
-      {f.sourcesState === 'error' ? (
-        <View style={{ gap: tokens.spacing.sm }}>
-          <Text color="destructive">{t('feed.sourcesFailed')}</Text>
-          <Button label={t('common.retry')} variant="secondary" onPress={f.retrySources} testID="feed-sources-retry" />
-        </View>
-      ) : f.sourcesState !== 'ready' ? (
-        <Text color="mutedForeground">{t('common.loading')}</Text>
-      ) : (
-        <>
-          {f.plans.length > 0 ? (
-            <View style={{ gap: tokens.spacing.xs }}>
-              <Text role="label" weight="semibold">
-                {t('feed.plansHeading')}
-              </Text>
-              {f.plans.map((p) => (
-                <PressableSurface
-                  key={p.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={p.name}
-                  pressedStyle="overlay"
-                  onPress={() => pickPlan(p)}
-                  disabled={p.lines.length === 0}
-                  testID={`feed-plan-${p.id}`}
-                  style={{ minHeight: tokens.touchTarget.min, justifyContent: 'center' }}
-                >
-                  <Text weight="semibold">{p.name}</Text>
-                  <Text color="mutedForeground">
-                    {t('feed.planSummary', { count: format.number(p.lines.length) })}
-                    {p.skippedLines > 0 ? ` · ${t('feed.planSkipped', { count: format.number(p.skippedLines) })}` : ''}
-                  </Text>
-                </PressableSurface>
-              ))}
-            </View>
-          ) : null}
-          <View style={{ gap: tokens.spacing.xs }}>
-            <Text role="label" weight="semibold">
-              {t('feed.itemsHeading')}
-            </Text>
-            {f.sources.length === 0 ? <Text color="mutedForeground">{t('feed.noItems')}</Text> : null}
-            {f.sources.map((s) => (
-              <PressableSurface
-                key={s.id}
-                accessibilityRole="button"
-                accessibilityLabel={s.name}
-                pressedStyle="overlay"
-                onPress={() => pickItem(s)}
-                disabled={have.has(s.id)}
-                testID={`feed-item-${s.id}`}
-                style={{ minHeight: tokens.touchTarget.min, justifyContent: 'center' }}
-              >
-                <Text weight="semibold">{s.name}</Text>
-                <Text color="mutedForeground">
-                  {have.has(s.id)
-                    ? t('feed.alreadyAdded')
-                    : s.stockKg !== null
-                      ? t('feed.stockKg', { kg: format.number(s.stockKg, { fractionDigits: 1 }) })
-                      : ''}
-                </Text>
-              </PressableSurface>
-            ))}
-          </View>
-        </>
-      )}
-      <Button label={t('common.cancel')} variant="secondary" onPress={onBack} testID="feed-add-back" />
-    </View>
-  );
-}
-
 export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
@@ -190,7 +104,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
   return (
     <SheetModal visible={cow !== null} onRequestClose={view === 'edit' ? onClose : () => setView('edit')} testID="feed-config-sheet">
       {cow === null ? null : view === 'add' ? (
-        <AddView cow={cow} f={f} onBack={() => setView('edit')} />
+        <FeedPickerView cow={cow} f={f} onDone={() => setView('edit')} />
       ) : view === 'detach' ? (
         <View style={{ gap: tokens.spacing.md }} testID="feed-detach-view">
           <SheetTitle>{t('feed.detachTitle')}</SheetTitle>
@@ -200,10 +114,20 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             variant="destructive"
             size="lg"
             onPress={() => {
+              f.removePlan(cow.cattle_id, true);
+              setView('add'); // start from scratch: pick the feed this animal gets instead
+            }}
+            testID="feed-detach-confirm"
+          />
+          <Button
+            label={t('feed.detachKeep')}
+            variant="secondary"
+            size="lg"
+            onPress={() => {
               f.removePlan(cow.cattle_id);
               setView('edit');
             }}
-            testID="feed-detach-confirm"
+            testID="feed-detach-keep"
           />
           <Button label={t('common.cancel')} variant="secondary" size="lg" onPress={() => setView('edit')} testID="feed-detach-cancel" />
         </View>
@@ -272,6 +196,19 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             disabled={f.submitting}
             testID="feed-add-line"
           />
+
+          {lines.length > 0 && planName === null ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Button
+                label={t('feed.removeAll')}
+                variant="ghost"
+                size="md"
+                onPress={() => f.clearLines(cow.cattle_id)}
+                disabled={f.submitting}
+                testID="feed-remove-all"
+              />
+            </View>
+          ) : null}
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
             <Text weight="semibold">{t('feed.totalLabel')}</Text>

@@ -271,6 +271,26 @@ export function isValidDay(text: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
 }
 
+export function hasSource(lines: readonly FeedLine[], source: LineSource): boolean {
+  const key = sourceKey(source);
+  return lines.some((l) => l.source !== null && sourceKey(l.source) === key);
+}
+
+/** The picker's checkbox: adds `source` (0 kg until a quantity is typed) or removes it, whichever line it is. */
+export function toggleSourceLine(lines: readonly FeedLine[], source: LineSource, name: string): FeedLine[] {
+  if (!hasSource(lines, source)) return upsertLine(lines, source, name, null);
+  const key = sourceKey(source);
+  return lines.filter((l) => !(l.source !== null && sourceKey(l.source) === key));
+}
+
+export type PickerFilter = 'all' | 'plans' | 'items';
+
+/** Case-insensitive search of the picker over names (feed class too for items). */
+export function matchesQuery(query: string, ...texts: string[]): boolean {
+  const q = query.trim().toLowerCase();
+  return q === '' || texts.some((t) => t.toLowerCase().includes(q));
+}
+
 export function setLineKg(lines: readonly FeedLine[], key: string, kg: number | null): FeedLine[] {
   return lines.map((l) => (l.key === key ? { ...l, kg: kg === null ? 0 : clampKg(kg) } : l));
 }
@@ -338,6 +358,8 @@ export interface SourceOption {
   name: string;
   /** Kg on hand when the API gave a kg equivalent; null = unknown (the server still checks stock). */
   stockKg: number | null;
+  /** `FORAGE` / `CONCENTRATE` / ... as the inventory returns it. */
+  feedClass: string;
 }
 
 export interface PlanOptionLine {
