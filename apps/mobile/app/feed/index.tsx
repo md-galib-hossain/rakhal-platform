@@ -1,55 +1,28 @@
-import { router } from 'expo-router';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeftIcon } from '../../src/cattle/CattleIcons.tsx';
-import { PressableSurface } from '../../src/components/internal/PressableSurface.tsx';
-import { Heading } from '../../src/components/primitives/Text.tsx';
-import { FeedScreen } from '../../src/feed/FeedScreen.tsx';
 import { useFormat } from '../../src/i18n/useFormat.ts';
+import { FeedScreen } from '../../src/feed/FeedScreen.tsx';
+import { AppHeader } from '../../src/navigation/AppHeader.tsx';
 import { PermissionGate } from '../../src/permissions/PermissionGate.tsx';
-import { useLocale } from '../../src/providers/LocaleProvider.tsx';
 import { useTheme } from '../../src/providers/ThemeProvider.tsx';
 
+/**
+ * Stack screen reached from More > Feeding. Same top as Milk / Animal / Home: the shared `AppHeader` (logo, bell), no page
+ * title and no divider. There is no on-screen back control (as on the tabs); the Android Back button pops to More.
+ * `AppHeader` pads for the status bar itself, so only the bottom edge is a safe area here.
+ */
 export default function FeedRoute() {
-  const { colors, tokens } = useTheme();
-  const { t } = useLocale();
+  const { colors } = useTheme();
   const format = useFormat();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.card }} edges={['top', 'bottom']}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing.sm,
-          paddingHorizontal: tokens.spacing.md,
-          paddingVertical: tokens.spacing.xs,
-          backgroundColor: colors.card,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
-      >
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={t('feed.back')}
-          pressedStyle="overlay"
-          onPress={() => router.back()}
-          testID="feed-back-btn"
-          style={{
-            minWidth: tokens.touchTarget.min,
-            minHeight: tokens.touchTarget.min,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: tokens.radius.md,
-          }}
-        >
-          <ArrowLeftIcon size={20} color={colors.foreground} />
-        </PressableSurface>
-        <Heading role="h2">{t('feed.title')}</Heading>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.card }} edges={['bottom']}>
+      <View style={{ flex: 1 }}>
+        <AppHeader />
+        <PermissionGate permission="feed.read">
+          <FeedScreen today={format.farmDay(Date.now())} />
+        </PermissionGate>
       </View>
-      <PermissionGate permission="feed.read">
-        <FeedScreen today={format.farmDay(Date.now())} />
-      </PermissionGate>
     </SafeAreaView>
   );
 }
