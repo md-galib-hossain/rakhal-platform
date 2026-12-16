@@ -2,15 +2,15 @@
  * The "Add feed" view of the feed configuration sheet (T-20261216-galib-07), modelled on the web feeding grid's picker:
  * a search box, All / Feed plans / Purchased items filters, and a multi-select list. A feed item is a checkbox row (tap
  * to add, tap again to remove, with its stock beside it); a feed plan row applies the plan's items to this animal.
- * The footer has Clear (remove everything this animal is set to eat) and Done with the count.
+ * The footer is fixed (never scrolls with the list): the count, Clear, Cancel (undo this picker's changes) and Done.
  */
-import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState } from '../components/feedback/StateMessage.tsx';
-import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
-import { TextField } from '../components/forms/TextField.tsx';
+import { FilterChips } from '../components/forms/FilterChips.tsx';
+import { SearchField } from '../components/forms/SearchField.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetTitle } from '../components/internal/SheetModal.tsx';
@@ -44,7 +44,18 @@ function CheckBox({ checked }: { checked: boolean }) {
   );
 }
 
-export function FeedPickerView({ cow, f, onDone }: { cow: FeedCow; f: Feed; onDone: () => void }) {
+export function FeedPickerView({
+  cow,
+  f,
+  onDone,
+  onCancel,
+}: {
+  cow: FeedCow;
+  f: Feed;
+  onDone: () => void;
+  /** Discard what this picker changed (the view restores the animal as she was) and go back. */
+  onCancel: () => void;
+}) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
@@ -52,23 +63,57 @@ export function FeedPickerView({ cow, f, onDone }: { cow: FeedCow; f: Feed; onDo
   const [filter, setFilter] = useState<PickerFilter>('all');
   const lines = f.linesByCow[cow.cattle_id] ?? [];
   const count = lines.length;
+  // What she looked like when the picker opened, so Cancel can put it back.
+  const snapshot = useRef({
+    lines,
+    planName: f.planNames[cow.cattle_id] ?? null,
+    ticked: f.selected.has(cow.cattle_id),
+  });
+
+  const classes = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const s of f.sources) counts.set(s.feedClass, (counts.get(s.feedClass) ?? 0) + 1);
+    return [...counts.entries()];
+  }, [f.sources]);
+
+  const chips = useMemo(
+    () => [
+      { key: 'all', label: t('feed.filterAll'), testID: 'feed-picker-all' },
+      { key: 'plans', label: t('feed.plansHeading'), testID: 'feed-picker-plans' },
+      ...classes.map(([cls]) => ({ key: `class:${cls}`, label: classLabel(cls, t), testID: `feed-picker-class-${cls}` })),
+    ],
+    [classes, t],
+  );
 
   const plans = useMemo(
-    () => (filter === 'items' ? [] : f.plans.filter((p) => matchesQuery(query, p.name))),
+    () => (filter === 'all' || filter === 'plans' ? f.plans.filter((p) => matchesQuery(query, p.name)) : []),
     [f.plans, filter, query],
   );
-  const items = useMemo(
-    () =>
-      filter === 'plans'
-        ? []
-        : f.sources.filter((s) => matchesQuery(query, s.name, className(s, t))),
-    [f.sources, filter, query, t],
-  );
+  // One group per feed class, in the order the classes first appear: the same grouping as the web picker.
+  const groups = useMemo(() => {
+    if (filter === 'plans') return [];
+    const out: Array<{ cls: string; items: SourceOption[] }> = [];
+    for (const [cls] of classes) {
+      if (filter !== 'all' && filter !== `class:${cls}`) continue;
+      const items = f.sources.filter((s) => s.feedClass === cls && matchesQuery(query, s.name, classLabel(cls, t)));
+      if (items.length > 0) out.push({ cls, items });
+    }
+    return out;
+  }, [classes, f.sources, filter, query, t]);
 
   const planKg = (p: PlanOption) => p.lines.reduce((sum, l) => sum + l.kgPerDay, 0);
+  const rowStyle = (on: boolean) => ({
+    minHeight: tokens.touchTarget.min,
+    paddingVertical: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.sm,
+    borderWidth: 1,
+    borderRadius: tokens.radius.md,
+    borderColor: on ? colors.primary : colors.border,
+    backgroundColor: on ? colors.successTint : colors.card,
+  });
 
   return (
-    <View style={{ gap: tokens.spacing.md }} testID="feed-add-view">
+    <View style={{ flex: 1, gap: tokens.spacing.sm }} testID="feed-add-view">
       <SheetTitle>{t('feed.addSheetTitle', { animal: cow.name ?? cow.tag_number })}</SheetTitle>
 
       {f.sourcesState === 'error' ? (
@@ -80,134 +125,131 @@ export function FeedPickerView({ cow, f, onDone }: { cow: FeedCow; f: Feed; onDo
         <Text color="mutedForeground">{t('common.loading')}</Text>
       ) : (
         <>
-          <TextField
-            label={t('feed.searchItems')}
-            value={query}
-            onChangeText={setQuery}
-            autoCapitalize="none"
-            testID="feed-picker-search"
-          />
-          <ChipGroup accessibilityLabel={t('feed.filter')}>
-            <Chip label={t('feed.filterAll')} selected={filter === 'all'} onPress={() => setFilter('all')} testID="feed-picker-all" />
-            <Chip label={t('feed.plansHeading')} selected={filter === 'plans'} onPress={() => setFilter('plans')} testID="feed-picker-plans" />
-            <Chip label={t('feed.itemsHeading')} selected={filter === 'items'} onPress={() => setFilter('items')} testID="feed-picker-items" />
-          </ChipGroup>
+          <SearchField value={query} onChangeText={setQuery} placeholder={t('feed.searchItems')} testID="feed-picker-search" />
+          <FilterChips options={chips} selected={filter} onSelect={setFilter} accessibilityLabel={t('feed.filter')} />
 
-          {plans.length === 0 && items.length === 0 ? (
-            <EmptyState title={t('feed.noItemsFound')} testID="feed-picker-empty" />
-          ) : null}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ gap: tokens.spacing.sm, paddingBottom: tokens.spacing.sm }}
+            keyboardShouldPersistTaps="handled"
+            testID="feed-picker-list"
+          >
+            {plans.length === 0 && groups.length === 0 ? (
+              <EmptyState title={t('feed.noItemsFound')} testID="feed-picker-empty" />
+            ) : null}
 
-          {plans.length > 0 ? (
-            <View style={{ gap: tokens.spacing.xs }}>
-              <Text role="label" weight="semibold" color="mutedForeground">
-                {t('feed.plansHeading')}
-              </Text>
-              {plans.map((p) => (
-                <PressableSurface
-                  key={p.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${p.name}. ${t('feed.applyPlan')}`}
-                  pressedStyle="overlay"
-                  onPress={() => f.applyPlan(cow.cattle_id, p)}
-                  disabled={p.lines.length === 0}
-                  testID={`feed-plan-${p.id}`}
-                  style={{
-                    minHeight: tokens.touchTarget.min,
-                    justifyContent: 'center',
-                    gap: 2,
-                    paddingVertical: tokens.spacing.xs,
-                    borderBottomWidth: 1,
-                    borderBottomColor: colors.border,
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-                    <Text weight="semibold" style={{ flexShrink: 1 }}>
-                      {p.name}
-                    </Text>
-                    <StatusBadge tone="info" label={t('feed.tagPlan')} />
-                  </View>
-                  <Text role="caption" color="mutedForeground">
-                    {t('feed.planFeedsKg', { count: format.number(p.lines.length), kg: format.number(planKg(p), { fractionDigits: 1 }) })}
-                    {p.skippedLines > 0 ? ` · ${t('feed.planSkipped', { count: format.number(p.skippedLines) })}` : ''}
-                  </Text>
-                </PressableSurface>
-              ))}
-            </View>
-          ) : null}
-
-          {items.length > 0 ? (
-            <View style={{ gap: tokens.spacing.xs }}>
-              <Text role="label" weight="semibold" color="mutedForeground">
-                {t('feed.itemsHeading')}
-              </Text>
-              {items.map((s) => {
-                const checked = hasSource(lines, { sourceType: 'FEED_ITEM', itemId: s.id });
-                const inStock = s.stockKg === null || s.stockKg > 0;
-                return (
+            {plans.length > 0 ? (
+              <View style={{ gap: tokens.spacing.xs }}>
+                <Text role="label" weight="semibold" color="mutedForeground">
+                  {t('feed.plansHeading')}
+                </Text>
+                {plans.map((p) => (
                   <PressableSurface
-                    key={s.id}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={s.name}
-                    accessibilityState={{ checked }}
+                    key={p.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${p.name}. ${t('feed.applyPlan')}`}
                     pressedStyle="overlay"
-                    onPress={() => f.toggleSource(cow.cattle_id, s)}
-                    testID={`feed-item-${s.id}`}
-                    style={{
-                      minHeight: tokens.touchTarget.min,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: tokens.spacing.sm,
-                      paddingVertical: tokens.spacing.xs,
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.border,
-                    }}
+                    onPress={() => f.applyPlan(cow.cattle_id, p)}
+                    disabled={p.lines.length === 0}
+                    testID={`feed-plan-${p.id}`}
+                    style={{ ...rowStyle(false), justifyContent: 'center', gap: 2 }}
                   >
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flexWrap: 'wrap' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+                      <Text weight="semibold" style={{ flexShrink: 1 }}>
+                        {p.name}
+                      </Text>
+                      <StatusBadge tone="info" label={t('feed.tagPlan')} />
+                    </View>
+                    <Text role="caption" color="mutedForeground">
+                      {t('feed.planFeedsKg', { count: format.number(p.lines.length), kg: format.number(planKg(p), { fractionDigits: 1 }) })}
+                      {p.skippedLines > 0 ? ` · ${t('feed.planSkipped', { count: format.number(p.skippedLines) })}` : ''}
+                    </Text>
+                  </PressableSurface>
+                ))}
+              </View>
+            ) : null}
+
+            {groups.map((g) => (
+              <View key={g.cls} style={{ gap: tokens.spacing.xs }} testID={`feed-picker-group-${g.cls}`}>
+                <Text role="label" weight="semibold" color="mutedForeground">
+                  {classLabel(g.cls, t)}
+                </Text>
+                {g.items.map((s) => {
+                  const checked = hasSource(lines, { sourceType: 'FEED_ITEM', itemId: s.id });
+                  const inStock = s.stockKg === null || s.stockKg > 0;
+                  return (
+                    <PressableSurface
+                      key={s.id}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={s.name}
+                      accessibilityState={{ checked }}
+                      pressedStyle="overlay"
+                      onPress={() => f.toggleSource(cow.cattle_id, s)}
+                      testID={`feed-item-${s.id}`}
+                      style={{ ...rowStyle(checked), flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
                         <Text weight="semibold" style={{ flexShrink: 1 }}>
                           {s.name}
                         </Text>
-                        <StatusBadge tone="neutral" label={className(s, t)} />
+                        <Text role="caption" color={inStock ? 'success' : 'destructive'}>
+                          {!inStock
+                            ? t('feed.outOfStock')
+                            : s.stockKg !== null
+                              ? t('feed.stockKg', { kg: format.number(s.stockKg, { fractionDigits: 1 }) })
+                              : t('feed.stockUnknown')}
+                        </Text>
                       </View>
-                      <Text role="caption" color={inStock ? 'success' : 'destructive'}>
-                        {!inStock
-                          ? t('feed.outOfStock')
-                          : s.stockKg !== null
-                            ? t('feed.stockKg', { kg: format.number(s.stockKg, { fractionDigits: 1 }) })
-                            : t('feed.stockUnknown')}
-                      </Text>
-                    </View>
-                    <CheckBox checked={checked} />
-                  </PressableSurface>
-                );
-              })}
-            </View>
-          ) : null}
+                      <CheckBox checked={checked} />
+                    </PressableSurface>
+                  );
+                })}
+              </View>
+            ))}
+          </ScrollView>
         </>
       )}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flexShrink: 1 }}>
-          {count > 0 ? (
-            <Button
-              label={t('feed.clearAll')}
-              variant="ghost"
-              size="md"
-              onPress={() => f.clearLines(cow.cattle_id)}
-              testID="feed-picker-clear"
-            />
-          ) : null}
-          <Text color="mutedForeground" testID="feed-picker-count">
+      {/* Fixed footer: never scrolls away with the list. */}
+      <View
+        style={{
+          gap: tokens.spacing.xs,
+          paddingTop: tokens.spacing.sm,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+          <Text color="mutedForeground" style={{ flex: 1 }} testID="feed-picker-count">
             {count > 0 ? t('feed.pickedCount', { count: format.number(count) }) : ''}
           </Text>
+          {count > 0 ? (
+            <Button label={t('feed.clearAll')} variant="ghost" size="md" onPress={() => f.clearLines(cow.cattle_id)} testID="feed-picker-clear" />
+          ) : null}
         </View>
-        <Button label={t('feed.doneEditing')} onPress={onDone} testID="feed-add-back" />
+        <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label={t('common.cancel')}
+              variant="secondary"
+              fullWidth
+              onPress={() => {
+                f.restoreCow(cow.cattle_id, snapshot.current);
+                onCancel();
+              }}
+              testID="feed-picker-cancel"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label={t('feed.doneEditing')} fullWidth onPress={onDone} testID="feed-add-back" />
+          </View>
+        </View>
       </View>
     </View>
   );
 }
 
-function className(s: SourceOption, t: ReturnType<typeof useLocale>['t']): string {
-  const key = FEED_CLASS_KEYS[s.feedClass];
-  return key ? t(key) : s.feedClass;
+function classLabel(feedClass: string, t: ReturnType<typeof useLocale>['t']): string {
+  const key = FEED_CLASS_KEYS[feedClass];
+  return key ? t(key) : feedClass;
 }

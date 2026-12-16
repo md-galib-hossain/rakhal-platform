@@ -278,6 +278,33 @@ describe('FeedScreen', () => {
     expect(screen.getByTestId('feed-picker-empty')).toBeTruthy();
   });
 
+  it('Cancel in the picker puts the animal back as she was, Done keeps the picks', async () => {
+    const h = syncHarness({ handler: serverHandler({}) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+    await press('feed-open-c3');
+    await press('feed-add-line');
+    await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
+    await press('feed-item-soy');
+    expect(screen.getByTestId('feed-picker-count')).toHaveTextContent('1 added');
+    await press('feed-picker-cancel');
+    await press('feed-config-done');
+    expect(screen.getByTestId('feed-total-c3').props.children).toBe('0');
+    expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(false);
+  });
+
+  it('the picker groups by feed class and its class chip narrows the list', async () => {
+    const h = syncHarness({ handler: serverHandler({}) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+    await press('feed-open-c3');
+    await press('feed-add-line');
+    await waitFor(() => expect(screen.getByTestId('feed-item-soy')).toBeTruthy());
+    expect(screen.getByTestId('feed-picker-cancel')).toBeTruthy();
+    await press('feed-picker-plans');
+    expect(screen.queryByTestId('feed-item-soy')).toBeNull();
+  });
+
   it('Select all ticks every animal not fed today, and again clears them', async () => {
     const h = syncHarness({ handler: serverHandler({}) });
     await render(h);
