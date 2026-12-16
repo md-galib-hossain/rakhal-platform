@@ -107,6 +107,13 @@ describe('tabs shell', () => {
     expect(screen.getByLabelText('দুধ')).toBeTruthy();
   });
 
+  it('labels are one line that shrinks to fit, so they never clip at large font scale', async () => {
+    await open(handler(['*']));
+    const label = await screen.findByText('Animal');
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+  });
+
   it('every tab is at least 56dp high', async () => {
     await open(handler(['*']));
     const tab = await screen.findByTestId('tab-home');

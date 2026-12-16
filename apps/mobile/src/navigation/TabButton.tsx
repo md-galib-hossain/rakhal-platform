@@ -118,7 +118,11 @@ export function TabButton({ tab, visible, isFocused = false, onPress, testID, ex
       <Text
         role="caption"
         color={isFocused ? 'primaryText' : 'mutedForeground'}
-        style={{ textAlign: 'center', marginTop: 2 }}
+        // One line that shrinks to fit its 1/5-width column, so a long word never breaks or clips at 200% font scale.
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+        style={{ textAlign: 'center', marginTop: 2, alignSelf: 'stretch' }}
       >
         {t(tab.labelKey)}
       </Text>
