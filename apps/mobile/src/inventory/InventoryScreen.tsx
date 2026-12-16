@@ -12,7 +12,7 @@
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, SectionList, TextInput, View } from 'react-native';
+import { RefreshControl, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -68,6 +68,7 @@ import {
 } from './inventory-model.ts';
 import { InventoryDetailSheet, InventoryFilterSheet } from './InventorySheets.tsx';
 import { EMPTY_FILTERS, activeFilterCount, type InventoryFilters } from './inventory-query.ts';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { useInventoryScreen } from './useInventoryScreen.ts';
 
 const INVENTORY_PERMISSION = TABS.find((tab) => tab.key === 'inventory')?.permission ?? 'inventory.read';
@@ -245,6 +246,11 @@ function buildMilkTankDetail(row: MilkTankRow, t: Translate, format: Formatters)
 function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; onSelect: (key: InventoryCategoryKey) => void }) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
+  // At large system font scale five equal segments leave ~70dp each and words split mid-word
+  // ("Medi/cine", Bangla conjuncts). Past the shared stack threshold (layout-rules.ts) the segments wrap onto two rows (3 + 2), each
+  // about a third of the width, so a label wraps by word at most, never inside one.
+  const { fontScale } = useWindowDimensions();
+  const stacked = shouldStack(fontScale);
   // C1 (owner feedback): five EQUAL-width segments in a plain row, no horizontal scroll — nothing
   // can clip at rest; long labels (Bangla, 200% font scale) WRAP inside their segment instead of
   // truncating (no numberOfLines, per the app's Bangla rule).
@@ -254,6 +260,8 @@ function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; 
       accessibilityRole="tablist"
       style={{
         flexDirection: 'row',
+        flexWrap: stacked ? 'wrap' : 'nowrap',
+        gap: stacked ? 3 : 0,
         backgroundColor: colors.muted,
         borderRadius: tokens.radius.md,
         padding: 3,
@@ -278,7 +286,7 @@ function CategorySwitcher({ active, onSelect }: { active: InventoryCategoryKey; 
               // share one row — the only deliberate deviation; height/typo match Events.
               // NOTE 48dp: the shipped Events reference itself uses 36dp segments; matching the
               // final-screen baseline wins over the generic 48 target here (recorded in claim).
-              flex: 1,
+              ...(stacked ? { flexGrow: 1, flexBasis: '30%' } : { flex: 1 }),
               minHeight: 36,
               paddingHorizontal: 2,
               paddingVertical: 6,
