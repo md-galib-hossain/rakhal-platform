@@ -68,6 +68,7 @@ export default function TabsLayout() {
           tab={moreTab}
           visible
           isFocused={moreOpen || isMorePath(pathname)}
+          selected={isMorePath(pathname)}
           expanded={moreOpen}
           onPress={() => setMoreOpen((open) => !open)}
         />

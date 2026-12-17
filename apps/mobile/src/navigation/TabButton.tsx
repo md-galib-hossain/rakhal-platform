@@ -41,8 +41,10 @@ export interface TabButtonProps {
   /** Set on the More button: whether the expansion is open. */
   expanded?: boolean;
   visible: boolean;
-  /** Injected by `TabTrigger asChild`. */
+  /** Injected by `TabTrigger asChild`. Drives the highlight. */
   isFocused?: boolean;
+  /** Screen-reader `selected` state; defaults to `isFocused`. More passes the route-based value so only one tab is selected while it is open. */
+  selected?: boolean;
   onPress?: PressableProps['onPress'];
 }
 
@@ -71,7 +73,7 @@ function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocu
   }
 }
 
-export function TabButton({ tab, visible, isFocused = false, onPress, testID, expanded }: TabButtonProps) {
+export function TabButton({ tab, visible, isFocused = false, selected = isFocused, onPress, testID, expanded }: TabButtonProps) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const { fontScale } = useWindowDimensions();
@@ -91,7 +93,7 @@ export function TabButton({ tab, visible, isFocused = false, onPress, testID, ex
     <PressableSurface
       accessibilityRole="tab"
       accessibilityLabel={t(tab.labelKey)}
-      accessibilityState={expanded === undefined ? { selected: isFocused } : { selected: isFocused, expanded }}
+      accessibilityState={expanded === undefined ? { selected } : { selected, expanded }}
       pressedStyle="overlay"
       onPress={onPress}
       testID={testID ?? `tab-${tab.key}`}
