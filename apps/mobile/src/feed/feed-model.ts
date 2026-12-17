@@ -45,6 +45,18 @@ export interface FeedCow {
   fit: { severity: FitSeverity; estimated: boolean } | null;
   program_conflict: boolean;
   planned_kg_by_line: Record<string, number>;
+  /** What she needs today (server figures, kg DM / kg CP / MJ ME). Absent or null when the server cannot say. */
+  requirement?: NutrientTriple | null;
+  /** Her need minus what was confirmed today, never below 0. Null until she has been fed once. */
+  remaining_requirement?: NutrientTriple | null;
+  /** What today's confirmed feedings supplied; `complete` is false when a feed had no nutrient data. */
+  confirmed_supply?: (NutrientTriple & { complete: boolean }) | null;
+}
+
+export interface NutrientTriple {
+  dm_kg: number;
+  cp_kg: number;
+  me_mj: number;
 }
 
 export interface FeedGrid {
@@ -97,6 +109,53 @@ export function plannedKg(section: FeedSection, cow: FeedCow): number {
 /** Already fed today: skipped by "as planned" so a second tap or a second phone cannot double-feed (ADR-006 proposal). */
 export function isConfirmedToday(cow: FeedCow): boolean {
   return cow.confirmed_offered_kg !== null && cow.confirmed_offered_kg > 0;
+}
+
+export type FeedStatus = 'unfed' | 'partial' | 'met';
+export type ShortNutrient = 'cp' | 'dm' | 'me';
+
+export interface Shortfall {
+  nutrient: ShortNutrient;
+  /** kg for `cp` / `dm`, MJ for `me`. */
+  amount: number;
+  /** Share of her daily need still missing, 0..1. */
+  share: number;
+}
+
+/** Up to this share of her daily need may be missing and she still counts as complete (rounding, measurement noise). */
+export const NEED_TOLERANCE = 0.05;
+
+/**
+ * Where an animal stands today. Counting "fed once" is wrong for a cow fed twice or fed too little: what matters is
+ * whether her nutrient need is met. `unfed` = nothing confirmed; `partial` = fed, but the server says she still needs
+ * more than the tolerance of DM, CP or ME (the biggest gap is returned); `met` = fed and nothing material is missing.
+ * Without requirement figures (no profile, old data) a fed animal counts as `met`: we never claim a gap we cannot see.
+ * The figures are the server's (`remaining_requirement`); this only compares them.
+ */
+export function feedStatus(cow: FeedCow): { status: FeedStatus; shortfall: Shortfall | null } {
+  if (!isConfirmedToday(cow)) return { status: 'unfed', shortfall: null };
+  const need = cow.requirement;
+  const left = cow.remaining_requirement;
+  if (!need || !left) return { status: 'met', shortfall: null };
+  const pairs: Array<[ShortNutrient, number, number]> = [
+    ['cp', need.cp_kg, left.cp_kg],
+    ['dm', need.dm_kg, left.dm_kg],
+    ['me', need.me_mj, left.me_mj],
+  ];
+  let worst: Shortfall | null = null;
+  for (const [nutrient, required, remaining] of pairs) {
+    if (!(required > 0) || !(remaining > 0)) continue;
+    const share = remaining / required;
+    if (share > NEED_TOLERANCE && (worst === null || share > worst.share)) {
+      worst = { nutrient, amount: round2(remaining), share };
+    }
+  }
+  return worst ? { status: 'partial', shortfall: worst } : { status: 'met', shortfall: null };
+}
+
+/** Animals whose need is not met yet: not fed at all, or fed too little. */
+export function needsFeed(cow: FeedCow): boolean {
+  return feedStatus(cow).status !== 'met';
 }
 
 export function cowsOfSection(grid: FeedGrid, sectionId: string): FeedCow[] {
@@ -329,11 +388,12 @@ export function buildEntries(
   return entries;
 }
 
+/** `pending` = need not met (unfed or fed too little); `fed` = need met. */
 export type FeedFilter = 'all' | 'pending' | 'fed';
 
 export function filterByStatus(cows: readonly FeedCow[], filter: FeedFilter): FeedCow[] {
   if (filter === 'all') return [...cows];
-  return cows.filter((c) => (filter === 'fed' ? isConfirmedToday(c) : !isConfirmedToday(c)));
+  return cows.filter((c) => (filter === 'fed' ? !needsFeed(c) : needsFeed(c)));
 }
 
 // ---- add-feed sheet options (read from the inventory / plans lists) ---------------------------------------------------

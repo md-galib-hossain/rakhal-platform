@@ -20,6 +20,7 @@ import {
   filterCows,
   initialLines,
   mergePlanLines,
+  needsFeed,
   planToLines,
   removeLine,
   toggleSourceLine,
@@ -252,7 +253,8 @@ export function useFeedScreen(today: string) {
     () => Math.round(selectedIds.reduce((sum, id) => sum + totalKg(linesByCow[id] ?? []), 0) * 100) / 100,
     [selectedIds, linesByCow],
   );
-  const fedCount = useMemo(() => cows.filter((c) => (c.confirmed_offered_kg ?? 0) > 0).length, [cows]);
+  /** Animals whose nutrient need for the day is met (not just "fed once"). */
+  const fedCount = useMemo(() => cows.filter((c) => !needsFeed(c)).length, [cows]);
 
   const confirm = useCallback(async () => {
     if (inFlight.current || offline || !canConfirm || entries.length === 0) return;

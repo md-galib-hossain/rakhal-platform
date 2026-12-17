@@ -73,12 +73,17 @@ const grid = {
   ],
 };
 
-function serverHandler(opts: { permissions?: string[]; confirm?: Handler; posts?: Array<Record<string, unknown>> }): Handler {
+function serverHandler(opts: {
+  permissions?: string[];
+  confirm?: Handler;
+  posts?: Array<Record<string, unknown>>;
+  grid?: { date: string; sections: unknown[]; cows: unknown[] };
+}): Handler {
   return (url, body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
     if (url.endsWith('/auth/me')) return ok({ permissions: opts.permissions ?? ['*'] });
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo', role: 'OWNER' }]);
-    if (method === 'GET' && /\/feed\/grid(\?|$)/.test(url)) return ok(grid);
+    if (method === 'GET' && /\/feed\/grid(\?|$)/.test(url)) return ok(opts.grid ?? grid);
     if (method === 'GET' && /\/inventory\/feed-items/.test(url)) {
       return ok([{ id: 'soy', name: 'Soybean meal', currentStock: 40, kgEquivalent: 40, batches: [] }]);
     }
@@ -111,6 +116,30 @@ async function press(testID: string) {
 }
 
 describe('FeedScreen', () => {
+  it('counts an animal as complete by her nutrient need, not by being fed once', async () => {
+    const need = { dm_kg: 20, cp_kg: 2, me_mj: 200 };
+    const partial = {
+      ...grid.cows[1]!,
+      cattle_id: 'c4',
+      name: 'Meghna',
+      tag_number: 'TAG-104',
+      confirmed_offered_kg: 4,
+      requirement: need,
+      remaining_requirement: { dm_kg: 1, cp_kg: 1, me_mj: 10 }, // fed, but half her protein is still missing
+    };
+    const met = { ...partial, cattle_id: 'c5', name: 'Surma', tag_number: 'TAG-105', remaining_requirement: { dm_kg: 0, cp_kg: 0.05, me_mj: 0 } };
+    const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [grid.cows[0]!, partial, met] } }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    expect(screen.getByTestId('feed-short-c4')).toBeTruthy();
+    expect(screen.getByText('Needs 1 kg more protein (CP)')).toBeTruthy();
+    expect(screen.queryByTestId('feed-fed-c4')).toBeNull();
+    expect(screen.getByTestId('feed-fed-c5')).toBeTruthy(); // 2.5% short is inside the tolerance
+    expect(screen.queryByTestId('feed-short-c5')).toBeNull();
+    expect(screen.getByLabelText('Need met, 1')).toBeTruthy(); // filter chip counts follow the same rule
+    expect(screen.getByLabelText('Needs feed, 2')).toBeTruthy(); // the unfed animal and the part-fed one
+  });
+
   it('lists every animal: the plan animal ticked, the fed one and the one without a plan not', async () => {
     const h = syncHarness({ handler: serverHandler({}) });
     await render(h);
