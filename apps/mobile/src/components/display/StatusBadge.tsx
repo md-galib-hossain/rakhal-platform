@@ -13,14 +13,24 @@ import { statusStyle, type HerdState, type StatusTone } from './status-style.ts'
 
 export type { HerdState, StatusTone };
 
-export type StatusBadgeProps = { label: string; script?: ScriptChoice; testID?: string } & (
+export type StatusBadgeProps = {
+  label: string;
+  script?: ScriptChoice;
+  testID?: string;
+  /**
+   * One line, never wraps. Use for short tags beside other content at normal text size. Android can paint a Bangla
+   * label from a stale wrapped layout (second line cut off, e.g. "ফিড প্ল্যান" for "ফিড প্ল্যান থেকে"); one line avoids it.
+   * Leave off where the label may need to wrap at large font scale.
+   */
+  singleLine?: boolean;
+} & (
   | { tone: StatusTone; herdState?: never }
   | { herdState: HerdState; tone?: never }
 );
 
 export function StatusBadge(props: StatusBadgeProps) {
   const { colors } = useTheme();
-  const { label, script, testID } = props;
+  const { label, script, testID, singleLine } = props;
   const look = statusStyle(props.tone !== undefined ? { tone: props.tone } : { herdState: props.herdState! });
 
   return (
@@ -43,7 +53,7 @@ export function StatusBadge(props: StatusBadgeProps) {
       }}
     >
       <Glyph name={look.markGlyph} size={16} color={look.markColor} />
-      <Text role="label" color="foreground" script={script} style={{ flexShrink: 1 }}>
+      <Text role="label" color="foreground" script={script} numberOfLines={singleLine ? 1 : undefined} style={{ flexShrink: 1 }}>
         {label}
       </Text>
     </View>
