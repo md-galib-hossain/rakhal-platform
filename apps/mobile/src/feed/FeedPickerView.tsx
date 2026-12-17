@@ -154,7 +154,7 @@ export function FeedPickerView({
                     testID={`feed-plan-${p.id}`}
                     style={{ ...rowStyle(false), justifyContent: 'center', gap: 2 }}
                   >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacing.xs }}>
                       <Text weight="semibold" style={{ flexShrink: 1 }}>
                         {p.name}
                       </Text>
