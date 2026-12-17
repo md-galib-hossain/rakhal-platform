@@ -5,7 +5,8 @@
  * The server owns nutrients, cost and stock; this screen shows what it returns. Offline: Save is disabled with a reason.
  */
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { SectionList, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -20,7 +21,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
+import { feedStatus, isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
 import { FeedConfigSheet } from './FeedConfigSheet.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
 
@@ -93,7 +94,7 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen 
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
-  const fed = isConfirmedToday(cow);
+  const { status, shortfall } = feedStatus(cow);
   const title = cow.name ?? cow.tag_number;
   const initial = (cow.name ?? cow.tag_number).trim().charAt(0).toUpperCase();
 
@@ -139,7 +140,7 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen 
               <Text role="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {title}
               </Text>
-              {fed ? <StatusBadge tone="success" label={t('feed.fedBadge')} testID={`feed-fed-${cow.cattle_id}`} /> : null}
+              {status === 'met' ? <StatusBadge tone="success" label={t('feed.fedBadge')} testID={`feed-fed-${cow.cattle_id}`} /> : null}
             </View>
             {cow.name ? (
               <Text role="caption" color="mutedForeground" numberOfLines={1}>
@@ -149,6 +150,18 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen 
             <Text role="caption" color={planName ? 'foreground' : 'mutedForeground'} numberOfLines={1} testID={`feed-plan-${cow.cattle_id}`}>
               {planName ? t('feed.onPlan', { plan: planName }) : t('feed.noPlanLabel')}
             </Text>
+            {shortfall ? (
+              <View style={{ flexDirection: 'row' }}>
+                <StatusBadge
+                  tone="warning"
+                  label={t('feed.needsMore', {
+                    amount: `${format.number(shortfall.amount, { fractionDigits: 1 })} ${shortfall.nutrient === 'me' ? t('feed.unitMj') : t('feed.kgUnit')}`,
+                    nutrient: t(`feed.nutrient.${shortfall.nutrient}`),
+                  })}
+                  testID={`feed-short-${cow.cattle_id}`}
+                />
+              </View>
+            ) : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text role="title" weight="semibold" color={total > 0 ? 'foreground' : 'mutedForeground'} testID={`feed-total-${cow.cattle_id}`}>
@@ -191,16 +204,18 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const allTicked = unfedVisible.length > 0 && unfedVisible.every((id) => f.selected.has(id));
   const configCow = configFor ? (f.cows.find((c) => c.cattle_id === configFor) ?? null) : null;
 
-  // The header scrolls with the list: with the stats, filters and search it would otherwise leave no room for the cards.
-  // Order and gaps follow the Milk screen: KPIs, then search + date side by side, then the filter chips.
-  const header = (
-    <View style={{ paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, gap: tokens.spacing.sm }}>
-      <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-        <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" />
-        <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" />
-        <StatTile label={t('feed.statsPending')} value={format.number(f.pendingCount)} testID="feed-stat-pending" />
-      </View>
+  // Layout (like the Animal list): the KPI row scrolls away; search + date, the filter chips and Select all are one sticky
+  // section header that stays pinned, with a soft fog under it so cards fade out beneath instead of cutting off.
+  const kpis = (
+    <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
+      <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" />
+      <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" />
+      <StatTile label={t('feed.statsPending')} value={format.number(f.pendingCount)} testID="feed-stat-pending" />
+    </View>
+  );
 
+  const controls = (
+    <View style={{ backgroundColor: colors.card, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, gap: tokens.spacing.sm, zIndex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
         <View style={{ flex: 1 }}>
           <SearchField value={f.search} onChangeText={f.setSearch} placeholder={t('feed.search')} testID="feed-search" />
@@ -263,43 +278,60 @@ export function FeedScreen({ today }: FeedScreenProps) {
         </Text>
       </PressableSurface>
 
-      {f.savedMessage ? <StatusBadge tone="success" label={f.savedMessage} testID="feed-saved" /> : null}
-      {f.failure ? <StatusBadge tone="destructive" label={f.failure} testID="feed-failure" /> : null}
+      {/* Soft fog under the pinned controls (ADR-007: a gradient, never a drop shadow). */}
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: -16, left: 0, right: 0, height: 16 }}>
+        <Svg width="100%" height={16}>
+          <Defs>
+            <LinearGradient id="feedStickyFog" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
+              <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height={16} fill="url(#feedStickyFog)" />
+        </Svg>
+      </View>
     </View>
   );
 
   return (
-    <View style={{ flex: 1 }} testID="feed-screen">
+    <View style={{ flex: 1, backgroundColor: colors.card }} testID="feed-screen">
       {f.cows.length === 0 ? (
         <View style={{ paddingHorizontal: tokens.spacing.md }}>
-          {header}
+          {kpis}
           <EmptyState title={t('feed.emptyTitle')} description={t('feed.emptyDesc')} testID="feed-empty" />
         </View>
       ) : (
-        <FlatList
-          data={f.visibleCows}
-          ListHeaderComponent={header}
+        <SectionList
+          sections={[{ key: 'cows', data: f.visibleCows }]}
+          ListHeaderComponent={<View style={{ paddingHorizontal: tokens.spacing.md }}>{kpis}</View>}
+          renderSectionHeader={() => <View style={{ paddingHorizontal: tokens.spacing.md, backgroundColor: colors.card }}>{controls}</View>}
+          stickySectionHeadersEnabled
           keyboardShouldPersistTaps="handled"
           keyExtractor={(c) => c.cattle_id}
           initialNumToRender={10}
           windowSize={7}
           extraData={[f.linesByCow, f.planNames, f.selected]}
-          contentContainerStyle={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.md, gap: tokens.spacing.sm }}
-          ListEmptyComponent={
-            <Text color="mutedForeground" testID="feed-no-match">
-              {t('feed.noMatch')}
-            </Text>
+          contentContainerStyle={{ paddingBottom: tokens.spacing.md }}
+          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+          renderSectionFooter={({ section }) =>
+            section.data.length === 0 ? (
+              <Text color="mutedForeground" testID="feed-no-match" style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md }}>
+                {t('feed.noMatch')}
+              </Text>
+            ) : null
           }
           renderItem={({ item }) => (
-            <CowCard
-              cow={item}
-              planName={planNameOf(f, item.cattle_id)}
-              total={totalKg(f.linesByCow[item.cattle_id] ?? [])}
-              ticked={f.selected.has(item.cattle_id)}
-              disabled={f.submitting}
-              onToggleTick={() => f.toggleSelected(item.cattle_id)}
-              onOpen={() => setConfigFor(item.cattle_id)}
-            />
+            <View style={{ paddingHorizontal: tokens.spacing.md }}>
+              <CowCard
+                cow={item}
+                planName={planNameOf(f, item.cattle_id)}
+                total={totalKg(f.linesByCow[item.cattle_id] ?? [])}
+                ticked={f.selected.has(item.cattle_id)}
+                disabled={f.submitting}
+                onToggleTick={() => f.toggleSelected(item.cattle_id)}
+                onOpen={() => setConfigFor(item.cattle_id)}
+              />
+            </View>
           )}
         />
       )}
@@ -314,6 +346,8 @@ export function FeedScreen({ today }: FeedScreenProps) {
             borderTopColor: colors.border,
           }}
         >
+          {f.savedMessage ? <StatusBadge tone="success" label={f.savedMessage} testID="feed-saved" /> : null}
+          {f.failure ? <StatusBadge tone="destructive" label={f.failure} testID="feed-failure" /> : null}
           {blockedReason ? (
             <Text color="mutedForeground" testID="feed-blocked-reason">
               {blockedReason}

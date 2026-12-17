@@ -4,6 +4,8 @@ import {
   buildConfirmEntries,
   buildEntries,
   defaultSelection,
+  feedStatus,
+  needsFeed,
   isValidDay,
   initialLines,
   mergePlanLines,
@@ -230,5 +232,41 @@ describe('isValidDay (T-20261216-galib-07)', () => {
     assert.equal(isValidDay('2026-02-30'), false);
     assert.equal(isValidDay('2026-1-5'), false);
     assert.equal(isValidDay('2026-12-1'), false);
+  });
+});
+
+describe('feedStatus (need met, not fed once)', () => {
+  const cow = (over: Partial<FeedCow>): FeedCow => ({
+    cattle_id: 'c',
+    name: null,
+    tag_number: 'T',
+    confirmed_offered_kg: null,
+    fit: null,
+    program_conflict: false,
+    planned_kg_by_line: {},
+    ...over,
+  });
+  const need = { dm_kg: 20, cp_kg: 2, me_mj: 200 };
+
+  it('is unfed with nothing confirmed, whatever the figures say', () => {
+    assert.equal(feedStatus(cow({ requirement: need })).status, 'unfed');
+    assert.equal(needsFeed(cow({})), true);
+  });
+
+  it('is partial when she was fed but still misses protein; the biggest gap is reported', () => {
+    const r = feedStatus(cow({ confirmed_offered_kg: 5, requirement: need, remaining_requirement: { dm_kg: 2, cp_kg: 1, me_mj: 10 } }));
+    assert.equal(r.status, 'partial');
+    assert.deepEqual(r.shortfall, { nutrient: 'cp', amount: 1, share: 0.5 });
+  });
+
+  it('is met when the missing share is within the tolerance', () => {
+    const r = feedStatus(cow({ confirmed_offered_kg: 5, requirement: need, remaining_requirement: { dm_kg: 0.5, cp_kg: 0.05, me_mj: 5 } }));
+    assert.equal(r.status, 'met');
+    assert.equal(r.shortfall, null);
+  });
+
+  it('counts a fed animal as met when the server gave no requirement (never claim a gap we cannot see)', () => {
+    assert.equal(feedStatus(cow({ confirmed_offered_kg: 5 })).status, 'met');
+    assert.equal(feedStatus(cow({ confirmed_offered_kg: 5, requirement: need, remaining_requirement: null })).status, 'met');
   });
 });
