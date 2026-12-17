@@ -128,7 +128,7 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 
 - **Every More item must be a hidden tab, not a stack route.** Tasks had the same bug as Feeding (no bottom bar). Now `app/(tabs)/tasks.tsx` + a `TABS` entry. Adding a tab changes `visibleTabs`, so `test/permissions-nav.test.ts` expectations (owner `*`, worker with `task.read`) must list it; it is hidden from the bar through `BAR_TAB_KEYS`. Claim T2 (WP12) will fill the placeholder body.
 
-## 2026-12-17, Claude Code session (T-20261217-galib-01, feeding layout at 200% font and Bangla)
+## 2026-12-17, Claude Code session (T-20261217-galib-02, feeding layout at 200% font and Bangla)
 
 - **`CI=1 expo start` turns Metro's file watching off.** Edits are silently not served and the emulator keeps showing the first bundle; screenshots look "unchanged". Start Metro without `CI` when iterating on a device, and check no old Metro still holds the port (`Get-NetTCPConnection -LocalPort`), or the new one exits with "Port is unavailable".
 - **A hook placed after an early `return` crashes on device** ("Rendered more hooks than during the previous render") when the screen goes loading -> ready; the jest tests that start loaded do not catch it. Put `useWindowDimensions` and friends above the `load === 'loading'` returns.
