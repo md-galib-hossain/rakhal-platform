@@ -5,7 +5,7 @@
  * The server owns nutrients, cost and stock; this screen shows what it returns. Offline: Save is disabled with a reason.
  */
 import { useState } from 'react';
-import { SectionList, View } from 'react-native';
+import { SectionList, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
@@ -189,6 +189,8 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const f = useFeedScreen(today);
   const [configFor, setConfigFor] = useState<string | null>(null);
   const [pickDate, setPickDate] = useState(false);
+  // Hooks stay above the early returns below: a hook after them changes the hook count between renders.
+  const { fontScale } = useWindowDimensions();
 
   if (f.load === 'error' && !f.grid) {
     return <ErrorState title={t('feed.loadFailedTitle')} onRetry={f.retry} testID="feed-error" />;
@@ -202,6 +204,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   // Select all skips animals already fed today (a bulk save must never double their day).
   const unfedVisible = f.visibleCows.filter((c) => !isConfirmedToday(c)).map((c) => c.cattle_id);
   const allTicked = unfedVisible.length > 0 && unfedVisible.every((id) => f.selected.has(id));
+  const stacked = fontScale >= 1.3;
   const configCow = configFor ? (f.cows.find((c) => c.cattle_id === configFor) ?? null) : null;
 
   // Layout (like the Animal list): the KPI row scrolls away; search + date, the filter chips and Select all are one sticky
@@ -252,6 +255,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: tokens.spacing.sm,
+          paddingVertical: tokens.spacing.xs,
           paddingHorizontal: tokens.spacing.sm,
           borderRadius: tokens.radius.md,
         }}
@@ -270,12 +274,15 @@ export function FeedScreen({ today }: FeedScreenProps) {
         >
           {allTicked ? <Glyph name="check" size={16} color="primaryForeground" /> : null}
         </View>
-        <Text role="label" weight="semibold" style={{ flex: 1 }}>
-          {allTicked ? t('feed.clearSelection') : t('feed.selectAll')}
-        </Text>
-        <Text color="mutedForeground" testID="feed-selected-of">
-          {t('feed.selectedOf', { count: format.number(f.tickedCount), total: format.number(f.cows.length) })}
-        </Text>
+        {/* At large text the count goes under the label: side by side they squeeze the label until a Bangla word breaks. */}
+        <View style={{ flex: 1, minWidth: 0, flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'flex-start' : 'center', gap: tokens.spacing.xs }}>
+          <Text role="label" weight="semibold" style={{ flexShrink: 1, flexGrow: stacked ? 0 : 1 }}>
+            {allTicked ? t('feed.clearSelection') : t('feed.selectAll')}
+          </Text>
+          <Text color="mutedForeground" testID="feed-selected-of">
+            {t('feed.selectedOf', { count: format.number(f.tickedCount), total: format.number(f.cows.length) })}
+          </Text>
+        </View>
       </PressableSurface>
 
       {/* Soft fog under the pinned controls (ADR-007: a gradient, never a drop shadow). */}

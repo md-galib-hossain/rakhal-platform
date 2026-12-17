@@ -7,7 +7,7 @@
  * other animals on it are never touched. The bottom bar of the screen still saves the day.
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -34,12 +34,14 @@ export interface FeedConfigSheetProps {
 function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; showTag: boolean; disabled: boolean; f: Feed; cattleId: string }) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
+  // At large text the name, its tag and the kg box cannot share one line: stack them, so no label is squeezed or clipped.
+  const stacked = useWindowDimensions().fontScale >= 1.3;
   return (
     <View
       testID={`feed-line-${line.key}`}
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: stacked ? 'column' : 'row',
+        alignItems: stacked ? 'stretch' : 'center',
         gap: tokens.spacing.sm,
         paddingVertical: tokens.spacing.xs,
         paddingLeft: tokens.spacing.sm,
@@ -50,12 +52,12 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
         backgroundColor: colors.card,
       }}
     >
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+      <View style={{ flex: stacked ? undefined : 1, minWidth: 0, gap: 4 }}>
         <Text role="label" weight="semibold">
           {line.name}
         </Text>
         {showTag ? (
-          <View style={{ flexDirection: 'row' }}>
+          <View style={{ flexDirection: 'row', flexShrink: 1 }}>
             <StatusBadge
               tone={line.planLineId ? 'success' : 'info'}
               label={line.planLineId ? t('feed.fromPlan') : t('feed.addedByYou')}
@@ -65,26 +67,28 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
         ) : null}
         {line.source === null ? <StatusBadge tone="warning" label={t('feed.noBatch')} /> : null}
       </View>
-      {line.source === null ? null : (
-        <KgInput
-          compact
-          label={t('feed.kgFor', { name: line.name })}
-          accessibilityName={t('feed.kgFor', { name: line.name })}
-          value={line.kg}
-          onChange={(kg) => f.changeKg(cattleId, line.key, kg)}
-          max={MAX_LINE_KG}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: stacked ? 'space-between' : 'flex-end', gap: tokens.spacing.sm }}>
+        {line.source === null ? null : (
+          <KgInput
+            compact
+            label={t('feed.kgFor', { name: line.name })}
+            accessibilityName={t('feed.kgFor', { name: line.name })}
+            value={line.kg}
+            onChange={(kg) => f.changeKg(cattleId, line.key, kg)}
+            max={MAX_LINE_KG}
+            disabled={disabled}
+            testID={`feed-kg-${line.key}`}
+          />
+        )}
+        <IconButton
+          icon="close"
+          variant="ghost"
+          accessibilityLabel={`${t('feed.removeShort')}: ${line.name}`}
+          onPress={() => f.dropLine(cattleId, line.key)}
           disabled={disabled}
-          testID={`feed-kg-${line.key}`}
+          testID={`feed-remove-${line.key}`}
         />
-      )}
-      <IconButton
-        icon="close"
-        variant="ghost"
-        accessibilityLabel={`${t('feed.removeShort')}: ${line.name}`}
-        onPress={() => f.dropLine(cattleId, line.key)}
-        disabled={disabled}
-        testID={`feed-remove-${line.key}`}
-      />
+      </View>
     </View>
   );
 }
@@ -93,6 +97,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
+  const stacked = useWindowDimensions().fontScale >= 1.3;
   const [view, setView] = useState<View_>('edit');
   const cattleId = cow?.cattle_id ?? null;
 
@@ -160,8 +165,8 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             keyboardShouldPersistTaps="handled"
             testID="feed-lines-list"
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
-              <Text role="label" weight="semibold" color="mutedForeground">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
+              <Text role="label" weight="semibold" color="mutedForeground" style={{ flexShrink: 1 }}>
                 {t('feed.sheetFeedHeading')}
               </Text>
               {lines.length > 0 ? (
@@ -236,8 +241,8 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
                 {t('feed.kgValue', { kg: format.number(total, { fractionDigits: 1 }) })}
               </Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-              <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm }}>
+              <View style={stacked ? undefined : { flex: 1 }}>
                 <Button
                   label={t('feed.addFeed')}
                   variant="secondary"
@@ -249,7 +254,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
                   testID="feed-add-line"
                 />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={stacked ? undefined : { flex: 1 }}>
                 <Button label={t('feed.doneEditing')} size="lg" fullWidth onPress={onClose} testID="feed-config-done" />
               </View>
             </View>
