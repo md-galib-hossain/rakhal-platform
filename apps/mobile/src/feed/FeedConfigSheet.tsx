@@ -61,6 +61,7 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
             <StatusBadge
               tone={line.planLineId ? 'success' : 'info'}
               label={line.planLineId ? t('feed.fromPlan') : t('feed.addedByYou')}
+              singleLine
               testID={`feed-tag-${line.key}`}
             />
           </View>
