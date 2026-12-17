@@ -108,3 +108,22 @@ Cleanup: mobile login needs `X-Client: mobile` to return `refreshToken`; `POST /
 - Confirm checked on the Pixel 8 emulator (Expo Go, API 5005, demo owner, Demo Farm, own test cows, plan and 50 kg hay): success (stock 50 to 44, saved banner with cost 60, animals "Already fed", button disabled, one distribution, refusal recorded); shortfall (server reason shown, typed refusals kept, nothing written); double tap (one distribution); offline via emulator Wi-Fi/data off (button disabled with reason); Bangla; dark. Test rows were voided/archived afterwards. Demo Farm has ~20 programs: the first (an E2E mixture, 8,560 animals) is preselected, so select your own chip before pressing Confirm.
 - Not covered on device: 200% font scale, TalkBack, a worker-role account without `feed.distribution-log`.
 - To test a confirm safely: use a farm you may change, create your own plan and stock, use a far-future date, then void the distribution (`POST /feed/grid/distributions/{id}/cattle/{itemId}/void`).
+
+## TalkBack pass: bottom bar and More expansion (by hand)
+Not automatable here: `adb input` taps bypass TalkBack, and keyboard focus gets stuck on the Expo Go "Tools" button or TalkBack's own menu button (`adb root` is refused on the release emulator image). Run it with real swipes, on the emulator or a phone. Record pass/fail in the PR that changes the bar.
+
+Setup: TalkBack on, app on the Home tab, English, 1x font. Use a dev client, or hide the Expo Go "Tools" button, so swipes are not caught by it.
+
+Bar
+1. Swipe right through the bar. Each item is announced as its name plus "tab" and its position ("Home, tab, 1 of 5"); the current one also says "selected".
+2. Double-tap Animal. Focus stays on Animal, which now says "selected"; Home does not.
+
+More expansion
+3. Double-tap More. It says "expanded"; Inventory, Tasks, Feeding and Settings are reachable.
+4. With it open, only the bar and the four items are reachable. The header and page behind it are skipped (`importantForAccessibility="no-hide-descendants"`, PR 139). Not yet confirmed on a device.
+5. Only one tab says "selected" while it is open (PR 153; before it, More and the current tab both did).
+6. Double-tap More again, an item, or press Back: it closes and the page is reachable again.
+
+Repeat in Bangla and at 200% font (labels wrap, the bar is taller: nothing cut off, focus boxes match the items).
+
+Known from a live accessibility dump (Pixel 8 emulator, TalkBack on, 2026-12-17): bar container labelled "Main menu"; each tab a clickable view named by its label, about 56dp tall; Home `selected`. Spoken output and the hiding in step 4 are the unchecked parts.
