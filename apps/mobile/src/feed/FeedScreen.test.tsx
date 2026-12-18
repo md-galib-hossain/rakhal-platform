@@ -4,6 +4,7 @@ import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { FeedScreen } from './FeedScreen.tsx';
+import { FEED_MESSAGE_MS } from './useFeedScreen.ts';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
@@ -359,6 +360,47 @@ describe('FeedScreen', () => {
     expect(screen.getByText(/Not enough stock: 5 kg available/)).toBeTruthy();
     expect(screen.queryByTestId('feed-saved')).toBeNull();
     expect(screen.getByTestId('feed-cow-c1')).toBeTruthy();
+  });
+
+  it('the not-saved message has a close button that hides it', async () => {
+    const h = syncHarness({
+      handler: serverHandler({
+        confirm: () => ({ status: 400, json: { success: false, message: 'Not enough stock: 5 kg available' } }),
+      }),
+    });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-confirm')).toBeTruthy());
+    await press('feed-confirm');
+    await waitFor(() => expect(screen.getByTestId('feed-failure')).toBeTruthy());
+    expect(screen.getByLabelText('Dismiss')).toBeTruthy();
+    await press('feed-failure-close');
+    expect(screen.queryByTestId('feed-failure')).toBeNull();
+    expect(screen.getByTestId('feed-cow-c1')).toBeTruthy(); // typed values stay
+  });
+
+  it('the not-saved message hides itself after 10 seconds, not before', async () => {
+    jest.useFakeTimers();
+    try {
+      const h = syncHarness({
+        handler: serverHandler({
+          confirm: () => ({ status: 400, json: { success: false, message: 'Not enough stock: 5 kg available' } }),
+        }),
+      });
+      await render(h);
+      await waitFor(() => expect(screen.getByTestId('feed-confirm')).toBeTruthy());
+      await press('feed-confirm');
+      await waitFor(() => expect(screen.getByTestId('feed-failure')).toBeTruthy());
+      await act(async () => {
+        jest.advanceTimersByTime(FEED_MESSAGE_MS - 1);
+      });
+      expect(screen.getByTestId('feed-failure')).toBeTruthy();
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(screen.queryByTestId('feed-failure')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('a user without feed.distribution-log sees a reason and cannot save', async () => {
