@@ -158,8 +158,7 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
     expect(screen.getByTestId('feed-meter-c4-cp')).toBeTruthy();
     expect(screen.getByText('1/2')).toBeTruthy(); // protein: only 1 of 2 kg fed, half her need is still missing
-    expect(screen.queryByTestId('feed-fed-c4')).toBeNull();
-    expect(screen.getByTestId('feed-fed-c5')).toBeTruthy(); // 2.5% short is inside the tolerance
+    expect(screen.queryByTestId('feed-fed-c5')).toBeNull(); // no badge beside the name any more: the bars say it
     expect(screen.getByTestId('feed-meter-c5-cp')).toBeTruthy();
     expect(screen.getByLabelText('Need met, 1')).toBeTruthy(); // filter chip counts follow the same rule
     expect(screen.getByLabelText('Needs feed, 2')).toBeTruthy(); // the unfed animal and the part-fed one
@@ -226,7 +225,7 @@ describe('FeedScreen', () => {
     expect(screen.getByTestId('feed-cow-c1')).toBeTruthy();
     expect(screen.getByTestId('feed-cow-c2')).toBeTruthy();
     expect(screen.getByTestId('feed-cow-c3')).toBeTruthy();
-    expect(screen.getByTestId('feed-fed-c2')).toBeTruthy();
+    expect(screen.queryByTestId('feed-fed-c2')).toBeNull();
     expect(screen.getByTestId('feed-tick-c1').props.accessibilityState.checked).toBe(true);
     expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(false);
     expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(false);
