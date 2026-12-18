@@ -1,6 +1,6 @@
 /**
  * Navigation config (WP6, T-20261206-galib-05): the one place that says which bottom tabs exist, in which order, and which permission a
- * tab needs (PRD 6.3: Home | Cattle | Milk | Events | Inventory | More). Pure: node --test imports it.
+ * tab needs (Home | Cattle | Milk | Feeding in the bar, then Events, Inventory, Tasks, More; Feeding took Events' bar slot 2026-12-18 because it is used more). Pure: node --test imports it.
  *
  * A tab with `permission: null` is always shown. Permission keys are the API's (`cattle.read`, `milk.read`,
  * `task.read`), matched through `can` so `*` and `resource.*` work. The same config drives the tab bar and the
@@ -25,6 +25,7 @@ export const TABS: readonly TabConfig[] = [
   { key: 'home', routeName: 'index', href: '/', labelKey: 'nav.home', permission: null },
   { key: 'cattle', routeName: 'cattle', href: '/cattle', labelKey: 'nav.cattle', permission: 'cattle.read' },
   { key: 'milk', routeName: 'milk', href: '/milk', labelKey: 'nav.milk', permission: 'milk.read' },
+  { key: 'feed', routeName: 'feed', href: '/feed', labelKey: 'feed.title', permission: 'feed.read' },
   { key: 'events', routeName: 'events', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
   {
     key: 'inventory',
@@ -33,7 +34,6 @@ export const TABS: readonly TabConfig[] = [
     labelKey: 'nav.inventory',
     permission: 'inventory.read',
   },
-  { key: 'feed', routeName: 'feed', href: '/feed', labelKey: 'feed.title', permission: 'feed.read' },
   { key: 'tasks', routeName: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'more', routeName: 'more', href: '/more', labelKey: 'nav.more', permission: null },
 ];
@@ -48,14 +48,14 @@ export function tabByHref(href: string): TabConfig | undefined {
 }
 
 /** Tabs drawn in the bottom bar itself. Every other tab, plus the extra screens, lives in the More sheet. */
-export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'events'];
+export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'feed'];
 
-export type MoreItemKey = 'inventory' | 'tasks' | 'feed' | 'settings';
+export type MoreItemKey = 'inventory' | 'tasks' | 'events' | 'settings';
 
 export interface MoreItem {
   key: MoreItemKey;
-  /** Where the item goes. Inventory, Tasks, Feed and Settings are hidden tabs (the bottom bar stays). */
-  href: '/inventory' | '/tasks' | '/feed' | '/more';
+  /** Where the item goes. Inventory, Tasks, Events and Settings are hidden tabs (the bottom bar stays). */
+  href: '/inventory' | '/tasks' | '/events' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -64,7 +64,7 @@ export interface MoreItem {
 export const MORE_ITEMS: readonly MoreItem[] = [
   { key: 'inventory', href: '/inventory', labelKey: 'nav.inventory', permission: 'inventory.read' },
   { key: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
-  { key: 'feed', href: '/feed', labelKey: 'feed.title', permission: 'feed.read' },
+  { key: 'events', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
   { key: 'settings', href: '/more', labelKey: 'nav.settings', permission: null },
 ];
 

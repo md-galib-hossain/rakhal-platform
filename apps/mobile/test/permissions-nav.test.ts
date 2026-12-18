@@ -29,8 +29,8 @@ test('canAny: any one of the permissions is enough; an empty list is no requirem
   assert.equal(canAny([], []), true);
 });
 
-test('owner (*) sees every tab, in PRD order', () => {
-  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'events', 'inventory', 'feed', 'tasks', 'more']);
+test('owner (*) sees every tab, Feeding before Events', () => {
+  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'feed', 'events', 'inventory', 'tasks', 'more']);
 });
 
 test('inventory.read alone adds only the Inventory tab', () => {

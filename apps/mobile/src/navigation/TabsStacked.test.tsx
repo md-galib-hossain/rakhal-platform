@@ -85,21 +85,21 @@ describe('bottom bar by font scale', () => {
 
   it('2x: a word that still splits mid-word falls back to the one-line shrink guard', async () => {
     await open(2, 'en');
-    const label = barLabel('Events');
+    const label = barLabel('Feeding');
     await act(async () => {
-      fireEvent(label, 'textLayout', { nativeEvent: { lines: [{ text: 'Eve' }, { text: 'nts' }] } });
+      fireEvent(label, 'textLayout', { nativeEvent: { lines: [{ text: 'Fee' }, { text: 'ding' }] } });
     });
-    expect(barLabel('Events').props.numberOfLines).toBe(1);
-    expect(barLabel('Events').props.adjustsFontSizeToFit).toBe(true);
+    expect(barLabel('Feeding').props.numberOfLines).toBe(1);
+    expect(barLabel('Feeding').props.adjustsFontSizeToFit).toBe(true);
     expect(barLabel('Animal').props.numberOfLines).toBeUndefined(); // other labels keep wrapping by word
   });
 
   it('2x: a clean whole-word wrap does not trigger the guard', async () => {
     await open(2, 'en');
     await act(async () => {
-      fireEvent(barLabel('Events'), 'textLayout', { nativeEvent: { lines: [{ text: 'Events' }] } });
+      fireEvent(barLabel('Feeding'), 'textLayout', { nativeEvent: { lines: [{ text: 'Feeding' }] } });
     });
-    expect(barLabel('Events').props.numberOfLines).toBeUndefined();
+    expect(barLabel('Feeding').props.numberOfLines).toBeUndefined();
   });
 });
 

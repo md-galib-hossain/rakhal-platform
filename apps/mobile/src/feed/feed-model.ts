@@ -655,3 +655,21 @@ export function planToLines(plan: PlanOption): FeedLine[] {
     kg: clampKg(l.kgPerDay),
   }));
 }
+
+// ---- calendar dots (feeding date picker) ------------------------------------------------------------------------------
+
+/** One day of `GET /feed/grid/calendar` (`FeedGridCalendarResponseDto`): coverage by animals with a feeding entry. */
+export interface FeedCalendarDay {
+  date: string;
+  status: 'complete' | 'partial' | 'missing' | 'future' | 'before_farm' | (string & {});
+}
+
+/**
+ * Picker dots from the month summary. The server compares animals with a feeding entry that day: `missing` = none was
+ * fed, `partial` = some were fed and some were not. Both mean "at least one animal has nothing fed" = the filled dot.
+ * The hollow ring (fed, but the need not met) is not in this payload (it holds coverage, not nutrient need), so no day
+ * gets it here; see the claim notes. `complete`, `future` and `before_farm` carry no dot.
+ */
+export function feedCalendarEntries(days: readonly FeedCalendarDay[]): Array<{ date: string; status: 'missing' | 'none' }> {
+  return days.map((d) => ({ date: d.date, status: d.status === 'missing' || d.status === 'partial' ? 'missing' : 'none' }));
+}
