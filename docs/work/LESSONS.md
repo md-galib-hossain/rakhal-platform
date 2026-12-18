@@ -162,3 +162,8 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 ## 2026-12-18, Claude Code session (T-20261218-claude-11, KPI tiles at 200% font)
 
 - **Side-by-side tiles with a label break words mid-letter at 200% font** ("Animals" became "Animal/s" in a third of the width). Do not shrink or wrap; switch the row to a column at `fontScale >= 1.3` and make each tile label-left, value-right (same rule as the stacked chart rows). Check every KPI row at 200% in English, the longest words first.
+
+## 2026-12-18, Claude Code session (T-20261218-claude-12, when to run TalkBack)
+
+- **Do not run the full TalkBack matrix (theme x language x font scale) on every change.** Six passes in a row found one real gap (the sheet row missing its surplus, PR 164) and the other five found nothing, because labels are built from strings and figures and do not depend on theme or font scale. Pin the text in Jest (`FeedScreen screen-reader labels`), run TalkBack on a device only when a label, role, grouping or focus order changes, and once before `develop` goes to `main`. Rule: `AGENTS.md` (Mobile done) and `docs/mobile/device-testing.md` (When to run TalkBack).
+- **A label test that cannot fail is worth nothing:** before trusting it, break the label on purpose (drop the surplus from the sheet row) and see it go red, then restore.

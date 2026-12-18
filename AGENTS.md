@@ -68,6 +68,7 @@ pnpm gen && pnpm test                   # regenerate types after an OpenAPI chan
 ```
 Backend done = `nest build` + `eslint` + `jest` + `pnpm test:e2e` green, plus an e2e spec for each new route (`apps/api/test/utils/e2e.ts`).
 Mobile done = tsc + eslint + node tests + jest green, and a run on the emulator for anything a user sees (CI runs only typecheck, lint, and unit tests; it does not run a device).
+TalkBack is not run on every PR. What the feeding screen reads is pinned by the Jest test `FeedScreen screen-reader labels` (`apps/mobile/src/feed/FeedScreen.test.tsx`; en and bn, light and dark, font scale 1 and 2). Run TalkBack on the emulator only when your PR adds or changes a screen-reader label, role, grouping or focus order, or adds an interactive control, and update the label test in the same PR. A theme, font-scale or language change needs a visual check, not TalkBack. One TalkBack pass is also required before `develop` is merged into `main` (checklist in `docs/mobile/device-testing.md`, "When to run TalkBack").
 
 ## Run it locally (Windows, Pixel 8 emulator)
 Full steps in `docs/mobile/device-testing.md`. Short form:

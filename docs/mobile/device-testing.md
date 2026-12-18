@@ -109,6 +109,15 @@ Cleanup: mobile login needs `X-Client: mobile` to return `refreshToken`; `POST /
 - Not covered on device: 200% font scale, TalkBack, a worker-role account without `feed.distribution-log`.
 - To test a confirm safely: use a farm you may change, create your own plan and stock, use a far-future date, then void the distribution (`POST /feed/grid/distributions/{id}/cattle/{itemId}/void`).
 
+## When to run TalkBack
+TalkBack reads strings, roles and focus order. It does not read colours or sizes, so a change to theme, font scale or layout does not change what it says (checked on the emulator six times on 2026-12-18; only the first, the missing surplus in a sheet row, found a gap).
+
+- **Every PR (automatic):** the Jest test `FeedScreen screen-reader labels` pins the card strip and the sheet rows in English and Bangla, light and dark, at font scale 1 and 2. Add the same kind of test for any new screen whose labels are built from figures.
+- **A PR that adds or changes a label, role, grouping, focus order or interactive control:** change the Jest expectation in the same PR, then run TalkBack on the emulator for that screen (one language, one theme, 1x font is enough) and say so in the PR.
+- **A PR that only changes colour, spacing, font scale or layout:** a visual check (screenshot) is enough. No TalkBack.
+- **Before `develop` is merged into `main` (release gate):** one pass over the release candidate, in Bangla at 200% font, dark theme: Home, Feeding (card strip, sheet), the bottom bar and More, one form screen with a validation error. Read the labels from `uiautomator dump` with TalkBack on, then swipe through the screen once by hand. Record the result and what was not covered in the release PR.
+- Not covered by any of this: the spoken order of announcements (needs a person with TalkBack), and iOS VoiceOver.
+
 ## TalkBack pass: bottom bar and More expansion (by hand)
 Not automatable here: `adb input` taps bypass TalkBack, and keyboard focus gets stuck on the Expo Go "Tools" button or TalkBack's own menu button (`adb root` is refused on the release emulator image). Run it with real swipes, on the emulator or a phone. Record pass/fail in the PR that changes the bar.
 
