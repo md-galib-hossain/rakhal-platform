@@ -47,7 +47,7 @@ test('buildTaskQuery: trims search, passes category/priority/cursor, omits empty
   const q = buildTaskQuery(
     'all',
     '  tsk-001 ',
-    { datePreset: 'all', customDate: null, category: 'HEALTHCARE', priority: 'HIGH' },
+    { datePreset: 'all', customFrom: null, customTo: null, category: 'HEALTHCARE', priority: 'HIGH' },
     'cur-1',
     NOW,
   );
@@ -85,7 +85,7 @@ test('buildTaskQuery: a date preset adds dueFrom and dueTo', () => {
 
 test('activeTaskFilterCount counts each non-default filter', () => {
   assert.equal(activeTaskFilterCount(EMPTY_TASK_FILTERS), 0);
-  assert.equal(activeTaskFilterCount({ datePreset: 'today', customDate: null, category: 'FEEDING', priority: 'LOW' }), 3);
+  assert.equal(activeTaskFilterCount({ datePreset: 'today', customFrom: null, customTo: null, category: 'FEEDING', priority: 'LOW' }), 3);
 });
 
 test('parseTasksPage: rows, cursor, hasMore and first-page highlights', () => {
@@ -259,12 +259,23 @@ test('groupTasks (done): one group per day of completion, Today / Yesterday / da
 
 test('a picked day filters to exactly that local day (dueFrom inclusive, dueTo next day exclusive)', () => {
   const now = new Date(2026, 11, 18, 10, 0, 0);
-  const filters = { ...EMPTY_TASK_FILTERS, datePreset: 'custom' as const, customDate: '2026-12-31' };
+  const filters = { ...EMPTY_TASK_FILTERS, datePreset: 'custom' as const, customFrom: '2026-12-31', customTo: null };
   const q = buildTaskQuery('all', '', filters, null, now);
   assert.equal(q.dueFrom, new Date(2026, 11, 31).toISOString());
   assert.equal(q.dueTo, new Date(2027, 0, 1).toISOString());
   assert.equal(activeTaskFilterCount(filters), 1);
   // custom without a date = no range, never a broken query
-  const none = buildTaskQuery('all', '', { ...filters, customDate: null }, null, now);
+  const none = buildTaskQuery('all', '', { ...filters, customFrom: null }, null, now);
   assert.equal(none.dueFrom, undefined);
+});
+
+test('a picked range covers both end days (inclusive) and tolerates a reversed pair', () => {
+  const now = new Date(2026, 11, 18, 10, 0, 0);
+  const range = { ...EMPTY_TASK_FILTERS, datePreset: 'custom' as const, customFrom: '2026-12-28', customTo: '2026-12-31' };
+  const q = buildTaskQuery('all', '', range, null, now);
+  assert.equal(q.dueFrom, new Date(2026, 11, 28).toISOString());
+  assert.equal(q.dueTo, new Date(2027, 0, 1).toISOString());
+  const reversed = buildTaskQuery('all', '', { ...range, customFrom: '2026-12-31', customTo: '2026-12-28' }, null, now);
+  assert.equal(reversed.dueFrom, q.dueFrom);
+  assert.equal(reversed.dueTo, q.dueTo);
 });

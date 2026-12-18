@@ -21,6 +21,7 @@ import {
   TASK_DATE_PRESETS,
   TASK_PRIORITIES,
   activeTaskFilterCount,
+  parseIsoDay,
   type TaskFilters,
 } from './tasks-model.ts';
 
@@ -46,8 +47,10 @@ export function TaskFilterSheet({ visible, filters, onApply, onClose, testID = '
   const count = activeTaskFilterCount(draft);
 
   const customLabel = (() => {
-    const [y, m, d] = (draft.customDate ?? '').split('-').map(Number);
-    return y && m && d ? format.dateSafe(new Date(y, m - 1, d)) : t('tasks.create.duePick');
+    const from = parseIsoDay(draft.customFrom);
+    if (!from) return t('tasks.date.custom');
+    const to = parseIsoDay(draft.customTo);
+    return to && to.getTime() !== from.getTime() ? `${format.dateSafe(from)} – ${format.dateSafe(to)}` : format.dateSafe(from);
   })();
 
   return (
@@ -123,7 +126,7 @@ export function TaskFilterSheet({ visible, filters, onApply, onClose, testID = '
                 ))}
                 <Chip
                   label={customLabel}
-                  selected={draft.datePreset === 'custom' && draft.customDate !== null}
+                  selected={draft.datePreset === 'custom' && draft.customFrom !== null}
                   onPress={() => setDateOpen(true)}
                   testID="tasks-filter-date-custom"
                 />
@@ -218,12 +221,16 @@ export function TaskFilterSheet({ visible, filters, onApply, onClose, testID = '
       </SheetModal>
       <DatePickerSheet
         visible={dateOpen}
-        mode="single"
-        value={draft.customDate ?? ''}
+        mode="range"
+        range={{ startDate: draft.customFrom, endDate: draft.customTo }}
         title={t('tasks.filter.due')}
         onClose={() => setDateOpen(false)}
-        onConfirmSingle={(date) => {
-          if (date) setDraft((d) => ({ ...d, datePreset: 'custom', customDate: date.slice(0, 10) }));
+        onConfirmRange={({ startDate, endDate }) => {
+          if (startDate) {
+            const from = startDate.slice(0, 10);
+            const to = endDate ? endDate.slice(0, 10) : null;
+            setDraft((d) => ({ ...d, datePreset: 'custom', customFrom: from, customTo: to && to !== from ? to : null }));
+          }
           setDateOpen(false);
         }}
         testID="tasks-filter-date-sheet"
