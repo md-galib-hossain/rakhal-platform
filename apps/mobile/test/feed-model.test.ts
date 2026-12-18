@@ -6,6 +6,7 @@ import {
   defaultSelection,
   feedStatus,
   needsFeed,
+  detailGroups,
   nutrientProgress,
   isValidDay,
   initialLines,
@@ -319,5 +320,78 @@ describe('nutrientProgress (per-nutrient meters)', () => {
     assert.equal(by(list, 'dm').fed, 19.5);
     assert.equal(by(list, 'cp').state, 'short');
     assert.equal(by(list, 'cp').covered, 0.5);
+  });
+});
+
+describe('nutrientProgress with fat and fibre (five vitals)', () => {
+  const cow = (over: Partial<FeedCow>): FeedCow => ({
+    cattle_id: 'c',
+    name: null,
+    tag_number: 'T',
+    confirmed_offered_kg: null,
+    fit: null,
+    program_conflict: false,
+    planned_kg_by_line: {},
+    ...over,
+  });
+  const need = { dm_kg: 20, cp_kg: 2, me_mj: 200, fat_kg: 1, ndf_kg: 6 };
+
+  it('lists dry matter, protein, energy, fat and fibre in that order', () => {
+    const list = nutrientProgress(cow({ requirement: need }));
+    assert.deepEqual(list!.map((p) => p.nutrient), ['dm', 'cp', 'me', 'fat', 'ndf']);
+  });
+
+  it('computes fat and fibre left from the server supply, and flags an unmeasured one as no data', () => {
+    const list = nutrientProgress(
+      cow({
+        confirmed_offered_kg: 5,
+        requirement: need,
+        remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120, fat_kg: 0.4, ndf_kg: 6 },
+        confirmed_supply: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, fat_kg: 0.6, ndf_kg: 0, fat_measured: true, ndf_measured: false, complete: true },
+      }),
+    )!;
+    const fat = list.find((p) => p.nutrient === 'fat')!;
+    assert.deepEqual(fat, { nutrient: 'fat', unit: 'kg', need: 1, fed: 0.6, left: 0.4, covered: 0.6, state: 'short' });
+    assert.equal(list.find((p) => p.nutrient === 'ndf')!.state, 'nodata'); // never "0 kg" for a figure nobody measured
+  });
+
+  it('an unfed animal is not "no data": nothing was fed, so the whole need is left', () => {
+    const ndf = nutrientProgress(cow({ requirement: need }))!.find((p) => p.nutrient === 'ndf')!;
+    assert.equal(ndf.state, 'none');
+    assert.equal(ndf.left, 6);
+  });
+});
+
+describe('detailGroups (the nutrition sheet)', () => {
+  const history = {
+    requirement: { dm_kg: 20, cp_kg: 2, me_mj: 200, fat_kg: 1, ndf_kg: 6, adf_kg: 4, tdn_kg: 12, calcium_kg: 0.5, phosphorus_kg: 0.3, rdp_pct: 60, rup_pct: 40 },
+    measured: { ndf_kg: false },
+    totals: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, fat_kg: 0.6, ndf_kg: 0, adf_kg: 1, starch_kg: 0.8, tdn_kg: 4, calcium_kg: 0.2, phosphorus_kg: 0.1, rdp_kg: 1.3, rup_kg: 0.9 },
+  };
+
+  it('groups the twelve nutrients like the web profile table', () => {
+    const groups = detailGroups(history)!;
+    assert.deepEqual(groups.map((g) => g.key), ['dm', 'protein', 'energy', 'fibers', 'minerals']);
+    assert.deepEqual(groups.find((g) => g.key === 'protein')!.rows.map((r) => r.key), ['cp', 'rdp', 'rup']);
+    assert.deepEqual(groups.find((g) => g.key === 'energy')!.rows.map((r) => r.key), ['me', 'fat', 'starch', 'tdn']);
+    assert.equal(groups.flatMap((g) => g.rows).length, 12);
+  });
+
+  it('turns the RDP / RUP shares of protein into kg targets, and gives starch no target', () => {
+    const rows = detailGroups(history)!.flatMap((g) => g.rows);
+    const by = (k: string) => rows.find((r) => r.key === k)!;
+    assert.equal(by('rdp').need, 1.2); // 60 % of 2 kg CP
+    assert.equal(by('rup').need, 0.8);
+    assert.equal(by('starch').need, null);
+    assert.equal(by('starch').left, null);
+    assert.equal(by('calcium').left, 0.3);
+    assert.equal(by('cp').state, 'met');
+    assert.equal(by('ndf').state, 'nodata');
+    assert.equal(by('dm').state, 'short');
+  });
+
+  it('is null when the payload has no totals', () => {
+    assert.equal(detailGroups([]), null);
+    assert.equal(detailGroups(null), null);
   });
 });

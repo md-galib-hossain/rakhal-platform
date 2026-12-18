@@ -404,7 +404,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
       ) : null}
 
       <FeedConfigSheet cow={configCow} f={f} onClose={() => setConfigFor(null)} />
-      <FeedNutritionSheet cow={nutritionCow} onClose={() => setNutritionFor(null)} />
+      <FeedNutritionSheet cow={nutritionCow} date={f.date} onClose={() => setNutritionFor(null)} />
       <DatePickerSheet
         visible={pickDate}
         onClose={() => setPickDate(false)}

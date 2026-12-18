@@ -196,18 +196,41 @@ describe('Feed per-cow record: cost/nutrition/void (RAKHAL-441, e2e)', () => {
       grid.body.data.cows as Array<{
         cattle_id: string;
         confirmed_offered_kg: number | null;
-        confirmed_supply: { dm_kg: number } | null;
-        remaining_requirement: { dm_kg: number } | null;
-        requirement: { dm_kg: number } | null;
+        confirmed_supply: {
+          dm_kg: number;
+          fat_kg: number;
+          ndf_kg: number;
+          fat_measured: boolean;
+          ndf_measured: boolean;
+        } | null;
+        remaining_requirement: {
+          dm_kg: number;
+          fat_kg: number;
+          ndf_kg: number;
+        } | null;
+        requirement: { dm_kg: number; fat_kg: number; ndf_kg: number } | null;
       }>
     ).find((c) => c.cattle_id === cowA)!;
     expect(row.confirmed_offered_kg).toBe(3);
     // 3 kg at 90 % DM.
     expect(row.confirmed_supply!.dm_kg).toBeCloseTo(2.7, 2);
+    // Fat and fibre ride along (the cards show them): numbers, plus a flag saying whether any fed feed carried them.
+    expect(typeof row.confirmed_supply!.fat_kg).toBe('number');
+    expect(typeof row.confirmed_supply!.ndf_kg).toBe('number');
+    expect(typeof row.confirmed_supply!.fat_measured).toBe('boolean');
+    expect(typeof row.confirmed_supply!.ndf_measured).toBe('boolean');
     // Remaining = requirement − fed (only checkable when a requirement was resolved for the cow).
     if (row.requirement) {
       expect(row.remaining_requirement!.dm_kg).toBeCloseTo(
         Math.max(0, row.requirement.dm_kg - 2.7),
+        1,
+      );
+      expect(row.remaining_requirement!.fat_kg).toBeCloseTo(
+        Math.max(0, row.requirement.fat_kg - row.confirmed_supply!.fat_kg),
+        1,
+      );
+      expect(row.remaining_requirement!.ndf_kg).toBeCloseTo(
+        Math.max(0, row.requirement.ndf_kg - row.confirmed_supply!.ndf_kg),
         1,
       );
     }

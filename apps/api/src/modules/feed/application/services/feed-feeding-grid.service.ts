@@ -36,6 +36,19 @@ import { VoidFeedCattleItemDto } from '../../presentation/dto/void-feed-cattle-i
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** What today's confirmed feedings supplied one cow. Fat and fibre (NDF) are optional on a feed, so each carries a
+ * `*_measured` flag: false = no fed feed had the figure (unknown), not "0 kg". */
+type ConfirmedSupply = {
+  dm_kg: number;
+  cp_kg: number;
+  me_mj: number;
+  fat_kg: number;
+  ndf_kg: number;
+  fat_measured: boolean;
+  ndf_measured: boolean;
+  complete: boolean;
+};
+
 /** Frozen per-line nutrient snapshot (RAKHAL-327/328 follow-up) — same field set/names as
  * `FeedStock`'s own snapshot and `FeedDistributionItem`'s new nullable columns. */
 type NutrientSnapshot = {
@@ -348,13 +361,20 @@ export class FeedFeedingGridService {
         confirmed_offered_kg: confirmedToday.get(c.id) ?? null,
         confirmed_supply: confirmedSupply.get(c.id) ?? null,
         // What she still needs today (null until she has been fed once). Fit above is judged against it.
-        remaining_requirement: remaining
-          ? {
-              dm_kg: round2(remaining.dmKg),
-              cp_kg: round2(remaining.cpKg),
-              me_mj: round2(remaining.meMj),
-            }
-          : null,
+        remaining_requirement:
+          remaining && fedSoFar && req
+            ? {
+                dm_kg: round2(remaining.dmKg),
+                cp_kg: round2(remaining.cpKg),
+                me_mj: round2(remaining.meMj),
+                fat_kg: round2(
+                  Math.max(0, req.requirements.fat_kg - fedSoFar.fat_kg),
+                ),
+                ndf_kg: round2(
+                  Math.max(0, req.requirements.ndf_kg - fedSoFar.ndf_kg),
+                ),
+              }
+            : null,
         program_section_id: sectionId,
         program_conflict: program?.conflict ?? false,
         lookahead: lookaheadByCow.get(c.id) ?? [],
@@ -371,6 +391,8 @@ export class FeedFeedingGridService {
               dm_kg: req.requirements.dm_kg,
               cp_kg: req.requirements.cp_kg,
               me_mj: req.requirements.me_mj,
+              fat_kg: req.requirements.fat_kg,
+              ndf_kg: req.requirements.ndf_kg,
               flags: req.flags,
               // MILESTONE 28: which model produced it, and the calculated figures beside a manual one.
               source: req.source,
@@ -1581,12 +1603,7 @@ export class FeedFeedingGridService {
     cattleIds: string[],
     farmId: string,
     logDate: Date,
-  ): Promise<
-    Map<
-      string,
-      { dm_kg: number; cp_kg: number; me_mj: number; complete: boolean }
-    >
-  > {
+  ): Promise<Map<string, ConfirmedSupply>> {
     const rows = await this.prisma.feedDistributionCattleItem.findMany({
       where: {
         cattleId: { in: cattleIds },
@@ -1599,15 +1616,16 @@ export class FeedFeedingGridService {
       farmId,
       rows.flatMap((r) => (r.nutritionProfileId ? [r.nutritionProfileId] : [])),
     );
-    const acc = new Map<
-      string,
-      { dm_kg: number; cp_kg: number; me_mj: number; complete: boolean }
-    >();
+    const acc = new Map<string, ConfirmedSupply>();
     for (const row of rows) {
       const cur = acc.get(row.cattleId) ?? {
         dm_kg: 0,
         cp_kg: 0,
         me_mj: 0,
+        fat_kg: 0,
+        ndf_kg: 0,
+        fat_measured: false,
+        ndf_measured: false,
         complete: true,
       };
       const p = row.nutritionProfileId
@@ -1620,6 +1638,16 @@ export class FeedFeedingGridService {
         cur.dm_kg += dm;
         cur.cp_kg += dm * (p.cpPct / 100);
         cur.me_mj += dm * p.meMjPerKgDm;
+        // Fat and fibre are optional on a feed: a feed without them adds nothing and does not count as measured
+        // (the card then says "no data" instead of claiming the animal got none).
+        if (p.fatPct != null) {
+          cur.fat_kg += dm * (p.fatPct / 100);
+          cur.fat_measured = true;
+        }
+        if (p.ndfPct != null) {
+          cur.ndf_kg += dm * (p.ndfPct / 100);
+          cur.ndf_measured = true;
+        }
       }
       acc.set(row.cattleId, cur);
     }
@@ -1627,6 +1655,8 @@ export class FeedFeedingGridService {
       v.dm_kg = round2(v.dm_kg);
       v.cp_kg = round2(v.cp_kg);
       v.me_mj = round2(v.me_mj);
+      v.fat_kg = round2(v.fat_kg);
+      v.ndf_kg = round2(v.ndf_kg);
     }
     return acc;
   }

@@ -46,17 +46,26 @@ export interface FeedCow {
   program_conflict: boolean;
   planned_kg_by_line: Record<string, number>;
   /** What she needs today (server figures, kg DM / kg CP / MJ ME). Absent or null when the server cannot say. */
-  requirement?: NutrientTriple | null;
+  requirement?: (NutrientTriple & NutrientExtras) | null;
   /** Her need minus what was confirmed today, never below 0. Null until she has been fed once. */
-  remaining_requirement?: NutrientTriple | null;
-  /** What today's confirmed feedings supplied; `complete` is false when a feed had no nutrient data. */
-  confirmed_supply?: (NutrientTriple & { complete: boolean }) | null;
+  remaining_requirement?: (NutrientTriple & NutrientExtras) | null;
+  /**
+   * What today's confirmed feedings supplied; `complete` is false when a feed had no nutrient data. `fat_measured` /
+   * `ndf_measured` false = no fed feed carried that figure (unknown, not 0 kg).
+   */
+  confirmed_supply?: (NutrientTriple & NutrientExtras & { complete: boolean; fat_measured?: boolean; ndf_measured?: boolean }) | null;
 }
 
 export interface NutrientTriple {
   dm_kg: number;
   cp_kg: number;
   me_mj: number;
+}
+
+/** Fat and fibre (NDF), kg. Absent from an older server: the card then simply shows the three it knows. */
+export interface NutrientExtras {
+  fat_kg?: number;
+  ndf_kg?: number;
 }
 
 export interface FeedGrid {
@@ -153,17 +162,19 @@ export function feedStatus(cow: FeedCow): { status: FeedStatus; shortfall: Short
   return worst ? { status: 'partial', shortfall: worst } : { status: 'met', shortfall: null };
 }
 
-/** The nutrients the server reports per animal and day, most vital first. */
-export const NUTRIENT_ORDER: readonly ShortNutrient[] = ['dm', 'cp', 'me'];
-/** The ones shown on the animal's card; the rest are one tap away in the nutrition sheet. */
-export const CARD_NUTRIENTS: readonly ShortNutrient[] = ['dm', 'cp'];
+export type VitalNutrient = ShortNutrient | 'fat' | 'ndf';
+/** The five vital nutrients on every card, in this order: dry matter, protein, energy, fat, fibre (NDF). */
+export const VITAL_NUTRIENTS: readonly VitalNutrient[] = ['dm', 'cp', 'me', 'fat', 'ndf'];
 
-/** `none` = nothing of it supplied yet; `short` = some, but more than the tolerance still missing; `met` = covered. */
-export type NutrientState = 'none' | 'short' | 'met';
+/**
+ * `none` = nothing of it supplied yet; `short` = some, but more than the tolerance still missing; `met` = covered;
+ * `nodata` = fed, but no fed feed carries this figure (unknown: never shown as "0 kg").
+ */
+export type NutrientState = 'none' | 'short' | 'met' | 'nodata';
 
 export interface NutrientProgress {
-  nutrient: ShortNutrient;
-  /** `kg` for dry matter and protein, `MJ` for energy. */
+  nutrient: VitalNutrient;
+  /** `kg` for everything but energy, `MJ` for energy. */
   unit: 'kg' | 'MJ';
   need: number;
   fed: number;
@@ -173,14 +184,28 @@ export interface NutrientProgress {
   state: NutrientState;
 }
 
-function pick(triple: NutrientTriple, nutrient: ShortNutrient): number {
-  return nutrient === 'dm' ? triple.dm_kg : nutrient === 'cp' ? triple.cp_kg : triple.me_mj;
+type Amounts = NutrientTriple & NutrientExtras;
+
+function read(a: Amounts, nutrient: VitalNutrient): number | null {
+  switch (nutrient) {
+    case 'dm':
+      return a.dm_kg;
+    case 'cp':
+      return a.cp_kg;
+    case 'me':
+      return a.me_mj;
+    case 'fat':
+      return typeof a.fat_kg === 'number' ? a.fat_kg : null;
+    case 'ndf':
+      return typeof a.ndf_kg === 'number' ? a.ndf_kg : null;
+  }
 }
 
 /**
- * Per nutrient: need, supplied so far and still missing today, for the meters and the nutrition sheet. Null when the server
- * gave no requirement, or she is fed but it gave no remaining figure (we never invent a gap). Server figures only; this
- * compares and rounds them, with the same tolerance as `feedStatus`.
+ * Per vital nutrient: need, supplied so far and still missing today, for the card meters. Null when the server gave no
+ * requirement, or she is fed but it gave no remaining figure (we never invent a gap). A nutrient the server did not send
+ * (fat / fibre from an older server) is left out. Server figures only; this compares and rounds them, with the same
+ * tolerance as `feedStatus`.
  */
 export function nutrientProgress(cow: FeedCow): NutrientProgress[] | null {
   const need = cow.requirement;
@@ -188,14 +213,22 @@ export function nutrientProgress(cow: FeedCow): NutrientProgress[] | null {
   const fedToday = isConfirmedToday(cow);
   const left = cow.remaining_requirement ?? null;
   if (fedToday && !left) return null;
-  return NUTRIENT_ORDER.map((nutrient) => {
-    const required = pick(need, nutrient);
-    const remaining = left ? Math.min(pick(left, nutrient), required) : required;
-    const supplied = cow.confirmed_supply ? pick(cow.confirmed_supply, nutrient) : Math.max(0, required - remaining);
+  const out: NutrientProgress[] = [];
+  for (const nutrient of VITAL_NUTRIENTS) {
+    const required = read(need, nutrient);
+    if (required === null) continue;
+    const leftRaw = left ? read(left, nutrient) : required;
+    if (leftRaw === null) continue;
+    const remaining = Math.min(leftRaw, required);
+    const suppliedRaw = cow.confirmed_supply ? read(cow.confirmed_supply, nutrient) : null;
+    const supplied = suppliedRaw ?? Math.max(0, required - remaining);
+    const measured =
+      nutrient === 'fat' ? cow.confirmed_supply?.fat_measured : nutrient === 'ndf' ? cow.confirmed_supply?.ndf_measured : true;
     const covered = required > 0 ? Math.min(1, Math.max(0, supplied / required)) : 1;
     const share = required > 0 ? remaining / required : 0;
-    const state: NutrientState = share <= NEED_TOLERANCE ? 'met' : supplied > 0 ? 'short' : 'none';
-    return {
+    const state: NutrientState =
+      fedToday && measured === false && share > NEED_TOLERANCE ? 'nodata' : share <= NEED_TOLERANCE ? 'met' : supplied > 0 ? 'short' : 'none';
+    out.push({
       nutrient,
       unit: nutrient === 'me' ? 'MJ' : 'kg',
       need: round2(required),
@@ -203,8 +236,110 @@ export function nutrientProgress(cow: FeedCow): NutrientProgress[] | null {
       left: round2(remaining),
       covered,
       state,
-    };
-  });
+    });
+  }
+  return out;
+}
+
+// ---- the full picture for the nutrition sheet (GET /feed/grid/cattle/:id/history) -------------------------------------
+
+export type DetailKey = 'dm' | 'cp' | 'rdp' | 'rup' | 'me' | 'fat' | 'starch' | 'tdn' | 'ndf' | 'adf' | 'calcium' | 'phosphorus';
+export type DetailGroupKey = 'dm' | 'protein' | 'energy' | 'fibers' | 'minerals';
+
+export interface DetailRow {
+  key: DetailKey;
+  unit: 'kg' | 'MJ';
+  /** Her daily target; null when the server has none for this nutrient (starch). */
+  need: number | null;
+  fed: number;
+  /** need − fed, never below 0; null when there is no target. */
+  left: number | null;
+  covered: number | null;
+  /** False: no fed feed carried this figure, so `fed` is unknown rather than 0. */
+  measured: boolean;
+  state: NutrientState;
+}
+
+export interface DetailGroup {
+  key: DetailGroupKey;
+  rows: DetailRow[];
+}
+
+/** Rows of the sheet, grouped as on the web profile table (dry matter, protein, energy, fibres, minerals). */
+const DETAIL_LAYOUT: ReadonlyArray<readonly [DetailGroupKey, readonly DetailKey[]]> = [
+  ['dm', ['dm']],
+  ['protein', ['cp', 'rdp', 'rup']],
+  ['energy', ['me', 'fat', 'starch', 'tdn']],
+  ['fibers', ['ndf', 'adf']],
+  ['minerals', ['calcium', 'phosphorus']],
+];
+
+function num(o: Record<string, unknown> | null, key: string): number | null {
+  const v = o?.[key];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/**
+ * Builds the sheet's groups from the `history` payload (`requirement`, `totals`, `measured`). RDP / RUP targets arrive as a
+ * share of crude protein, so their kg target is CP kg × share. Null when the payload has no totals at all.
+ */
+export function detailGroups(history: unknown): DetailGroup[] | null {
+  const root = rec(history);
+  const totals = rec(root?.totals);
+  if (!totals) return null;
+  const req = rec(root?.requirement);
+  const measuredMap = rec(root?.measured);
+  const cpNeed = num(req, 'cp_kg');
+  const needOf = (key: DetailKey): number | null => {
+    switch (key) {
+      case 'dm':
+        return num(req, 'dm_kg');
+      case 'cp':
+        return cpNeed;
+      case 'rdp': {
+        const pct = num(req, 'rdp_pct');
+        return cpNeed !== null && pct !== null ? round2((cpNeed * pct) / 100) : null;
+      }
+      case 'rup': {
+        const pct = num(req, 'rup_pct');
+        return cpNeed !== null && pct !== null ? round2((cpNeed * pct) / 100) : null;
+      }
+      case 'me':
+        return num(req, 'me_mj');
+      case 'fat':
+        return num(req, 'fat_kg');
+      case 'starch':
+        return null; // the engine sets no daily starch target
+      case 'tdn':
+        return num(req, 'tdn_kg');
+      case 'ndf':
+        return num(req, 'ndf_kg');
+      case 'adf':
+        return num(req, 'adf_kg');
+      case 'calcium':
+        return num(req, 'calcium_kg');
+      case 'phosphorus':
+        return num(req, 'phosphorus_kg');
+    }
+  };
+  const totalKey = (key: DetailKey): string => (key === 'me' ? 'me_mj' : `${key}_kg`);
+  const groups: DetailGroup[] = [];
+  for (const [groupKey, keys] of DETAIL_LAYOUT) {
+    const rows: DetailRow[] = [];
+    for (const key of keys) {
+      const fed = num(totals, totalKey(key)) ?? 0;
+      const measured = measuredMap?.[totalKey(key)] !== false;
+      const need = needOf(key);
+      const left = need === null ? null : round2(Math.max(0, need - fed));
+      const covered = need === null ? null : need > 0 ? Math.min(1, Math.max(0, fed / need)) : 1;
+      const share = need !== null && need > 0 ? Math.max(0, need - fed) / need : 0;
+      const state: NutrientState =
+        need === null ? (fed > 0 ? 'short' : 'none') : !measured && share > NEED_TOLERANCE ? 'nodata' : share <= NEED_TOLERANCE ? 'met' : fed > 0 ? 'short' : 'none';
+      rows.push({ key, unit: key === 'me' ? 'MJ' : 'kg', need: need === null ? null : round2(need), fed: round2(fed), left, covered, measured, state });
+    }
+    groups.push({ key: groupKey, rows });
+  }
+  return groups;
 }
 
 /** Animals whose need is not met yet: not fed at all, or fed too little. */
