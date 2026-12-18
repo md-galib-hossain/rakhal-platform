@@ -136,3 +136,11 @@ More expansion
 Repeat in Bangla and at 200% font (labels wrap, the bar is taller: nothing cut off, focus boxes match the items).
 
 Known from a live accessibility dump (Pixel 8 emulator, TalkBack on, 2026-12-17): bar container labelled "Main menu"; each tab a clickable view named by its label, about 56dp tall; Home `selected`. Spoken output and the hiding in step 4 are the unchecked parts.
+
+## Tasks tab (T2, unverified on device)
+
+1. More, Tasks. The list shows open tasks, oldest due first. Tabs: All, Mine, Overdue (count), Blocked (count), Done.
+2. Search by name or `TSK-001`; filter icon: date, category, priority (count badge). "Due today" pill sets today's range.
+3. Tap a card: detail sheet (complete, snooze, cancel). Complete with the API stopped: it queues.
+4. New task (needs `task.create`): name required, due day, optional cows and assignee (assignee only with `team.read`). Online only; offline shows a notice.
+5. Repeat in Bangla, dark theme, 200% font, TalkBack. None of this was run on a device when the tab was written.
