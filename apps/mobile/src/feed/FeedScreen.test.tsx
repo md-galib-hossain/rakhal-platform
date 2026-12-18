@@ -195,6 +195,8 @@ describe('FeedScreen', () => {
     }
     expect(screen.getByTestId('feed-nutrition-summary')).toBeTruthy();
     expect(screen.getByText(/targets met/)).toBeTruthy();
+    // A met row says the surplus to a screen reader too (protein: fed 2.2 of 2).
+    expect(screen.getByTestId('feed-nutrition-row-c6-cp').props.accessibilityLabel).toMatch(/Met, \+0\.2 kg over$/);
     expect(screen.getByText('Minerals')).toBeTruthy();
     expect(screen.getByText('Rumen-degradable protein (RDP)')).toBeTruthy();
     expect(screen.getByText('No daily target')).toBeTruthy(); // starch
