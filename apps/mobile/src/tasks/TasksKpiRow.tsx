@@ -81,7 +81,7 @@ function Tile({
         <Text
           role="caption"
           color="mutedForeground"
-          numberOfLines={stacked ? 2 : 1}
+          numberOfLines={2}
           style={{ fontWeight: '600', flexShrink: 1, flex: stacked ? 1 : undefined }}
         >
           {label}
