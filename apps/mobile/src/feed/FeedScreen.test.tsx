@@ -194,6 +194,8 @@ describe('FeedScreen', () => {
     for (const key of ['dm', 'cp', 'rdp', 'rup', 'me', 'fat', 'starch', 'tdn', 'ndf', 'adf', 'calcium', 'phosphorus']) {
       expect(screen.getByTestId(`feed-nutrition-row-c6-${key}`)).toBeTruthy();
     }
+    expect(screen.getByTestId('feed-nutrition-summary')).toBeTruthy();
+    expect(screen.getByText(/targets met/)).toBeTruthy();
     expect(screen.getByText('Minerals')).toBeTruthy();
     expect(screen.getByText('Rumen-degradable protein (RDP)')).toBeTruthy();
     expect(screen.getByText('No daily target')).toBeTruthy(); // starch
