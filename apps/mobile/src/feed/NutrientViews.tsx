@@ -117,7 +117,6 @@ function ChartRow({ p, testID, large }: { p: NutrientProgress; testID: string; l
   );
   const val = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: large ? undefined : 88 }}>
-      {p.state === 'met' ? <Glyph name="check" size={16} color="success" /> : null}
       <Text role="caption" color={p.state === 'met' ? 'foreground' : 'mutedForeground'} numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
@@ -178,7 +177,6 @@ function NutrientColumn({ p, testID, first }: { p: NutrientProgress; testID: str
         <Text role="caption" color="mutedForeground" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
           {t(METER_KEYS[p.nutrient])}
         </Text>
-        {p.state === 'met' ? <Glyph name="check" size={16} color="success" /> : null}
       </View>
       <Text role="caption" weight="semibold" numberOfLines={1} style={{ fontVariant: ['tabular-nums'], fontSize: 12 }}>
         {p.state === 'nodata' ? t('feed.meterNoData') : `${num(p.fed)}/${num(p.need)}`}
@@ -201,7 +199,7 @@ function NutrientColumn({ p, testID, first }: { p: NutrientProgress; testID: str
 /**
  * The card's nutrient block, as in the owner's reference: one tinted strip, five columns (dry matter, protein, energy,
  * fat, fibre), each "fed/need" over a thin bar (units: the sheet and the screen-reader text). Short bar = still to feed. The whole strip opens the sheet (48dp+);
- * the small sparkle at the end says so. At large font scale the columns would not fit, so it falls back to stacked rows.
+ * no icon. At large font scale the columns would not fit, so it falls back to stacked rows.
  */
 export function NutrientStrip({ cow, name, onOpen, disabled }: NutrientStripProps) {
   const { colors, tokens } = useTheme();
@@ -246,11 +244,6 @@ export function NutrientStrip({ cow, name, onOpen, disabled }: NutrientStripProp
           {progress.map((p, i) => (
             <NutrientColumn key={p.nutrient} p={p} first={i === 0} testID={`feed-meter-${cow.cattle_id}-${p.nutrient}`} />
           ))}
-        </View>
-      )}
-      {large ? null : (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 4, right: 4 }}>
-          <SparklesIcon size={12} color={colors.primary} />
         </View>
       )}
     </PressableSurface>
