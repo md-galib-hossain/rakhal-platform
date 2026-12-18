@@ -22,7 +22,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { feedStatus, isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
+import { isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
 import { FeedConfigSheet } from './FeedConfigSheet.tsx';
 import { FeedNutritionSheet, NutrientStrip } from './NutrientViews.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
@@ -97,7 +97,6 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen,
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
-  const { status } = feedStatus(cow);
   const title = cow.name ?? cow.tag_number;
   const initial = (cow.name ?? cow.tag_number).trim().charAt(0).toUpperCase();
 
@@ -143,7 +142,6 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen,
               <Text role="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {title}
               </Text>
-              {status === 'met' ? <StatusBadge tone="success" label={t('feed.fedBadge')} testID={`feed-fed-${cow.cattle_id}`} /> : null}
             </View>
             {cow.name ? (
               <Text role="caption" color="mutedForeground" numberOfLines={1}>
