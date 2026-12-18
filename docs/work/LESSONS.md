@@ -180,3 +180,8 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 
 - **Do not run the full TalkBack matrix (theme x language x font scale) on every change.** Six passes in a row found one real gap (the sheet row missing its surplus, PR 164) and the other five found nothing, because labels are built from strings and figures and do not depend on theme or font scale. Pin the text in Jest (`FeedScreen screen-reader labels`), run TalkBack on a device only when a label, role, grouping or focus order changes, and once before `develop` goes to `main`. Rule: `AGENTS.md` (Mobile done) and `docs/mobile/device-testing.md` (When to run TalkBack).
 - **A label test that cannot fail is worth nothing:** before trusting it, break the label on purpose (drop the surplus from the sheet row) and see it go red, then restore.
+
+## 2026-12-18, Claude Code session (closing claim T2)
+
+- **A docs PR that edits `docs/mobile/HANDOVER.md` or the plan is not "only `docs/work/**`", so it needs a claim-check exemption, and the `no-claim` PR label breaks CI.** The claims job also runs `scripts/work.test.mjs`; its CLI test expects `check` to fail for a file outside the claim's paths, but with the `no-claim` label the check is exempt, so the test fails ("Missing expected exception") and the PR cannot go green. Use a `hotfix/*` branch name for a docs-only close-out PR instead of the label (or fix the test to ignore PR labels).
+
