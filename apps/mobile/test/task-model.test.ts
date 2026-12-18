@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   EMPTY_TASK_FILTERS,
   activeTaskFilterCount,
+  addDaysIso,
+  groupTasks,
   buildCreateTaskPayload,
   buildTaskQuery,
   dueAtFromDate,
@@ -205,4 +207,52 @@ test('every empty-state message the screen builds from a tab name exists in Bang
       assert.ok(key in messages.bn, `bn missing ${key}`);
     }
   }
+});
+
+function mk(id: string, patch: Record<string, unknown> = {}) {
+  return parseTasksPage(
+    [{ id, reference: 'TSK-' + id, name: 'Task ' + id, category: 'GENERAL', priority: 'MEDIUM', status: 'PENDING', displayStatus: 'pending', dueAt: '2026-12-20T03:00:00.000Z', ...patch }],
+    {},
+  ).items[0]!;
+}
+
+test('addDaysIso rolls over month and year, both directions', () => {
+  assert.equal(addDaysIso('2026-12-18', 1), '2026-12-19');
+  assert.equal(addDaysIso('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDaysIso('2027-01-01', -1), '2026-12-31');
+  assert.equal(addDaysIso('2026-02-28', 1), '2026-03-01');
+});
+
+test('groupTasks (open): Overdue / Today / Tomorrow / Next 7 / Later, in that order, empty groups dropped', () => {
+  const today = '2026-12-18';
+  const items = [
+    mk('1', { displayStatus: 'overdue', dueAt: '2026-12-10T03:00:00.000Z' }),
+    mk('2', { displayStatus: 'overdue', dueAt: '2026-12-18T03:00:00.000Z' }), // late today: still Overdue
+    mk('3', { dueAt: '2026-12-18T15:00:00.000Z' }),
+    mk('4', { dueAt: '2026-12-19T03:00:00.000Z' }),
+    mk('5', { dueAt: '2026-12-25T03:00:00.000Z' }), // +7
+    mk('6', { dueAt: '2026-12-26T03:00:00.000Z' }), // +8
+  ];
+  const groups = groupTasks(items, 'all', today);
+  assert.deepEqual(groups.map((g) => g.kind), ['overdue', 'today', 'tomorrow', 'next7', 'later']);
+  assert.deepEqual(groups.map((g) => g.items.map((i) => i.id)), [['1', '2'], ['3'], ['4'], ['5'], ['6']]);
+  assert.deepEqual(groupTasks([items[3]!], 'all', today).map((g) => g.kind), ['tomorrow']);
+  assert.deepEqual(groupTasks([], 'all', today), []);
+});
+
+test('groupTasks (done): one group per day of completion, Today / Yesterday / date, newest first', () => {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const yesterday = addDaysIso(today, -1);
+  const at = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)), 12, 0, 0).toISOString();
+  const items = [
+    mk('a', { displayStatus: 'completed', status: 'COMPLETED', completedAt: at(today) }),
+    mk('b', { displayStatus: 'completed', status: 'COMPLETED', completedAt: at(today) }),
+    mk('c', { displayStatus: 'completed', status: 'COMPLETED', completedAt: at(yesterday) }),
+    mk('d', { displayStatus: 'cancelled', status: 'CANCELLED', cancelledAt: at('2026-01-05') }),
+  ];
+  const groups = groupTasks(items, 'done', today);
+  assert.deepEqual(groups.map((g) => g.key), ['today', 'yesterday', 'date:2026-01-05']);
+  assert.deepEqual(groups[0]!.items.map((i) => i.id), ['a', 'b']);
+  assert.equal(groups[2]!.dateIso, '2026-01-05');
 });

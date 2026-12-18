@@ -1,24 +1,22 @@
 /**
- * TaskCard (WP12, T2): one row of the Tasks hub, the phone version of the web `TaskCard`. One line per question:
- * WHAT (title + category/reference), STATUS and PRIORITY (badges, text + colour), WHEN (due, destructive when
- * overdue), WHICH ANIMAL, WHO (assignee). The left stripe repeats the priority colour, but the word is always shown
- * too (colour is never the only signal). Closed tasks are muted and struck through. The whole card is the button.
- * ADR-007: a 1px border on a `card` fill, no shadow.
+ * TaskCard (WP12, T2): one compact row of the Tasks hub. Answers three questions at a glance: WHAT to do (title, with
+ * the animal and category underneath), WHEN (relative due text, destructive when late) and the STATE (a round mark that
+ * has its own glyph per state, so colour is never the only signal). Only a HIGH priority is flagged with a badge: most
+ * rows carry none, which keeps the list quiet. Reference, details, assignee name and repeat live in the detail sheet
+ * (the reference is still searchable). The whole row is the button. ADR-007: 1px border on a `card` fill, no shadow.
+ * At font scale >= 1.3 the right column drops under the meta line so nothing is cut.
  */
-import { View } from 'react-native';
+import { memo } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
+import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { CalendarClockIcon } from '../cattle/CattleIcons.tsx';
-import {
-  cleanTaskDetails,
-  userInitials,
-  type CowTaskItem,
-  type TaskPriority,
-} from '../cattle/cattle-detail-model.ts';
+import { userInitials, type CowTaskItem, type TaskDisplayStatus } from '../cattle/cattle-detail-model.ts';
 import {
   TASK_CATEGORY_KEY,
   TASK_PRIORITY_KEY,
@@ -26,42 +24,147 @@ import {
   formatTaskDueLabel,
   taskStatusTone,
 } from '../cattle/workspace/TaskDetailSheet.tsx';
-import { taskCowSummary } from './tasks-model.ts';
+import { taskCowShort, taskCowSummary } from './tasks-model.ts';
 
 export interface TaskCardProps {
   task: CowTaskItem;
   onOpen: (task: CowTaskItem) => void;
+  /** Done tab: show the date, not "in 3d" (the group header already gives the day). */
+  closedView?: boolean;
   testID?: string;
 }
 
-const PRIORITY_TONE = { HIGH: 'destructive', MEDIUM: 'warning', LOW: 'neutral' } as const;
+const MARK_SIZE = 36;
 
-export function TaskCard({ task, onOpen, testID }: TaskCardProps) {
+function StatusMark({ status }: { status: TaskDisplayStatus }) {
+  const { colors } = useTheme();
+  const look = (() => {
+    switch (status) {
+      case 'overdue':
+        return {
+          fill: colors.destructiveTint,
+          border: colors.destructive,
+          glyph: 'exclamation' as const,
+          glyphColor: 'destructiveText' as const,
+        };
+      case 'in_progress':
+        return {
+          fill: colors.infoTint,
+          border: colors.info,
+          glyph: 'dot' as const,
+          glyphColor: 'infoText' as const,
+        };
+      case 'blocked':
+        return {
+          fill: colors.warningTint,
+          border: colors.warningEdge,
+          glyph: 'info' as const,
+          glyphColor: 'warningText' as const,
+        };
+      case 'completed':
+        return {
+          fill: colors.successTint,
+          border: colors.primaryEdge,
+          glyph: 'check' as const,
+          glyphColor: 'primary' as const,
+        };
+      case 'cancelled':
+        return {
+          fill: colors.muted,
+          border: colors.border,
+          glyph: 'close' as const,
+          glyphColor: 'mutedForeground' as const,
+        };
+      default:
+        return {
+          fill: colors.card,
+          border: colors.mutedForeground,
+          glyph: null,
+          glyphColor: 'mutedForeground' as const,
+        };
+    }
+  })();
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{
+        width: MARK_SIZE,
+        height: MARK_SIZE,
+        borderRadius: MARK_SIZE / 2,
+        borderWidth: status === 'pending' ? 2 : 1,
+        borderColor: look.border,
+        backgroundColor: look.fill,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      {look.glyph ? <Glyph name={look.glyph} size={16} color={look.glyphColor} /> : null}
+    </View>
+  );
+}
+
+function TaskCardBase({ task, onOpen, closedView = false, testID }: TaskCardProps) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.3;
 
   const closed = task.displayStatus === 'completed' || task.displayStatus === 'cancelled';
   const due = formatTaskDueLabel(task, t, format);
   const cow = taskCowSummary(task);
-  const details = cleanTaskDetails(task.details);
-  const stripe: Record<TaskPriority, string> = {
-    HIGH: colors.destructive,
-    MEDIUM: colors.warning,
-    LOW: colors.primary,
-  };
-  const showStatus = task.displayStatus !== 'pending';
   const lateNow = due.isOverdue && !closed;
+  const meta = [taskCowShort(task), t(TASK_CATEGORY_KEY[task.category])].filter(Boolean).join(' · ');
+  const dueText = closedView ? due.dateText : due.relativeText || due.dateText;
+  const showState = task.displayStatus === 'blocked' || task.displayStatus === 'in_progress';
+  const showAssignee = task.assignedTo !== null;
 
   const label = [
     task.name,
     t(TASK_STATUS_KEY[task.displayStatus]),
-    t(TASK_PRIORITY_KEY[task.priority]),
+    task.priority === 'HIGH' ? t(TASK_PRIORITY_KEY.HIGH) : null,
     due.combined,
     cow,
+    task.assignedTo?.name ?? null,
   ]
     .filter(Boolean)
     .join(', ');
+
+  // WHEN sits on the meta line (icon + relative text, then animal and category) so the title keeps the full width.
+  const whenAndWhat = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 }}>
+      {dueText ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {lateNow ? <CalendarClockIcon size={14} color={colors.destructiveText} /> : null}
+          <Text
+            role="label"
+            weight="semibold"
+            color={lateNow ? 'destructiveText' : closed ? 'mutedForeground' : 'foreground'}
+            testID={`task-card-due-${task.id}`}
+          >
+            {dueText}
+          </Text>
+        </View>
+      ) : null}
+      {meta ? (
+        <Text role="caption" color="mutedForeground" testID={`task-card-cow-${task.id}`}>
+          {dueText ? `· ${meta}` : meta}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const badges =
+    (task.priority === 'HIGH' && !closed) || showState ? (
+      <View style={{ alignItems: stacked ? 'flex-start' : 'flex-end', gap: 4, flexShrink: 0 }}>
+        {task.priority === 'HIGH' && !closed ? <StatusBadge tone="destructive" label={t(TASK_PRIORITY_KEY.HIGH)} singleLine /> : null}
+        {showState ? (
+          <StatusBadge tone={taskStatusTone(task.displayStatus)} label={t(TASK_STATUS_KEY[task.displayStatus])} singleLine />
+        ) : null}
+      </View>
+    ) : null;
 
   return (
     <PressableSurface
@@ -72,105 +175,56 @@ export function TaskCard({ task, onOpen, testID }: TaskCardProps) {
       testID={testID ?? `task-card-${task.id}`}
       style={{
         flexDirection: 'row',
+        alignItems: 'center',
+        gap: tokens.spacing.sm,
+        minHeight: 64,
+        paddingVertical: tokens.spacing.sm,
+        paddingHorizontal: tokens.spacing.md,
         backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: tokens.radius.lg,
-        overflow: 'hidden',
-        opacity: closed ? 0.75 : 1,
+        borderRadius: tokens.radius.md,
       }}
     >
-      <View style={{ width: 5, backgroundColor: stripe[task.priority] }} />
-      <View style={{ flex: 1, minWidth: 0, padding: tokens.spacing.md, gap: tokens.spacing.sm }}>
-        <View style={{ gap: 2 }}>
-          <Text role="caption" color="mutedForeground">
-            {task.reference
-              ? `${t(TASK_CATEGORY_KEY[task.category])} · ${task.reference}`
-              : t(TASK_CATEGORY_KEY[task.category])}
-          </Text>
-          <Text
-            role="body"
-            weight="semibold"
-            color="foreground"
-            style={closed ? { textDecorationLine: 'line-through' } : undefined}
-            testID={`task-card-title-${task.id}`}
-          >
-            {task.name}
-          </Text>
-        </View>
-
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs }}>
-          {showStatus ? (
-            <StatusBadge tone={taskStatusTone(task.displayStatus)} label={t(TASK_STATUS_KEY[task.displayStatus])} />
-          ) : null}
-          <StatusBadge tone={PRIORITY_TONE[task.priority]} label={t(TASK_PRIORITY_KEY[task.priority])} />
-          {task.recurring ? <StatusBadge tone="info" label={t('tasks.card.repeats')} /> : null}
-        </View>
-
-        {details ? (
-          <Text role="label" color="mutedForeground" numberOfLines={2}>
-            {details}
-          </Text>
-        ) : null}
-
+      <StatusMark status={task.displayStatus} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text
+          role="body"
+          weight="semibold"
+          color={closed ? 'mutedForeground' : 'foreground'}
+          numberOfLines={3}
+          style={closed ? { textDecorationLine: 'line-through' } : undefined}
+          testID={`task-card-title-${task.id}`}
+        >
+          {task.name}
+        </Text>
+        {whenAndWhat}
+        {stacked ? badges : null}
+      </View>
+      {stacked ? null : badges}
+      {showAssignee && !stacked ? (
         <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={{
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-            paddingTop: tokens.spacing.sm,
-            gap: tokens.spacing.xs,
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: colors.successTint,
+            borderWidth: 1,
+            borderColor: colors.primaryEdge,
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.xs }}>
-            <View style={{ paddingTop: 2 }}>
-              <CalendarClockIcon size={15} color={lateNow ? colors.destructiveText : colors.mutedForeground} />
-            </View>
-            <Text
-              role="label"
-              weight="semibold"
-              color={lateNow ? 'destructiveText' : 'foreground'}
-              style={{ flex: 1 }}
-              testID={`task-card-due-${task.id}`}
-            >
-              {due.combined}
-            </Text>
-          </View>
-          {cow ? (
-            <Text role="label" color="foreground" testID={`task-card-cow-${task.id}`}>
-              {cow}
-            </Text>
-          ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-            {task.assignedTo ? (
-              <>
-                <View
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: tokens.radius.full,
-                    backgroundColor: colors.successTint,
-                    borderWidth: 1,
-                    borderColor: colors.primaryEdge,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text role="caption" color="foreground" style={{ fontSize: 10, fontWeight: '700' }}>
-                    {userInitials(task.assignedTo.name)}
-                  </Text>
-                </View>
-                <Text role="label" color="foreground" style={{ flex: 1 }}>
-                  {task.assignedTo.name}
-                </Text>
-              </>
-            ) : (
-              <Text role="label" color="mutedForeground">
-                {t('cattle.workspace.tasks.unassigned')}
-              </Text>
-            )}
-          </View>
+          <Text role="caption" color="foreground" style={{ fontSize: 11, fontWeight: '700' }}>
+            {userInitials(task.assignedTo!.name)}
+          </Text>
         </View>
-      </View>
+      ) : null}
     </PressableSurface>
   );
 }
+
+export const TaskCard = memo(TaskCardBase);

@@ -1,14 +1,15 @@
 /**
- * Tasks hub (WP12, T2): the phone version of the web Task Hub, built from the same parts as the Inventory, Milk and
- * Animal pages. Top: tab chips (All / Mine / Overdue / Blocked / Done, with the farm-wide Overdue and Blocked counts)
- * and the highlight row (Due today shortcut, late-completion rate). Sticky below: search, the icon-only filter button
- * with a count badge, and a gated "New task" button. Then bordered `TaskCard` rows, pull-to-refresh, cursor "Load
- * more" and the loading / empty / filtered-empty / error states. A card opens the shared `TaskDetailSheet`
- * (complete, snooze, cancel; complete queues offline). Gated by `task.read` from the nav config; creating needs
- * `task.create`. ADR-007: no shadows; sections are separated by a 1px border and a fill that differs from the page.
+ * Tasks hub (WP12, T2). Page format of Animals / Milk / Feeding: the KPI tiles (Overdue, Due today, late rate) scroll
+ * away with the list; below them ONE sticky block stays pinned at the top: the title row with the compact "New task"
+ * button, then search + filter, then the status chips. No border between the sticky and the scrolling part: a soft fog
+ * (SVG gradient, no shadow) fades the list under it. The list is time-grouped (Overdue / Today / Tomorrow / Next 7
+ * days / Later; day groups on Done) as slim `TaskCard` rows, with infinite scroll (`onEndReached`, a small spinner at
+ * the end, a retry line if a page fails; no "Load more" button) and pull-to-refresh. KPI figures count up (LESSONS
+ * "Values move"). A row opens the shared `TaskDetailSheet`. Gated by `task.read`; creating needs `task.create`.
+ * ADR-007: no shadows.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { RefreshControl, SectionList, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -19,10 +20,11 @@ import { FilterChips, type FilterChipOption } from '../components/forms/FilterCh
 import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
-import { CalendarClockIcon, FilterIcon } from '../cattle/CattleIcons.tsx';
+import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import type { CowTaskItem } from '../cattle/cattle-detail-model.ts';
 import { TaskDetailSheet } from '../cattle/workspace/TaskDetailSheet.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
+import type { MessageKey } from '../i18n/messages.ts';
 import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { can } from '../permissions/can.ts';
@@ -31,21 +33,46 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import { CreateTaskSheet } from './CreateTaskSheet.tsx';
 import { TaskCard } from './TaskCard.tsx';
 import { TaskFilterSheet } from './TaskFilterSheet.tsx';
+import { TaskGroupHeader } from './TaskGroupHeader.tsx';
+import { TasksKpiRow } from './TasksKpiRow.tsx';
 import {
   EMPTY_TASK_FILTERS,
   TASK_TABS,
   activeTaskFilterCount,
+  groupTasks,
   type TaskFilters,
+  type TaskGroup,
+  type TaskGroupKind,
   type TaskTab,
 } from './tasks-model.ts';
 import { useTasksScreen } from './useTasksScreen.ts';
 
-/** One list row: a task, or the single placeholder (skeleton / empty / error) when there is nothing to list. A
- * SectionList never shows `ListEmptyComponent` for a section header, so the placeholder is a real row and the sticky
- * search box stays mounted (typing keeps focus while the list reloads). */
-type TaskRow = { kind: 'task'; task: CowTaskItem } | { kind: 'placeholder' };
+type Row =
+  | { kind: 'controls'; key: 'controls' }
+  | { kind: 'group'; key: string; group: TaskGroup }
+  | { kind: 'task'; key: string; task: CowTaskItem }
+  | { kind: 'state'; key: 'state' };
+
+const FOG_HEIGHT = 16;
 
 const TASKS_PERMISSION = TABS.find((tab) => tab.key === 'tasks')?.permission ?? 'task.read';
+
+const GROUP_LABEL_KEY: Partial<Record<TaskGroupKind, MessageKey>> = {
+  overdue: 'tasks.group.overdue',
+  today: 'tasks.date.today',
+  tomorrow: 'tasks.date.tomorrow',
+  next7: 'tasks.date.next7',
+  later: 'tasks.group.later',
+  yesterday: 'tasks.group.yesterday',
+};
+
+const TAB_TITLE_KEY: Record<TaskTab, MessageKey> = {
+  all: 'tasks.list.titleOpen',
+  mine: 'tasks.tab.mine',
+  overdue: 'tasks.tab.overdue',
+  blocked: 'tasks.tab.blocked',
+  done: 'tasks.tab.done',
+};
 
 export function TasksScreen() {
   return (
@@ -88,8 +115,24 @@ function TasksContent() {
     setFilters(EMPTY_TASK_FILTERS);
   }, []);
 
+  const showItems = data.status === 'ready' && data.items.length > 0;
+  const groups = useMemo<TaskGroup[]>(() => (showItems ? groupTasks(data.items, tab) : []), [showItems, data.items, tab]);
+  // One flat list: the sticky controls first (data row 0 = list cell 1: cell 0 is the KPI header), then group headers and task rows, or one state row.
+  const rows = useMemo<Row[]>(() => {
+    const out: Row[] = [{ kind: 'controls', key: 'controls' }];
+    if (groups.length === 0) return [...out, { kind: 'state', key: 'state' }];
+    // A lone Overdue group on the Overdue tab needs no header: the tab and the title already say it.
+    const showHeaders = !(tab === 'overdue' && groups.length === 1);
+    for (const group of groups) {
+      if (showHeaders) out.push({ kind: 'group', key: `g-${group.key}`, group });
+      for (const task of group.items) out.push({ kind: 'task', key: task.id, task });
+    }
+    return out;
+  }, [groups, tab]);
+
   const tabOptions: FilterChipOption<TaskTab>[] = TASK_TABS.map((entry) => {
-    const count = entry.key === 'overdue' ? highlights?.overdue : entry.key === 'blocked' ? highlights?.blocked : undefined;
+    // The Overdue figure lives in the KPI tile; only Blocked needs its count on the chip.
+    const count = entry.key === 'blocked' ? highlights?.blocked : undefined;
     return {
       key: entry.key,
       label: t(entry.labelKey),
@@ -99,157 +142,135 @@ function TasksContent() {
   });
 
   const dueTodayActive = filters.datePreset === 'today';
-  const topBlock = (
-    <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, backgroundColor: colors.card }}>
-      <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('tasks.tabs.label')} testID="tasks-tabs" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs }}>
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityState={{ selected: dueTodayActive }}
-          accessibilityLabel={
-            highlights ? t('tasks.highlight.dueTodayCount', { count: format.numberSafe(highlights.dueToday) }) : t('tasks.highlight.dueToday')
-          }
-          pressedStyle="overlay"
-          onPress={() => {
-            setTab('all');
-            setFilters((f) => ({ ...f, datePreset: f.datePreset === 'today' ? 'all' : 'today' }));
-          }}
-          testID="tasks-due-today"
-          hitSlop={tokens.spacing.xs}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 38,
-            paddingHorizontal: 12,
-            borderRadius: tokens.radius.full,
-            borderWidth: 1,
-            borderColor: dueTodayActive ? colors.primaryEdge : colors.border,
-            backgroundColor: dueTodayActive ? colors.successTint : colors.card,
-          }}
-        >
-          <CalendarClockIcon size={15} color={dueTodayActive ? colors.primary : colors.mutedForeground} />
-          <Text role="caption" color="foreground" style={{ fontWeight: '600' }}>
-            {t('tasks.highlight.dueToday')}
-          </Text>
-          <Text role="caption" color="foreground" style={{ fontWeight: '700' }} testID="tasks-due-today-count">
-            {highlights ? format.numberSafe(highlights.dueToday) : '–'}
-          </Text>
-        </PressableSurface>
-        <View
-          testID="tasks-late-rate"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 38,
-            paddingHorizontal: 12,
-            borderRadius: tokens.radius.full,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <Text role="caption" color="mutedForeground" style={{ fontWeight: '600' }}>
-            {t('tasks.highlight.lateRate')}
-          </Text>
-          <Text role="caption" color="foreground" style={{ fontWeight: '700' }}>
-            {highlights ? `${format.numberSafe(highlights.lateCompletionRatePct)}%` : '–'}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
 
-  // Sticky search / filter / add block: same metrics as the Inventory and Animal pages.
-  const stickyControls = (
-    <View
-      testID="tasks-sticky-controls"
-      style={{
-        gap: tokens.spacing.sm,
-        paddingHorizontal: tokens.spacing.md,
-        paddingTop: tokens.spacing.sm,
-        paddingBottom: tokens.spacing.sm,
-        backgroundColor: colors.card,
-        zIndex: 10,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <SearchField
-            value={localSearch}
-            onChangeText={(text) => {
-              setLocalSearch(text);
-              if (!text.trim()) setSearch('');
-            }}
-            placeholder={t('tasks.search.placeholder')}
-            testID="tasks-search"
-          />
-        </View>
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={t('tasks.filter.open')}
-          pressedStyle="overlay"
-          onPress={() => setFilterOpen(true)}
-          testID="tasks-filters-button"
-          style={{
-            alignItems: 'center',
-            justifyContent: 'center',
-            minWidth: tokens.touchTarget.min,
-            height: tokens.touchTarget.min,
-            borderRadius: tokens.radius.md,
-            borderWidth: 1,
-            borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-            backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
-            flexShrink: 0,
-          }}
-        >
-          <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
-          {filterCount > 0 ? (
-            <View
-              testID="tasks-filter-count"
-              style={{
-                position: 'absolute',
-                top: 6,
-                right: 6,
-                backgroundColor: colors.primary,
-                minWidth: 16,
-                height: 16,
-                borderRadius: tokens.radius.full,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: 3,
-              }}
-            >
-              <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                {format.numberSafe(filterCount)}
-              </Text>
-            </View>
+  const fogId = 'tasksStickyFog';
+
+  // Sticky block (list row 0): title row + New task, search + filter, status chips. Same fill as the page and no
+  // border: the fog below it separates it from the rows scrolling underneath (as on Animals and Milk).
+  const controls = (
+    <View style={{ backgroundColor: colors.card }} testID="tasks-sticky-controls">
+      <View
+        style={{
+          gap: tokens.spacing.sm,
+          paddingHorizontal: tokens.spacing.md,
+          paddingTop: tokens.spacing.xs,
+          paddingBottom: tokens.spacing.sm,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+          <Text role="title" color="foreground" style={{ flex: 1, fontWeight: '700' }} accessibilityRole="header">
+            {t(TAB_TITLE_KEY[tab])}
+          </Text>
+          {canCreate ? (
+            <Button
+              label={t('tasks.create.open')}
+              leadingIcon="plus"
+              variant="primary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setCreateOpen(true)}
+              testID="tasks-add"
+            />
           ) : null}
-        </PressableSurface>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <SearchField
+              value={localSearch}
+              onChangeText={(text) => {
+                setLocalSearch(text);
+                if (!text.trim()) setSearch('');
+              }}
+              placeholder={t('tasks.search.placeholder')}
+              testID="tasks-search"
+            />
+          </View>
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={t('tasks.filter.open')}
+            pressedStyle="overlay"
+            onPress={() => setFilterOpen(true)}
+            testID="tasks-filters-button"
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: tokens.touchTarget.min,
+              height: tokens.touchTarget.min,
+              borderRadius: tokens.radius.md,
+              borderWidth: 1,
+              borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
+              backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
+              flexShrink: 0,
+            }}
+          >
+            <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
+            {filterCount > 0 ? (
+              <View
+                testID="tasks-filter-count"
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 6,
+                  backgroundColor: colors.primary,
+                  minWidth: 16,
+                  height: 16,
+                  borderRadius: tokens.radius.full,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 3,
+                }}
+              >
+                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
+                  {format.numberSafe(filterCount)}
+                </Text>
+              </View>
+            ) : null}
+          </PressableSurface>
+        </View>
+        <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('tasks.tabs.label')} testID="tasks-tabs" />
       </View>
-      {canCreate ? (
-        <Button
-          label={t('tasks.create.open')}
-          leadingIcon="plus"
-          variant="primary"
-          size="md"
-          onPress={() => setCreateOpen(true)}
-          testID="tasks-add"
-        />
-      ) : null}
-      {/* Soft vignette under the sticky block (ADR-007: a gradient, never a shadow). */}
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: -16, left: 0, right: 0, height: 16, zIndex: 10 }}>
-        <Svg width="100%" height={16}>
+      {/* Soft fog under the sticky block (ADR-007: a gradient, never a shadow). */}
+      <View
+        pointerEvents="none"
+        testID="tasks-sticky-fog"
+        style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}
+      >
+        <Svg width="100%" height={FOG_HEIGHT}>
           <Defs>
-            <LinearGradient id="tasksStickyFog" x1="0" y1="0" x2="0" y2="1">
+            <LinearGradient id={fogId} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
               <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
             </LinearGradient>
           </Defs>
-          <Rect width="100%" height={16} fill="url(#tasksStickyFog)" />
+          <Rect width="100%" height={FOG_HEIGHT} fill={`url(#${fogId})`} />
         </Svg>
       </View>
+    </View>
+  );
+
+  // Scrolls away with the list: the KPI tiles only.
+  const listHeader = (
+    <View
+      style={{
+        paddingHorizontal: tokens.spacing.md,
+        paddingTop: tokens.spacing.sm,
+        paddingBottom: tokens.spacing.xs,
+        backgroundColor: colors.card,
+      }}
+    >
+      <TasksKpiRow
+        highlights={highlights}
+        overdueSelected={tab === 'overdue'}
+        dueTodaySelected={dueTodayActive}
+        onOverdue={() => {
+          setFilters((f) => (f.datePreset === 'today' ? { ...f, datePreset: 'all' } : f));
+          setTab('overdue');
+        }}
+        onDueToday={() => {
+          setTab('all');
+          setFilters((f) => ({ ...f, datePreset: f.datePreset === 'today' ? 'all' : 'today' }));
+        }}
+      />
     </View>
   );
 
@@ -257,7 +278,7 @@ function TasksContent() {
   if (data.status === 'loading') {
     empty = (
       <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }} testID="tasks-loading">
-        <SkeletonList rows={5} />
+        <SkeletonList rows={8} />
       </View>
     );
   } else if (data.status === 'error') {
@@ -272,56 +293,88 @@ function TasksContent() {
       />
     );
   } else {
-    empty = (
-      <EmptyState
-        testID="tasks-empty"
-        title={t(`tasks.empty.${tab}.title`)}
-        description={t(`tasks.empty.${tab}.message`)}
-      />
-    );
+    empty = <EmptyState testID="tasks-empty" title={t(`tasks.empty.${tab}.title`)} description={t(`tasks.empty.${tab}.message`)} />;
   }
 
-  const showItems = data.status === 'ready' && data.items.length > 0;
-  const rows: TaskRow[] = showItems ? data.items.map((task): TaskRow => ({ kind: 'task', task })) : [{ kind: 'placeholder' }];
+  // Infinite scroll end: a small spinner while the next page loads; if it fails, one retry line (no auto-retry loop).
+  const footer =
+    showItems && (data.loadingMore || data.moreFailed) ? (
+      <View
+        style={{ paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.md, alignItems: 'center', gap: tokens.spacing.xs }}
+      >
+        {data.loadingMore ? (
+          <ActivityIndicator color={colors.primary} testID="tasks-loading-more" accessibilityLabel={t('inventory.loading')} />
+        ) : (
+          <>
+            <Text role="caption" color="destructiveText" testID="tasks-more-failed">
+              {t('tasks.loadMoreFailed')}
+            </Text>
+            <Button
+              label={t('common.retry')}
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              onPress={data.loadMore}
+              testID="tasks-load-more-retry"
+            />
+          </>
+        )}
+      </View>
+    ) : undefined;
 
-  const footer = data.hasMore && showItems ? (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, gap: tokens.spacing.xs }}>
-      {data.moreFailed ? (
-        <Text role="caption" color="destructiveText" testID="tasks-more-failed">
-          {t('tasks.loadMoreFailed')}
-        </Text>
-      ) : null}
-      <Button
-        label={data.loadingMore ? t('inventory.loading') : t('inventory.loadMore')}
-        variant="secondary"
-        size="md"
-        loading={data.loadingMore}
-        onPress={data.loadMore}
-        testID="tasks-load-more"
+  const renderGroupHeader = (group: TaskGroup) => {
+    const lastGroup = groups[groups.length - 1]?.key === group.key;
+    const loaded = format.numberSafe(group.items.length);
+    const labelKey = GROUP_LABEL_KEY[group.kind];
+    let label = labelKey ? t(labelKey) : '';
+    if (group.kind === 'date' && group.dateIso) {
+      const [y, m, d] = group.dateIso.split('-').map(Number);
+      label = y && m && d ? format.dateSafe(new Date(y, m - 1, d)) : group.dateIso;
+    }
+    return (
+      <TaskGroupHeader
+        label={label}
+        count={data.hasMore && lastGroup ? `${loaded}+` : loaded}
+        overdue={group.kind === 'overdue'}
+        testID={`tasks-group-${group.key}`}
       />
-    </View>
-  ) : undefined;
+    );
+  };
+
+  const renderRow = ({ item }: { item: Row }) => {
+    switch (item.kind) {
+      case 'controls':
+        return controls;
+      case 'group':
+        return renderGroupHeader(item.group);
+      case 'state':
+        return <>{empty}</>;
+      default:
+        return (
+          <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.xs + 2 }}>
+            <TaskCard task={item.task} onOpen={setSelected} closedView={tab === 'done'} />
+          </View>
+        );
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-tasks">
-      <SectionList<TaskRow, { key: string; data: TaskRow[] }>
+      <FlatList<Row>
         testID="tasks-list"
-        sections={[{ key: 'tasks', data: rows }]}
-        keyExtractor={(row) => (row.kind === 'task' ? row.task.id : 'placeholder')}
-        ListHeaderComponent={topBlock}
-        renderSectionHeader={() => stickyControls}
-        stickySectionHeadersEnabled
-        renderItem={({ item }) =>
-          item.kind === 'task' ? (
-            <View style={{ paddingHorizontal: tokens.spacing.md }}>
-              <TaskCard task={item.task} onOpen={setSelected} />
-            </View>
-          ) : (
-            <>{empty}</>
-          )
-        }
-        ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+        data={rows}
+        keyExtractor={(row) => row.key}
+        renderItem={renderRow}
+        ListHeaderComponent={listHeader}
+        stickyHeaderIndices={[1]}
         ListFooterComponent={footer}
+        onEndReached={() => {
+          if (showItems && data.hasMore && !data.moreFailed) data.loadMore();
+        }}
+        onEndReachedThreshold={0.6}
+        initialNumToRender={12}
+        windowSize={9}
+        removeClippedSubviews
         contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}

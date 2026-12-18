@@ -13,6 +13,8 @@ import {
   type TaskCategory,
   type TaskPriority,
   type TaskRecurrence,
+  taskDueDayDiff,
+  todayIso,
 } from '../cattle/cattle-detail-model.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 
@@ -180,6 +182,15 @@ export function taskCowSummary(task: Pick<CowTaskItem, 'relatedCattle' | 'cattle
   return rest.length > 0 ? `${cowLabel(first)} +${rest.length}` : cowLabel(first);
 }
 
+/** Short animal label for a slim row: the name (or the tag when she has none), "+2" for several; null without a cow. */
+export function taskCowShort(task: Pick<CowTaskItem, 'relatedCattle' | 'cattleTags'>): string | null {
+  const short = (c: CowTaskCattleRef) => c.name || c.tagNumber;
+  if (task.relatedCattle) return short(task.relatedCattle);
+  const [first, ...rest] = task.cattleTags;
+  if (!first) return null;
+  return rest.length > 0 ? `${short(first)} +${rest.length}` : short(first);
+}
+
 // ---- Create ---------------------------------------------------------------------------------------------------
 
 export type CreateRecurrence = 'NONE' | Exclude<TaskRecurrence, 'EVERY_N_DAYS'>;
@@ -270,4 +281,69 @@ export function parseTeamMembers(raw: unknown): TeamMemberOption[] {
     out.push({ id: m.id, name: m.name.trim() });
   }
   return out;
+}
+
+// ---- Grouping (the list is read by time: what is late, what is today, what comes next) ----
+
+export type TaskGroupKind = 'overdue' | 'today' | 'tomorrow' | 'next7' | 'later' | 'yesterday' | 'date';
+
+export interface TaskGroup {
+  /** Stable key: the kind, or `date:<iso>` for a Done-tab day. */
+  key: string;
+  kind: TaskGroupKind;
+  /** Local day, only for kind `date`. */
+  dateIso?: string;
+  items: CowTaskItem[];
+}
+
+const OPEN_GROUP_ORDER: readonly TaskGroupKind[] = ['overdue', 'today', 'tomorrow', 'next7', 'later'];
+
+/** `iso` (YYYY-MM-DD) plus `days` calendar days, in local time (month and year rollover included). */
+export function addDaysIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return todayIso(new Date(y!, m! - 1, d! + days));
+}
+
+function openGroupKind(task: CowTaskItem, today: string): TaskGroupKind {
+  const diff = taskDueDayDiff(task.dueAt, today);
+  if (task.displayStatus === 'overdue' || (diff !== null && diff < 0)) return 'overdue';
+  if (diff === null) return 'later';
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'tomorrow';
+  if (diff <= 7) return 'next7';
+  return 'later';
+}
+
+/**
+ * Splits the loaded rows into time groups, keeping the server order inside each group. Open tabs: Overdue / Today /
+ * Tomorrow / Next 7 days / Later (empty groups are dropped). Done tab: one group per local day of completion (or
+ * cancellation, or the due day), newest first, labelled Today / Yesterday / the date.
+ */
+export function groupTasks(items: readonly CowTaskItem[], tab: TaskTab, today: string = todayIso()): TaskGroup[] {
+  if (tab === 'done') {
+    const yesterday = addDaysIso(today, -1);
+    const groups: TaskGroup[] = [];
+    for (const task of items) {
+      const stamp = task.completedAt ?? task.cancelledAt ?? task.dueAt;
+      const parsed = stamp ? new Date(stamp) : null;
+      const day = parsed && !Number.isNaN(parsed.getTime()) ? todayIso(parsed) : (stamp ?? '').slice(0, 10);
+      const kind: TaskGroupKind = day === today ? 'today' : day === yesterday ? 'yesterday' : 'date';
+      const key = kind === 'date' ? `date:${day}` : kind;
+      let group = groups.find((g) => g.key === key);
+      if (!group) {
+        group = { key, kind, ...(kind === 'date' ? { dateIso: day } : {}), items: [] };
+        groups.push(group);
+      }
+      group.items.push(task);
+    }
+    return groups;
+  }
+  const buckets = new Map<TaskGroupKind, CowTaskItem[]>();
+  for (const task of items) {
+    const kind = openGroupKind(task, today);
+    const list = buckets.get(kind);
+    if (list) list.push(task);
+    else buckets.set(kind, [task]);
+  }
+  return OPEN_GROUP_ORDER.filter((kind) => buckets.has(kind)).map((kind) => ({ key: kind, kind, items: buckets.get(kind)! }));
 }

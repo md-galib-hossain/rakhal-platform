@@ -10,13 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import type { CowTaskItem } from '../cattle/cattle-detail-model.ts';
 import { useSafeFocusEffect, useSync } from '../offline/SyncProvider.tsx';
-import {
-  buildTaskQuery,
-  parseTasksPage,
-  type TaskFilters,
-  type TaskHighlights,
-  type TaskTab,
-} from './tasks-model.ts';
+import { buildTaskQuery, parseTasksPage, type TaskFilters, type TaskHighlights, type TaskTab } from './tasks-model.ts';
 
 export type TasksStatus = 'loading' | 'ready' | 'error';
 

@@ -9,7 +9,9 @@ import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
+import { todayIso } from '../cattle/cattle-detail-model.ts';
 import { TasksScreen } from './TasksScreen.tsx';
+import { addDaysIso } from './tasks-model.ts';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -95,7 +97,9 @@ interface Seen {
   posts: { url: string; body: unknown }[];
 }
 
-function makeHandler(opts: { permissions?: string[]; tasks?: unknown[]; failTasks?: boolean; failPost?: boolean } = {}): {
+function makeHandler(
+  opts: { permissions?: string[]; tasks?: unknown[]; failTasks?: boolean; failPost?: boolean; pages?: unknown[][] } = {},
+): {
   handler: Handler;
   seen: Seen;
 } {
@@ -116,6 +120,11 @@ function makeHandler(opts: { permissions?: string[]; tasks?: unknown[]; failTask
     }
     if (method === 'GET' && /\/tasks(\?|$)/.test(url)) {
       if (opts.failTasks) return 'network';
+      if (opts.pages) {
+        const next = /cursor=c(\d+)/.exec(url);
+        const i = next ? Number(next[1]) : 0;
+        return listReply(opts.pages[i] ?? [], { hasNextPage: i + 1 < opts.pages.length, endCursor: `c${i + 1}` });
+      }
       return listReply(opts.tasks ?? TASKS);
     }
     if (method === 'GET') return ok([]);
@@ -157,6 +166,18 @@ async function tapUntil(tap: () => void, check: () => void, tries = 4): Promise<
   throw lastError;
 }
 
+/** True when a ScrollView sits between the node and the root: an action in there scrolls away. The guard for the
+ * "footer inside the scroll" bug class that jest cannot otherwise see (LESSONS 2026-12-16). */
+function hasScrollAncestor(node: { parent: unknown }): boolean {
+  type Fiber = { type?: unknown; parent: Fiber | null };
+  let cur = (node as Fiber).parent;
+  while (cur) {
+    if (cur.type === 'RCTScrollView') return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
 const selected = (testID: string) => expect(screen.getByTestId(testID).props.accessibilityState).toMatchObject({ checked: true });
 
 describe('TasksScreen', () => {
@@ -165,25 +186,38 @@ describe('TasksScreen', () => {
     for (const key of ['all', 'mine', 'overdue', 'blocked', 'done']) {
       expect(screen.getByTestId(`tasks-tab-${key}`)).toBeTruthy();
     }
-    expect(screen.getByTestId('tasks-tab-all').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('tasks-tab-all').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
     await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
     // First request: the All tab = open statuses, oldest first.
     const first = taskUrls(seen)[0]!;
     expect(decodeURIComponent(first)).toMatch(/status=PENDING,IN_PROGRESS,BLOCKED/);
     expect(first).toMatch(/sortOrder=asc/);
-    // Colour is never the only signal: the status and priority words are on the card.
+    // Slim row: title, "animal · category", relative due, and only a HIGH priority gets a word badge.
     const card = screen.getByTestId('task-card-t1');
-    expect(within(card).getByText('Overdue')).toBeTruthy();
+    expect(within(card).getByText('Check heifer')).toBeTruthy();
+    expect(within(card).getByText('· Lakshmi · Healthcare')).toBeTruthy();
     expect(within(card).getByText('High')).toBeTruthy();
-    expect(within(card).getByText('A-101 — Lakshmi')).toBeTruthy();
-    expect(within(card).getByText('Karim Uddin')).toBeTruthy();
-    expect(within(screen.getByTestId('task-card-t2')).getByText('Repeats')).toBeTruthy();
-    expect(within(screen.getByTestId('task-card-t2')).getByText('Unassigned')).toBeTruthy();
-    // Farm-wide counters from meta.highlights (Overdue / Blocked on the chips, Due today + late rate in the row).
-    expect(within(screen.getByTestId('tasks-due-today')).getByText('3')).toBeTruthy();
-    expect(within(screen.getByTestId('tasks-late-rate')).getByText('13%')).toBeTruthy();
-    expect(screen.getByTestId('tasks-tab-overdue').props.accessibilityLabel).toBe('Overdue, 2');
+    expect(within(card).getByText('KU', { includeHiddenElements: true })).toBeTruthy(); // assignee initials; the name lives in the detail sheet
+    expect(within(screen.getByTestId('task-card-t2')).queryByText('Low')).toBeNull();
+    // The list is grouped by time: t1 is long overdue, t2 is far in the future (Later).
+    expect(screen.getByTestId('tasks-group-overdue')).toBeTruthy();
+    expect(screen.getByTestId('tasks-group-later')).toBeTruthy();
+    // Farm-wide KPI tiles from meta.highlights.
+    // The figures count up to the real value (LESSONS "Values move"): wait for the final text.
+    await waitFor(() => expect(screen.getByTestId('tasks-kpi-overdue-value').props.children).toBe('2'));
+    await waitFor(() => expect(within(screen.getByTestId('tasks-due-today')).getByText('3')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('tasks-late-rate')).getByText('13%')).toBeTruthy());
     expect(screen.getByTestId('tasks-tab-blocked').props.accessibilityLabel).toBe('Blocked, 1');
+  });
+
+  it('the Overdue tile opens the Overdue tab', async () => {
+    const { seen } = await open();
+    await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('tasks-kpi-overdue'));
+    await waitFor(() => expect(taskUrls(seen).some((u) => /filter=overdue/.test(u))).toBe(true));
+    expect(screen.getByTestId('tasks-tab-overdue').props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it('switching tab asks the server for that view', async () => {
@@ -201,7 +235,9 @@ describe('TasksScreen', () => {
     const { seen } = await open();
     await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
     fireEvent.changeText(screen.getByTestId('tasks-search'), 'tsk-002');
-    await waitFor(() => expect(taskUrls(seen).some((u) => /search=tsk-002/.test(u))).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(taskUrls(seen).some((u) => /search=tsk-002/.test(u))).toBe(true), {
+      timeout: 3000,
+    });
   });
 
   it('the filter sheet sends category and priority and shows a count badge', async () => {
@@ -231,10 +267,14 @@ describe('TasksScreen', () => {
     await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
     fireEvent.press(screen.getByTestId('tasks-due-today'));
     await waitFor(() => expect(taskUrls(seen).some((u) => /dueFrom=/.test(u) && /dueTo=/.test(u))).toBe(true));
-    expect(screen.getByTestId('tasks-due-today').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('tasks-due-today').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
     fireEvent.press(screen.getByTestId('tasks-due-today'));
     await waitFor(() =>
-      expect(screen.getByTestId('tasks-due-today').props.accessibilityState).toMatchObject({ selected: false }),
+      expect(screen.getByTestId('tasks-due-today').props.accessibilityState).toMatchObject({
+        selected: false,
+      }),
     );
   });
 
@@ -281,6 +321,11 @@ describe('TasksScreen', () => {
     await act(async () => {
       fireEvent.changeText(screen.getByTestId('tasks-create-name'), 'Made on phone');
     });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tasks-create-due-tomorrow'));
+    });
+    await waitFor(() => selected('tasks-create-due-tomorrow'));
+    await screen.findByTestId('tasks-create-category-HEALTHCARE');
     for (const id of ['tasks-create-category-HEALTHCARE', 'tasks-create-priority-HIGH', 'tasks-create-repeat-WEEKLY']) {
       await act(async () => {
         fireEvent.press(screen.getByTestId(id));
@@ -298,7 +343,8 @@ describe('TasksScreen', () => {
     expect(body.priority).toBe('HIGH');
     expect(body.recurring).toBe(true);
     expect(body.recurrenceType).toBe('WEEKLY');
-    expect(typeof body.dueAt).toBe('string');
+    const [ty, tm, td] = addDaysIso(todayIso(), 1).split('-').map(Number);
+    expect(body.dueAt).toBe(new Date(ty!, tm! - 1, td!, 9, 0, 0).toISOString());
     expect('farmId' in body).toBe(false);
     // The list reloads and the toast confirms.
     await waitFor(() => expect(taskUrls(seen).length).toBeGreaterThan(before));
@@ -326,6 +372,88 @@ describe('TasksScreen', () => {
   it('renders in Bangla', async () => {
     await open({}, 'bn');
     expect(await screen.findByText('আমার')).toBeTruthy();
-    expect(screen.getByText('বিলম্বিত')).toBeTruthy();
+    expect(screen.getAllByText('বিলম্বিত').length).toBeGreaterThan(0);
   });
+
+  it('the create sheet footer is pinned: Cancel and Create task have no scroll view above them', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('tasks-add')),
+      () => expect(screen.getByTestId('tasks-create-save')).toBeTruthy(),
+    );
+    // Every field is on the form (no "More options" fold), the longest form state.
+    await screen.findByTestId('tasks-create-repeat-WEEKLY');
+    for (const id of ['tasks-create-save', 'tasks-create-cancel']) {
+      expect(hasScrollAncestor(screen.getByTestId(id))).toBe(false);
+    }
+    // ...while the form fields are inside the scroll.
+    expect(hasScrollAncestor(screen.getByTestId('tasks-create-repeat-WEEKLY'))).toBe(true);
+  }, 30000);
+
+  it('the filter sheet footer is pinned: Reset and Apply have no scroll view above them', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('tasks-filters-button')),
+      () => expect(screen.getByTestId('tasks-filter-apply')).toBeTruthy(),
+    );
+    for (const id of ['tasks-filter-apply', 'tasks-filter-reset']) {
+      expect(hasScrollAncestor(screen.getByTestId(id))).toBe(false);
+    }
+    expect(hasScrollAncestor(screen.getByTestId('tasks-filter-category-FEEDING'))).toBe(true);
+  }, 30000);
+
+  it('the task detail sheet actions are pinned: Mark complete has no scroll view above it', async () => {
+    await open();
+    await screen.findByTestId('task-card-t1');
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('task-card-t1')),
+      () => expect(screen.getByTestId('btn-complete-task')).toBeTruthy(),
+    );
+    expect(hasScrollAncestor(screen.getByTestId('btn-complete-task'))).toBe(false);
+    expect(hasScrollAncestor(screen.getByTestId('btn-snooze-task'))).toBe(false);
+  }, 30000);
+
+  it('uses infinite scroll: no Load more button, the next page loads when the end is reached', async () => {
+    const page1 = [task({ id: 'p1', name: 'First page task' })];
+    const page2 = [task({ id: 'p2', name: 'Second page task' })];
+    const { seen } = await open({ pages: [page1, page2] });
+    await screen.findByTestId('task-card-p1');
+    expect(screen.queryByText('Load more')).toBeNull();
+    expect(screen.queryByTestId('tasks-load-more')).toBeNull();
+    await act(async () => {
+      screen.getByTestId('tasks-list').props.onEndReached?.({ distanceFromEnd: 0 });
+    });
+    await screen.findByTestId('task-card-p2');
+    expect(taskUrls(seen).some((u) => /cursor=c1/.test(u))).toBe(true);
+  });
+
+  it('page format: one sticky block (title + New task, search, chips) with fog and no border', async () => {
+    await open();
+    await screen.findByTestId('task-card-t1');
+    expect(screen.getByTestId("tasks-list").props.stickyHeaderIndices).toEqual([1]);
+    const block = screen.getByTestId('tasks-sticky-controls');
+    // KPI tiles are NOT in the sticky block (they scroll away); the add button, search and chips are.
+    expect(within(block).getByTestId('tasks-add')).toBeTruthy();
+    expect(within(block).getByTestId('tasks-search')).toBeTruthy();
+    expect(within(block).getByTestId('tasks-tab-all')).toBeTruthy();
+    expect(within(block).queryByTestId('tasks-kpis')).toBeNull();
+    expect(screen.getByTestId('tasks-sticky-fog')).toBeTruthy();
+    const flat = JSON.stringify(block.props.style ?? {});
+    expect(flat).not.toContain('borderBottomWidth');
+  });
+
+  it('the create sheet marks required fields with * and optional ones as optional', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('tasks-add')),
+      () => expect(screen.getByTestId('tasks-create-save')).toBeTruthy(),
+    );
+    expect(screen.getByTestId('tasks-create-legend')).toBeTruthy();
+    expect(screen.getByText('Task name *', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getAllByText(/\(optional\)/, { includeHiddenElements: true }).length).toBeGreaterThanOrEqual(5);
+    expect(screen.queryByText('More options')).toBeNull();
+  }, 30000);
 });
