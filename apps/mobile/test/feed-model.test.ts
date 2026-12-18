@@ -6,6 +6,7 @@ import {
   defaultSelection,
   feedStatus,
   needsFeed,
+  nutrientProgress,
   isValidDay,
   initialLines,
   mergePlanLines,
@@ -268,5 +269,55 @@ describe('feedStatus (need met, not fed once)', () => {
   it('counts a fed animal as met when the server gave no requirement (never claim a gap we cannot see)', () => {
     assert.equal(feedStatus(cow({ confirmed_offered_kg: 5 })).status, 'met');
     assert.equal(feedStatus(cow({ confirmed_offered_kg: 5, requirement: need, remaining_requirement: null })).status, 'met');
+  });
+});
+
+describe('nutrientProgress (per-nutrient meters)', () => {
+  const cow = (over: Partial<FeedCow>): FeedCow => ({
+    cattle_id: 'c',
+    name: null,
+    tag_number: 'T',
+    confirmed_offered_kg: null,
+    fit: null,
+    program_conflict: false,
+    planned_kg_by_line: {},
+    ...over,
+  });
+  const need = { dm_kg: 20, cp_kg: 2, me_mj: 200 };
+  const by = (list: ReturnType<typeof nutrientProgress>, n: string) => list!.find((p) => p.nutrient === n)!;
+
+  it('is null without a requirement, and for a fed animal the server gave no remaining figure for', () => {
+    assert.equal(nutrientProgress(cow({})), null);
+    assert.equal(nutrientProgress(cow({ confirmed_offered_kg: 5, requirement: need })), null);
+  });
+
+  it('shows an unfed animal with the whole need left and nothing covered', () => {
+    const list = nutrientProgress(cow({ requirement: need }));
+    assert.deepEqual(list!.map((p) => p.nutrient), ['dm', 'cp', 'me']);
+    assert.deepEqual(by(list, 'dm'), { nutrient: 'dm', unit: 'kg', need: 20, fed: 0, left: 20, covered: 0, state: 'none' });
+    assert.equal(by(list, 'me').unit, 'MJ');
+  });
+
+  it('reports 5 kg of dry matter still missing after a soybean-meal feeding: protein met, dry matter short', () => {
+    const list = nutrientProgress(
+      cow({
+        confirmed_offered_kg: 5,
+        requirement: need,
+        remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120 },
+        confirmed_supply: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, complete: true },
+      }),
+    );
+    assert.deepEqual(by(list, 'dm'), { nutrient: 'dm', unit: 'kg', need: 20, fed: 5, left: 15, covered: 0.25, state: 'short' });
+    assert.equal(by(list, 'cp').state, 'met');
+    assert.equal(by(list, 'cp').covered, 1); // over-supply fills the meter, never beyond it
+    assert.equal(by(list, 'me').left, 120);
+  });
+
+  it('derives what was fed from need minus left when the server sent no supply, and treats a gap inside the tolerance as met', () => {
+    const list = nutrientProgress(cow({ confirmed_offered_kg: 5, requirement: need, remaining_requirement: { dm_kg: 0.5, cp_kg: 1, me_mj: 5 } }));
+    assert.equal(by(list, 'dm').state, 'met');
+    assert.equal(by(list, 'dm').fed, 19.5);
+    assert.equal(by(list, 'cp').state, 'short');
+    assert.equal(by(list, 'cp').covered, 0.5);
   });
 });

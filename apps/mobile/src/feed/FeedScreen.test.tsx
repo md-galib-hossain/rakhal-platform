@@ -132,13 +132,59 @@ describe('FeedScreen', () => {
     const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [grid.cows[0]!, partial, met] } }) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
-    expect(screen.getByTestId('feed-short-c4')).toBeTruthy();
-    expect(screen.getByText('Needs 1 kg more protein (CP)')).toBeTruthy();
+    expect(screen.getByTestId('feed-meter-c4-cp')).toBeTruthy();
+    expect(screen.getByText('1 kg left', { exact: false })).toBeTruthy(); // protein: half her need is still missing
     expect(screen.queryByTestId('feed-fed-c4')).toBeNull();
     expect(screen.getByTestId('feed-fed-c5')).toBeTruthy(); // 2.5% short is inside the tolerance
-    expect(screen.queryByTestId('feed-short-c5')).toBeNull();
+    expect(screen.getByTestId('feed-meter-c5-cp')).toBeTruthy();
     expect(screen.getByLabelText('Need met, 1')).toBeTruthy(); // filter chip counts follow the same rule
     expect(screen.getByLabelText('Needs feed, 2')).toBeTruthy(); // the unfed animal and the part-fed one
+  });
+
+  it('shows vital meters on the card and every nutrient in the sheet behind the nutrition icon', async () => {
+    const fedCow = {
+      ...grid.cows[1]!,
+      cattle_id: 'c6',
+      name: 'Soy',
+      tag_number: 'TAG-106',
+      confirmed_offered_kg: 5,
+      requirement: { dm_kg: 20, cp_kg: 2, me_mj: 200 },
+      remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120 },
+      confirmed_supply: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, complete: true },
+    };
+    const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [fedCow] } }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    // The card: dry matter (short) and protein (met) only; no single "needs 5 kg more" pill any more.
+    expect(screen.getByTestId('feed-meter-c6-dm')).toBeTruthy();
+    expect(screen.getByTestId('feed-meter-c6-cp')).toBeTruthy();
+    expect(screen.queryByTestId('feed-meter-c6-me')).toBeNull();
+    expect(screen.getByText('15 kg left')).toBeTruthy();
+    expect(screen.getByText('Met')).toBeTruthy();
+    expect(screen.queryByTestId('feed-nutrition-sheet')).toBeNull();
+
+    await press('feed-nutrition-c6');
+    await waitFor(() => expect(screen.getByTestId('feed-nutrition-sheet')).toBeTruthy());
+    expect(screen.getByTestId('feed-nutrition-row-c6-dm')).toBeTruthy();
+    expect(screen.getByTestId('feed-nutrition-row-c6-cp')).toBeTruthy();
+    expect(screen.getByTestId('feed-nutrition-row-c6-me')).toBeTruthy(); // energy is only in the sheet
+    expect(screen.getByText('25%', { includeHiddenElements: true })).toBeTruthy(); // dry matter: 5 of 20 kg covered (the ring is hidden from TalkBack: the row's label says it)
+    expect(screen.getByText('120 MJ left')).toBeTruthy();
+  });
+
+  it('shows the nutrition sheet in Bangla', async () => {
+    const fedCow = {
+      ...grid.cows[1]!,
+      cattle_id: 'c6',
+      confirmed_offered_kg: 5,
+      requirement: { dm_kg: 20, cp_kg: 2, me_mj: 200 },
+      remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120 },
+    };
+    const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [fedCow] } }) });
+    await render(h, 'bn');
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    await press('feed-nutrition-c6');
+    await waitFor(() => expect(screen.getByText('আজকের পুষ্টি')).toBeTruthy());
   });
 
   it('lists every animal: the plan animal ticked, the fed one and the one without a plan not', async () => {

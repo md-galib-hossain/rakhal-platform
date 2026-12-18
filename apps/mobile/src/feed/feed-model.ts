@@ -153,6 +153,60 @@ export function feedStatus(cow: FeedCow): { status: FeedStatus; shortfall: Short
   return worst ? { status: 'partial', shortfall: worst } : { status: 'met', shortfall: null };
 }
 
+/** The nutrients the server reports per animal and day, most vital first. */
+export const NUTRIENT_ORDER: readonly ShortNutrient[] = ['dm', 'cp', 'me'];
+/** The ones shown on the animal's card; the rest are one tap away in the nutrition sheet. */
+export const CARD_NUTRIENTS: readonly ShortNutrient[] = ['dm', 'cp'];
+
+/** `none` = nothing of it supplied yet; `short` = some, but more than the tolerance still missing; `met` = covered. */
+export type NutrientState = 'none' | 'short' | 'met';
+
+export interface NutrientProgress {
+  nutrient: ShortNutrient;
+  /** `kg` for dry matter and protein, `MJ` for energy. */
+  unit: 'kg' | 'MJ';
+  need: number;
+  fed: number;
+  left: number;
+  /** Share of the day's need that is covered, 0..1 (what the meter fills to). */
+  covered: number;
+  state: NutrientState;
+}
+
+function pick(triple: NutrientTriple, nutrient: ShortNutrient): number {
+  return nutrient === 'dm' ? triple.dm_kg : nutrient === 'cp' ? triple.cp_kg : triple.me_mj;
+}
+
+/**
+ * Per nutrient: need, supplied so far and still missing today, for the meters and the nutrition sheet. Null when the server
+ * gave no requirement, or she is fed but it gave no remaining figure (we never invent a gap). Server figures only; this
+ * compares and rounds them, with the same tolerance as `feedStatus`.
+ */
+export function nutrientProgress(cow: FeedCow): NutrientProgress[] | null {
+  const need = cow.requirement;
+  if (!need) return null;
+  const fedToday = isConfirmedToday(cow);
+  const left = cow.remaining_requirement ?? null;
+  if (fedToday && !left) return null;
+  return NUTRIENT_ORDER.map((nutrient) => {
+    const required = pick(need, nutrient);
+    const remaining = left ? Math.min(pick(left, nutrient), required) : required;
+    const supplied = cow.confirmed_supply ? pick(cow.confirmed_supply, nutrient) : Math.max(0, required - remaining);
+    const covered = required > 0 ? Math.min(1, Math.max(0, supplied / required)) : 1;
+    const share = required > 0 ? remaining / required : 0;
+    const state: NutrientState = share <= NEED_TOLERANCE ? 'met' : supplied > 0 ? 'short' : 'none';
+    return {
+      nutrient,
+      unit: nutrient === 'me' ? 'MJ' : 'kg',
+      need: round2(required),
+      fed: round2(supplied),
+      left: round2(remaining),
+      covered,
+      state,
+    };
+  });
+}
+
 /** Animals whose need is not met yet: not fed at all, or fed too little. */
 export function needsFeed(cow: FeedCow): boolean {
   return feedStatus(cow).status !== 'met';
