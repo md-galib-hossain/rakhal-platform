@@ -154,3 +154,7 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
   - Keep a changing row mounted: refetch silently and keep the old rows so the old value exists to animate from. Replacing the list with a spinner, or re-keying it, throws the old value away and the change looks like a jump again.
   - A "complete" state is not a green pill. It is a quiet ring-and-tick mark that scales in once plus text ("100%", "+0.4 kg over"); the bar pops once when it reaches 100%. Colour is never the only signal; no shadows.
 - **Jest: a count-up from 0 is mid-way when you read it.** Wait for the end (`await waitFor(() => expect(getByText('0.3 kg left')))`) instead of asserting right after the sheet opens.
+
+## 2026-12-18, Claude Code session (T-20261218-claude-09, card figures)
+
+- **A one-line figure in a narrow column needs `adjustsFontSizeToFit`, not just `numberOfLines={1}`.** English "268.8/47.9" (energy, MJ) cut to "268.8/47…" in the five-column card strip while Bangla fitted. Fix: `adjustsFontSizeToFit` + `minimumFontScale={0.7}` on the figure (the column labels already did this). Check the longest figure (energy) in English, not only Bangla.

@@ -259,6 +259,8 @@ function NutrientColumn({ p, testID, first }: { p: NutrientProgress; testID: str
             role="caption"
             weight="semibold"
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
             style={{ fontSize: 12, flexShrink: 1 }}
             value={p.fed}
             digits={digits}
