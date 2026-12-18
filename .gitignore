@@ -19,3 +19,4 @@ conf/
 artifacts/
 # Claude Code / harness scratch (worktrees, device screenshots, UI dumps) — never commit
 .claude/
+apps/mobile/google-services.json

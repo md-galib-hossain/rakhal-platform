@@ -144,3 +144,22 @@ Known from a live accessibility dump (Pixel 8 emulator, TalkBack on, 2026-12-17)
 3. Tap a card: detail sheet (complete, snooze, cancel). Complete with the API stopped: it queues.
 4. New task (needs `task.create`): name required, due day, optional cows and assignee (assignee only with `team.read`). Online only; offline shows a notice.
 5. Repeat in Bangla, dark theme, 200% font, TalkBack. None of this was run on a device when the tab was written.
+
+## Push notifications (T8 / WP12b), NOT yet run on a device
+
+Expo Go cannot receive FCM push (and the app shows "Push does not work in Expo Go" in Notification settings), so this needs the **development client**.
+
+Build (PRs never build; D4: EAS free tier only, local build when its limits are hit, never paid):
+1. Firebase client file: download `google-services.json` for package `com.mdgalibhossain.rakhal` from the Firebase project `rakhal-cff95` (owner decision D8) and either put it at `apps/mobile/google-services.json` (gitignored, never commit it) or upload it to EAS as a **file** environment variable named `GOOGLE_SERVICES_JSON` (`app.config.ts` reads it). The service-account key is a different thing: it lives only in EAS as `GOOGLE_SERVICE_ACCOUNT_KEY` and in the API's `FIREBASE_CREDENTIALS_PATH`; agents never touch it.
+2. `cd apps/mobile`, then `pnpm.cmd exec eas build --profile development --platform android` (cloud, free tier), or build on the machine with `pnpm.cmd exec expo run:android` (needs the Android SDK; `eas build --local` is documented by Expo for macOS and Linux only, so on this Windows machine use `expo run:android` or WSL).
+3. Install the APK on the Pixel 8 emulator (needs a Google Play image: push does not exist without Google Play services), then `EXPO_PUBLIC_API_PORT=5005 pnpm.cmd exec expo start --dev-client --port 8081` and open the dev client.
+
+Check, in this order:
+1. Sign in as `worker@demo.rakhal.test` (Demo Farm). About 1.5 s later a sheet "Get alerts on this phone?" opens once. "Not now" closes it and never shows it again; Notification settings (bell, gear) has a "Push alerts" card with the reason and a "Turn on" button.
+2. "Allow alerts" shows the Android 13+ permission dialog. Allow: the card says "On. This phone gets alerts even when the app is closed." and `GET /notifications/devices` (as that user) lists one `android` / `fcm` row. Deny twice: the card says it is blocked and offers "Open settings".
+3. API stopped while turning on: the card says "No connection...", and "Try again" (or coming back to the app) registers once the API is up.
+4. Send a push: the API needs `FIREBASE_CREDENTIALS_PATH` set; create a notification from the bell > New tab, or any server event for that user. App in the foreground: a banner and the unread badge updates. App in the background: the system shows it; tap it: a `/tasks` link opens Tasks, a `/animals/<id>` link opens that animal, anything else opens the inbox sheet. Kill the app (swipe away), send, tap: the same, from a cold start.
+5. More > Settings > Sign out: the device row disappears (`GET /notifications/devices` empty); no push arrives after.
+6. Repeat in Bangla and dark. A label or focus-order change needs a TalkBack pass (see "When to run TalkBack").
+
+Not verifiable without a device: real FCM delivery, the permission dialog, the channel in Android settings (name "Rakhal alerts", importance high), cold-start tap routing. Jest covers the register/remove calls, token rotation, offline and denied states and tap routing with the native module mocked.

@@ -7,7 +7,7 @@ import {
   type ApiClient,
   type StoredSession,
 } from '@rakhal/api-client';
-import { AuthProvider, useAuth, type AuthContextValue } from './AuthProvider.tsx';
+import { AuthProvider, SIGN_OUT_HOOK_MS, useAuth, type AuthContextValue } from './AuthProvider.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -144,6 +144,56 @@ describe('AuthProvider', () => {
     expect(h.auth().status).toBe('signedOut');
     expect(h.auth().expired).toBe(false);
     expect(h.store.peek()).toBeNull();
+  });
+
+  it('signOut runs the before-hooks first, survives one that throws, and skips an unsubscribed one', async () => {
+    const h = harness(
+      (url) => (url.endsWith('/auth/refresh') ? session(2) : ok({})),
+      { refreshToken: 'refresh-0', farmId: 'farm-1' },
+    );
+    await waitFor(() => expect(h.auth().user).not.toBeNull());
+    const seen: string[] = [];
+    const first = jest.fn(async () => {
+      seen.push(`hook:${h.requests.some((u) => u.endsWith('/auth/logout')) ? 'after' : 'before'}-logout`);
+    });
+    const broken = jest.fn(async () => {
+      throw new Error('delete failed');
+    });
+    const removed = jest.fn(async () => undefined);
+    const offFirst = h.auth().addBeforeSignOut(first);
+    h.auth().addBeforeSignOut(broken);
+    h.auth().addBeforeSignOut(removed)();
+    expect(offFirst).toEqual(expect.any(Function));
+    await act(async () => {
+      await h.auth().signOut();
+    });
+    expect(seen).toEqual(['hook:before-logout']);
+    expect(broken).toHaveBeenCalledTimes(1);
+    expect(removed).not.toHaveBeenCalled();
+    expect(h.auth().status).toBe('signedOut');
+    expect(h.store.peek()).toBeNull();
+  });
+
+  it('signOut does not wait longer than SIGN_OUT_HOOK_MS for a hook that never settles', async () => {
+    const h = harness(
+      (url) => (url.endsWith('/auth/refresh') ? session(2) : ok({})),
+      { refreshToken: 'refresh-0', farmId: 'farm-1' },
+    );
+    await waitFor(() => expect(h.auth().user).not.toBeNull());
+    h.auth().addBeforeSignOut(() => new Promise<void>(() => undefined));
+    jest.useFakeTimers();
+    let pending: Promise<void>;
+    await act(async () => {
+      pending = h.auth().signOut();
+      await jest.advanceTimersByTimeAsync(SIGN_OUT_HOOK_MS - 100);
+    });
+    expect(h.auth().status).toBe('signedIn'); // still waiting on the hook
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(200);
+      await pending;
+    });
+    jest.useRealTimers();
+    await waitFor(() => expect(h.auth().status).toBe('signedOut'));
   });
 
   it('useAuth outside the provider throws a clear error', async () => {
