@@ -199,7 +199,8 @@ describe('FeedScreen', () => {
     expect(screen.getByText('Minerals')).toBeTruthy();
     expect(screen.getByText('Rumen-degradable protein (RDP)')).toBeTruthy();
     expect(screen.getByText('No daily target')).toBeTruthy(); // starch
-    expect(screen.getByText('0.3 kg left')).toBeTruthy(); // calcium: needs 0.5, fed 0.2
+    // The figures count up from 0 when the sheet opens; wait for the end of the count (final text is exact).
+    await waitFor(() => expect(screen.getByText('0.3 kg left')).toBeTruthy()); // calcium: needs 0.5, fed 0.2
   });
 
   it('shows the nutrition sheet in Bangla', async () => {

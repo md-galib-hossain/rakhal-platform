@@ -134,6 +134,13 @@ export interface Shortfall {
 /** Up to this share of her daily need may be missing and she still counts as complete (rounding, measurement noise). */
 export const NEED_TOLERANCE = 0.05;
 
+/** How far past her need she was fed (same unit), or 0 when it is within the met tolerance. Drives "+0.4 kg over". */
+export function surplusOf(fed: number, need: number | null): number {
+  if (need === null || !(need > 0)) return 0;
+  const over = fed - need;
+  return over > need * NEED_TOLERANCE ? round2(over) : 0;
+}
+
 /**
  * Where an animal stands today. Counting "fed once" is wrong for a cow fed twice or fed too little: what matters is
  * whether her nutrient need is met. `unfed` = nothing confirmed; `partial` = fed, but the server says she still needs
