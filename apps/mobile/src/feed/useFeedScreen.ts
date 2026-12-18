@@ -44,6 +44,9 @@ export interface ConfirmResponse {
   total_actual_cost: number;
 }
 
+/** How long the "saved" / "not saved" message stays above the Save button before it hides itself. */
+export const FEED_MESSAGE_MS = 10_000;
+
 export type LoadState = 'loading' | 'ready' | 'error';
 export type SourcesState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -110,6 +113,21 @@ export function useFeedScreen(today: string) {
     setSavedMessage(null);
     void fetchGrid(date);
   }, [date, fetchGrid]);
+
+  // The result messages above the Save button clear themselves; the close button clears them sooner. A new message
+  // (even with the same text) is set after `null`, so each one gets its own full window.
+  useEffect(() => {
+    if (failure === null) return;
+    const timer = setTimeout(() => setFailure(null), FEED_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [failure]);
+  useEffect(() => {
+    if (savedMessage === null) return;
+    const timer = setTimeout(() => setSavedMessage(null), FEED_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [savedMessage]);
+  const dismissFailure = useCallback(() => setFailure(null), []);
+  const dismissSaved = useCallback(() => setSavedMessage(null), []);
 
   /** Feed items and plans for the add sheet: fetched once the grid has loaded, kept for the session. */
   const loadSources = useCallback(async () => {
@@ -324,6 +342,8 @@ export function useFeedScreen(today: string) {
     submitting,
     failure,
     savedMessage,
+    dismissFailure,
+    dismissSaved,
     offline,
     canConfirm,
   };

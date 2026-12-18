@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { SectionList, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Button } from '../components/actions/Button.tsx';
+import { IconButton } from '../components/actions/IconButton.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -353,8 +354,34 @@ export function FeedScreen({ today }: FeedScreenProps) {
             borderTopColor: colors.border,
           }}
         >
-          {f.savedMessage ? <StatusBadge tone="success" label={f.savedMessage} testID="feed-saved" /> : null}
-          {f.failure ? <StatusBadge tone="destructive" label={f.failure} testID="feed-failure" /> : null}
+          {f.savedMessage ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+              <View style={{ flex: 1 }}>
+                <StatusBadge tone="success" label={f.savedMessage} testID="feed-saved" />
+              </View>
+              <IconButton
+                testID="feed-saved-close"
+                icon="close"
+                variant="ghost"
+                accessibilityLabel={t('toast.dismiss')}
+                onPress={f.dismissSaved}
+              />
+            </View>
+          ) : null}
+          {f.failure ? (
+            <View accessibilityLiveRegion="assertive" style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+              <View style={{ flex: 1 }}>
+                <StatusBadge tone="destructive" label={f.failure} testID="feed-failure" />
+              </View>
+              <IconButton
+                testID="feed-failure-close"
+                icon="close"
+                variant="ghost"
+                accessibilityLabel={t('toast.dismiss')}
+                onPress={f.dismissFailure}
+              />
+            </View>
+          ) : null}
           {blockedReason ? (
             <Text color="mutedForeground" testID="feed-blocked-reason">
               {blockedReason}
