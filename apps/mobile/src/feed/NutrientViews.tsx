@@ -76,35 +76,71 @@ function useStateColor() {
   return (state: NutrientState): string => (state === 'met' ? colors.success : state === 'short' ? colors.warning : colors.border);
 }
 
-/** One thin meter: nutrient name, what is left (or a tick when met), and the filled track. */
-function Meter({ p, testID }: { p: NutrientProgress; testID: string }) {
+/** Fed / left as one two-segment bar: the filled part is what was supplied, the tinted rest is what is still missing. */
+function StackedBar({ covered, state, height = 10 }: { covered: number; state: NutrientState; height?: number }) {
   const { colors, tokens } = useTheme();
+  const fill = useStateColor()(state);
+  const rest = state === 'met' ? colors.successTint : state === 'short' || state === 'none' ? colors.warningTint : colors.muted;
+  return (
+    <View
+      style={{
+        height,
+        borderRadius: tokens.radius.full,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: rest,
+        overflow: 'hidden',
+        flexDirection: 'row',
+      }}
+    >
+      <View style={{ width: `${Math.round(covered * 100)}%`, height: '100%', backgroundColor: fill }} />
+    </View>
+  );
+}
+
+/** The value at the end of a chart row: what is left, a tick when met, or "No data". */
+function useRowValue() {
   const { t } = useLocale();
   const amount = useAmount();
-  const fill = useStateColor()(p.state);
-  return (
-    <View style={{ minWidth: 0, gap: 4 }} testID={testID}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-        <Text role="caption" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {t(METER_KEYS[p.nutrient])}
-        </Text>
-        {p.state === 'met' ? <Glyph name="check" size={16} color="success" /> : null}
-      </View>
-      <View
-        style={{
-          height: 8,
-          borderRadius: tokens.radius.full,
-          backgroundColor: colors.card,
-          borderWidth: 1,
-          borderColor: colors.border,
-          overflow: 'hidden',
-        }}
-      >
-        <View style={{ width: `${Math.round(p.covered * 100)}%`, height: '100%', backgroundColor: fill }} />
-      </View>
-      <Text role="caption" color={p.state === 'met' ? 'foreground' : 'mutedForeground'} numberOfLines={1}>
-        {p.state === 'met' ? t('feed.meterMet') : p.state === 'nodata' ? t('feed.meterNoData') : t('feed.meterLeft', { amount: amount(p.left, p.unit) })}
+  return (state: NutrientState, left: number, unit: 'kg' | 'MJ'): string =>
+    state === 'met' ? t('feed.meterMet') : state === 'nodata' ? t('feed.meterNoData') : t('feed.meterLeft', { amount: amount(left, unit) });
+}
+
+/** One row of the card chart: name, the stacked bar, what is left. Stacks name over bar at large font scale. */
+function ChartRow({ p, testID, large }: { p: NutrientProgress; testID: string; large: boolean }) {
+  const { t } = useLocale();
+  const value = useRowValue()(p.state, p.left, p.unit);
+  const label = (
+    <Text role="caption" weight="semibold" numberOfLines={1} style={large ? { flexShrink: 1 } : { width: 82 }}>
+      {t(METER_KEYS[p.nutrient])}
+    </Text>
+  );
+  const val = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: large ? undefined : 88 }}>
+      {p.state === 'met' ? <Glyph name="check" size={16} color="success" /> : null}
+      <Text role="caption" color={p.state === 'met' ? 'foreground' : 'mutedForeground'} numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
       </Text>
+    </View>
+  );
+  if (large) {
+    return (
+      <View testID={testID} style={{ gap: 2 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          {label}
+          {val}
+        </View>
+        <StackedBar covered={p.covered} state={p.state} />
+      </View>
+    );
+  }
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {label}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <StackedBar covered={p.covered} state={p.state} />
+      </View>
+      {val}
     </View>
   );
 }
@@ -118,65 +154,76 @@ export interface NutrientStripProps {
   disabled?: boolean;
 }
 
-/** The card's nutrient block: the vital meters in two columns, and the small icon that opens every nutrient. */
+/**
+ * The card's nutrient block: one compact stacked-bar chart, a row per vital nutrient (fed vs left). The whole block is the
+ * button that opens the sheet (a 48dp+ target); the sparkle badge only says so.
+ */
 export function NutrientStrip({ cow, name, onOpen, disabled }: NutrientStripProps) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const amount = useAmount();
-  const stacked = useWindowDimensions().fontScale >= 1.3;
+  const large = useWindowDimensions().fontScale >= 1.3;
   const progress = nutrientProgress(cow);
   if (!progress) return null;
-  const basis = stacked ? '100%' : '47%';
   const describe = (p: NutrientProgress) =>
     p.state === 'met'
       ? t('feed.meterMetA11y', { nutrient: t(METER_KEYS[p.nutrient]) })
       : p.state === 'nodata'
         ? t('feed.meterNoDataA11y', { nutrient: t(METER_KEYS[p.nutrient]) })
         : t('feed.meterA11y', { nutrient: t(METER_KEYS[p.nutrient]), pct: String(Math.round(p.covered * 100)), left: amount(p.left, p.unit) });
+  const legend = (fill: string, label: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: fill, borderWidth: 1, borderColor: fill === colors.warningTint ? colors.warning : colors.border }} />
+      <Text role="caption" color="mutedForeground">
+        {label}
+      </Text>
+    </View>
+  );
   return (
-    <View
-      testID={`feed-nutrients-${cow.cattle_id}`}
+    <PressableSurface
+      accessibilityRole="button"
+      accessibilityLabel={`${t('feed.nutritionOpen', { name })}. ${progress.map(describe).join('. ')}`}
+      pressedStyle="overlay"
+      onPress={onOpen}
+      disabled={disabled}
+      testID={`feed-nutrition-${cow.cattle_id}`}
       style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        columnGap: tokens.spacing.md,
-        rowGap: tokens.spacing.sm,
-        padding: tokens.spacing.sm,
+        minHeight: tokens.touchTarget.min,
+        gap: tokens.spacing.xs,
+        paddingHorizontal: tokens.spacing.sm,
+        paddingVertical: tokens.spacing.xs,
         borderRadius: tokens.radius.md,
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.muted,
       }}
     >
-      {progress.map((p) => (
-        <View key={p.nutrient} accessible accessibilityLabel={describe(p)} style={{ flexGrow: 1, flexBasis: basis, minWidth: 0 }}>
-          <Meter p={p} testID={`feed-meter-${cow.cattle_id}-${p.nutrient}`} />
+      <View testID={`feed-nutrients-${cow.cattle_id}`} style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, flexShrink: 1, flexWrap: 'wrap' }}>
+            {legend(colors.success, t('feed.legendFed'))}
+            {legend(colors.warningTint, t('feed.legendLeft'))}
+          </View>
+          <View
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: tokens.radius.full,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <SparklesIcon size={16} color={colors.primary} />
+          </View>
         </View>
-      ))}
-      <View style={{ flexGrow: 1, flexBasis: basis, minWidth: 0, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={t('feed.nutritionOpen', { name })}
-          pressedStyle="overlay"
-          onPress={onOpen}
-          disabled={disabled}
-          testID={`feed-nutrition-${cow.cattle_id}`}
-          style={{
-            minWidth: tokens.touchTarget.min,
-            minHeight: tokens.touchTarget.min,
-            borderRadius: tokens.radius.full,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <SparklesIcon size={20} color={colors.primary} />
-        </PressableSurface>
+        {progress.map((p) => (
+          <ChartRow key={p.nutrient} p={p} large={large} testID={`feed-meter-${cow.cattle_id}-${p.nutrient}`} />
+        ))}
       </View>
-    </View>
+    </PressableSurface>
   );
 }
 
@@ -195,13 +242,52 @@ function groupTint(key: DetailGroupKey, colors: ReturnType<typeof useTheme>['col
   }
 }
 
-/** One nutrient of the sheet: name, fed of need, a bar, and what is left (or why there is no figure). */
-function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
+/** A small pill that says where a nutrient stands: tick + Met, warning + what is left, or plain text. Never colour alone. */
+function StatusPill({ row }: { row: DetailRow }) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const amount = useAmount();
-  const fill = useStateColor()(row.state);
+  const met = row.state === 'met';
+  const short = row.state === 'short' && row.need !== null;
+  const text =
+    row.state === 'nodata'
+      ? t('feed.meterNoData')
+      : row.need === null
+        ? t('feed.noTarget')
+        : met
+          ? t('feed.meterMet')
+          : t('feed.meterLeft', { amount: amount(row.left ?? 0, row.unit) });
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: tokens.spacing.sm,
+        paddingVertical: 3,
+        borderRadius: tokens.radius.full,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: met ? colors.successTint : short ? colors.warningTint : colors.muted,
+        flexShrink: 0,
+      }}
+    >
+      {met ? <Glyph name="check" size={16} color="success" /> : null}
+      {short ? <Glyph name="exclamation" size={16} color="warningText" /> : null}
+      <Text role="caption" weight="semibold" color={short ? 'warningText' : met ? 'foreground' : 'mutedForeground'} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** One nutrient of the sheet: name and status pill, the stacked bar, and "fed of need" under it. */
+function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
+  const { tokens } = useTheme();
+  const { t } = useLocale();
+  const amount = useAmount();
   const name = t(DETAIL_KEYS[row.key]);
+  const figures = row.need === null ? amount(row.fed, row.unit) : t('feed.fedOfNeed', { fed: amount(row.fed, row.unit), need: amount(row.need, row.unit) });
   const status =
     row.state === 'nodata'
       ? t('feed.meterNoData')
@@ -210,69 +296,96 @@ function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
         : row.state === 'met'
           ? t('feed.meterMet')
           : t('feed.meterLeft', { amount: amount(row.left ?? 0, row.unit) });
-  const figures = row.need === null ? amount(row.fed, row.unit) : t('feed.fedOfNeed', { fed: amount(row.fed, row.unit), need: amount(row.need, row.unit) });
   return (
-    <View testID={testID} accessible accessibilityLabel={`${name}. ${figures}. ${status}`} style={{ gap: 4, paddingVertical: tokens.spacing.xs }}>
+    <View testID={testID} accessible accessibilityLabel={`${name}. ${figures}. ${status}`} style={{ gap: 6, paddingVertical: tokens.spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
         <Text role="label" weight="semibold" style={{ flexShrink: 1 }}>
           {name}
         </Text>
-        <Text role="caption" color="mutedForeground" style={{ fontVariant: ['tabular-nums'], flexShrink: 0 }}>
-          {figures}
-        </Text>
+        <StatusPill row={row} />
       </View>
-      {row.covered !== null ? (
-        <View
-          style={{
-            height: 8,
-            borderRadius: tokens.radius.full,
-            backgroundColor: colors.muted,
-            borderWidth: 1,
-            borderColor: colors.border,
-            overflow: 'hidden',
-          }}
-        >
-          <View style={{ width: `${Math.round(row.covered * 100)}%`, height: '100%', backgroundColor: fill }} />
-        </View>
-      ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {row.state === 'met' ? <Glyph name="check" size={16} color="success" /> : null}
-        {row.state === 'short' && row.need !== null ? <Glyph name="exclamation" size={16} color="warningText" /> : null}
-        <Text role="caption" weight={row.state === 'short' ? 'semibold' : undefined} color={row.state === 'short' ? 'warningText' : 'mutedForeground'}>
-          {status}
-        </Text>
-      </View>
+      {row.covered !== null ? <StackedBar covered={row.covered} state={row.state} /> : null}
+      <Text role="caption" color="mutedForeground" style={{ fontVariant: ['tabular-nums'] }}>
+        {figures}
+      </Text>
     </View>
   );
 }
 
+/** A group card: a tinted header band with the group name and how many of its targets are met, then its rows. */
 function GroupView({ group, cattleId }: { group: DetailGroup; cattleId: string }) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
+  const targets = group.rows.filter((r) => r.need !== null);
+  const met = targets.filter((r) => r.state === 'met').length;
   return (
-    <View testID={`feed-nutrition-group-${cattleId}-${group.key}`} style={{ gap: tokens.spacing.xs }}>
+    <View
+      testID={`feed-nutrition-group-${cattleId}-${group.key}`}
+      style={{ borderRadius: tokens.radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, overflow: 'hidden' }}
+    >
       <View
         style={{
-          alignSelf: 'flex-start',
-          paddingHorizontal: tokens.spacing.sm,
-          paddingVertical: 4,
-          borderRadius: tokens.radius.full,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: tokens.spacing.md,
+          paddingVertical: tokens.spacing.sm,
           backgroundColor: groupTint(group.key, colors),
-          borderWidth: 1,
-          borderColor: colors.border,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
         }}
       >
-        <Text role="caption" weight="semibold">
+        <Text role="label" weight="semibold">
           {t(GROUP_KEYS[group.key])}
         </Text>
+        {targets.length > 0 ? (
+          <Text role="caption" color="mutedForeground">
+            {t('feed.groupMet', { met: String(met), total: String(targets.length) })}
+          </Text>
+        ) : null}
       </View>
-      <View style={{ borderRadius: tokens.radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: tokens.spacing.sm }}>
+      <View style={{ paddingHorizontal: tokens.spacing.md }}>
         {group.rows.map((row, i) => (
           <View key={row.key} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.border }}>
             <DetailRowView row={row} testID={`feed-nutrition-row-${cattleId}-${row.key}`} />
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** Top of the sheet: how many of today's targets are covered, as a segmented bar plus words. */
+function SummaryCard({ groups }: { groups: DetailGroup[] }) {
+  const { colors, tokens } = useTheme();
+  const { t } = useLocale();
+  const targets = groups.flatMap((g) => g.rows).filter((r) => r.need !== null);
+  const met = targets.filter((r) => r.state === 'met').length;
+  if (targets.length === 0) return null;
+  return (
+    <View
+      testID="feed-nutrition-summary"
+      style={{ gap: tokens.spacing.xs, padding: tokens.spacing.md, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.muted }}
+    >
+      <Text role="title" weight="semibold">
+        {t('feed.sheetSummary', { met: String(met), total: String(targets.length) })}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 3 }}>
+        {targets.map((r) => (
+          <View
+            key={r.key}
+            style={{
+              flex: 1,
+              height: 8,
+              borderRadius: tokens.radius.full,
+              backgroundColor: r.state === 'met' ? colors.success : r.state === 'short' ? colors.warning : colors.border,
+            }}
+          />
+        ))}
+      </View>
+      <Text role="caption" color="mutedForeground">
+        {t('feed.nutritionHint')}
+      </Text>
     </View>
   );
 }
@@ -355,7 +468,7 @@ export function FeedNutritionSheet({ cow, date, onClose }: FeedNutritionSheetPro
             </Text>
           ) : (
             <ScrollView style={{ flexShrink: 1, flexGrow: 0 }} contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.sm }} testID="feed-nutrition-list">
-              <Text color="mutedForeground">{t('feed.nutritionHint')}</Text>
+              <SummaryCard groups={groups} />
               {groups.map((g) => (
                 <GroupView key={g.key} group={g} cattleId={cow.cattle_id} />
               ))}
