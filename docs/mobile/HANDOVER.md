@@ -54,6 +54,7 @@ Task state (who holds what, branch, the `paths` each task may edit, dependencies
 |---|---|---|
 | T1 | WP10 offline milk log (needs its backend step first) | `docs/work/claims/T1.md` |
 | T2 | WP12 tasks, notifications, push (blocked by D4, D8 for the push half) | `docs/work/claims/T2.md` |
+| T8 | WP12b push: device registration, FCM, first EAS dev client (split out of T2; D4 and D8 resolved) | `docs/work/claims/T8.md` |
 | T3 | WP11 feed grid confirm (online-only) | `docs/work/claims/T3.md` |
 | T4 | Sickness report (queued write), after T1 | `docs/work/claims/T4.md` |
 | T5 | Path-filtered mobile CI | `docs/work/claims/T5.md` |
