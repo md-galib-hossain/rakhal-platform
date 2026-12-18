@@ -58,8 +58,17 @@ export interface AuthContextValue {
   client: ApiClient;
   signIn(identifier: string, password: string, farmId?: string): Promise<SessionInfo>;
   signOut(): Promise<void>;
+  /**
+   * Runs `hook` at the start of `signOut`, while the session is still valid (the push token is removed here: the
+   * DELETE needs a token). Best effort: a hook that throws or takes over `SIGN_OUT_HOOK_MS` never blocks sign-out.
+   * Returns the unsubscribe function. Not run when the server expires the session (there is no valid token left).
+   */
+  addBeforeSignOut(hook: () => Promise<void>): () => void;
   switchFarm(farmId: string): Promise<SessionInfo>;
 }
+
+/** Longest `signOut` waits for its before-hooks, so a bad network cannot trap the user in a signed-in app. */
+export const SIGN_OUT_HOOK_MS = 4000;
 
 export interface ClientHooks {
   onSessionExpired: () => void;
@@ -216,7 +225,27 @@ export function AuthProvider({
     [client],
   );
 
+  const beforeSignOut = useRef(new Set<() => Promise<void>>());
+
+  const addBeforeSignOut = useCallback<AuthContextValue['addBeforeSignOut']>((hook) => {
+    beforeSignOut.current.add(hook);
+    return () => {
+      beforeSignOut.current.delete(hook);
+    };
+  }, []);
+
   const signOut = useCallback<AuthContextValue['signOut']>(async () => {
+    const hooks = [...beforeSignOut.current].map((hook) => hook().catch(() => undefined));
+    if (hooks.length > 0) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        Promise.all(hooks),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, SIGN_OUT_HOOK_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+    }
     await client.logout();
     setState({ ...INITIAL, status: 'signedOut' });
   }, [client]);
@@ -245,9 +274,10 @@ export function AuthProvider({
       client,
       signIn,
       signOut,
+      addBeforeSignOut,
       switchFarm,
     }),
-    [state, access, client, signIn, signOut, switchFarm],
+    [state, access, client, signIn, signOut, addBeforeSignOut, switchFarm],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

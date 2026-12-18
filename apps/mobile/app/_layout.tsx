@@ -5,6 +5,7 @@ import { AuthGate } from '../src/auth/AuthGate.tsx';
 import { AuthProvider } from '../src/auth/AuthProvider.tsx';
 import { RootErrorBoundary } from '../src/components/RootErrorBoundary.tsx';
 import { NotificationProvider } from '../src/notifications/NotificationContext.tsx';
+import { PushProvider } from '../src/notifications/PushProvider.tsx';
 import { SyncProvider } from '../src/offline/SyncProvider.tsx';
 import { AppProviders } from '../src/providers/AppProviders.tsx';
 import { useTheme } from '../src/providers/ThemeProvider.tsx';
@@ -22,7 +23,9 @@ function Shell() {
       <RootErrorBoundary>
         <AuthGate>
           <NotificationProvider>
-            <Slot />
+            <PushProvider>
+              <Slot />
+            </PushProvider>
           </NotificationProvider>
         </AuthGate>
       </RootErrorBoundary>
