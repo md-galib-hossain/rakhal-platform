@@ -125,12 +125,12 @@ function serverHandler(opts: {
   };
 }
 
-async function render(h: ReturnType<typeof syncHarness>, locale: 'en' | 'bn' = 'en', fontScale = 1) {
+async function render(h: ReturnType<typeof syncHarness>, locale: 'en' | 'bn' = 'en', fontScale = 1, scheme: 'light' | 'dark' = 'light') {
   await mount(
     <h.Tree>
       <FeedScreen today={TODAY} />
     </h.Tree>,
-    { locale, fontScale },
+    { locale, fontScale, scheme },
   );
 }
 
@@ -508,5 +508,71 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
     expect(screen.queryByText('Save daily feeding')).toBeNull();
     expect(screen.getByText('দৈনিক খাদ্য সংরক্ষণ করুন')).toBeTruthy();
+  });
+});
+
+describe('FeedScreen screen-reader labels', () => {
+  // What TalkBack says is built from strings and figures only, so it must not depend on theme or font scale.
+  // These pin the text, so a PR that changes a label fails here and not only on a device. If a label change is
+  // intended, update the expected text and run TalkBack on the emulator (docs/mobile/device-testing.md).
+  const fedCow = {
+    ...grid.cows[1]!,
+    cattle_id: 'c6',
+    name: 'Soy',
+    tag_number: 'TAG-106',
+    confirmed_offered_kg: 5,
+    requirement: { dm_kg: 20, cp_kg: 2, me_mj: 200, fat_kg: 1, ndf_kg: 6 },
+    remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120, fat_kg: 0.4, ndf_kg: 6 },
+    confirmed_supply: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, fat_kg: 0.6, ndf_kg: 0, fat_measured: true, ndf_measured: false, complete: true },
+  };
+
+  const EXPECTED = {
+    en: {
+      strip: 'All nutrients today for Soy. Dry matter: 25 percent covered, 15 kg left. Protein: need met. Energy: 40 percent covered, 120 MJ left. Fat: 60 percent covered, 0.4 kg left. Fiber: no data in the feed fed',
+      rows: {
+        cp: 'Crude protein (CP). 2.2 kg of 2 kg. Met, +0.2 kg over',
+        dm: 'Dry matter (DM). 5 kg of 20 kg. 15 kg left',
+        ndf: 'Neutral detergent fiber (NDF). 0 kg of 6 kg. No data',
+        starch: 'Starch. 0.8 kg. No daily target',
+      },
+    },
+    bn: {
+      strip: 'Soy-এর আজকের সব পুষ্টি. শুষ্ক পদার্থ: 25 শতাংশ পূরণ, 15 কেজি বাকি. প্রোটিন: চাহিদা পূরণ. শক্তি: 40 শতাংশ পূরণ, 120 MJ বাকি. চর্বি: 60 শতাংশ পূরণ, 0.4 কেজি বাকি. আঁশ: খাওয়ানো খাদ্যে তথ্য নেই',
+      rows: {
+        cp: 'অপরিশোধিত প্রোটিন (CP). 2 কেজি-এর মধ্যে 2.2 কেজি. পূরণ, +0.2 কেজি বেশি',
+        dm: 'শুষ্ক পদার্থ (DM). 20 কেজি-এর মধ্যে 5 কেজি. 15 কেজি বাকি',
+        ndf: 'এনডিএফ আঁশ (NDF). 6 কেজি-এর মধ্যে 0 কেজি. তথ্য নেই',
+        starch: 'স্টার্চ. 0.8 কেজি. দৈনিক লক্ষ্য নেই',
+      },
+    },
+  } as const;
+
+  const CASES: Array<{ locale: 'en' | 'bn'; scheme: 'light' | 'dark'; fontScale: number }> = [
+    { locale: 'en', scheme: 'light', fontScale: 1 },
+    { locale: 'en', scheme: 'dark', fontScale: 2 },
+    { locale: 'bn', scheme: 'light', fontScale: 1 },
+    { locale: 'bn', scheme: 'dark', fontScale: 2 },
+  ];
+
+  it.each(CASES)('reads the same strip and sheet rows in $locale, $scheme, font scale $fontScale', async ({ locale, scheme, fontScale }) => {
+    const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [fedCow] } }) });
+    await render(h, locale, fontScale, scheme);
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    const want = EXPECTED[locale];
+    // The card strip is one button that reads every nutrient's state, not five separate bars.
+    const strip = screen.getByTestId('feed-nutrition-c6');
+    expect(strip.props.accessibilityRole).toBe('button');
+    expect(strip.props.accessibilityLabel).toBe(want.strip);
+
+    await press('feed-nutrition-c6');
+    await waitFor(() => expect(screen.getByTestId('feed-nutrition-row-c6-rdp')).toBeTruthy());
+    // A sheet row says name, figures and state, and the surplus when met ("Met, +0.2 kg over"): met, short, no data, no target.
+    const got: Record<string, string> = {};
+    for (const key of Object.keys(want.rows)) {
+      const row = screen.getByTestId(`feed-nutrition-row-c6-${key}`);
+      expect(row.props.accessible).toBe(true);
+      got[key] = row.props.accessibilityLabel;
+    }
+    expect(got).toEqual(want.rows);
   });
 });
