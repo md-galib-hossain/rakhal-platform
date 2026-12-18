@@ -185,3 +185,8 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 
 - **A docs PR that edits `docs/mobile/HANDOVER.md` or the plan is not "only `docs/work/**`", so it needs a claim-check exemption, and the `no-claim` PR label breaks CI.** The claims job also runs `scripts/work.test.mjs`; its CLI test expects `check` to fail for a file outside the claim's paths, but with the `no-claim` label the check is exempt, so the test fails ("Missing expected exception") and the PR cannot go green. Use a `hotfix/*` branch name for a docs-only close-out PR instead of the label (or fix the test to ignore PR labels).
 
+
+## 2026-12-18, Claude Code session (T-20261218-claude-13, select all, calendar dots, bar order)
+
+- **`GET /feed/grid/calendar?month=YYYY-MM` already exists (RAKHAL-434) and costs one call per month.** It says per day `complete | partial | missing | future | before_farm` by how many active animals have a feeding entry, not by nutrient need. Filled dot = `missing` or `partial` (an animal has nothing fed). The "fed but need not met" ring cannot be drawn from it: that needs the requirement per animal per day (a new, costly backend field), so the picker supports the ring (`status: 'partial'`) but the feeding screen does not send it yet. Do not fake it with N calls of `/feed/grid?date=`.
+- **A hidden bar tab becomes a More item by editing three things together:** `TABS` order (it is the bar order), `BAR_TAB_KEYS`, `MORE_ITEMS` (+ `MoreItemKey` and the `href` union). The tests that name tab ids (`permissions-nav`, `nav-more-menu`, `TabsShell`, `TabsStacked` which uses the last bar label) all follow.

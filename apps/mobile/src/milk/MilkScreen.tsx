@@ -9,8 +9,8 @@
  *    - Title: "Milk Collection" + Subtitle: "Record milk for today's collection"
  *    - Mode tabs [ Collection | Analytics ] and Notification bell icon
  *    - Side-by-side Top Stats Bar:
- *      - Left: Date trigger card [ 📅 24 Nov, 2026 / Tuesday ▾ ] (opens DatePickerSheet)
- *      - Right: Today's Total card [ 📊 Today's Total / 7.0 L ]
+ *      - Left: Today's Total card [ 📊 Today's Total / 7.0 L ]
+ *      - Right: Date trigger card [ 📅 24 Nov, 2026 / Tuesday ▾ ] (opens DatePickerSheet)
  * 2. Session Selector Pills:
  *    - 4 pills: Morning (☀️), Noon (⛅), Evening (🌤️), Night (🌙)
  *    - Active session highlighted with primary/tint styling
@@ -347,7 +347,50 @@ export function MilkScreenContent() {
           }}
         >
           <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-            {/* Left: Date Card [ 📅 24 Nov, 2026 / Tuesday ▾ ] */}
+            {/* Left: Today's Total Card [ 📊 Today's Total / 7.0 L ] */}
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: tokens.spacing.sm,
+                paddingVertical: tokens.spacing.xs + 2,
+                borderRadius: tokens.radius.lg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.card,
+                gap: tokens.spacing.xs + 2,
+                minHeight: 48,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: tokens.radius.md,
+                  backgroundColor: colors.muted,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <BarChartIcon size={18} color={colors.primary} />
+              </View>
+
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text role="caption" color="mutedForeground" style={{ fontSize: 11 }}>
+                  {t('milk.todayTotal')}
+                </Text>
+                <Text
+                  role="title"
+                  color="primary"
+                  style={{ fontWeight: '800', fontSize: 16 }}
+                >
+                  {format.numberSafe(liveTotals.totalL)} L
+                </Text>
+              </View>
+            </View>
+
+            {/* Right: Date Card [ 📅 24 Nov, 2026 / Tuesday ▾ ] */}
             <PressableSurface
               accessibilityRole="button"
               accessibilityLabel={`${t('picker.singleDate')}: ${formattedDate}`}
@@ -407,49 +450,6 @@ export function MilkScreenContent() {
                 </View>
               </View>
             </PressableSurface>
-
-            {/* Right: Today's Total Card [ 📊 Today's Total / 7.0 L ] */}
-            <View
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: tokens.spacing.sm,
-                paddingVertical: tokens.spacing.xs + 2,
-                borderRadius: tokens.radius.lg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-                gap: tokens.spacing.xs + 2,
-                minHeight: 48,
-              }}
-            >
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: tokens.radius.md,
-                  backgroundColor: colors.muted,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <BarChartIcon size={18} color={colors.primary} />
-              </View>
-
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text role="caption" color="mutedForeground" style={{ fontSize: 11 }}>
-                  {t('milk.todayTotal')}
-                </Text>
-                <Text
-                  role="title"
-                  color="primary"
-                  style={{ fontWeight: '800', fontSize: 16 }}
-                >
-                  {format.numberSafe(liveTotals.totalL)} L
-                </Text>
-              </View>
-            </View>
           </View>
         </View>
       </View>

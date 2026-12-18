@@ -102,12 +102,14 @@ function serverHandler(opts: {
   confirm?: Handler;
   posts?: Array<Record<string, unknown>>;
   grid?: { date: string; sections: unknown[]; cows: unknown[] };
+  calendar?: Array<{ date: string; status: string }>;
 }): Handler {
   return (url, body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
     if (url.endsWith('/auth/me')) return ok({ permissions: opts.permissions ?? ['*'] });
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo', role: 'OWNER' }]);
     if (method === 'GET' && /\/feed\/grid(\?|$)/.test(url)) return ok(opts.grid ?? grid);
+    if (method === 'GET' && /\/feed\/grid\/calendar/.test(url)) return ok({ month: TODAY.slice(0, 7), days: opts.calendar ?? [] });
     if (method === 'GET' && /\/inventory\/feed-items/.test(url)) {
       return ok([{ id: 'soy', name: 'Soybean meal', currentStock: 40, kgEquivalent: 40, batches: [] }]);
     }
@@ -407,7 +409,7 @@ describe('FeedScreen', () => {
     expect(screen.queryByTestId('feed-item-soy')).toBeNull();
   });
 
-  it('Select all ticks every animal not fed today, and again clears them', async () => {
+  it('Select all ticks every listed animal, fed ones included, and again clears them', async () => {
     const h = syncHarness({ handler: serverHandler({}) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-select-all')).toBeTruthy());
@@ -415,11 +417,37 @@ describe('FeedScreen', () => {
     await press('feed-select-all');
     expect(screen.getByTestId('feed-tick-c1').props.accessibilityState.checked).toBe(true);
     expect(screen.getByTestId('feed-tick-c3').props.accessibilityState.checked).toBe(true);
-    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(false); // already fed: skipped
-    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('2 of 3 selected');
+    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(true); // already fed: ticked too
+    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('3 of 3 selected');
+    expect(screen.getByTestId('feed-select-all').props.accessibilityState.checked).toBe(true);
     await press('feed-select-all');
     expect(screen.getByTestId('feed-tick-c1').props.accessibilityState.checked).toBe(false);
+    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(false);
     expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('0 of 3 selected');
+  });
+
+  it('Select all follows the filter: only the listed animals are ticked', async () => {
+    const h = syncHarness({ handler: serverHandler({}) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-select-all')).toBeTruthy());
+    await press('feed-filter-fed');
+    await press('feed-select-all');
+    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('2 of 3 selected'); // c1 was ticked on open
+    await press('feed-select-all');
+    expect(screen.getByTestId('feed-tick-c2').props.accessibilityState.checked).toBe(false);
+    expect(screen.getByTestId('feed-selected-of')).toHaveTextContent('1 of 3 selected'); // the unlisted c1 keeps its tick
+  });
+
+  it('the date picker shows a dot on days when an animal was not fed, with words for screen readers', async () => {
+    const day = `${TODAY.slice(0, 8)}01`;
+    const h = syncHarness({ handler: serverHandler({ calendar: [{ date: day, status: 'partial' }, { date: `${TODAY.slice(0, 8)}02`, status: 'complete' }] }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-date-button')).toBeTruthy());
+    await press('feed-date-button');
+    await waitFor(() => expect(screen.getByTestId(`day-status-dot-${day}`)).toBeTruthy());
+    expect(screen.queryByTestId(`day-status-dot-${TODAY.slice(0, 8)}02`)).toBeNull();
+    expect(screen.getByTestId(`day-${day}`).props.accessibilityLabel).toContain('Some animals not fed');
   });
 
   it('a plan line can be removed, so a plan animal is not forced to eat the plan', async () => {

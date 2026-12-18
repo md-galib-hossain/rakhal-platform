@@ -22,7 +22,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
+import { totalKg, type FeedCow } from './feed-model.ts';
 import { FeedConfigSheet } from './FeedConfigSheet.tsx';
 import { FeedNutritionSheet, NutrientStrip } from './NutrientViews.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
@@ -209,8 +209,9 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const blockedReason = !f.canConfirm ? t('feed.noConfirmPermission') : f.offline ? t('feed.offlineReason') : null;
   const saveDisabled = blockedReason !== null || f.savableCount === 0 || f.submitting;
   // Select all skips animals already fed today (a bulk save must never double their day).
-  const unfedVisible = f.visibleCows.filter((c) => !isConfirmedToday(c)).map((c) => c.cattle_id);
-  const allTicked = unfedVisible.length > 0 && unfedVisible.every((id) => f.selected.has(id));
+  // "Select all" covers every listed animal (fed or partly fed too), within the current search and filter.
+  const listedIds = f.visibleCows.map((c) => c.cattle_id);
+  const allTicked = listedIds.length > 0 && listedIds.every((id) => f.selected.has(id));
   const stacked = fontScale >= 1.3;
   const configCow = configFor ? (f.cows.find((c) => c.cattle_id === configFor) ?? null) : null;
   const nutritionCow = nutritionFor ? (f.cows.find((c) => c.cattle_id === nutritionFor) ?? null) : null;
@@ -255,8 +256,8 @@ export function FeedScreen({ today }: FeedScreenProps) {
         accessibilityLabel={t('feed.selectAll')}
         accessibilityState={{ checked: allTicked }}
         pressedStyle="overlay"
-        onPress={() => f.setSelectedMany(unfedVisible, !allTicked)}
-        disabled={unfedVisible.length === 0}
+        onPress={() => f.setSelectedMany(listedIds, !allTicked)}
+        disabled={listedIds.length === 0}
         testID="feed-select-all"
         style={{
           minHeight: tokens.touchTarget.min,
@@ -422,6 +423,9 @@ export function FeedScreen({ today }: FeedScreenProps) {
         value={f.date}
         maxDate={today}
         title={t('feed.pickDate')}
+        days={f.calendarDays}
+        statusLabels={{ missing: t('feed.dayNotFed') }}
+        onMonthChange={f.loadCalendar}
         onConfirmSingle={(d) => {
           if (d) f.setDate(d);
           setPickDate(false);

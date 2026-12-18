@@ -8,6 +8,7 @@
 import { ApiError, NetworkError } from '@rakhal/api-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import type { PickerDayEntry } from '../components/picker/DateRangePicker.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { parseInventoryPage, toFeedRow } from '../inventory/inventory-model.ts';
 import { useSync } from '../offline/SyncProvider.tsx';
@@ -17,6 +18,7 @@ import {
   buildEntries,
   defaultSelection,
   filterByStatus,
+  feedCalendarEntries,
   filterCows,
   initialLines,
   mergePlanLines,
@@ -29,6 +31,7 @@ import {
   toPlanOption,
   totalKg,
   upsertLine,
+  type FeedCalendarDay,
   type FeedFilter,
   type FeedGrid,
   type FeedLine,
@@ -76,6 +79,9 @@ export function useFeedScreen(today: string) {
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+
+  const [calendarDays, setCalendarDays] = useState<PickerDayEntry[]>([]);
+  const calendarSeq = useRef(0);
 
   const [sources, setSources] = useState<SourceOption[]>([]);
   const [plans, setPlans] = useState<PlanOption[]>([]);
@@ -126,6 +132,22 @@ export function useFeedScreen(today: string) {
     const timer = setTimeout(() => setSavedMessage(null), FEED_MESSAGE_MS);
     return () => clearTimeout(timer);
   }, [savedMessage]);
+  /** Dots for the month the date picker shows (`YYYY-MM`). A failed or offline call just leaves the dots off. */
+  const loadCalendar = useCallback(
+    (month: string) => {
+      const seq = ++calendarSeq.current;
+      void client
+        .get<{ days?: FeedCalendarDay[] }>('/feed/grid/calendar', { query: { month } })
+        .then((res) => {
+          if (seq !== calendarSeq.current) return;
+          setCalendarDays(Array.isArray(res.data?.days) ? feedCalendarEntries(res.data.days) : []);
+        })
+        .catch(() => {
+          if (seq === calendarSeq.current) setCalendarDays([]);
+        });
+    },
+    [client],
+  );
   const dismissFailure = useCallback(() => setFailure(null), []);
   const dismissSaved = useCallback(() => setSavedMessage(null), []);
 
@@ -247,7 +269,7 @@ export function useFeedScreen(today: string) {
     setLinesByCow((prev) => ({ ...prev, [cattleId]: [] }));
   }, []);
 
-  /** Select all / clear all for the given animals (the screen passes the visible, not-yet-fed ones). */
+  /** Select all / clear all for the given animals (the screen passes every listed one: fed, partly fed or not). */
   const setSelectedMany = useCallback((ids: readonly string[], on: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -324,6 +346,8 @@ export function useFeedScreen(today: string) {
     clearLines,
     restoreCow,
     setSelectedMany,
+    calendarDays,
+    loadCalendar,
     search,
     setSearch,
     filter,

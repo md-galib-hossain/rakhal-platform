@@ -4,6 +4,7 @@ import {
   buildConfirmEntries,
   buildEntries,
   defaultSelection,
+  feedCalendarEntries,
   feedStatus,
   needsFeed,
   detailGroups,
@@ -393,5 +394,21 @@ describe('detailGroups (the nutrition sheet)', () => {
   it('is null when the payload has no totals', () => {
     assert.equal(detailGroups([]), null);
     assert.equal(detailGroups(null), null);
+  });
+});
+
+describe('feedCalendarEntries', () => {
+  it('draws the filled dot when no animal, or only some animals, were fed; nothing for complete, future or before the farm', () => {
+    const out = feedCalendarEntries([
+      { date: '2026-12-01', status: 'missing' },
+      { date: '2026-12-02', status: 'partial' },
+      { date: '2026-12-03', status: 'complete' },
+      { date: '2026-12-04', status: 'future' },
+      { date: '2026-12-05', status: 'before_farm' },
+    ]);
+    assert.deepEqual(
+      out.map((d) => d.status),
+      ['missing', 'missing', 'none', 'none', 'none'],
+    );
   });
 });
