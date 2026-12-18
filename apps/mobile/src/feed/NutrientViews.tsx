@@ -358,7 +358,8 @@ function GroupView({ group, cattleId }: { group: DetailGroup; cattleId: string }
           borderBottomColor: colors.border,
         }}
       >
-        <Text role="label" weight="semibold">
+        {/* flex: 1, not content width: Bangla semibold renders wider than Android measured, the last word wraps to a second line and the card (overflow hidden) crops it ("শুষ্ক" for "শুষ্ক পদার্থ"). See LESSONS 2026-12-18. */}
+        <Text role="label" weight="semibold" style={{ flex: 1 }}>
           {t(GROUP_KEYS[group.key])}
         </Text>
         {targets.length > 0 ? (
