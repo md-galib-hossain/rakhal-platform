@@ -359,7 +359,9 @@ function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
   const { tokens } = useTheme();
   const { t } = useLocale();
   const amount = useAmount();
+  const overText = useOverText();
   const name = t(DETAIL_KEYS[row.key]);
+  const over = surplusOf(row.fed, row.need);
   const figures = row.need === null ? amount(row.fed, row.unit) : t('feed.fedOfNeed', { fed: amount(row.fed, row.unit), need: amount(row.need, row.unit) });
   const status =
     row.state === 'nodata'
@@ -367,7 +369,9 @@ function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
       : row.need === null
         ? t('feed.noTarget')
         : row.state === 'met'
-          ? t('feed.meterMet')
+          ? over > 0
+            ? `${t('feed.meterMet')}, ${overText(over, row.unit)}` // the screen reader gets what the eye sees: "+0.2 kg over"
+            : t('feed.meterMet')
           : t('feed.meterLeft', { amount: amount(row.left ?? 0, row.unit) });
   const figureText = (n: number) =>
     row.need === null ? amount(n, row.unit) : t('feed.fedOfNeed', { fed: amount(n, row.unit), need: amount(row.need, row.unit) });
