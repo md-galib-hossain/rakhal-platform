@@ -157,7 +157,7 @@ describe('FeedScreen', () => {
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
     expect(screen.getByTestId('feed-meter-c4-cp')).toBeTruthy();
-    expect(screen.getByText('1 kg left', { exact: false })).toBeTruthy(); // protein: half her need is still missing
+    expect(screen.getByText('1/2')).toBeTruthy(); // protein: only 1 of 2 kg fed, half her need is still missing
     expect(screen.queryByTestId('feed-fed-c4')).toBeNull();
     expect(screen.getByTestId('feed-fed-c5')).toBeTruthy(); // 2.5% short is inside the tolerance
     expect(screen.getByTestId('feed-meter-c5-cp')).toBeTruthy();
@@ -181,10 +181,10 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
     // The card: dry matter, protein, energy, fat and fibre; no single "needs 5 kg more" pill any more.
     for (const n of ['dm', 'cp', 'me', 'fat', 'ndf']) expect(screen.getByTestId(`feed-meter-c6-${n}`)).toBeTruthy();
-    expect(screen.getByText('15 kg left')).toBeTruthy();
-    expect(screen.getByText('120 MJ left')).toBeTruthy();
-    expect(screen.getByText('0.4 kg left')).toBeTruthy();
-    expect(screen.getByText('Met')).toBeTruthy(); // protein
+    expect(screen.getByText('5/20')).toBeTruthy(); // dry matter: fed / need
+    expect(screen.getByText('80/200')).toBeTruthy();
+    expect(screen.getByText('0.6/1')).toBeTruthy();
+    expect(screen.getByText('2.2/2')).toBeTruthy(); // protein: met
     expect(screen.getByText('No data')).toBeTruthy(); // fibre: no fed feed carries NDF
     expect(screen.queryByTestId('feed-nutrition-sheet')).toBeNull();
 

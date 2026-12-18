@@ -117,7 +117,6 @@ function ChartRow({ p, testID, large }: { p: NutrientProgress; testID: string; l
   );
   const val = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: large ? undefined : 88 }}>
-      {p.state === 'met' ? <Glyph name="check" size={16} color="success" /> : null}
       <Text role="caption" color={p.state === 'met' ? 'foreground' : 'mutedForeground'} numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
         {value}
       </Text>
@@ -154,9 +153,53 @@ export interface NutrientStripProps {
   disabled?: boolean;
 }
 
+/** One column of the strip: name, "fed/need unit", a thin bar. Fed, not "left": the bar's empty part is what is left. */
+function NutrientColumn({ p, testID, first }: { p: NutrientProgress; testID: string; first: boolean }) {
+  const { colors, tokens } = useTheme();
+  const { t } = useLocale();
+  const format = useFormat();
+  const num = (v: number) => format.number(v, { fractionDigits: v >= 1 ? 1 : 2 });
+  const fill = useStateColor()(p.state);
+  return (
+    <View
+      testID={testID}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        alignItems: 'center',
+        gap: 3,
+        paddingHorizontal: 2,
+        borderLeftWidth: first ? 0 : 1,
+        borderLeftColor: colors.border,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        <Text role="caption" color="mutedForeground" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {t(METER_KEYS[p.nutrient])}
+        </Text>
+      </View>
+      <Text role="caption" weight="semibold" numberOfLines={1} style={{ fontVariant: ['tabular-nums'], fontSize: 12 }}>
+        {p.state === 'nodata' ? t('feed.meterNoData') : `${num(p.fed)}/${num(p.need)}`}
+      </Text>
+      <View
+        style={{
+          alignSelf: 'stretch',
+          height: 6,
+          borderRadius: tokens.radius.full,
+          backgroundColor: colors.border,
+          overflow: 'hidden',
+        }}
+      >
+        <View style={{ width: `${Math.round(p.covered * 100)}%`, height: '100%', backgroundColor: fill }} />
+      </View>
+    </View>
+  );
+}
+
 /**
- * The card's nutrient block: one compact stacked-bar chart, a row per vital nutrient (fed vs left). The whole block is the
- * button that opens the sheet (a 48dp+ target); the sparkle badge only says so.
+ * The card's nutrient block, as in the owner's reference: one tinted strip, five columns (dry matter, protein, energy,
+ * fat, fibre), each "fed/need" over a thin bar (units: the sheet and the screen-reader text). Short bar = still to feed. The whole strip opens the sheet (48dp+);
+ * no icon. At large font scale the columns would not fit, so it falls back to stacked rows.
  */
 export function NutrientStrip({ cow, name, onOpen, disabled }: NutrientStripProps) {
   const { colors, tokens } = useTheme();
@@ -171,14 +214,6 @@ export function NutrientStrip({ cow, name, onOpen, disabled }: NutrientStripProp
       : p.state === 'nodata'
         ? t('feed.meterNoDataA11y', { nutrient: t(METER_KEYS[p.nutrient]) })
         : t('feed.meterA11y', { nutrient: t(METER_KEYS[p.nutrient]), pct: String(Math.round(p.covered * 100)), left: amount(p.left, p.unit) });
-  const legend = (fill: string, label: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: fill, borderWidth: 1, borderColor: fill === colors.warningTint ? colors.warning : colors.border }} />
-      <Text role="caption" color="mutedForeground">
-        {label}
-      </Text>
-    </View>
-  );
   return (
     <PressableSurface
       accessibilityRole="button"
@@ -189,40 +224,28 @@ export function NutrientStrip({ cow, name, onOpen, disabled }: NutrientStripProp
       testID={`feed-nutrition-${cow.cattle_id}`}
       style={{
         minHeight: tokens.touchTarget.min,
-        gap: tokens.spacing.xs,
+        justifyContent: 'center',
         paddingHorizontal: tokens.spacing.sm,
-        paddingVertical: tokens.spacing.xs,
+        paddingVertical: tokens.spacing.sm,
         borderRadius: tokens.radius.md,
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.muted,
       }}
     >
-      <View testID={`feed-nutrients-${cow.cattle_id}`} style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, flexShrink: 1, flexWrap: 'wrap' }}>
-            {legend(colors.success, t('feed.legendFed'))}
-            {legend(colors.warningTint, t('feed.legendLeft'))}
-          </View>
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: tokens.radius.full,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <SparklesIcon size={16} color={colors.primary} />
-          </View>
+      {large ? (
+        <View testID={`feed-nutrients-${cow.cattle_id}`} style={{ gap: 6 }}>
+          {progress.map((p) => (
+            <ChartRow key={p.nutrient} p={p} large testID={`feed-meter-${cow.cattle_id}-${p.nutrient}`} />
+          ))}
         </View>
-        {progress.map((p) => (
-          <ChartRow key={p.nutrient} p={p} large={large} testID={`feed-meter-${cow.cattle_id}-${p.nutrient}`} />
-        ))}
-      </View>
+      ) : (
+        <View testID={`feed-nutrients-${cow.cattle_id}`} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {progress.map((p, i) => (
+            <NutrientColumn key={p.nutrient} p={p} first={i === 0} testID={`feed-meter-${cow.cattle_id}-${p.nutrient}`} />
+          ))}
+        </View>
+      )}
     </PressableSurface>
   );
 }
