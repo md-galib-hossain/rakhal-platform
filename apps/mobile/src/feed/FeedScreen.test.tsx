@@ -125,12 +125,12 @@ function serverHandler(opts: {
   };
 }
 
-async function render(h: ReturnType<typeof syncHarness>, locale: 'en' | 'bn' = 'en') {
+async function render(h: ReturnType<typeof syncHarness>, locale: 'en' | 'bn' = 'en', fontScale = 1) {
   await mount(
     <h.Tree>
       <FeedScreen today={TODAY} />
     </h.Tree>,
-    { locale },
+    { locale, fontScale },
   );
 }
 
@@ -218,6 +218,17 @@ describe('FeedScreen', () => {
     await press('feed-nutrition-c6');
     await waitFor(() => expect(screen.getByText('খনিজ')).toBeTruthy());
     expect(screen.getByText('আজকের পুষ্টি')).toBeTruthy();
+  });
+
+  it('stacks the three KPI tiles as rows at large font scale, so no word breaks mid-letter', async () => {
+    const h = syncHarness({ handler: serverHandler({}) });
+    await render(h, 'en', 2);
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    const tile = (id: string) => screen.getByTestId(id);
+    for (const id of ['feed-stat-animals', 'feed-stat-fed', 'feed-stat-pending']) {
+      const style = Object.assign({}, ...[tile(id).props.style].flat(Infinity).filter(Boolean));
+      expect(style.flexDirection).toBe('row'); // label left, value right
+    }
   });
 
   it('lists every animal: the plan animal ticked, the fed one and the one without a plan not', async () => {

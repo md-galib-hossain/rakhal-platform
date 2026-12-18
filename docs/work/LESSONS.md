@@ -158,3 +158,7 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 ## 2026-12-18, Claude Code session (T-20261218-claude-09, card figures)
 
 - **A one-line figure in a narrow column needs `adjustsFontSizeToFit`, not just `numberOfLines={1}`.** English "268.8/47.9" (energy, MJ) cut to "268.8/47…" in the five-column card strip while Bangla fitted. Fix: `adjustsFontSizeToFit` + `minimumFontScale={0.7}` on the figure (the column labels already did this). Check the longest figure (energy) in English, not only Bangla.
+
+## 2026-12-18, Claude Code session (T-20261218-claude-11, KPI tiles at 200% font)
+
+- **Side-by-side tiles with a label break words mid-letter at 200% font** ("Animals" became "Animal/s" in a third of the width). Do not shrink or wrap; switch the row to a column at `fontScale >= 1.3` and make each tile label-left, value-right (same rule as the stacked chart rows). Check every KPI row at 200% in English, the longest words first.
