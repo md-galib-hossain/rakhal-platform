@@ -8531,6 +8531,46 @@
         ],
         "type": "string"
       },
+      "FeedConfirmedSupplyDto": {
+        "properties": {
+          "complete": {
+            "description": "False when some feed in the supply has no nutrient data.",
+            "type": "boolean"
+          },
+          "cp_kg": {
+            "type": "number"
+          },
+          "dm_kg": {
+            "type": "number"
+          },
+          "fat_kg": {
+            "type": "number"
+          },
+          "fat_measured": {
+            "type": "boolean"
+          },
+          "me_mj": {
+            "type": "number"
+          },
+          "ndf_kg": {
+            "type": "number"
+          },
+          "ndf_measured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dm_kg",
+          "cp_kg",
+          "me_mj",
+          "complete",
+          "fat_kg",
+          "ndf_kg",
+          "fat_measured",
+          "ndf_measured"
+        ],
+        "type": "object"
+      },
       "FeedCostSummaryDto": {
         "properties": {
           "cost_per_cow_per_day": {
@@ -9359,7 +9399,7 @@
           "confirmed_supply": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/FeedSupplyDto"
+                "$ref": "#/components/schemas/FeedConfirmedSupplyDto"
               }
             ],
             "nullable": true,
@@ -9486,6 +9526,9 @@
             ],
             "description": "What the engine says today. Present only when MANUAL."
           },
+          "fat_kg": {
+            "type": "number"
+          },
           "flags": {
             "description": "Data-quality flags.",
             "items": {
@@ -9505,6 +9548,9 @@
           "me_mj": {
             "type": "number"
           },
+          "ndf_kg": {
+            "type": "number"
+          },
           "source": {
             "allOf": [
               {
@@ -9518,6 +9564,8 @@
           "dm_kg",
           "cp_kg",
           "me_mj",
+          "fat_kg",
+          "ndf_kg",
           "flags"
         ],
         "type": "object"
@@ -11635,14 +11683,22 @@
           "dm_kg": {
             "type": "number"
           },
+          "fat_kg": {
+            "type": "number"
+          },
           "me_mj": {
+            "type": "number"
+          },
+          "ndf_kg": {
             "type": "number"
           }
         },
         "required": [
           "dm_kg",
           "cp_kg",
-          "me_mj"
+          "me_mj",
+          "fat_kg",
+          "ndf_kg"
         ],
         "type": "object"
       },

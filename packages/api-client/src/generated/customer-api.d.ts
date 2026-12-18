@@ -8304,6 +8304,17 @@ export interface components {
         FeedClass: "FORAGE" | "CONCENTRATE" | "MINERAL" | "VITAMIN" | "ADDITIVE" | "OTHER";
         /** @enum {string} */
         FeedConcentrationKind: "CONCENTRATE_TEMPLATE" | "FEED_MIXTURE";
+        FeedConfirmedSupplyDto: {
+            /** @description False when some feed in the supply has no nutrient data. */
+            complete: boolean;
+            cp_kg: number;
+            dm_kg: number;
+            fat_kg: number;
+            fat_measured: boolean;
+            me_mj: number;
+            ndf_kg: number;
+            ndf_measured: boolean;
+        };
         FeedCostSummaryDto: {
             cost_per_cow_per_day: number | null;
             cost_per_litre: number | null;
@@ -8510,7 +8521,7 @@ export interface components {
         FeedGridCowDto: {
             cattle_id: string;
             confirmed_offered_kg: number | null;
-            confirmed_supply: components["schemas"]["FeedSupplyDto"] | null;
+            confirmed_supply: components["schemas"]["FeedConfirmedSupplyDto"] | null;
             /** @description Carried-forward per-head quantity (last confirmed). */
             default_offered_kg: number | null;
             default_source: components["schemas"]["FeedSourceRefDto"] | null;
@@ -8535,10 +8546,12 @@ export interface components {
             dm_kg: number;
             /** @description What the engine says today. Present only when MANUAL. */
             dynamic_requirements?: components["schemas"]["RequirementProfileDto"];
+            fat_kg: number;
             /** @description Data-quality flags. */
             flags: string[];
             manual?: components["schemas"]["ManualInfoDto"] | null;
             me_mj: number;
+            ndf_kg: number;
             source: components["schemas"]["RequirementSource"];
         };
         /** @enum {string} */
@@ -9036,7 +9049,9 @@ export interface components {
         FeedRemainingRequirementDto: {
             cp_kg: number;
             dm_kg: number;
+            fat_kg: number;
             me_mj: number;
+            ndf_kg: number;
         };
         FeedRequirementBatchCowDto: {
             cattle_id: string;

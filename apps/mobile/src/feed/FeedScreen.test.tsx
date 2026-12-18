@@ -74,6 +74,29 @@ const grid = {
   ],
 };
 
+/** `GET /feed/grid/cattle/:id/history`: the full profile of one animal and day. */
+const history = {
+  cattle_id: 'c6',
+  date: TODAY,
+  requirement: {
+    source: 'DYNAMIC',
+    dm_kg: 20,
+    cp_kg: 2,
+    me_mj: 200,
+    fat_kg: 1,
+    ndf_kg: 6,
+    adf_kg: 4,
+    tdn_kg: 12,
+    calcium_kg: 0.5,
+    phosphorus_kg: 0.3,
+    rdp_pct: 60,
+    rup_pct: 40,
+  },
+  measured: { dm_kg: true, cp_kg: true, me_mj: true, fat_kg: true, ndf_kg: false, adf_kg: true, starch_kg: true, tdn_kg: true, calcium_kg: true, phosphorus_kg: true, rdp_kg: true, rup_kg: true },
+  entries: [],
+  totals: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, fat_kg: 0.6, ndf_kg: 0, adf_kg: 1, starch_kg: 0.8, tdn_kg: 4, calcium_kg: 0.2, phosphorus_kg: 0.1, rdp_kg: 1.3, rup_kg: 0.9 },
+};
+
 function serverHandler(opts: {
   permissions?: string[];
   confirm?: Handler;
@@ -96,6 +119,7 @@ function serverHandler(opts: {
         ok({ id: 'dist-1', date: TODAY, total_actual_kg: 10, total_actual_cost: 450.5, sources: [], cows: [] })
       );
     }
+    if (method === 'GET' && /\/feed\/grid\/cattle\/[^/]+\/history/.test(url)) return ok(history);
     if (method === 'GET') return ok([]);
     return ok({ ok: true });
   };
@@ -132,13 +156,64 @@ describe('FeedScreen', () => {
     const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [grid.cows[0]!, partial, met] } }) });
     await render(h);
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
-    expect(screen.getByTestId('feed-short-c4')).toBeTruthy();
-    expect(screen.getByText('Needs 1 kg more protein (CP)')).toBeTruthy();
+    expect(screen.getByTestId('feed-meter-c4-cp')).toBeTruthy();
+    expect(screen.getByText('1 kg left', { exact: false })).toBeTruthy(); // protein: half her need is still missing
     expect(screen.queryByTestId('feed-fed-c4')).toBeNull();
     expect(screen.getByTestId('feed-fed-c5')).toBeTruthy(); // 2.5% short is inside the tolerance
-    expect(screen.queryByTestId('feed-short-c5')).toBeNull();
+    expect(screen.getByTestId('feed-meter-c5-cp')).toBeTruthy();
     expect(screen.getByLabelText('Need met, 1')).toBeTruthy(); // filter chip counts follow the same rule
     expect(screen.getByLabelText('Needs feed, 2')).toBeTruthy(); // the unfed animal and the part-fed one
+  });
+
+  it('shows the five vital meters on the card and the whole profile in the sheet behind the icon', async () => {
+    const fedCow = {
+      ...grid.cows[1]!,
+      cattle_id: 'c6',
+      name: 'Soy',
+      tag_number: 'TAG-106',
+      confirmed_offered_kg: 5,
+      requirement: { dm_kg: 20, cp_kg: 2, me_mj: 200, fat_kg: 1, ndf_kg: 6 },
+      remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120, fat_kg: 0.4, ndf_kg: 6 },
+      confirmed_supply: { dm_kg: 5, cp_kg: 2.2, me_mj: 80, fat_kg: 0.6, ndf_kg: 0, fat_measured: true, ndf_measured: false, complete: true },
+    };
+    const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [fedCow] } }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    // The card: dry matter, protein, energy, fat and fibre; no single "needs 5 kg more" pill any more.
+    for (const n of ['dm', 'cp', 'me', 'fat', 'ndf']) expect(screen.getByTestId(`feed-meter-c6-${n}`)).toBeTruthy();
+    expect(screen.getByText('15 kg left')).toBeTruthy();
+    expect(screen.getByText('120 MJ left')).toBeTruthy();
+    expect(screen.getByText('0.4 kg left')).toBeTruthy();
+    expect(screen.getByText('Met')).toBeTruthy(); // protein
+    expect(screen.getByText('No data')).toBeTruthy(); // fibre: no fed feed carries NDF
+    expect(screen.queryByTestId('feed-nutrition-sheet')).toBeNull();
+
+    await press('feed-nutrition-c6');
+    await waitFor(() => expect(screen.getByTestId('feed-nutrition-row-c6-rdp')).toBeTruthy());
+    // The sheet carries the rest of the profile, grouped.
+    for (const key of ['dm', 'cp', 'rdp', 'rup', 'me', 'fat', 'starch', 'tdn', 'ndf', 'adf', 'calcium', 'phosphorus']) {
+      expect(screen.getByTestId(`feed-nutrition-row-c6-${key}`)).toBeTruthy();
+    }
+    expect(screen.getByText('Minerals')).toBeTruthy();
+    expect(screen.getByText('Rumen-degradable protein (RDP)')).toBeTruthy();
+    expect(screen.getByText('No daily target')).toBeTruthy(); // starch
+    expect(screen.getByText('0.3 kg left')).toBeTruthy(); // calcium: needs 0.5, fed 0.2
+  });
+
+  it('shows the nutrition sheet in Bangla', async () => {
+    const fedCow = {
+      ...grid.cows[1]!,
+      cattle_id: 'c6',
+      confirmed_offered_kg: 5,
+      requirement: { dm_kg: 20, cp_kg: 2, me_mj: 200 },
+      remaining_requirement: { dm_kg: 15, cp_kg: 0, me_mj: 120 },
+    };
+    const h = syncHarness({ handler: serverHandler({ grid: { ...grid, cows: [fedCow] } }) });
+    await render(h, 'bn');
+    await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
+    await press('feed-nutrition-c6');
+    await waitFor(() => expect(screen.getByText('খনিজ')).toBeTruthy());
+    expect(screen.getByText('আজকের পুষ্টি')).toBeTruthy();
   });
 
   it('lists every animal: the plan animal ticked, the fed one and the one without a plan not', async () => {

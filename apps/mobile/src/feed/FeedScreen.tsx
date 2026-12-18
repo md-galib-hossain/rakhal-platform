@@ -24,6 +24,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { feedStatus, isConfirmedToday, totalKg, type FeedCow } from './feed-model.ts';
 import { FeedConfigSheet } from './FeedConfigSheet.tsx';
+import { FeedNutritionSheet, NutrientStrip } from './NutrientViews.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
 
 export interface FeedScreenProps {
@@ -88,14 +89,15 @@ interface CowCardProps {
   disabled: boolean;
   onToggleTick: () => void;
   onOpen: () => void;
+  onOpenNutrition: () => void;
 }
 
-/** A fixed-height summary: avatar, name, tag, plan and the total kg. The feed lines live in the configuration sheet. */
-function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen }: CowCardProps) {
+/** A summary: avatar, name, tag, plan, the total kg and the vital nutrient meters. The feed lines live in the configuration sheet. */
+function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen, onOpenNutrition }: CowCardProps) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const format = useFormat();
-  const { status, shortfall } = feedStatus(cow);
+  const { status } = feedStatus(cow);
   const title = cow.name ?? cow.tag_number;
   const initial = (cow.name ?? cow.tag_number).trim().charAt(0).toUpperCase();
 
@@ -151,18 +153,6 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen 
             <Text role="caption" color={planName ? 'foreground' : 'mutedForeground'} numberOfLines={1} testID={`feed-plan-${cow.cattle_id}`}>
               {planName ? t('feed.onPlan', { plan: planName }) : t('feed.noPlanLabel')}
             </Text>
-            {shortfall ? (
-              <View style={{ flexDirection: 'row' }}>
-                <StatusBadge
-                  tone="warning"
-                  label={t('feed.needsMore', {
-                    amount: `${format.number(shortfall.amount, { fractionDigits: 1 })} ${shortfall.nutrient === 'me' ? t('feed.unitMj') : t('feed.kgUnit')}`,
-                    nutrient: t(`feed.nutrient.${shortfall.nutrient}`),
-                  })}
-                  testID={`feed-short-${cow.cattle_id}`}
-                />
-              </View>
-            ) : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text role="title" weight="semibold" color={total > 0 ? 'foreground' : 'mutedForeground'} testID={`feed-total-${cow.cattle_id}`}>
@@ -174,6 +164,10 @@ function CowCard({ cow, planName, total, ticked, disabled, onToggleTick, onOpen 
           </View>
           <Glyph name="chevronRight" size={16} color="mutedForeground" />
         </PressableSurface>
+      </View>
+      {/* Vital nutrient meters (what is left today) and the icon that opens every nutrient. */}
+      <View style={{ paddingTop: tokens.spacing.xs }}>
+        <NutrientStrip cow={cow} name={title} onOpen={onOpenNutrition} disabled={disabled} />
       </View>
     </Card>
   );
@@ -189,6 +183,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const format = useFormat();
   const f = useFeedScreen(today);
   const [configFor, setConfigFor] = useState<string | null>(null);
+  const [nutritionFor, setNutritionFor] = useState<string | null>(null);
   const [pickDate, setPickDate] = useState(false);
   // Hooks stay above the early returns below: a hook after them changes the hook count between renders.
   const { fontScale } = useWindowDimensions();
@@ -207,6 +202,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const allTicked = unfedVisible.length > 0 && unfedVisible.every((id) => f.selected.has(id));
   const stacked = fontScale >= 1.3;
   const configCow = configFor ? (f.cows.find((c) => c.cattle_id === configFor) ?? null) : null;
+  const nutritionCow = nutritionFor ? (f.cows.find((c) => c.cattle_id === nutritionFor) ?? null) : null;
 
   // Layout (like the Animal list): the KPI row scrolls away; search + date, the filter chips and Select all are one sticky
   // section header that stays pinned, with a soft fog under it so cards fade out beneath instead of cutting off.
@@ -338,6 +334,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
                 disabled={f.submitting}
                 onToggleTick={() => f.toggleSelected(item.cattle_id)}
                 onOpen={() => setConfigFor(item.cattle_id)}
+                onOpenNutrition={() => setNutritionFor(item.cattle_id)}
               />
             </View>
           )}
@@ -407,6 +404,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
       ) : null}
 
       <FeedConfigSheet cow={configCow} f={f} onClose={() => setConfigFor(null)} />
+      <FeedNutritionSheet cow={nutritionCow} date={f.date} onClose={() => setNutritionFor(null)} />
       <DatePickerSheet
         visible={pickDate}
         onClose={() => setPickDate(false)}
