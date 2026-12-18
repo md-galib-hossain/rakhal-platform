@@ -7,11 +7,15 @@
  * Server figures only; `nutrientProgress` / `detailGroups` compare them. A figure no fed feed carries is "No data", never
  * "0 kg". Colour is never the only signal: a tick, a word or a number sits beside it. No drop shadows (ADR-007).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
+import { AnimatedBar } from '../components/motion/AnimatedBar.tsx';
+import { AnimatedNumber } from '../components/motion/AnimatedNumber.tsx';
+import { CompletionMark } from '../components/motion/CompletionMark.tsx';
+import { MOTION_MS } from '../components/motion/motion-math.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -23,6 +27,7 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import {
   detailGroups,
   nutrientProgress,
+  surplusOf,
   type DetailGroup,
   type DetailGroupKey,
   type DetailKey,
@@ -70,56 +75,122 @@ function useAmount() {
   return (value: number, unit: 'kg' | 'MJ') => `${format.number(value, { fractionDigits: 2 })} ${unit === 'MJ' ? t('feed.unitMj') : t('feed.kgUnit')}`;
 }
 
-/** Fill colour by state; "no data" and "nothing yet" stay neutral. */
+/** Fill colour by state: met is the brand colour, short is amber; "no data" and "nothing yet" stay neutral. */
 function useStateColor() {
   const { colors } = useTheme();
-  return (state: NutrientState): string => (state === 'met' ? colors.success : state === 'short' ? colors.warning : colors.border);
+  return (state: NutrientState): string => (state === 'met' ? colors.primary : state === 'short' ? colors.warning : colors.border);
 }
 
-/** Fed / left as one two-segment bar: the filled part is what was supplied, the tinted rest is what is still missing. */
-function StackedBar({ covered, state, height = 10 }: { covered: number; state: NutrientState; height?: number }) {
+/** Fed / left as one two-segment bar: the filled part is what was supplied, the rest is what is still missing. It grows when `covered` changes. */
+function StackedBar({ covered, state, fromZero = false, height = 10 }: { covered: number; state: NutrientState; fromZero?: boolean; height?: number }) {
   const { colors, tokens } = useTheme();
   const fill = useStateColor()(state);
-  const rest = state === 'met' ? colors.successTint : state === 'short' || state === 'none' ? colors.warningTint : colors.muted;
+  const rest = state === 'short' || state === 'none' ? colors.warningTint : colors.muted;
   return (
-    <View
-      style={{
-        height,
-        borderRadius: tokens.radius.full,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: rest,
-        overflow: 'hidden',
-        flexDirection: 'row',
-      }}
-    >
-      <View style={{ width: `${Math.round(covered * 100)}%`, height: '100%', backgroundColor: fill }} />
+    <AnimatedBar
+      fraction={covered}
+      fillColor={fill}
+      fromZero={fromZero}
+      trackStyle={{ height, borderRadius: tokens.radius.full, borderWidth: 1, borderColor: colors.border, backgroundColor: rest }}
+    />
+  );
+}
+
+/** "Over" text shared by the card chart and the sheet: "+0.4 kg over". */
+function useOverText() {
+  const { t } = useLocale();
+  const amount = useAmount();
+  return (over: number, unit: 'kg' | 'MJ') => t('feed.metOver', { amount: amount(over, unit) });
+}
+
+/**
+ * Where a nutrient stands, as quiet text (no pill): a ring-and-tick mark and "100%" (or "+0.4 kg over") when met, an
+ * exclamation and "1.2 kg left" in amber when short, plain grey text otherwise. The "left" figure counts to its new value.
+ * `fromZero`: the container is opening now (sheet), so the mark and the count run from the start.
+ */
+function StateNote({
+  state,
+  need,
+  fed,
+  left,
+  unit,
+  fromZero = false,
+  testID,
+}: {
+  state: NutrientState;
+  need: number | null;
+  fed: number;
+  left: number;
+  unit: 'kg' | 'MJ';
+  fromZero?: boolean;
+  testID?: string;
+}) {
+  const { t } = useLocale();
+  const format = useFormat();
+  const amount = useAmount();
+  const overText = useOverText();
+  const metAtMount = useRef(state === 'met').current;
+  const over = surplusOf(fed, need);
+  const leftText = (n: number) => t('feed.meterLeft', { amount: amount(n, unit) });
+  if (state === 'nodata') {
+    return (
+      <Text role="caption" color="mutedForeground" numberOfLines={1} testID={testID}>
+        {t('feed.meterNoData')}
+      </Text>
+    );
+  }
+  if (need === null) {
+    return (
+      <Text role="caption" color="mutedForeground" numberOfLines={1} testID={testID}>
+        {t('feed.noTarget')}
+      </Text>
+    );
+  }
+  if (state === 'met') {
+    return (
+      <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+        <CompletionMark settled={!fromZero && metAtMount} delayMs={MOTION_MS} />
+        <AnimatedNumber
+          role="caption"
+          weight="semibold"
+          numberOfLines={1}
+          value={over}
+          digits={2}
+          fromZero={fromZero}
+          format={(n) => (n > 0 ? overText(n, unit) : `${format.number(100)}%`)}
+        />
+      </View>
+    );
+  }
+  const short = state === 'short';
+  return (
+    <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      {short ? <Glyph name="exclamation" size={16} color="warningEdge" /> : null}
+      <AnimatedNumber
+        role="caption"
+        weight={short ? 'semibold' : undefined}
+        color={short ? 'warningText' : 'mutedForeground'}
+        numberOfLines={1}
+        value={left}
+        digits={2}
+        fromZero={fromZero}
+        format={leftText}
+      />
     </View>
   );
 }
 
-/** The value at the end of a chart row: what is left, a tick when met, or "No data". */
-function useRowValue() {
-  const { t } = useLocale();
-  const amount = useAmount();
-  return (state: NutrientState, left: number, unit: 'kg' | 'MJ'): string =>
-    state === 'met' ? t('feed.meterMet') : state === 'nodata' ? t('feed.meterNoData') : t('feed.meterLeft', { amount: amount(left, unit) });
-}
-
-/** One row of the card chart: name, the stacked bar, what is left. Stacks name over bar at large font scale. */
+/** One row of the card chart: name, the stacked bar, where it stands. Stacks name over bar at large font scale. */
 function ChartRow({ p, testID, large }: { p: NutrientProgress; testID: string; large: boolean }) {
   const { t } = useLocale();
-  const value = useRowValue()(p.state, p.left, p.unit);
   const label = (
     <Text role="caption" weight="semibold" numberOfLines={1} style={large ? { flexShrink: 1 } : { width: 82 }}>
       {t(METER_KEYS[p.nutrient])}
     </Text>
   );
   const val = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2, minWidth: large ? undefined : 88 }}>
-      <Text role="caption" color={p.state === 'met' ? 'foreground' : 'mutedForeground'} numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
-        {value}
-      </Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minWidth: large ? undefined : 88 }}>
+      <StateNote state={p.state} need={p.need} fed={p.fed} left={p.left} unit={p.unit} />
     </View>
   );
   if (large) {
@@ -153,13 +224,15 @@ export interface NutrientStripProps {
   disabled?: boolean;
 }
 
-/** One column of the strip: name, "fed/need unit", a thin bar. Fed, not "left": the bar's empty part is what is left. */
+/** One column of the strip: name, "fed/need", a thin bar. Fed, not "left": the bar's empty part is what is left. Starts settled (a card scrolling in does not animate); a saved feeding makes the number count and the bar grow. */
 function NutrientColumn({ p, testID, first }: { p: NutrientProgress; testID: string; first: boolean }) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
-  const num = (v: number) => format.number(v, { fractionDigits: v >= 1 ? 1 : 2 });
+  const digits = p.fed >= 1 ? 1 : 2;
+  const needText = format.number(p.need, { fractionDigits: p.need >= 1 ? 1 : 2 });
   const fill = useStateColor()(p.state);
+  const metAtMount = useRef(p.state === 'met').current;
   return (
     <View
       testID={testID}
@@ -173,24 +246,38 @@ function NutrientColumn({ p, testID, first }: { p: NutrientProgress; testID: str
         borderLeftColor: colors.border,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-        <Text role="caption" color="mutedForeground" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {t(METER_KEYS[p.nutrient])}
-        </Text>
-      </View>
-      <Text role="caption" weight="semibold" numberOfLines={1} style={{ fontVariant: ['tabular-nums'], fontSize: 12 }}>
-        {p.state === 'nodata' ? t('feed.meterNoData') : `${num(p.fed)}/${num(p.need)}`}
+      <Text role="caption" color="mutedForeground" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {t(METER_KEYS[p.nutrient])}
       </Text>
-      <View
-        style={{
-          alignSelf: 'stretch',
-          height: 6,
-          borderRadius: tokens.radius.full,
-          backgroundColor: colors.border,
-          overflow: 'hidden',
-        }}
-      >
-        <View style={{ width: `${Math.round(p.covered * 100)}%`, height: '100%', backgroundColor: fill }} />
+      {p.state === 'nodata' ? (
+        <Text role="caption" weight="semibold" numberOfLines={1} style={{ fontSize: 12 }}>
+          {t('feed.meterNoData')}
+        </Text>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
+          <AnimatedNumber
+            role="caption"
+            weight="semibold"
+            numberOfLines={1}
+            style={{ fontSize: 12, flexShrink: 1 }}
+            value={p.fed}
+            digits={digits}
+            format={(n) => `${format.number(n, { fractionDigits: digits })}/${needText}`}
+          />
+        </View>
+      )}
+      <View style={{ alignSelf: 'stretch' }}>
+        <AnimatedBar
+          fraction={p.covered}
+          fillColor={fill}
+          trackStyle={{ height: 6, borderRadius: tokens.radius.full, backgroundColor: colors.border }}
+        />
+        {/* Met: the completion mark sits on the end of the full bar (no layout change, so the figures keep their width). */}
+        {p.state === 'met' ? (
+          <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: -6 }}>
+            <CompletionMark size={18} fill={colors.muted} settled={metAtMount} delayMs={MOTION_MS} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -265,46 +352,7 @@ function groupTint(key: DetailGroupKey, colors: ReturnType<typeof useTheme>['col
   }
 }
 
-/** A small pill that says where a nutrient stands: tick + Met, warning + what is left, or plain text. Never colour alone. */
-function StatusPill({ row }: { row: DetailRow }) {
-  const { colors, tokens } = useTheme();
-  const { t } = useLocale();
-  const amount = useAmount();
-  const met = row.state === 'met';
-  const short = row.state === 'short' && row.need !== null;
-  const text =
-    row.state === 'nodata'
-      ? t('feed.meterNoData')
-      : row.need === null
-        ? t('feed.noTarget')
-        : met
-          ? t('feed.meterMet')
-          : t('feed.meterLeft', { amount: amount(row.left ?? 0, row.unit) });
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: tokens.spacing.sm,
-        paddingVertical: 3,
-        borderRadius: tokens.radius.full,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: met ? colors.successTint : short ? colors.warningTint : colors.muted,
-        flexShrink: 0,
-      }}
-    >
-      {met ? <Glyph name="check" size={16} color="success" /> : null}
-      {short ? <Glyph name="exclamation" size={16} color="warningText" /> : null}
-      <Text role="caption" weight="semibold" color={short ? 'warningText' : met ? 'foreground' : 'mutedForeground'} numberOfLines={1}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-/** One nutrient of the sheet: name and status pill, the stacked bar, and "fed of need" under it. */
+/** One nutrient of the sheet: name and where it stands (quiet text, no pill), the bar, and "fed of need" under it. All of it moves when the day changes. */
 function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
   const { tokens } = useTheme();
   const { t } = useLocale();
@@ -319,18 +367,18 @@ function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
         : row.state === 'met'
           ? t('feed.meterMet')
           : t('feed.meterLeft', { amount: amount(row.left ?? 0, row.unit) });
+  const figureText = (n: number) =>
+    row.need === null ? amount(n, row.unit) : t('feed.fedOfNeed', { fed: amount(n, row.unit), need: amount(row.need, row.unit) });
   return (
     <View testID={testID} accessible accessibilityLabel={`${name}. ${figures}. ${status}`} style={{ gap: 6, paddingVertical: tokens.spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
         <Text role="label" weight="semibold" style={{ flexShrink: 1 }}>
           {name}
         </Text>
-        <StatusPill row={row} />
+        <StateNote state={row.state} need={row.need} fed={row.fed} left={row.left ?? 0} unit={row.unit} fromZero />
       </View>
-      {row.covered !== null ? <StackedBar covered={row.covered} state={row.state} /> : null}
-      <Text role="caption" color="mutedForeground" style={{ fontVariant: ['tabular-nums'] }}>
-        {figures}
-      </Text>
+      {row.covered !== null ? <StackedBar covered={row.covered} state={row.state} fromZero /> : null}
+      <AnimatedNumber role="caption" color="mutedForeground" value={row.fed} digits={2} fromZero format={figureText} />
     </View>
   );
 }
@@ -339,6 +387,7 @@ function DetailRowView({ row, testID }: { row: DetailRow; testID: string }) {
 function GroupView({ group, cattleId }: { group: DetailGroup; cattleId: string }) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
+  const format = useFormat();
   const targets = group.rows.filter((r) => r.need !== null);
   const met = targets.filter((r) => r.state === 'met').length;
   return (
@@ -363,9 +412,14 @@ function GroupView({ group, cattleId }: { group: DetailGroup; cattleId: string }
           {t(GROUP_KEYS[group.key])}
         </Text>
         {targets.length > 0 ? (
-          <Text role="caption" color="mutedForeground">
-            {t('feed.groupMet', { met: String(met), total: String(targets.length) })}
-          </Text>
+          <AnimatedNumber
+            role="caption"
+            color="mutedForeground"
+            value={met}
+            digits={0}
+            fromZero
+            format={(n) => t('feed.groupMet', { met: format.number(n), total: format.number(targets.length) })}
+          />
         ) : null}
       </View>
       <View style={{ paddingHorizontal: tokens.spacing.md }}>
@@ -383,6 +437,7 @@ function GroupView({ group, cattleId }: { group: DetailGroup; cattleId: string }
 function SummaryCard({ groups }: { groups: DetailGroup[] }) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
+  const format = useFormat();
   const targets = groups.flatMap((g) => g.rows).filter((r) => r.need !== null);
   const met = targets.filter((r) => r.state === 'met').length;
   if (targets.length === 0) return null;
@@ -391,9 +446,14 @@ function SummaryCard({ groups }: { groups: DetailGroup[] }) {
       testID="feed-nutrition-summary"
       style={{ gap: tokens.spacing.xs, padding: tokens.spacing.md, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.muted }}
     >
-      <Text role="title" weight="semibold">
-        {t('feed.sheetSummary', { met: String(met), total: String(targets.length) })}
-      </Text>
+      <AnimatedNumber
+        role="title"
+        weight="semibold"
+        value={met}
+        digits={0}
+        fromZero
+        format={(n) => t('feed.sheetSummary', { met: format.number(n), total: format.number(targets.length) })}
+      />
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {targets.map((r) => (
           <View
@@ -402,7 +462,7 @@ function SummaryCard({ groups }: { groups: DetailGroup[] }) {
               flex: 1,
               height: 8,
               borderRadius: tokens.radius.full,
-              backgroundColor: r.state === 'met' ? colors.success : r.state === 'short' ? colors.warning : colors.border,
+              backgroundColor: r.state === 'met' ? colors.primary : r.state === 'short' ? colors.warning : colors.border,
             }}
           />
         ))}
@@ -434,9 +494,9 @@ export function FeedNutritionSheet({ cow, date, onClose }: FeedNutritionSheetPro
   // The grid row changes when feeding is saved: refetch so the sheet never shows a stale day.
   const fedKg = cow?.confirmed_offered_kg ?? null;
 
-  const fetchDetail = useCallback(async () => {
+  const fetchDetail = useCallback(async (silent = false) => {
     if (!cattleId) return;
-    setLoad('loading');
+    if (!silent) setLoad('loading');
     try {
       const res = await client.get<unknown>(`/feed/grid/cattle/${encodeURIComponent(cattleId)}/history?date=${encodeURIComponent(date)}`);
       setGroups(detailGroups(res.data));
@@ -446,10 +506,18 @@ export function FeedNutritionSheet({ cow, date, onClose }: FeedNutritionSheetPro
     }
   }, [client, cattleId, date]);
 
+  // A different animal or day starts clean (rows count up from 0). A saved feeding refetches silently, so the rows stay
+  // mounted and their bars grow and numbers count from the old figure to the new one.
   useEffect(() => {
     setGroups(null);
     void fetchDetail();
-  }, [fetchDetail, fedKg]);
+  }, [fetchDetail]);
+  const firstFed = useRef(fedKg);
+  useEffect(() => {
+    if (firstFed.current === fedKg) return;
+    firstFed.current = fedKg;
+    void fetchDetail(true);
+  }, [fedKg, fetchDetail]);
 
   const name = cow ? (cow.name ?? cow.tag_number) : '';
   return (
