@@ -69,8 +69,21 @@ function Checkbox({ checked, label, onPress, testID }: { checked: boolean; label
   );
 }
 
-function StatTile({ label, value, testID }: { label: string; value: string; testID: string }) {
+/** One KPI. At large font scale the three tiles cannot sit side by side (a word breaks mid-letter), so they stack as label-left, value-right rows. */
+function StatTile({ label, value, testID, wide = false }: { label: string; value: string; testID: string; wide?: boolean }) {
   const { tokens } = useTheme();
+  if (wide) {
+    return (
+      <Card testID={testID} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+        <Text color="mutedForeground" style={{ flexShrink: 1 }}>
+          {label}
+        </Text>
+        <Text role="title" weight="semibold">
+          {value}
+        </Text>
+      </Card>
+    );
+  }
   return (
     <Card testID={testID} style={{ flexGrow: 1, flexBasis: 96, gap: tokens.spacing.xs }}>
       <Text color="mutedForeground">{label}</Text>
@@ -205,10 +218,10 @@ export function FeedScreen({ today }: FeedScreenProps) {
   // Layout (like the Animal list): the KPI row scrolls away; search + date, the filter chips and Select all are one sticky
   // section header that stays pinned, with a soft fog under it so cards fade out beneath instead of cutting off.
   const kpis = (
-    <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-      <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" />
-      <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" />
-      <StatTile label={t('feed.statsPending')} value={format.number(f.pendingCount)} testID="feed-stat-pending" />
+    <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
+      <StatTile label={t('feed.statsAnimals')} value={format.number(f.cows.length)} testID="feed-stat-animals" wide={stacked} />
+      <StatTile label={t('feed.statsFed')} value={format.number(f.fedCount)} testID="feed-stat-fed" wide={stacked} />
+      <StatTile label={t('feed.statsPending')} value={format.number(f.pendingCount)} testID="feed-stat-pending" wide={stacked} />
     </View>
   );
 
