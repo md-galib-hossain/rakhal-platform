@@ -31,7 +31,8 @@ export const TASK_TABS: readonly { key: TaskTab; labelKey: MessageKey }[] = [
   { key: 'done', labelKey: 'tasks.tab.done' },
 ];
 
-export type TaskDatePreset = 'all' | 'today' | 'tomorrow' | 'next7' | 'month';
+/** `custom` = one picked day (`TaskFilters.customDate`, "YYYY-MM-DD"); it is not in `TASK_DATE_PRESETS`: the sheet has its own chip. */
+export type TaskDatePreset = 'all' | 'today' | 'tomorrow' | 'next7' | 'month' | 'custom';
 
 export const TASK_DATE_PRESETS: readonly { key: TaskDatePreset; labelKey: MessageKey }[] = [
   { key: 'all', labelKey: 'tasks.date.all' },
@@ -55,11 +56,13 @@ export const TASK_PRIORITIES: readonly TaskPriority[] = ['HIGH', 'MEDIUM', 'LOW'
 
 export interface TaskFilters {
   datePreset: TaskDatePreset;
+  /** The day picked with the date picker, used when `datePreset` is `custom`. */
+  customDate: string | null;
   category: TaskCategory | null;
   priority: TaskPriority | null;
 }
 
-export const EMPTY_TASK_FILTERS: TaskFilters = { datePreset: 'all', category: null, priority: null };
+export const EMPTY_TASK_FILTERS: TaskFilters = { datePreset: 'all', customDate: null, category: null, priority: null };
 
 export function activeTaskFilterCount(filters: TaskFilters): number {
   return (filters.datePreset !== 'all' ? 1 : 0) + (filters.category ? 1 : 0) + (filters.priority ? 1 : 0);
@@ -74,7 +77,11 @@ function addLocalDays(day: Date, days: number): Date {
 }
 
 /** `dueAt` range for a preset: inclusive start, exclusive end, local-day boundaries. `all` = no range. */
-export function taskDateRange(preset: TaskDatePreset, now: Date): { dueFrom: string; dueTo: string } | null {
+export function taskDateRange(
+  preset: TaskDatePreset,
+  now: Date,
+  customDate: string | null = null,
+): { dueFrom: string; dueTo: string } | null {
   const today = startOfLocalDay(now);
   switch (preset) {
     case 'all':
@@ -85,6 +92,12 @@ export function taskDateRange(preset: TaskDatePreset, now: Date): { dueFrom: str
       return { dueFrom: addLocalDays(today, 1).toISOString(), dueTo: addLocalDays(today, 2).toISOString() };
     case 'next7':
       return { dueFrom: today.toISOString(), dueTo: addLocalDays(today, 7).toISOString() };
+    case 'custom': {
+      const [y, m, d] = (customDate ?? '').split('-').map(Number);
+      if (!y || !m || !d) return null;
+      const day = new Date(y, m - 1, d);
+      return { dueFrom: day.toISOString(), dueTo: addLocalDays(day, 1).toISOString() };
+    }
     case 'month':
       return {
         dueFrom: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
@@ -114,7 +127,7 @@ export function buildTaskQuery(
   if (term) q.search = term;
   if (filters.category) q.category = filters.category;
   if (filters.priority) q.priority = filters.priority;
-  const range = taskDateRange(filters.datePreset, now);
+  const range = taskDateRange(filters.datePreset, now, filters.customDate);
   if (range) {
     q.dueFrom = range.dueFrom;
     q.dueTo = range.dueTo;

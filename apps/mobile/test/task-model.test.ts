@@ -47,7 +47,7 @@ test('buildTaskQuery: trims search, passes category/priority/cursor, omits empty
   const q = buildTaskQuery(
     'all',
     '  tsk-001 ',
-    { datePreset: 'all', category: 'HEALTHCARE', priority: 'HIGH' },
+    { datePreset: 'all', customDate: null, category: 'HEALTHCARE', priority: 'HIGH' },
     'cur-1',
     NOW,
   );
@@ -85,7 +85,7 @@ test('buildTaskQuery: a date preset adds dueFrom and dueTo', () => {
 
 test('activeTaskFilterCount counts each non-default filter', () => {
   assert.equal(activeTaskFilterCount(EMPTY_TASK_FILTERS), 0);
-  assert.equal(activeTaskFilterCount({ datePreset: 'today', category: 'FEEDING', priority: 'LOW' }), 3);
+  assert.equal(activeTaskFilterCount({ datePreset: 'today', customDate: null, category: 'FEEDING', priority: 'LOW' }), 3);
 });
 
 test('parseTasksPage: rows, cursor, hasMore and first-page highlights', () => {
@@ -255,4 +255,16 @@ test('groupTasks (done): one group per day of completion, Today / Yesterday / da
   assert.deepEqual(groups.map((g) => g.key), ['today', 'yesterday', 'date:2026-01-05']);
   assert.deepEqual(groups[0]!.items.map((i) => i.id), ['a', 'b']);
   assert.equal(groups[2]!.dateIso, '2026-01-05');
+});
+
+test('a picked day filters to exactly that local day (dueFrom inclusive, dueTo next day exclusive)', () => {
+  const now = new Date(2026, 11, 18, 10, 0, 0);
+  const filters = { ...EMPTY_TASK_FILTERS, datePreset: 'custom' as const, customDate: '2026-12-31' };
+  const q = buildTaskQuery('all', '', filters, null, now);
+  assert.equal(q.dueFrom, new Date(2026, 11, 31).toISOString());
+  assert.equal(q.dueTo, new Date(2027, 0, 1).toISOString());
+  assert.equal(activeTaskFilterCount(filters), 1);
+  // custom without a date = no range, never a broken query
+  const none = buildTaskQuery('all', '', { ...filters, customDate: null }, null, now);
+  assert.equal(none.dueFrom, undefined);
 });
