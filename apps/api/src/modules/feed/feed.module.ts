@@ -31,7 +31,7 @@ import { TaskModule } from '../task/task.module';
 import { FeedPlanFitSweepService } from './application/services/feed-plan-fit-sweep.service';
 
 /**
- * Feed Formulator (PRD §12 / API §8). Ingredient pricing + overrides, nutritional
+ * Feed Formulator (PRD §12 / API §8). Item-based formulation, nutritional
  * requirements, and concentration formulas. Reads `Cattle`
  * + `ReproductionProfile`/`Pregnancy` directly via Prisma — no cross-module service
  * coupling for those (no cycles, simple denormalized-field reads). Imports

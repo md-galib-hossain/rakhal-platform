@@ -114,7 +114,7 @@ export class FeedConcentrationService {
     // RD-079: price every line on the page in one pass too. `enrich()` used to call
     // `effectiveMap()` itself, which is two queries, so listing N rations cost 2N round-trips
     // just to resolve prices — measured at 2691 for ~1345 rations, growing by exactly 2 per
-    // ration added. The map is keyed by ingredient id, so one shared map serves every row.
+    // ration added. The map is keyed by feed item id, so one shared map serves every row.
     const [requirements, effById] = await Promise.all([
       this.feedRequirements.resolveForConcentrations(farmId, rows),
       this.effectiveLineMap(
@@ -788,7 +788,7 @@ export class FeedConcentrationService {
    * Explicit-checkpoint versioning (2026-08-13, user request — "develop his existing ration
    * day by day... save it as template"), `FEED_MIXTURE` only: a Concentrate Mixer stays
    * live-sync-only, never versioned (see `FeedConcentration.versionNumber`'s doc comment).
-   * Freezes the current ingredient lines + cost into a `FeedConcentrationVersion` row and
+   * Freezes the current recipe lines + cost into a `FeedConcentrationVersion` row and
    * bumps `versionNumber` — day-to-day edits between checkpoints stay live-sync, only an
    * explicit save (or a first `finalize()`, see that method) creates a checkpoint.
    */

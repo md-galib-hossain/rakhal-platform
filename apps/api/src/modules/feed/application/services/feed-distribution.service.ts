@@ -973,6 +973,7 @@ export class FeedDistributionService {
       actualKg: number;
       linkedFeedItemId?: string | null;
       pinnedBatchId?: string | null;
+      stockId?: string;
     }[],
   ): Promise<Map<string, FeedDrawPlan>> {
     const plans = new Map<string, FeedDrawPlan>();
@@ -995,6 +996,8 @@ export class FeedDistributionService {
     for (const line of lines) {
       if (!line.linkedFeedItemId || line.actualKg <= 0) continue;
       if (promotedIds.has(line.linkedFeedItemId)) continue;
+      // An explicit per-line prepared-batch override draws from that batch, not from the item's lots.
+      if (line.stockId) continue;
       plans.set(
         line.sourceId,
         await this.feedItems.previewDraw(

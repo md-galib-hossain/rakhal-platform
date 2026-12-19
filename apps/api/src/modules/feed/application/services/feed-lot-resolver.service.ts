@@ -63,10 +63,10 @@ export class FeedLotResolver {
         const profile = pinned?.nutritionProfile ?? item.nutritionProfile;
         const kgPerUnit = resolveKgPerUnit(item.unit, item.kgPerUnit);
         const newest = item.batches[item.batches.length - 1];
-        const costPerUnit = effectiveCostPerUnit(
-          newest?.costPerUnit,
-          item.defaultCostPerUnit,
-        );
+        // A pinned lot prices at its own cost; an unpinned line at the item's effective cost.
+        const costPerUnit = pinned
+          ? pinned.costPerUnit
+          : effectiveCostPerUnit(newest?.costPerUnit, item.defaultCostPerUnit);
         out.set(
           lineKey(l),
           effectiveFromProfile(

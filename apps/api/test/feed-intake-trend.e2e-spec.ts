@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem, stockFeedItem } from './utils/feed';
 
 describe('Feed Intake Trend (e2e)', () => {
   let ctx: TestContext;
@@ -32,30 +33,15 @@ describe('Feed Intake Trend (e2e)', () => {
       .expect(201);
     cow = c.body.data.id as string;
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const ing = await postFeedItem(ctx, owner, {
         name: `E2E Trend Ingredient ${Date.now()}`,
         pricePerKg: 12,
         dmPct: 80,
         cpPct: 16,
-      })
-      .expect(201);
+      });
 
-    const fi = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Trend Feed ${Date.now()}`,
-        feedClass: 'CONCENTRATE',
-        ingredientId: ing.body.data.id,
-        unitId: 'unit_kg',
-        currentStock: 500,
-        costPerUnit: 12,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
+    await stockFeedItem(ctx, owner, ing.body.data.id, { qtyKg: 500, costPerKg: 12 });
+    const fi = ing;
     feedItemId = fi.body.data.id as string;
   }, 30_000);
 

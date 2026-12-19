@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * Stock-status list filter (T-20261208-galib-04): `?stock=out|low|adequate` on
@@ -62,29 +63,13 @@ describe('Inventory stock-status filter (e2e)', () => {
   }
 
   async function createFeedItem(currentStock: number, variant = '') {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `${runId}-ing-${currentStock}`,
-        pricePerKg: 8,
-        dmPct: 90,
-      })
-      .expect(201);
-    const created = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name: `${runId}-feed-${currentStock}${variant}`,
-        feedClass: 'CONCENTRATE',
-        ingredientId: ingredient.body.data.id,
-        unitId: 'unit_kg',
-        currentStock,
-        lowStockThreshold: THRESHOLD,
-        costPerUnit: 8,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
+    const created = await postFeedItem(ctx, owner, {
+      name: `${runId}-feed-${currentStock}${variant}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      stockKg: currentStock,
+      extra: { lowStockThreshold: THRESHOLD },
+    });
     return created.body.data as { id: string; stockStatus: string };
   }
 

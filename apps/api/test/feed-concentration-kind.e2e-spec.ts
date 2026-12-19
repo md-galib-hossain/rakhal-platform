@@ -2,7 +2,7 @@ import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { concentrateDerivedIngredientId, stockIngredient } from './utils/feed';
+import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
 
 /**
  * Feed Formulator — Phase 7 of the epic in
@@ -48,22 +48,17 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
     });
     ownerUserId = user.id;
 
-    const created = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const created = await postFeedItem(ctx, owner, {
         name: `E2E Kind Split Base Ingredient ${Date.now()}`,
-        nutrientGroup: 'ENERGY',
         pricePerKg: 15,
         dmPct: 90,
         cpPct: 12,
         meMjPerKgDm: 10,
-      })
-      .expect(201);
+      });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
-    await stockIngredient(ctx, owner, ingredientId, { costPerKg: 15 });
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 15 });
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);
 
   afterAll(async () => {
@@ -82,7 +77,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         targetType: 'HERD',
         targetWeightKg: 400,
         targetMilkL: 15,
-        items: [{ ingredientId, amountKg: 10 }],
+        items: [{ feedItemId: ingredientId, amountKg: 10 }],
       })
       .expect(201);
     expect(created.body.data.kind).toBe('CONCENTRATE_TEMPLATE');
@@ -99,7 +94,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         kind: 'FEED_MIXTURE',
         name: `E2E Incomplete Mixture ${Date.now()}`,
         durationDays: 30,
-        items: [{ ingredientId, amountKg: 10 }],
+        items: [{ feedItemId: ingredientId, amountKg: 10 }],
       })
       .expect(400);
   });
@@ -115,8 +110,8 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         targetWeightKg: 400,
         targetMilkL: 15,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -134,7 +129,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         targetWeightKg: 400,
         targetMilkL: 15,
         durationDays: 30,
-        items: [{ ingredientId, amountKg: 10 }],
+        items: [{ feedItemId: ingredientId, amountKg: 10 }],
       });
     expect(res.status).toBe(400);
     expect(res.body.message).toContain('Concentrate Mixer');
@@ -164,8 +159,8 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         // record (weight) and fall back to 0/assumed (no milk logs for this brand-new test cow),
         // not 400 just because the manual fields were left blank.
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -185,8 +180,8 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         targetMilkL: 15,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -195,19 +190,20 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
   });
 
   it('finalize behaves differently by kind — CONCENTRATE_TEMPLATE promotes an ingredient AND produces stock, FEED_MIXTURE produces stock only (RAKHAL-421)', async () => {
+    const mixtureName = `E2E Mixture Finalize ${Date.now()}`;
     const mixture = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'FEED_MIXTURE',
-        name: `E2E Mixture Finalize ${Date.now()}`,
+        name: mixtureName,
         targetType: 'INDIVIDUAL',
         targetWeightKg: 400,
         targetMilkL: 15,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -219,19 +215,16 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
       .expect(201);
     // A Feed Mixture (TMR) is the final ration, not an intermediate recipe — finalize produces
     // only a FeedStock lot, never a reusable ingredient (user request 2026-07-18).
-    expect(mixtureFinalized.body.data.ingredient).toBeNull();
+    expect(mixtureFinalized.body.data.feed_item).toBeNull();
     expect(mixtureFinalized.body.data.stock).toBeTruthy();
     expect(mixtureFinalized.body.data.stock.produced_qty_kg).toBeCloseTo(10, 1);
 
+    // ...and no inventory item named after the TMR exists.
     const listAfterMixtureFinalize = await request(server())
-      .get(api('/feed/ingredients'))
+      .get(api(`/inventory/feed-items?search=${encodeURIComponent(mixtureName)}&limit=100`))
       .set(...auth(owner))
       .expect(200);
-    expect(
-      (listAfterMixtureFinalize.body.data as Array<{ id: string }>).some(
-        (i) => i.id === mixture.body.data.id,
-      ),
-    ).toBe(false);
+    expect(listAfterMixtureFinalize.body.data).toHaveLength(0);
 
     const template = await request(server())
       .post(api('/feed/concentrations'))
@@ -239,7 +232,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Template Can Finalize ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 10 }],
+        items: [{ feedItemId: ingredientId, amountKg: 10 }],
       })
       .expect(201);
 
@@ -252,7 +245,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
     // RAKHAL-421 (closes RD-080): a Concentrate Mixer finalize now also produces a FeedStock
     // batch (kind: CONCENTRATE_TEMPLATE) alongside the promoted ingredient — the earlier
     // 2026-07-19 "virtual, no inventory at all" stance is superseded.
-    expect(templateFinalized.body.data.ingredient).toBeTruthy();
+    expect(templateFinalized.body.data.feed_item).toBeTruthy();
     expect(templateFinalized.body.data.stock).toBeTruthy();
     expect(templateFinalized.body.data.stock.kind).toBe('CONCENTRATE_TEMPLATE');
   });
@@ -265,7 +258,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Kind Filter Template ${marker}`,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
     await request(server())
@@ -279,8 +272,8 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
         targetMilkL: 15,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 5 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 5 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -318,7 +311,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Bulk Delete A ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
     const b = await request(server())
@@ -327,7 +320,7 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Bulk Delete B ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
 

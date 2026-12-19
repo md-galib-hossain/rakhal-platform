@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { concentrateDerivedIngredientId } from './utils/feed';
+import { postFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
 
 /**
  * A saved ration and `GET /feed/requirements` must agree (RAKHAL-411, second half).
@@ -46,20 +46,15 @@ describe('Feed Formulator — saved ration ↔ requirements parity (e2e)', () =>
     });
     ownerUserId = user.id;
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const ing = await postFeedItem(ctx, owner, {
         name: `E2E Parity Ingredient ${Date.now()}`,
-        nutrientGroup: 'ENERGY',
         pricePerKg: 9,
         dmPct: 90,
         cpPct: 12,
         meMjPerKgDm: 10,
-      })
-      .expect(201);
+      });
     ingredientId = ing.body.data.id as string;
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);
 
   afterAll(async () => {
@@ -104,8 +99,8 @@ describe('Feed Formulator — saved ration ↔ requirements parity (e2e)', () =>
         targetWeightKg: target.weightKg,
         targetMilkL: target.milkL,
         items: [
-          { ingredientId, amountKg: 6 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 6 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -200,7 +195,7 @@ describe('Feed Formulator — saved ration ↔ requirements parity (e2e)', () =>
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Parity Template ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 6 }],
+        items: [{ feedItemId: ingredientId, amountKg: 6 }],
       })
       .expect(201);
 

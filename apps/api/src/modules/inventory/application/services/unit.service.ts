@@ -31,7 +31,7 @@ export function resolveKgPerUnit(
  * directly on Medicine/Equipment/FeedItem. System-seeded rows (`isSystemDefault`,
  * `farmId: null`) are visible to every farm; a farm can additionally create its own
  * custom unit (`farmId` set), invisible to other farms — same "system catalogue +
- * farm-custom rows" convention as `FeedIngredientService.listMerged`.
+ * farm-custom rows".
  */
 @Injectable()
 export class UnitService {

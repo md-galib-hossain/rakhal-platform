@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-457 (MILESTONE 27) — Feeding Grid × programs: additive `sections[]` + per-cow program /
@@ -128,26 +129,22 @@ describe('Feeding Grid programs (e2e)', () => {
       ).body.data.id as string;
     [cowX, cowY] = await Promise.all([mkCow('X'), mkCow('Y')]);
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const ing = await postFeedItem(ctx, owner, {
         name: `E2E GP Ingredient ${stamp}`,
         pricePerKg: 8,
         dmPct: 35,
         cpPct: 8,
-      })
-      .expect(201);
+      });
     feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 35, cpPct: 8, meMjPerKgDm: 10 },
           name: `E2E GP Silage ${stamp}`,
           feedClass: 'FORAGE',
-          ingredientId: ing.body.data.id,
           unitId: 'unit_kg',
-          currentStock: 500,
+          initialStock: 500,
           costPerUnit: 8,
           purchaseDate: new Date().toISOString(),
         })

@@ -3,6 +3,7 @@ import { MedicineService } from '../src/modules/inventory/application/services/m
 import { FeedItemService } from '../src/modules/inventory/application/services/feed-item.service';
 import { EquipmentService } from '../src/modules/inventory/application/services/equipment.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { createFeedItem } from './utils/feed';
 import { createFeedItemWithLot, feedItemStock } from './utils/feed-fixtures';
 
 /**

@@ -1,7 +1,7 @@
 ﻿import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { concentrateDerivedIngredientId } from './utils/feed';
+import { postFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
 
 /**
  * Feed Formulator — Phase 12.4 (2026-07-18, no ticket #, plan `composed-pondering-teapot`):
@@ -39,20 +39,16 @@ describe('Feed Formulator — individual-cow distribution + efficiency (e2e)', (
     });
     ownerUserId = user.id;
 
-    const created = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const created = await postFeedItem(ctx, owner, {
         name: `E2E Individual Dist Ingredient ${Date.now()}`,
-        nutrientGroup: 'ENERGY',
+        stockKg: 100000,
         pricePerKg: 12,
         dmPct: 90,
         cpPct: 14,
         meMjPerKgDm: 10,
-      })
-      .expect(201);
+      });
     ingredientId = created.body.data.id as string;
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);
 
   afterAll(async () => {
@@ -80,8 +76,8 @@ describe('Feed Formulator — individual-cow distribution + efficiency (e2e)', (
         cattleId: cow.id,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -91,7 +87,7 @@ describe('Feed Formulator — individual-cow distribution + efficiency (e2e)', (
       .set(...auth(owner))
       .send({
         concentrationId: conc.body.data.id,
-        items: [{ ingredientId, actualKg: 9 }],
+        items: [{ sourceId: ingredientId, actualKg: 9 }],
       })
       .expect(201);
     expect(dist.body.data.cattle_id).toBe(cow.id);
@@ -140,8 +136,8 @@ describe('Feed Formulator — individual-cow distribution + efficiency (e2e)', (
         cattleId: cow.id,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -150,7 +146,7 @@ describe('Feed Formulator — individual-cow distribution + efficiency (e2e)', (
       .set(...auth(owner))
       .send({
         concentrationId: conc.body.data.id,
-        items: [{ ingredientId, actualKg: 10 }],
+        items: [{ sourceId: ingredientId, actualKg: 10 }],
       })
       .expect(201);
 

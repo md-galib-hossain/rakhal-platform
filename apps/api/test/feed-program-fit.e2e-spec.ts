@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-458 (MILESTONE 27) — supply vs requirement: per-cow `planned_supply` + `fit` on the Feeding
@@ -95,27 +96,23 @@ describe('Feed program fit (e2e)', () => {
       ).body.data.id as string;
     [cowX, cowY] = await Promise.all([mkCow('X'), mkCow('Y')]);
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const ing = await postFeedItem(ctx, owner, {
         name: `E2E PF Ingredient ${stamp}`,
         pricePerKg: 8,
         dmPct: 35,
         cpPct: 8,
-      })
-      .expect(201);
+      });
     itemName = `E2E PF Silage ${stamp}`;
     feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 35, cpPct: 8, meMjPerKgDm: 10 },
           name: itemName,
           feedClass: 'FORAGE',
-          ingredientId: ing.body.data.id,
           unitId: 'unit_kg',
-          currentStock: 500,
+          initialStock: 500,
           costPerUnit: 8,
           purchaseDate: new Date().toISOString(),
         })
@@ -437,7 +434,7 @@ describe('Feed program fit (e2e)', () => {
     expect(row.headcount).toBe(2);
     expect(row.total_kg).toBe(30); // (10 + 5) kg x 2 cows
     const silage = (
-      r.body.data.by_ingredient as Array<{ name: string; total_kg: number }>
+      r.body.data.by_feed as Array<{ name: string; total_kg: number }>
     ).find((i) => i.name === itemName)!;
     expect(silage.total_kg).toBeGreaterThanOrEqual(20);
   });

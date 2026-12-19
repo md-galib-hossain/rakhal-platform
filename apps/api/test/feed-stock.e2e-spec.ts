@@ -2,7 +2,7 @@ import request from 'supertest';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { concentrateDerivedIngredientId, stockIngredient } from './utils/feed';
+import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
 
 /**
  * Feed Formulator — Phase 4 of the epic in
@@ -47,8 +47,8 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
         targetMilkL: 15,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -67,22 +67,17 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
     financialAccountId = await seededCashAccountId(ctx, owner);
     worker = await loginAs(ctx, 'worker@demo.rakhal.test', 'WorkerPass123');
 
-    const created = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
+    const created = await postFeedItem(ctx, owner, {
         name: `E2E Stock Base Ingredient ${Date.now()}`,
-        nutrientGroup: 'ENERGY',
         pricePerKg: 10,
         dmPct: 90,
         cpPct: 12,
         meMjPerKgDm: 10,
-      })
-      .expect(201);
+      });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
-    await stockIngredient(ctx, owner, ingredientId, { costPerKg: 10 });
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 10 });
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);
 
   afterAll(async () => {
@@ -101,8 +96,8 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
         targetMilkL: 15,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 30 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 30 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -148,8 +143,8 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
         targetMilkL: 15,
         durationDays: 30,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -167,8 +162,8 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
       .set(...auth(owner))
       .send({
         items: [
-          { ingredientId, amountKg: 25 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 25 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(200);
@@ -223,21 +218,17 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
         .set(...auth(owner))
         .expect(200);
 
-      const secondIngredient = await request(server())
-        .post(api('/feed/ingredients/custom'))
-        .set(...auth(owner))
-        .send({
+      const secondIngredient = await postFeedItem(ctx, owner, {
           name: `E2E Deleted-Lot Feed Attempt ${Date.now()}`,
           pricePerKg: 5,
-        })
-        .expect(201);
+        });
       const conc = await request(server())
         .post(api('/feed/concentrations'))
         .set(...auth(owner))
         .send({
           kind: 'CONCENTRATE_TEMPLATE',
           name: `E2E Deleted-Lot Concentration ${Date.now()}`,
-          items: [{ ingredientId: secondIngredient.body.data.id, amountKg: 5 }],
+          items: [{ feedItemId: secondIngredient.body.data.id, amountKg: 5 }],
         })
         .expect(201);
 
@@ -248,7 +239,7 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
           concentrationId: conc.body.data.id,
           items: [
             {
-              ingredientId: secondIngredient.body.data.id,
+              sourceId: secondIngredient.body.data.id,
               actualKg: 2,
               stockId,
             },
