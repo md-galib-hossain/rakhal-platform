@@ -14,6 +14,7 @@ import { feedCategoryLabel } from "../feed-category";
 import { FeedItemRowActions } from "./feed-item-row-actions";
 import type { FeedItem } from "../types";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { formatQuantity } from "@/lib/format";
 
 const STOCK_COLOR: Record<FeedItem["stockStatus"], string> = {
   adequate: "text-success",
@@ -100,14 +101,14 @@ function FeedItemCard({
           </span>
           <span className="flex flex-col items-end gap-0.5">
             <span className="flex items-baseline gap-1">
-              <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[feedItem.stockStatus])}>{feedItem.currentStock}</span>
+              <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[feedItem.stockStatus])}>{formatQuantity(feedItem.currentStock)}</span>
               <span className="text-sm font-medium text-muted-foreground">{feedItem.unit.symbol}</span>
             </span>
             {feedItem.stockStatus !== "adequate" ? (
-              <span className={cn("text-xs font-medium", STOCK_COLOR[feedItem.stockStatus])}>{t(`stockStatus.${feedItem.stockStatus}`)}</span>
+              <span className={cn("text-xs font-medium", STOCK_COLOR[feedItem.stockStatus])}>{t(`detail.stockStatus.${feedItem.stockStatus}`)}</span>
             ) : null}
             {feedItem.preparedStockKg != null ? (
-              <span className="text-xs text-muted-foreground">{t("preparedStock", { kg: feedItem.preparedStockKg })}</span>
+              <span className="text-xs text-muted-foreground">{t("preparedStock", { kg: formatQuantity(feedItem.preparedStockKg) })}</span>
             ) : null}
           </span>
         </div>
