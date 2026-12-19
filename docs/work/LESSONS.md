@@ -207,3 +207,13 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **A feed's existence is independent of stock.** Zero stock must never delete, archive or hide a feed item: `FeedItem.nutritionProfileId` (required) and `defaultCostPerUnit` live on the item, lots (`FeedItemBatch`) only carry stock and cost. Specs that expected "a line the farm does not stock is `missing`" now see a `shortfall` with `available_kg: 0` (the line is defined, the shelf is empty).
 - **Every new farm now carries the starter feed items, so a throwaway farm is no longer empty.** `deleteThrowawayOwner` deletes its feed items and profiles first, and list/count assertions on a fresh farm must account for them (or search by a run id).
 - **`GET /inventory/feed-items/formulation` is capped at 500 rows.** A shared dev farm with hundreds of leftover `E2E ...` items will not show a new item there: assert on a throwaway farm.
+
+## 2026-12-19, Claude Code session (T-20261219-galib-02, inventory single source, web)
+
+- **A fresh worktree has no `node_modules`.** Run `pnpm install --frozen-lockfile --prefer-offline` at the worktree root before any `pnpm` script in `apps/web`. `tsc` may still print a few `Cannot find module '@/public/...svg|png'` errors until `next build` has generated `next-env.d.ts`; filter those when judging your own changes.
+- **`apps/web/i18n/messages/{bn,en}.json` are CRLF in the working tree and hold prettier-style inline objects.** Never `json.load` then `json.dump` them: it rewrites thousands of lines. Edit by text blocks (insert or delete a key by brace matching), keep CRLF, and check bn/en key parity with a script afterwards.
+- **Formulation must never read or cap by stock.** The old amount caps, "exceeds stock" toasts and the stock-exceeds submit check were removed. Stock is only an informational badge (icon plus text). Only TMR finalize and feeding log deduct stock, and the server answers 400 "Not enough ... in stock".
+- **The plan editor used the first page of items only.** Use `useFormulationFeedItems` (`GET /inventory/feed-items/formulation`, no pagination, cap 500) for every picker so zero-stock items always appear.
+- **Recipe line keys changed:** `item`, `item:lot`, `stock:<id>`. `distributionLineKey` is `feed_item_id ?? feed_stock_id`. A hand-rolled map keyed by `ingredientId` no longer matches anything.
+- **The backend sends no per-field 422 `details` for feed-item create.** Do not build a field mapper for it; errors are form-level toasts.
+- **A TMR needs at least one promoted-concentrate item (`sourceConcentrationId`) or a concentrate FeedStock line.** The server enforces it on create/update, so the web shows a hint in the create dialog instead of failing late.
