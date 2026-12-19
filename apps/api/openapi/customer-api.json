@@ -9956,7 +9956,7 @@
             "type": "string"
           },
           "currentStock": {
-            "description": "Sum of the batches (0 for an item with no stock).",
+            "description": "Sum of the batches (0 for an item with no stock); for a promoted concentrate item also its prepared batches (see preparedStockKg).",
             "type": "number"
           },
           "defaultCostPerUnit": {
@@ -10037,6 +10037,11 @@
             "description": "The item's current (immutable) nutrition profile.",
             "type": "string"
           },
+          "preparedStockKg": {
+            "description": "Items promoted from a concentrate only (sourceConcentrationId set): sum of the live prepared batches (FeedStock.currentStockKg) of that concentrate, in kg; null for every other item. Already counted into currentStock / inStock / stockStatus / kgEquivalent.",
+            "nullable": true,
+            "type": "number"
+          },
           "purchaseDate": {
             "format": "date-time",
             "type": "string"
@@ -10089,6 +10094,7 @@
           "unit",
           "currentStock",
           "inStock",
+          "preparedStockKg",
           "costPerUnit",
           "effectiveCostPerUnit",
           "effectivePricePerKg",
@@ -37505,7 +37511,51 @@
     "/api/v1/inventory/feed-items/formulation": {
       "get": {
         "operationId": "FeedItemController_formulation",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "feedClass",
+            "required": false,
+            "schema": {
+              "enum": [
+                "OTHER",
+                "VITAMIN",
+                "MINERAL",
+                "FORAGE",
+                "CONCENTRATE",
+                "ADDITIVE"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 500,
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -37518,6 +37568,9 @@
                       },
                       "type": "array"
                     },
+                    "meta": {
+                      "$ref": "#/components/schemas/CursorPageMetaDto"
+                    },
                     "success": {
                       "enum": [
                         true
@@ -37527,7 +37580,8 @@
                   },
                   "required": [
                     "success",
-                    "data"
+                    "data",
+                    "meta"
                   ],
                   "type": "object"
                 }

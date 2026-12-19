@@ -93,11 +93,18 @@ export class FeedItemResponseDto {
   @ApiProperty(DATE_TIME) updatedAt!: Date;
   @ApiProperty({ type: () => UnitResponseDto }) unit!: UnitResponseDto;
   @ApiProperty({
-    description: 'Sum of the batches (0 for an item with no stock).',
+    description:
+      'Sum of the batches (0 for an item with no stock); for a promoted concentrate item also its prepared batches (see preparedStockKg).',
   })
   currentStock!: number;
   @ApiProperty({ description: 'currentStock > 0; never hides the item.' })
   inStock!: boolean;
+  @ApiProperty({
+    ...NULLABLE_NUMBER,
+    description:
+      'Items promoted from a concentrate only (sourceConcentrationId set): sum of the live prepared batches (FeedStock.currentStockKg) of that concentrate, in kg; null for every other item. Already counted into currentStock / inStock / stockStatus / kgEquivalent.',
+  })
+  preparedStockKg!: number | null;
   @ApiProperty({
     description:
       "Newest lot's cost when any lot exists, else defaultCostPerUnit, else 0.",
@@ -159,7 +166,7 @@ export type FeedItemShapeGuards = [
   Assert<Same<Ret<'create'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'findAll'>, CursorPage<FeedItemResponseDto>>>,
   Assert<Same<Ret<'findOne'>, FeedItemResponseDto>>,
-  Assert<Same<Ret<'listForFormulation'>, FeedItemResponseDto[]>>,
+  Assert<Same<Ret<'listForFormulation'>, CursorPage<FeedItemResponseDto>>>,
   Assert<Same<Ret<'update'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'createBatch'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'reviseBatchNutrition'>, FeedItemResponseDto>>,

@@ -168,13 +168,14 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       })
       .expect(200);
 
-    // The promoted item stays ONE row, is zero-stock, and its profile followed the recipe (CP between the
+    // The promoted item stays ONE row, reports its 20 kg prepared batch as stock, and its profile followed the recipe (CP between the
     // two ingredients': 15% and 40%).
     const afterPatch = await request(server())
       .get(api(`/inventory/feed-items/${ingredientId1}`))
       .set(...auth(owner))
       .expect(200);
-    expect(afterPatch.body.data.currentStock).toBe(0);
+    expect(afterPatch.body.data.currentStock).toBeCloseTo(20, 2);
+    expect(afterPatch.body.data.preparedStockKg).toBeCloseTo(20, 2);
     expect(afterPatch.body.data.sourceConcentrationId).toBe(concId);
     expect(afterPatch.body.data.nutrition.cpPct).toBeGreaterThan(15.5);
     expect(afterPatch.body.data.nutrition.cpPct).toBeLessThan(40);

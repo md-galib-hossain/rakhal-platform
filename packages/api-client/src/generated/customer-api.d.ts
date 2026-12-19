@@ -8575,7 +8575,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             createdBy: string;
-            /** @description Sum of the batches (0 for an item with no stock). */
+            /** @description Sum of the batches (0 for an item with no stock); for a promoted concentrate item also its prepared batches (see preparedStockKg). */
             currentStock: number;
             /** @description Reference price in Tk per unit, used when the item has no lot. */
             defaultCostPerUnit: number | null;
@@ -8602,6 +8602,8 @@ export interface components {
             nutrition: components["schemas"]["FeedItemNutritionDto"];
             /** @description The item's current (immutable) nutrition profile. */
             nutritionProfileId: string;
+            /** @description Items promoted from a concentrate only (sourceConcentrationId set): sum of the live prepared batches (FeedStock.currentStockKg) of that concentrate, in kg; null for every other item. Already counted into currentStock / inStock / stockStatus / kgEquivalent. */
+            preparedStockKg: number | null;
             /** Format: date-time */
             purchaseDate: string;
             /** @description Set on the zero-stock item promoted from a finalized concentrate. */
@@ -18765,7 +18767,12 @@ export interface operations {
     };
     FeedItemController_formulation: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                feedClass?: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
+                limit?: number;
+                search?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -18779,6 +18786,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["FeedItemResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
