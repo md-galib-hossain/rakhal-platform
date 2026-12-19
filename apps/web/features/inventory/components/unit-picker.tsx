@@ -15,8 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useArchiveUnit, useCreateCustomUnit, useUnits } from "../hooks/use-inventory";
 import type { CreateUnitPayload, Unit, UnitDimension } from "../types";
 
-/** Dimension display order + i18n key — mirrors `features/feed/components/ingredient-picker.tsx`'s
- * `CLASS_ORDER` grouping convention (WEIGHT first since it's the dimension almost every
+/** Dimension display order + i18n key — mirrors `features/feed/lib/item-picker-model.ts`'s
+ * `FEED_CLASS_ORDER` grouping convention (WEIGHT first since it's the dimension almost every
  * Medicine/FeedItem row uses, per the seeded catalog's own `orderBy` in `unit.service.ts`). */
 const DIMENSION_ORDER: { dimension: UnitDimension; labelKey: string }[] = [
   { dimension: "WEIGHT", labelKey: "dimensionWeight" },
@@ -30,8 +30,8 @@ const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(
  * Unit picker (RAKHAL-326) — replaces the free-text `unit`/`unitId` input on Medicine/Equipment/
  * FeedItem's create+edit forms (user request: "why in inventory we have unit as input while
  * creating an item we should use this as dropdown select ... also check for edit"). Same
- * Popover+Command search-select shape as `features/feed/components/ingredient-picker.tsx`, over
- * the merged system+farm unit catalog (`GET /inventory/units`) instead of ingredients, grouped by
+ * Popover+Command search-select shape as `features/feed/components/inventory-item-picker.tsx`, over
+ * the merged system+farm unit catalog (`GET /inventory/units`) instead of feed items, grouped by
  * `dimension` (Weight/Volume/Count) rather than feed class.
  *
  * Hosts a "+ Add custom unit" footer that flips the popover into an inline quick-add mini-form
@@ -132,7 +132,7 @@ export function UnitPicker({
           setOpen(next);
           if (!next) reset();
         }}
-        // Same `modal={false}` defense-in-depth as `IngredientPicker` — kept non-modal so this
+        // Same `modal={false}` defense-in-depth as `InventoryItemPicker` — kept non-modal so this
         // picker never installs its own scroll lock when reused inside a `Sheet` form drawer.
         modal={false}
       >

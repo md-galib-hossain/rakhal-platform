@@ -22,7 +22,6 @@ import {
 } from "../hooks/use-feed";
 import { ConcentrationCard } from "./concentration-card";
 import { RequirementsTab } from "./requirements-tab";
-import { IngredientManagementTable } from "./ingredient-management-table";
 import { CreateFeedDialog } from "./create-feed-dialog";
 import { ConcentrationDetailSheet } from "./concentration-detail-sheet";
 import { LogDistributionDialog } from "./log-distribution-dialog";
@@ -66,10 +65,11 @@ function ConcentrationSection({
 }) {
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-2xl bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between">
-        <p className="text-xl font-medium text-foreground">{title}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 text-xl font-medium text-foreground">{title}</p>
         <Can I="feed.create">
-          <Button onClick={onCreate}>
+          {/* Wraps its label on a narrow phone instead of pushing the whole page (and every dialog) wider. */}
+          <Button onClick={onCreate} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-start">
             <Plus className="size-4" aria-hidden />
             {createLabel}
           </Button>
@@ -122,8 +122,8 @@ function ConcentrationSection({
  * fetch resolves; delete calls the already-existing `DELETE /feed/concentrations/:id` (soft-delete)
  * behind a `ConfirmDialog`, same pattern as `EquipmentView`'s archive flow. Finalize (user request
  * 2026-07-17/18) is offered on both sections as of Phase 12.2 (2026-07-18) — a Concentrate Mixer
- * promotes into a reusable ingredient *and* produces stock; a TMR produces stock only (never an
- * ingredient, it's the final ration). Both sections share one `FinalizeTmrDialog` instance (RFE-114,
+ * promotes into a zero-stock Inventory item *and* produces stock; a TMR produces stock only (never an
+ * item, it's the final ration). Both sections share one `FinalizeTmrDialog` instance (RFE-114,
  * 2026-09-15) — its shortfall/cost-split preview and payment requirement are kind-agnostic since
  * RAKHAL-428 made a Concentrate Mixer's unlinked cost pay the same way a TMR's does (closes RD-090);
  * only the dialog's copy strings are kind-conditional.
@@ -223,11 +223,8 @@ export function FeedView() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <Tabs defaultValue="ingredients" className="flex flex-1 flex-col">
+      <Tabs defaultValue="templates" className="flex flex-1 flex-col">
         <TabsList className="h-auto flex-wrap sm:h-11 w-full sm:w-fit">
-          <TabsTrigger value="ingredients" className="flex-1 sm:flex-none">
-            {t("ingredientsManager.title")}
-          </TabsTrigger>
           <TabsTrigger value="templates" className="flex-1 sm:flex-none">
             {t("concentrationTemplate")}
           </TabsTrigger>
@@ -248,9 +245,6 @@ export function FeedView() {
         {/* RFE-103: Nutrition requirements */}
         <TabsContent value="requirements" className="flex flex-1 flex-col mt-4">
           <RequirementsTab />
-        </TabsContent>
-        <TabsContent value="ingredients" className="flex flex-1 flex-col mt-4">
-          <IngredientManagementTable />
         </TabsContent>
         <TabsContent value="templates" className="flex flex-1 flex-col mt-4">
           <ConcentrationSection

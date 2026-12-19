@@ -8,7 +8,7 @@
  * own `docs/IN_FLIGHT.md` entry for the full reasoning.
  */
 
-import type { EquipmentType, MedicineCategory, MedicineType } from "@/features/inventory/types";
+import type { EquipmentType, MedicineCategory, MedicineType, NutritionInput } from "@/features/inventory/types";
 import type { FeedClass } from "@/features/feed/types";
 
 export const EXPENSE_CATEGORIES = ["SALARY", "UTILITIES", "BREEDING", "TRANSFER_FEE", "DEPRECIATION"] as const;
@@ -116,7 +116,7 @@ export type PurchaseListRow = Omit<Purchase, "lines" | "payable"> & {
 /** A brand-new inventory item created inside a purchase line (`PurchaseNewItemDto`, backend Business UX
  * Phase 2) — born with zero stock, the line adds the real lot in the same transaction. `unitId` is
  * required for MEDICINE and FEED; MEDICINE also needs `medicineType` + `medicineCategory`, FEED a
- * `feedClass` + either `ingredientId` (copies the catalogue nutrition) or a `nutrition` profile. */
+ * `feedClass` + a `nutrition` profile (DM/CP/ME required; the old `ingredientId` is gone). */
 export const PURCHASE_NEW_ITEM_KINDS = ["MEDICINE", "FEED", "EQUIPMENT"] as const;
 export type PurchaseNewItemKind = (typeof PURCHASE_NEW_ITEM_KINDS)[number];
 
@@ -128,7 +128,7 @@ export interface PurchaseNewItemPayload {
   medicineCategory?: MedicineCategory;
   feedClass?: FeedClass;
   feedSubType?: string;
-  ingredientId?: string;
+  nutrition?: NutritionInput;
   equipmentType?: EquipmentType;
 }
 

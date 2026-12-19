@@ -1,31 +1,31 @@
 import type { FeedItem } from "@/features/inventory/types";
-import type { EffectiveIngredientNutrition } from "./formula-math";
+import type { EffectiveNutrition } from "./formula-math";
 
-/** The bits of a recipe line that decide its identity (form item, API line, or payload). */
+/** The bits of a recipe line that decide its identity (form item, API line, or payload). A line is backed
+ * by exactly one of an inventory item (plus an optional pinned lot) or a prepared batch (`feedStockId`). */
 export interface RecipeLineRef {
-  ingredientId?: string | null;
   feedItemId?: string | null;
   feedItemBatchId?: string | null;
+  feedStockId?: string | null;
 }
 
 /**
- * A recipe line's key — identical to the backend's `lineKey` (RAKHAL-447, ADR-026 D7). A line backed by
- * an inventory product is keyed by that product (plus the pinned lot when there is one) because its
- * nutrition and price come from the lot; any other line is keyed by its catalogue ingredient. Server
- * per-line figures and this form's rows meet on this key.
+ * A recipe line's key — identical to the backend's `lineKey` (`feed/domain/recipe-line.ts`). An inventory
+ * item is keyed by its id (plus the pinned lot when there is one); a prepared batch by `stock:<id>`.
+ * Server per-line figures and this form's rows meet on this key.
  */
 export function formLineKey(line: RecipeLineRef): string {
   if (line.feedItemId) return line.feedItemBatchId ? `${line.feedItemId}:${line.feedItemBatchId}` : line.feedItemId;
-  return line.ingredientId ?? "";
+  return line.feedStockId ? `stock:${line.feedStockId}` : "";
 }
 
 /**
- * The key a *distribution* line uses (`POST /feed/distributions` `items[].ingredientId`, backend
- * `FeedDistributionService.create`): the catalogue ingredient when the line has one, else its product id.
- * Not `formLineKey` — a distribution ignores the pinned lot in its key.
+ * The key a *distribution* line uses (`POST /feed/distributions` `items[].sourceId`, backend
+ * `FeedDistributionService.create`): the item id, else the prepared batch id. Not `formLineKey` — a
+ * distribution ignores the pinned lot in its key.
  */
-export function distributionLineKey(line: { ingredient_id: string | null; feed_item_id: string | null }): string {
-  return line.ingredient_id ?? line.feed_item_id ?? "";
+export function distributionLineKey(line: { feed_item_id: string | null; feed_stock_id: string | null }): string {
+  return line.feed_item_id ?? line.feed_stock_id ?? "";
 }
 
 /** kg in one unit of the item's stock (weight units convert through the unit itself). */
@@ -41,13 +41,16 @@ export function itemStockKg(item: FeedItem): number {
   return kg && kg > 0 ? item.currentStock * kg : item.currentStock;
 }
 
-/** Client-side nutrition + price of a purchased lot — the pinned one, else the FIFO head (first lot with
- * stock, else the newest), the same pick the backend makes. `null` when the item has no usable lot. */
-export function effectiveFromLot(item: FeedItem, batchId?: string | null): EffectiveIngredientNutrition | null {
-  const lot = batchId ? item.batches.find((b) => b.id === batchId) : (item.batches.find((b) => b.currentStock > 0) ?? item.batches.at(-1));
-  if (!lot) return null;
+/**
+ * Client-side nutrition + price of an inventory item, for the live totals preview. Formulation uses the
+ * item's own nutrition profile and effective price and never its stock quantity (ADR-026), so a zero-stock
+ * item computes exactly like a stocked one. A pinned lot overrides both with that lot's profile and cost.
+ */
+export function effectiveFromItem(item: FeedItem, batchId?: string | null): EffectiveNutrition {
+  const lot = batchId ? item.batches.find((b) => b.id === batchId) : undefined;
+  const n = lot ? lot.nutrition : item.nutrition;
   const kg = kgPerUnit(item);
-  const n = lot.nutrition;
+  const pricePerKg = lot ? (kg && kg > 0 ? lot.costPerUnit / kg : 0) : (item.effectivePricePerKg ?? 0);
   return {
     dmPct: n.dmPct,
     cpPct: n.cpPct,
@@ -61,7 +64,7 @@ export function effectiveFromLot(item: FeedItem, batchId?: string | null): Effec
     calciumPct: n.calciumPct,
     phosphorusPct: n.phosphorusPct,
     tdnPct: n.tdnPct,
-    pricePerKg: kg && kg > 0 ? lot.costPerUnit / kg : 0,
+    pricePerKg,
   };
 }
 
@@ -84,12 +87,12 @@ export interface LineFigures {
 }
 
 /**
- * Recovers a lot-backed line's per-kg rates from the figures the server already computed for it, so an
- * edit/read-only view can preview a lot line without re-fetching the lot. `null` when the line carries no
+ * Recovers a line's per-kg rates from the figures the server already computed for it, so an
+ * edit/read-only view can preview a line without re-fetching its item. `null` when the line carries no
  * amount (nothing to divide by). Optional nutrients the lot never measured come back 0 here, not null —
  * the server's own formula math coerces them the same way (`?? 0`).
  */
-export function effectiveFromFigures(line: LineFigures): EffectiveIngredientNutrition | null {
+export function effectiveFromFigures(line: LineFigures): EffectiveNutrition | null {
   if (line.amount_kg <= 0 || line.dm_kg <= 0) return null;
   const perDm = (kg: number) => (kg / line.dm_kg) * 100;
   return {

@@ -16,7 +16,7 @@
  * (`kind: 'FEED_MIXTURE'`) are still the same `FeedConcentration` resource, but as of 2026-07-18
  * `kind` is an explicit, immutable, server-enforced discriminator — not an inferred "does it have a
  * target" heuristic. A Concentrate Mixer never carries a target (server nulls them out even if sent)
- * and can be promoted into a reusable ingredient via `POST /concentrations/:id/finalize`; a TMR
+ * and can be promoted into a reusable inventory item via `POST /concentrations/:id/finalize`; a TMR
  * always carries a target and is the thing actually fed to a cow/group. (User request 2026-07-18
  * follow-up: standardized on "Concentrate Mixer"/"Total Mixed Ration (TMR)" everywhere — dialog
  * titles, confirmations, toasts — after these two names had drifted inconsistently across the UI.)
@@ -27,9 +27,7 @@
 export type FeedTargetType = "INDIVIDUAL" | "HERD";
 /** See this file's top-of-file doc comment — explicit, immutable, server-enforced. */
 export type FeedConcentrationKind = "CONCENTRATE_TEMPLATE" | "FEED_MIXTURE";
-/** Feed is the umbrella term; `FeedClass` is its scientific class (replaces the old
- * `FeedIngredientCategory`, which named forage/silage as separate categories from feed rather than
- * classes within it — `feed_taxonomy_unification`). `FeedSubType` is the optional operational
+/** Feed is the umbrella term; `FeedClass` is its scientific class. `FeedSubType` is the optional operational
  * detail (silage vs hay vs straw are all FORAGE, grain vs oilcake vs by-product are all CONCENTRATE). */
 export type FeedClass = "FORAGE" | "CONCENTRATE" | "MINERAL" | "VITAMIN" | "ADDITIVE" | "OTHER";
 export type FeedSubType =
@@ -45,111 +43,6 @@ export type FeedSubType =
   | "PREMIX"
   | "SUPPLEMENT"
   | "OTHER";
-/** Display-only tag for a farm's quick-add custom ingredient — which of the ingredient table's 3
- * column groups to color it under. Doesn't feed any formula math (unlike `nutrition.*`). */
-export type FeedNutrientGroup = "PROTEIN" | "ENERGY" | "FIBER";
-
-export interface FeedIngredient {
-  id: string;
-  name_en: string;
-  name_bn: string | null;
-  feed_class: FeedClass;
-  feed_sub_type: FeedSubType | null;
-  /** Set only for a farm's own quick-add ingredient (`is_custom: true`) — null for the Admin catalogue. */
-  nutrient_group: FeedNutrientGroup | null;
-  /** True for a farm-created ingredient (`POST /feed/ingredients/custom`) — invisible to other farms. */
-  is_custom: boolean;
-  nutrition_source: string | null;
-  rakhal_price_per_kg: number;
-  price_updated_at: string | null;
-  effective_price_per_kg: number;
-  price_source: string;
-  has_nutrition_override: boolean;
-  is_available_bd: boolean;
-  nutrition: {
-    dm_pct: number;
-    cp_pct: number;
-    me_mj_per_kg_dm: number;
-    fat_pct: number | null;
-    ndf_pct: number | null;
-    /** % of CP, not % of DM (NRC/INRA convention — see backend `FeedIngredient` doc comment). */
-    rdp_pct: number | null;
-    /** % of CP, not % of DM. */
-    rup_pct: number | null;
-    starch_pct: number | null;
-    adf_pct: number | null;
-    calcium_pct: number | null;
-    phosphorus_pct: number | null;
-    tdn_pct: number | null;
-  };
-  override_notes: string | null;
-}
-
-/** `GET /feed/ingredients/paged` query — cursor pagination (`limit`/`cursor`/`sortOrder`) plus
- * search/class/price-range filters, mirroring Inventory's `FeedItemListFilters` pattern (2026-08-14,
- * user request). Price range filters the catalogue/admin `rakhal_price_per_kg`, not the per-farm
- * `effective_price_per_kg` (see backend `listPaged`'s doc comment). */
-export interface IngredientListFilters {
-  search?: string;
-  /** Multi-select (2026-08-15, reusable FilterBar checklist) — sent to the backend comma-joined,
-   * matched there with an `in`. */
-  feedClass?: FeedClass[];
-  priceMin?: number;
-  priceMax?: number;
-}
-
-/** `POST /feed/ingredients/custom` — a farm's own ingredient. `name`/`pricePerKg` are the only
- * required fields (quick-add — no nutrition breakdown, backend defaults `dmPct` to 100 and every
- * other nutrient to 0, so the line contributes real ৳ cost but 0 nutrients until a profile is
- * supplied). `nutrientGroup` is optional and no longer collected by the quick-add form (user
- * request 2026-07-17 — it was a display-only Protein/Energy/Fiber tag nothing in the UI actually
- * renders, so a farm had no way to answer it meaningfully). Every nutrition field below is optional
- * on top of that — a farm with real lab values (e.g. a feed-bag label) can fill in the "Advanced"
- * section of the quick-add form and this ingredient is then used exactly like a catalogue
- * ingredient everywhere downstream (formula totals, balance score inputs, later reuse). rdp/rup
- * are % of CP, everything else % of DM. */
-export interface CreateCustomIngredientPayload {
-  name: string;
-  nutrientGroup?: FeedNutrientGroup;
-  pricePerKg: number;
-  dmPct?: number;
-  cpPct?: number;
-  meMjPerKgDm?: number;
-  fatPct?: number;
-  ndfPct?: number;
-  rdpPct?: number;
-  rupPct?: number;
-  starchPct?: number;
-  adfPct?: number;
-  calciumPct?: number;
-  phosphorusPct?: number;
-  tdnPct?: number;
-}
-
-/** `PATCH /feed/ingredients/custom/:id` — every field optional (partial update of a farm's own
- * quick-add ingredient). Rejects a catalogue row or another farm's row (backend-enforced). */
-export type UpdateCustomIngredientPayload = Partial<CreateCustomIngredientPayload>;
-
-/** `POST /feed/ingredients/:id/override` — a farm's own price/nutrition override layered on top of
- * a Rakhal-catalogue (or another farm's) ingredient, never mutating the shared row itself. `null`
- * on any field clears just that field back to the catalogue default. */
-export interface SetFeedOverridePayload {
-  customPricePerKg?: number;
-  customDmPct?: number;
-  customCpPct?: number;
-  customMeMjPerKgDm?: number;
-  customFatPct?: number;
-  customNdfPct?: number;
-  customRdpPct?: number;
-  customRupPct?: number;
-  customStarchPct?: number;
-  customAdfPct?: number;
-  customCalciumPct?: number;
-  customPhosphorusPct?: number;
-  customTdnPct?: number;
-  notes?: string;
-}
-
 /** Component decomposition behind each headline number (RAKHAL-258's `breakdown`). */
 export interface FeedRequirementBreakdown {
   dm: { lactation: number; pregnancy: number; heiferGrowth: number; bcsAdjustment: number };
@@ -243,9 +136,14 @@ export interface FeedFormulaTotals {
   total_cost_tk: number;
 }
 
-export interface FeedConcentrationIngredientLine {
-  /** `null` for a line that names only an inventory product (RAKHAL-447) — key it with `formLineKey`. */
-  ingredient_id: string | null;
+/** One recipe line of a concentration (`ConcentrationLineDto`). Backed by exactly one of an inventory
+ * item (`feed_item_id`, optionally pinned to one lot) or a prepared batch (`feed_stock_id`). Key it with
+ * `formLineKey`. */
+export interface FeedConcentrationLine {
+  feed_item_id: string | null;
+  /** The lot this line is pinned to; `null` = the FIFO head at the time of use. */
+  feed_item_batch_id: string | null;
+  feed_stock_id: string | null;
   name: string | null;
   amount_kg: number;
   dm_kg: number;
@@ -261,17 +159,9 @@ export interface FeedConcentrationIngredientLine {
   phosphorus_kg: number;
   tdn_kg: number;
   cost_tk: number;
-  /** RAKHAL-422 (2026-09-13): at most one of these is set — a line linking a real inventory batch
-   * (deducted + priced from the batch's actual cost on finalize, RAKHAL-423) rather than staying a
-   * virtual catalogue line. Keyed by `ingredient_id` on the backend, not array position — see
-   * `enrich()`'s own doc comment on why the two source arrays aren't guaranteed 1:1 by index. */
-  feed_item_id: string | null;
-  /** RAKHAL-447: the lot this line is pinned to; `null` = the FIFO head at the time of use. */
-  feed_item_batch_id: string | null;
-  feed_stock_id: string | null;
 }
 
-/** `GET /feed/concentrations` list row (not detailed — no `ingredients` line items). */
+/** `GET /feed/concentrations` list row (not detailed — no `lines`). */
 export interface FeedConcentrationSummary {
   id: string;
   kind: FeedConcentrationKind;
@@ -285,30 +175,25 @@ export interface FeedConcentrationSummary {
   balance_score: number | null;
   requirements: FeedRequirements | null;
   /** Has this recipe ever been finalized (Finalize produces a `FeedStock` lot unconditionally for
-   * both kinds — its existence is what this reflects). A never-finalized Concentrate Mixer can't be
-   * picked in any TMR's ingredient picker yet; a never-finalized TMR has no inventory batch to feed
-   * from. */
+   * both kinds — its existence is what this reflects). A never-finalized TMR has no inventory batch to
+   * feed from. */
   is_finalized: boolean;
   created_at: string;
 }
 
-/** `GET /feed/concentrations/:id` / create / update — adds the ingredient line items. */
+/** `GET /feed/concentrations/:id` / create / update — adds the recipe lines. */
 export interface FeedConcentrationDetail extends FeedConcentrationSummary {
-  ingredients: FeedConcentrationIngredientLine[];
+  lines: FeedConcentrationLine[];
 }
 
+/** A recipe line on the wire (`ConcentrationItemDto`): exactly one of `feedItemId` / `feedStockId`. */
 export interface FeedConcentrationItemInput {
-  /** Optional when `feedItemId` is set (RAKHAL-447): a purchased product carries its own nutrition. */
-  ingredientId?: string;
-  /** RAKHAL-447: pin this line to one lot of `feedItemId`; omitted = the FIFO head. */
-  feedItemBatchId?: string;
   amountKg: number;
-  /** RAKHAL-422: optional link to a specific inventory batch this line consumes on finalize. At
-   * most one should be set — the picker UI enforces this by construction; the backend validates
-   * it authoritatively (farm ownership, not soft-deleted, and the batch's own ingredient matches
-   * `ingredientId`) since the frontend can't always compute a precise match itself (a `FeedStock`
-   * lot has no `ingredientId` of its own — see `BatchLinkPicker`'s doc comment). */
+  /** An inventory item — zero stock is fine, formulation never looks at stock quantity. */
   feedItemId?: string;
+  /** Pin this line to one lot of `feedItemId`; omitted = the FIFO head. */
+  feedItemBatchId?: string;
+  /** A prepared batch (a finalized concentrate's `FeedStock`). */
   feedStockId?: string;
 }
 
@@ -347,9 +232,9 @@ export interface NormalizeConcentrationPayload {
 }
 
 /** `POST /feed/concentrations/:id/finalize` response. As of Phase 12.1/12.2 (2026-07-18):
- * `finalize()` is an upsert (no more `version` field — the promoted ingredient is kept in sync in
- * place, not versioned) and `ingredient` is `null` for a `FEED_MIXTURE` (a TMR produces stock only,
- * never a reusable ingredient — see the backend's `finalize()` doc comment).
+ * `finalize()` is an upsert (no more `version` field — the promoted item is kept in sync in
+ * place, not versioned) and `feed_item` is `null` for a `FEED_MIXTURE` (a TMR produces stock only,
+ * never a reusable item — see the backend's `finalize()` doc comment).
  *
  * **Superseded 2026-09-13 (RAKHAL-421, MILESTONE 8c):** the 2026-07-19 stance this comment used to
  * carry — "`stock` is `null` for a `CONCENTRATE_TEMPLATE`, only a TMR produces a real stock lot" —
@@ -359,8 +244,9 @@ export interface NormalizeConcentrationPayload {
 export interface FinalizeConcentrationResult {
   concentration_id: string;
   stock: FeedStock | null;
-  ingredient: { id: string; name_en: string } | null;
-  /** Populated only for a `FEED_MIXTURE` finalize whose unlinked (catalogue-priced) cost is above
+  /** The zero-stock inventory item promoted from a Concentrate Mixer (carries `source_concentration_id`). */
+  feed_item: { id: string; name: string; source_concentration_id: string | null; effective_price_per_kg: number } | null;
+  /** Populated only for a `FEED_MIXTURE` finalize whose unlinked (unlinked) cost is above
    * zero — the `FinanceTransaction` (and, if paid via `WALLET`, the `WalletTransaction`) created to
    * pay for that portion (RAKHAL-424: linked-batch cost is an inventory transfer, no cash moves).
    * `null` for a `CONCENTRATE_TEMPLATE` finalize — a Concentrate Mixer's own finalize never posts a
@@ -380,7 +266,6 @@ export interface FinalizeConcentrationPayload {
 export interface ConcentrationInventoryCheck {
   can_finalize: boolean;
   lines: {
-    ingredient_id: string | null;
     name: string;
     amount_kg: number;
     status: "IN_INVENTORY" | "MISSING";
@@ -391,7 +276,8 @@ export interface ConcentrationInventoryCheck {
   }[];
   /** Lines the farm doesn't stock — must be added to Inventory before finalizing. */
   missing: {
-    ingredient_id: string | null;
+    feed_item_id: string | null;
+    feed_stock_id: string | null;
     name: string;
     amount_kg: number;
     feed_class: FeedClass | null;
@@ -399,6 +285,9 @@ export interface ConcentrationInventoryCheck {
     /** Made from a Concentrate Mixer — restocked by finalizing that concentrate, not by buying. */
     is_prepared_feed: boolean;
   }[];
+  /** Items with less on hand than the recipe needs — a zero-stock item shows here with `available_kg` 0.
+   * A TMR cannot be finalized while any exist (400 "Not enough ... in stock"); a Concentrate Mixer can
+   * always be *formulated*. */
   shortfalls: { name: string; needed_kg: number; available_kg: number }[];
 }
 
@@ -409,7 +298,7 @@ export interface BulkDeleteConcentrationPayload {
 
 export interface NormalizeConcentrationResult {
   requirements: FeedRequirements;
-  items: { ingredient_id: string | null; feed_item_id?: string | null; amount_kg: number }[];
+  items: { feed_item_id: string | null; feed_item_batch_id: string | null; feed_stock_id: string | null; amount_kg: number }[];
   totals: FeedFormulaTotals;
   balance_score: number;
 }
@@ -451,7 +340,8 @@ export interface FeedStockDetail extends FeedStock {
  * the herd) is never supplied directly — it's derived server-side from `concentrationId`'s own
  * `targetType`, matching how a TMR is already either INDIVIDUAL- or HERD-targeted from creation. */
 export interface LogDistributionItemInput {
-  ingredientId: string;
+  /** The inventory item id (or the producing concentration id for a prepared-batch line). */
+  sourceId: string;
   actualKg?: number;
   refusalKg?: number;
   stockId?: string;
@@ -465,7 +355,8 @@ export interface LogDistributionPayload {
 }
 
 export interface FeedDistributionItemLine {
-  ingredient_id: string;
+  /** The inventory item id (or the producing concentration id for a prepared batch). */
+  source_id: string;
   name: string;
   planned_kg: number;
   actual_kg: number;
@@ -535,8 +426,8 @@ export interface DmiComparison {
   match_level: "INDIVIDUAL" | "GROUP" | "HERD" | null;
 }
 
-/** `GET /feed/today-requirement` — farm-wide rollup of every active ration's ingredient
- * requirement for today, aggregated across all rations by ingredient. */
+/** `GET /feed/today-requirement` — farm-wide rollup of every active ration's feed
+ * requirement for today, aggregated across all rations by feed item. */
 /** What the animals need, computed from live cattle records (RAKHAL-412). Present whenever the
  * farm has cattle — it does not depend on a ration existing. `null` only for a farm with no
  * cattle, or none with a recorded weight. */
@@ -559,7 +450,7 @@ export interface HerdRequirementBlock {
 }
 
 export interface TodaysFeedRequirement {
-  by_ingredient: { ingredient_id: string; name: string; total_kg: number }[];
+  by_feed: { feed_id: string; name: string; total_kg: number }[];
   /** One row per active ration (INDIVIDUAL = 1 cow, HERD = the whole herd). */
   by_ration: {
     /** `null` for a plan-based row (RAKHAL-458: grid feedings resolve through plans, not a recipe). */
@@ -574,8 +465,8 @@ export interface TodaysFeedRequirement {
   has_active_ration?: boolean;
 }
 
-/** Which raw inventory catalogue a Feeding Grid entry pulls from — a Purchased `FeedItem` (bought
- * ingredient) or a Prepared `FeedStock` lot (a finalized Total Mixed Ration batch). */
+/** Which inventory list a Feeding Grid entry pulls from — a Purchased `FeedItem` (bought
+ * feed) or a Prepared `FeedStock` lot (a finalized Total Mixed Ration batch). */
 export type FeedGridSourceType = "FEED_ITEM" | "FEED_STOCK";
 
 /** One already-saved (not yet confirmed) draft line for a cow on the Feeding Grid, as returned by
@@ -798,7 +689,7 @@ export interface ConfirmFeedGridResult {
 
 /** `PATCH /feed/distributions/:id/refusal` — next-day leftover weigh-in. */
 export interface PatchRefusalPayload {
-  items: { ingredientId: string; refusalKg: number }[];
+  items: { sourceId: string; refusalKg: number }[];
 }
 
 /** `GET /feed/concentrations/:id/versions` — explicit-checkpoint version history (`FEED_MIXTURE`
@@ -808,7 +699,7 @@ export interface FeedConcentrationVersion {
   id: string;
   version_number: number;
   name: string | null;
-  items?: { ingredientId: string; ingredientName: string; amountKg: number; pricePerKg: number }[];
+  items?: Record<string, unknown>[];
   total_cost_per_day: number;
   created_at: string;
 }

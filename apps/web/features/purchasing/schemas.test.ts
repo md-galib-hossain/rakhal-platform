@@ -132,9 +132,12 @@ describe("newItemDraftSchema", () => {
     expect(newItemDraftSchema.safeParse({ kind: "MEDICINE", name: "X", unitId: "u", medicineType: "TABLET", medicineCategory: "VITAMIN" }).success).toBe(true);
   });
 
-  it("feed needs a unit and a catalogue ingredient with its class", () => {
+  it("feed needs a unit, a class and a nutrition profile (DM, CP, ME)", () => {
     expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u" }).success).toBe(false);
-    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", ingredientId: "i", feedClass: "FORAGE" }).success).toBe(true);
+    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", feedClass: "FORAGE" }).success).toBe(false);
+    const nutrition = { dmPct: 88, cpPct: 14, meMjPerKgDm: 10 };
+    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", feedClass: "FORAGE", nutrition }).success).toBe(true);
+    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", feedClass: "FORAGE", nutrition: { dmPct: 88 } }).success).toBe(false);
   });
 
   it("equipment needs only a name", () => {

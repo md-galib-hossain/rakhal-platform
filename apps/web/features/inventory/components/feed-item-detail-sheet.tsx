@@ -108,7 +108,11 @@ export function FeedItemDetailSheet({
                     />
                     <StatCard
                       label={t("currentStock")}
-                      value={`${query.data.currentStock} ${query.data.unit.symbol}`}
+                      value={
+                        query.data.preparedStockKg != null
+                          ? `${query.data.currentStock} ${query.data.unit.symbol} · ${tOptions("preparedStock", { kg: query.data.preparedStockKg })}`
+                          : `${query.data.currentStock} ${query.data.unit.symbol}`
+                      }
                       icon={<Package className="size-4" aria-hidden />}
                       iconClassName="bg-info-tint text-info"
                     />

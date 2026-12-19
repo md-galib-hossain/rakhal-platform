@@ -11,7 +11,6 @@ import type {
   BulkDeleteConcentrationPayload,
   ConfirmFeedGridPayload,
   ConfirmFeedGridResult,
-  CreateCustomIngredientPayload,
   CreateFeedConcentrationPayload,
   DmiComparison,
   EntryCalendarResult,
@@ -27,9 +26,7 @@ import type {
   FeedCattleHistoryResult,
   FeedGridResult,
   RequirementSettingsResult,
-  FeedIngredient,
   FeedRequirementsResult,
-  IngredientListFilters,
   FeedStock,
   FeedStockDetail,
   ConcentrationInventoryCheck,
@@ -42,56 +39,17 @@ import type {
   ResolvedRation,
   SaveFeedGridDraftPayload,
   SaveFeedGridDraftResult,
-  SetFeedOverridePayload,
   TodaysFeedRequirement,
-  UpdateCustomIngredientPayload,
   UpdateFeedConcentrationPayload,
   VoidFeedCattleItemPayload,
   VoidFeedCattleItemResult,
 } from "./types";
 
 /** `/feed/*` — real backend routes (`feed.controller.ts`), `feed.*`-gated + the Starter/Pro
- * `feed.formulator` subscription feature gate. Not cursor-paginated (`listConcentrations`/
- * `listIngredients` return a plain array, confirmed via `feed-concentration.service.ts`/
- * `feed-ingredient.service.ts` — no `CursorPaginationQueryDto` anywhere in this module). */
+ * `feed.formulator` subscription feature gate. Not cursor-paginated (`listConcentrations` returns a
+ * plain array). The items a recipe is built from come from Inventory
+ * (`GET /inventory/feed-items/formulation`), never from `/feed`. */
 export const feedApi = {
-  listIngredients(): Promise<FeedIngredient[]> {
-    return apiFetch<FeedIngredient[]>("/feed/ingredients");
-  },
-  /** `GET /feed/ingredients/paged` — cursor-paginated + filterable, for the Ingredients management
-   * table (2026-08-14). Kept separate from `listIngredients` above, which stays the plain unpaginated
-   * array the picker/create-dialog/detail-sheet need for full-catalogue selection. */
-  listIngredientsPaged(
-    filters: IngredientListFilters,
-    cursor?: string,
-    limit = 20,
-  ): Promise<CursorPage<FeedIngredient>> {
-    return apiFetchPage<FeedIngredient>("/feed/ingredients/paged", {
-      searchParams: {
-        search: filters.search,
-        feedClass: filters.feedClass?.length ? filters.feedClass.join(",") : undefined,
-        priceMin: filters.priceMin,
-        priceMax: filters.priceMax,
-        cursor,
-        limit,
-      },
-    });
-  },
-  createCustomIngredient(dto: CreateCustomIngredientPayload): Promise<FeedIngredient> {
-    return apiFetch<FeedIngredient>("/feed/ingredients/custom", { method: "POST", body: dto });
-  },
-  updateCustomIngredient(id: string, dto: UpdateCustomIngredientPayload): Promise<FeedIngredient> {
-    return apiFetch<FeedIngredient>(`/feed/ingredients/custom/${id}`, { method: "PATCH", body: dto });
-  },
-  deleteCustomIngredient(id: string): Promise<FeedIngredient> {
-    return apiFetch<FeedIngredient>(`/feed/ingredients/custom/${id}`, { method: "DELETE" });
-  },
-  setIngredientOverride(id: string, dto: SetFeedOverridePayload): Promise<unknown> {
-    return apiFetch(`/feed/ingredients/${id}/override`, { method: "POST", body: dto });
-  },
-  resetIngredientOverride(id: string): Promise<unknown> {
-    return apiFetch(`/feed/ingredients/${id}/override`, { method: "DELETE" });
-  },
   /** `weightKg`/`milkTargetL` (manual mode) vs `cattleId` (cow-driven mode, added
    * 2026-07-18 for the standalone nutrition calculator — see `types.ts`'s `FeedRequirementsResult`
    * doc comment) are mutually exclusive by convention, mirroring the backend DTO. */
@@ -130,8 +88,7 @@ export const feedApi = {
   bulkDeleteConcentrations(dto: BulkDeleteConcentrationPayload): Promise<{ deleted: number }> {
     return apiFetch("/feed/concentrations/bulk-delete", { method: "POST", body: dto });
   },
-  /** Promote a Concentrate Mixer template into a reusable ingredient + stock batch (user request
-   * 2026-07-17/18) — only valid on a `CONCENTRATE_TEMPLATE`. */
+  /** Which recipe lines the farm has enough of — informs finalize; never blocks formulation. */
   getConcentrationInventoryCheck(id: string): Promise<ConcentrationInventoryCheck> {
     return apiFetch<ConcentrationInventoryCheck>(`/feed/concentrations/${id}/inventory-check`);
   },

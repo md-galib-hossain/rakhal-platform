@@ -1,16 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Package, Plus, Wheat } from "lucide-react";
+import { Check, Loader2, Package, Plus, Wheat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rakhal/ui/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@rakhal/ui/ui/command";
 import { Chip } from "@rakhal/ui/ui/chip";
-import { useFeedItemPagedList } from "@/features/inventory/hooks/use-inventory";
+import { InfiniteScrollFooter } from "@rakhal/ui/shared/infinite-scroll-footer";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { useFeedItemsByIds, useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
+import { buildFormulationParams } from "@/features/inventory/formulation-query";
+import { feedClassLabelKey, isConcentrateMix, mergeSelectedItems } from "../../lib/item-picker-model";
 import { useConcentrations } from "../../hooks/use-feed";
-import { itemStockKg, kgPerUnit } from "../../lib/recipe-line";
+import { FeedItemStockBadge } from "../feed-item-stock-badge";
 import type { FeedItem } from "@/features/inventory/types";
 import type { FeedConcentrationSummary } from "../../types";
 
@@ -47,7 +51,11 @@ export function PlanUnifiedItemPicker({
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
 
-  const feedItemsPaged = useFeedItemPagedList({ search: search || undefined });
+  const listRef = useRef<HTMLDivElement>(null);
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const params = useMemo(() => buildFormulationParams(debouncedSearch), [debouncedSearch]);
+  const settling = buildFormulationParams(search).search !== params.search;
+  const feedItemsQuery = useFormulationFeedItems(params, { enabled: open });
   const concentrationsQuery = useConcentrations();
 
   const selectedFeedItemIds = useMemo(
@@ -63,12 +71,12 @@ export function PlanUnifiedItemPicker({
     [lines],
   );
 
-  const filteredInventoryItems = useMemo(() => {
-    const list = feedItemsPaged.items ?? [];
-    if (!search.trim()) return list;
-    const lower = search.toLowerCase();
-    return list.filter((item) => item.name.toLowerCase().includes(lower));
-  }, [feedItemsPaged.items, search]);
+  // Items already on the plan stay listed (ticked) even when the page that holds them isn't loaded.
+  const selectedItems = useFeedItemsByIds(useMemo(() => [...selectedFeedItemIds], [selectedFeedItemIds]));
+  const filteredInventoryItems = useMemo(
+    () => mergeSelectedItems(feedItemsQuery.items, selectedItems.values(), params),
+    [feedItemsQuery.items, selectedItems, params],
+  );
 
   const filteredRecipes = useMemo(() => {
     const list = concentrationsQuery.data ?? [];
@@ -113,7 +121,7 @@ export function PlanUnifiedItemPicker({
         <Command shouldFilter={false}>
           <div className="border-b border-border p-2">
             <CommandInput
-              placeholder={t("searchIngredient")}
+              placeholder={t("searchItem")}
               value={search}
               onValueChange={setSearch}
               className="h-9"
@@ -160,10 +168,19 @@ export function PlanUnifiedItemPicker({
             </div>
           </div>
 
-          <CommandList className="max-h-[320px] overflow-y-auto p-1">
+          <CommandList ref={listRef} className="max-h-[320px] overflow-y-auto overscroll-contain p-1">
             {showInventory && filteredInventoryItems.length === 0 && showRecipes && filteredRecipes.length === 0 ? (
               <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-                {t("noIngredientsFound")}
+                {feedItemsQuery.isLoading || settling ? (
+                  <span role="status" className="inline-flex items-center gap-2">
+                    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+                    {t("searchingItems")}
+                  </span>
+                ) : feedItemsQuery.isError ? (
+                  t("itemsLoadError")
+                ) : (
+                  t("noItemsFound")
+                )}
               </CommandEmpty>
             ) : null}
 
@@ -171,8 +188,6 @@ export function PlanUnifiedItemPicker({
               <CommandGroup heading={t("sourceInventory")}>
                 {filteredInventoryItems.map((item) => {
                   const isSelected = selectedFeedItemIds.has(item.id);
-                  const stockKg = Math.round(itemStockKg(item) * 100) / 100;
-                  const hasStock = stockKg > 0;
 
                   return (
                     <CommandItem
@@ -185,15 +200,11 @@ export function PlanUnifiedItemPicker({
                         <div className="flex items-center gap-1.5">
                           <span className="truncate text-sm font-medium text-foreground">{item.name}</span>
                           <Chip variant="teal" className="px-1.5 py-0 text-xs font-medium gap-1 shrink-0">
-                            <Package className="size-2.5" />
-                            {item.feedClass}
+                            <Package className="size-2.5" aria-hidden />
+                            {isConcentrateMix(item) ? t("concentrateMixTag") : t(feedClassLabelKey(item.feedClass))}
                           </Chip>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className={cn(hasStock ? "text-success font-medium" : "text-destructive font-medium")}>
-                            {hasStock ? t("inStockBadge", { stock: stockKg }) : t("outOfStockBadge")}
-                          </span>
-                        </div>
+                        <FeedItemStockBadge item={item} />
                       </div>
                       <div
                         className={cn(
@@ -248,6 +259,18 @@ export function PlanUnifiedItemPicker({
                   );
                 })}
               </CommandGroup>
+            ) : null}
+
+            {showInventory && feedItemsQuery.items.length > 0 ? (
+              <InfiniteScrollFooter
+                hasNextPage={Boolean(feedItemsQuery.hasNextPage)}
+                isFetchingNextPage={feedItemsQuery.isFetchingNextPage}
+                isError={feedItemsQuery.isNextPageError}
+                onLoadMore={feedItemsQuery.fetchNextPage}
+                loadedCount={feedItemsQuery.items.length}
+                rootRef={listRef}
+                rootMargin="120px"
+              />
             ) : null}
           </CommandList>
         </Command>

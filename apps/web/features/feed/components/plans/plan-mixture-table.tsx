@@ -10,8 +10,8 @@ import { Chip } from "@rakhal/ui/ui/chip";
 import { Badge } from "@rakhal/ui/ui/badge";
 import type { FeedItem } from "@/features/inventory/types";
 import type { FeedConcentrationSummary } from "../../types";
-import type { Requirements, EffectiveIngredientNutrition } from "../../lib/formula-math";
-import { itemStockKg, effectiveFromLot } from "../../lib/recipe-line";
+import type { Requirements, EffectiveNutrition } from "../../lib/formula-math";
+import { itemStockKg, effectiveFromItem } from "../../lib/recipe-line";
 import type { PreviewFitResult } from "../../plans-types";
 
 export interface PlanTableLine {
@@ -36,58 +36,31 @@ export interface PlanMixtureTableProps {
 const numberFmt = (v: number | null | undefined) =>
   v == null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(2);
 
-function AmountInput({
-  value,
-  max,
-  onChange,
-}: {
-  value: number;
-  max?: number;
-  onChange: (v: number) => void;
-}) {
+function AmountInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [text, setText] = useState(value === 0 ? "" : String(value));
-  const t = useTranslations("feed");
 
   if ((Number(text) || 0) !== value) setText(value === 0 ? "" : String(value));
 
-  const isExceeded = max != null && value > max;
-
+  // Never capped by stock: a plan is formulation, which does not depend on what is on hand (ADR-026).
   return (
-    <div className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-1">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
-          max={max}
-          step="0.1"
-          data-amount-input
-          placeholder="0"
-          value={text}
-          onChange={(e) => {
-            const raw = e.target.value;
-            const num = Number(raw) || 0;
-            setText(raw);
-            onChange(num);
-          }}
-          onFocus={(e) => e.currentTarget.select()}
-          className={cn(
-            "w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-semibold text-foreground outline-none focus:ring-1 focus:ring-primary",
-            isExceeded && "border-destructive text-destructive",
-          )}
-        />
-        <span className="text-xs text-muted-foreground">kg/day</span>
-      </div>
-      {max != null ? (
-        <span
-          className={cn(
-            "text-xs leading-tight",
-            isExceeded ? "text-destructive font-medium" : "text-muted-foreground",
-          )}
-        >
-          {t("stockLimit", { stock: numberFmt(max) })}
-        </span>
-      ) : null}
+    <div className="flex items-center gap-1">
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step="0.1"
+        data-amount-input
+        placeholder="0"
+        value={text}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setText(raw);
+          onChange(Number(raw) || 0);
+        }}
+        onFocus={(e) => e.currentTarget.select()}
+        className="w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-semibold text-foreground outline-none focus:ring-1 focus:ring-primary"
+      />
+      <span className="text-xs text-muted-foreground">kg/day</span>
     </div>
   );
 }
@@ -134,7 +107,7 @@ export function PlanMixtureTable({
   // Derive per-line 12-nutrient profile
   const lineDetails = useMemo(() => {
     return lines.map((line) => {
-      let eff: EffectiveIngredientNutrition = {
+      let eff: EffectiveNutrition = {
         dmPct: 88,
         cpPct: 14,
         rdpPct: 60,
@@ -158,8 +131,7 @@ export function PlanMixtureTable({
         itemObj = feedItemMap.get(line.feedItemId);
         if (itemObj) {
           availableStockKg = Math.round(itemStockKg(itemObj) * 100) / 100;
-          const lotEff = effectiveFromLot(itemObj);
-          if (lotEff) eff = { ...eff, ...lotEff };
+          eff = { ...eff, ...effectiveFromItem(itemObj) };
         }
       } else if (line.lineType === "PREPARED" && line.concentrationId) {
         concentrationObj = concentrationMap.get(line.concentrationId);
@@ -290,7 +262,7 @@ export function PlanMixtureTable({
             <TableHeader>
               <TableRow className="bg-muted hover:bg-muted">
                 <TableHead rowSpan={2} className="min-w-[200px] align-middle">
-                  {t("ingredientName")}
+                  {t("itemName")}
                 </TableHead>
                 <TableHead rowSpan={2} className="min-w-[140px] align-middle">
                   {t("amount")}
@@ -372,7 +344,6 @@ export function PlanMixtureTable({
                     <TableCell>
                       <AmountInput
                         value={item.amountKg}
-                        max={item.availableStockKg ?? undefined}
                         onChange={(val) => onAmountChange(index, val)}
                       />
                     </TableCell>

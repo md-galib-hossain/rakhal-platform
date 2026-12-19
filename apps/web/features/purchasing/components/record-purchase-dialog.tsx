@@ -20,6 +20,7 @@ import { MoneyInput } from "@rakhal/ui/shared/money-input";
 import { formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/constants/i18n";
 import { ItemPicker } from "./item-picker";
+import { toNutritionInput } from "@/features/inventory/nutrition";
 import { NewItemSheet, type NewItemResult } from "./new-item-sheet";
 import { SupplierPicker } from "./supplier-picker";
 import { useCreatePurchase } from "../hooks/use-purchasing";
@@ -83,7 +84,7 @@ function toLinePayload(line: PurchaseLineFormInput): CreatePurchaseLinePayload {
     batchCode: line.itemKind === "MEDICINE" ? line.batchCode?.trim() || undefined : undefined,
   };
   if (line.newItem) {
-    const { kind, name, unitId, medicineType, medicineCategory, ingredientId, feedClass } = line.newItem;
+    const { kind, name, unitId, medicineType, medicineCategory, feedClass, feedSubType, nutrition } = line.newItem;
     return {
       ...base,
       newItem: {
@@ -91,7 +92,7 @@ function toLinePayload(line: PurchaseLineFormInput): CreatePurchaseLinePayload {
         name: name.trim(),
         unitId: unitId || undefined,
         ...(kind === "MEDICINE" ? { medicineType, medicineCategory } : {}),
-        ...(kind === "FEED" ? { ingredientId, feedClass } : {}),
+        ...(kind === "FEED" ? { feedClass, feedSubType, nutrition: nutrition ? toNutritionInput(nutrition) : undefined } : {}),
       },
     };
   }

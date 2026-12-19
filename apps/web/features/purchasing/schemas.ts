@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nutritionFormSchema } from "@/features/inventory/schemas";
 import { EXPENSE_CATEGORIES, PURCHASE_NEW_ITEM_KINDS } from "./types";
 
 const MEDICINE_TYPE_VALUES = ["LIQUID", "POWDER", "TABLET", "INJECTABLE", "BOLUS", "OINTMENT", "OTHER"] as const;
@@ -45,8 +46,8 @@ export type ExpenseFormInput = z.infer<typeof expenseFormSchema>;
 
 /** A brand-new item typed into the purchase line (sent as `newItem`). Which fields are needed depends
  * on the kind, mirroring `PurchaseNewItemDto`: MEDICINE needs a unit + type + category, FEED a unit + a
- * catalogue ingredient (the new item copies its nutrition) + the ingredient's feed class, EQUIPMENT only
- * a name (unit optional). */
+ * feed class + a nutrition profile (DM/CP/ME required — the backend rejects a feed `newItem` without it),
+ * EQUIPMENT only a name (unit optional). */
 export const newItemDraftSchema = z
   .object({
     kind: z.enum(PURCHASE_NEW_ITEM_KINDS),
@@ -54,8 +55,9 @@ export const newItemDraftSchema = z
     unitId: z.string().optional(),
     medicineType: z.enum(MEDICINE_TYPE_VALUES).optional(),
     medicineCategory: z.enum(MEDICINE_CATEGORY_VALUES).optional(),
-    ingredientId: z.string().optional(),
     feedClass: z.enum(FEED_CLASS_VALUES).optional(),
+    feedSubType: z.string().optional(),
+    nutrition: nutritionFormSchema.optional(),
   })
   .superRefine((item, ctx) => {
     const need = (field: keyof typeof item) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: "required" });
@@ -64,7 +66,10 @@ export const newItemDraftSchema = z
       if (!item.medicineType) need("medicineType");
       if (!item.medicineCategory) need("medicineCategory");
     }
-    if (item.kind === "FEED" && (!item.ingredientId || !item.feedClass)) need("ingredientId");
+    if (item.kind === "FEED") {
+      if (!item.feedClass) need("feedClass");
+      if (!item.nutrition) need("nutrition");
+    }
   });
 
 export type NewItemDraft = z.infer<typeof newItemDraftSchema>;
