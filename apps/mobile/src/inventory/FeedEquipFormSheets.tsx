@@ -198,14 +198,7 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess, init
             </Text>
             <TextField label={t('inventory.form.name')} value={values.name} onChangeText={(v) => set('name', v)} error={errors.name} autoCapitalize="none" testID="inventory-feed-field-name" />
             <SelectRow label={t('inventory.form.feedClassLabel')} value={values.feedClass ? t(FEED_CLASS_KEYS[values.feedClass] ?? FEED_CLASS_KEYS['OTHER']!) : null} placeholder={t('inventory.form.feedClassLabel')} error={errors.feedClass} onPress={() => setPicker('class')} testID="inventory-feed-field-class" />
-            <SelectRow label={t('inventory.form.feedSubTypeLabel')} value={values.feedSubType ? t(FEED_SUBTYPE_KEYS[values.feedSubType] ?? FEED_SUBTYPE_KEYS['OTHER']!) : null} placeholder={t('inventory.form.selectFeedSubType')} error={undefined} onPress={() => setPicker('subType')} testID="inventory-feed-field-subtype" />
             <SelectRow label={t('inventory.form.unit')} value={selectedUnit ? `${selectedUnit.symbol} — ${selectedUnit.name}` : null} placeholder={t('inventory.form.selectUnit')} error={errors.unitId} onPress={() => setPicker('unit')} testID="inventory-feed-field-unit" />
-            <NumberField label={t('inventory.form.kgPerUnit')} value={values.kgPerUnit} onChange={(v) => set('kgPerUnit', v)} error={errors.kgPerUnit} optional testID="inventory-feed-field-kg" />
-            <NumberField label={t('inventory.form.lowStockThreshold')} value={values.lowStockThreshold} onChange={(v) => set('lowStockThreshold', v)} error={errors.lowStockThreshold} optional testID="inventory-feed-field-threshold" />
-            <NumberField label={t('inventory.form.moisturePct')} value={values.moisturePct} onChange={(v) => set('moisturePct', v)} decimals={1} error={errors.moisturePct} optional testID="inventory-feed-field-moisture" />
-            <TextField label={t('inventory.field.supplier')} value={values.supplier} onChangeText={(v) => set('supplier', v)} optional autoCapitalize="none" testID="inventory-feed-field-supplier" />
-            <TextField label={t('inventory.field.notes')} value={values.notes} onChangeText={(v) => set('notes', v)} optional multiline autoCapitalize="none" testID="inventory-feed-field-notes" />
-
             {mode === 'create' ? (
               <NutritionFields value={values.nutrition} onChange={setNutrient} errors={errors} testIDPrefix="inventory-feed-field" />
             ) : null}
@@ -270,6 +263,16 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess, init
                 ) : null}
               </>
             ) : null}
+            <Text role="label" weight="semibold">
+              {t('inventory.form.sectionMore')}
+            </Text>
+            <SelectRow label={t('inventory.form.feedSubTypeLabel')} value={values.feedSubType ? t(FEED_SUBTYPE_KEYS[values.feedSubType] ?? FEED_SUBTYPE_KEYS['OTHER']!) : null} placeholder={t('inventory.form.selectFeedSubType')} error={undefined} onPress={() => setPicker('subType')} testID="inventory-feed-field-subtype" />
+            <NumberField label={t('inventory.form.kgPerUnit')} value={values.kgPerUnit} onChange={(v) => set('kgPerUnit', v)} error={errors.kgPerUnit} optional testID="inventory-feed-field-kg" />
+            <NumberField label={t('inventory.form.lowStockThreshold')} value={values.lowStockThreshold} onChange={(v) => set('lowStockThreshold', v)} error={errors.lowStockThreshold} optional testID="inventory-feed-field-threshold" />
+            <NumberField label={t('inventory.form.moisturePct')} value={values.moisturePct} onChange={(v) => set('moisturePct', v)} decimals={1} error={errors.moisturePct} optional testID="inventory-feed-field-moisture" />
+            <TextField label={t('inventory.field.supplier')} value={values.supplier} onChangeText={(v) => set('supplier', v)} optional autoCapitalize="none" testID="inventory-feed-field-supplier" />
+            <TextField label={t('inventory.field.notes')} value={values.notes} onChangeText={(v) => set('notes', v)} optional multiline autoCapitalize="none" testID="inventory-feed-field-notes" />
+
           </ScrollView>
           {/* Pinned footer: never scrolls with the form. */}
           <View style={{ gap: tokens.spacing.sm, paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>

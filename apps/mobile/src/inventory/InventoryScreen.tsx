@@ -128,8 +128,11 @@ function buildFeedDetail(row: FeedRow, t: Translate, format: Formatters): SheetC
       label: t('inventory.field.stock'),
       value: `${format.numberSafe(row.currentStock)}${row.unitSymbol ? ` ${row.unitSymbol}` : ''}`,
     },
-    { label: t('inventory.field.costPerUnit'), value: format.moneySafe(row.effectiveCostPerUnit ?? row.costPerUnit) },
   ];
+  // A zero-stock item has no lot: no lot cost and no received date, only the reference price below.
+  if (row.batches.length > 0) {
+    lines.push({ label: t('inventory.field.costPerUnit'), value: format.moneySafe(row.effectiveCostPerUnit ?? row.costPerUnit) });
+  }
   if (row.defaultCostPerUnit !== null) {
     lines.push({ label: t('inventory.feed.referencePrice'), value: format.moneySafe(row.defaultCostPerUnit) });
   }
@@ -137,7 +140,7 @@ function buildFeedDetail(row: FeedRow, t: Translate, format: Formatters): SheetC
     lines.push({ label: t('inventory.feed.pricePerKg'), value: format.moneySafe(row.effectivePricePerKg) });
   }
   if (row.nutrition) {
-    const nutriText = (v: number | null) => (v === null ? '-' : format.numberSafe(v));
+    const nutriText = (v: number | null) => (v === null ? '-' : format.number(v, { fractionDigits: 1 }));
     lines.push({
       label: t('inventory.nutri.title'),
       value: t('inventory.feed.nutritionSummary', {
@@ -147,7 +150,9 @@ function buildFeedDetail(row: FeedRow, t: Translate, format: Formatters): SheetC
       }),
     });
   }
-  if (row.purchaseDate) lines.push({ label: t('inventory.field.received'), value: format.dateSafe(new Date(row.purchaseDate)) });
+  if (row.batches.length > 0 && row.purchaseDate) {
+    lines.push({ label: t('inventory.field.received'), value: format.dateSafe(new Date(row.purchaseDate)) });
+  }
   if (row.kgEquivalent !== null) {
     lines.push({
       label: t('inventory.feed.kgLabel'),

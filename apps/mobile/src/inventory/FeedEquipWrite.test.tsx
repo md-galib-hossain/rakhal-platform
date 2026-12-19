@@ -116,6 +116,9 @@ describe('FeedFormSheet', () => {
     await waitFor(() => expect(screen.getByTestId('inventory-feed-form')).toBeTruthy());
     // Zero-stock default: the opening stock fields are not on screen until the switch is turned on.
     expect(screen.queryByTestId('inventory-feed-field-stock')).toBeNull();
+    // The required basics sit right under the name, ahead of the nutrition group.
+    expect(screen.getByTestId('inventory-feed-field-class')).toBeTruthy();
+    expect(screen.getByTestId('inventory-feed-field-unit')).toBeTruthy();
     expect(screen.getByTestId('inventory-feed-field-opening-toggle').props.accessibilityState.checked).toBe(false);
     await tapUntil(
       () => fireEvent.press(within(screen.getByTestId('inventory-feed-form-save')).getByText('Create')),

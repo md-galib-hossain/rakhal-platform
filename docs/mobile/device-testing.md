@@ -183,3 +183,11 @@ Check, in this order:
 6. Repeat in Bangla and dark. A label or focus-order change needs a TalkBack pass (see "When to run TalkBack").
 
 Not verifiable without a device: real FCM delivery, the permission dialog, the channel in Android settings (name "Rakhal alerts", importance high), cold-start tap routing. Jest covers the register/remove calls, token rotation, offline and denied states and tap routing with the native module mocked.
+
+## Inventory single source of feed items (T-20261219-galib-03), checked on the device 2026-12-19
+
+Pixel 8 AVD, Expo Go SDK 58, Metro on 8082 (8081 was taken), API built from the task worktree on 5006 (`pnpm build`, `PORT=5006 node dist/main`; an API started from another checkout may predate the feed-item routes and return 500). The farm the app was signed in to was an owner dev farm, not Demo Farm.
+
+Verified: Create feed item sheet from Inventory (validation errors, pinned footer, zero-stock default, reference price); detail sheet shows reference price and nutrition; Edit nutrition sheet opens prefilled; feeding picker shows the Create button and the Out of stock badge on zero-stock rows; Create from the picker with an opening stock (50 kg, cost 15, date) selects the new item and shows "50 kg in stock".
+Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offline state of the Create button (jest only). Test rows are named `ZZ-TEST-M-*`; delete them through the API afterwards.
+

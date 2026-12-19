@@ -207,3 +207,17 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **A feed's existence is independent of stock.** Zero stock must never delete, archive or hide a feed item: `FeedItem.nutritionProfileId` (required) and `defaultCostPerUnit` live on the item, lots (`FeedItemBatch`) only carry stock and cost. Specs that expected "a line the farm does not stock is `missing`" now see a `shortfall` with `available_kg: 0` (the line is defined, the shelf is empty).
 - **Every new farm now carries the starter feed items, so a throwaway farm is no longer empty.** `deleteThrowawayOwner` deletes its feed items and profiles first, and list/count assertions on a fresh farm must account for them (or search by a run id).
 - **`GET /inventory/feed-items/formulation` is capped at 500 rows.** A shared dev farm with hundreds of leftover `E2E ...` items will not show a new item there: assert on a throwaway farm.
+
+## 2026-12-19, Claude Code session (T-20261219-galib-03, mobile phase 3 of inventory single source)
+
+- **One create sheet, two entry points.** `FeedFormSheet` (mode `create`) is opened from Inventory and from the feeding picker; `onSuccess(message, created)` hands back `{id, name}` so the picker can select the new item. Do not build a second create form for the picker.
+- **A form reorder can silently drop a row.** When the create sheet was reordered (name, class, unit, nutrition, price, optional "More details") the Unit row went with the optional block and the form could not be submitted. The jest test now asserts the class and unit rows exist in the create sheet.
+- **The nutrition fields exist once** (`NutritionFields`), used by the create sheet and by `FeedNutritionSheet` (edit nutrition appends a profile). Null means "not measured", never 0: send only non-null values.
+- **Zero stock is a badge, not a filter.** The picker row keeps the checkbox enabled and adds an "Out of stock" `StatusBadge`; the row label is pinned in `FeedScreen.test.tsx` ("feed item picker (ADR-026)").
+- **`GET /inventory/feed-items/formulation` is capped at 500, sorted by name.** On a shared dev farm with hundreds of `E2E ...` leftovers a just-created item can be missing from that list. The picker selects by id, so it still works; check on a farm with fewer than 500 items.
+- **Login throttle (10 per minute on `/auth/login`) lives in the shared Redis, so every API and every agent session shares it, and blocked attempts extend the block.** A helper script must cache the token, never log in per call; after a 429 stop for a few minutes.
+- **adb on Windows cannot write `/tmp`.** Use `/sdcard/` for `uiautomator dump` and pull it, or keep helper scripts in the scratchpad. Use `MSYS_NO_PATHCONV=1` for adb paths in Git Bash.
+- **Expo Go keeps the last session, and its current farm may not be the demo farm.** Check the farm name in the header before creating test rows, and delete them in the farm you created them in.
+- **Jest at default parallelism flakes under load** (TextField, StepperField, ConfirmSheet timeouts); `--maxWorkers=3` is stable.
+- **`line_type` on a feed plan line is now `FEED_ITEM | PREPARED`.** `INGREDIENT` no longer exists; fixtures and fallbacks must not use it.
+
