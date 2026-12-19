@@ -27,6 +27,7 @@ import { resolveKgPerUnit } from './unit.service';
 import { CreateFeedItemDto } from '../../presentation/dto/create-feed-item.dto';
 import { CreateFeedItemBatchDto } from '../../presentation/dto/create-feed-item-batch.dto';
 import { ListFeedItemQueryDto } from '../../presentation/dto/list-feed-item-query.dto';
+import { ListFormulationQueryDto } from '../../presentation/dto/list-formulation-query.dto';
 import { UpdateFeedItemDto } from '../../presentation/dto/update-feed-item.dto';
 import { UpdateFeedBatchNutritionDto } from '../../presentation/dto/update-feed-batch-nutrition.dto';
 import { AdjustFeedItemStockDto } from '../../presentation/dto/adjust-feed-item-stock.dto';
@@ -273,25 +274,49 @@ export class FeedItemService {
 
     const page = toCursorPage(rows, query);
     return {
-      items: page.items.map((feedItem) => this.present(feedItem)),
+      items: await this.presentMany(farmId, page.items),
       meta: page.meta,
     };
   }
 
-  /** Every live item (zero stock included) with profile + effective price, for formulation pickers. */
-  async listForFormulation(farmId: string) {
+  /**
+   * Live items (zero stock included) with profile + effective price, for formulation pickers.
+   * Ordered feed class, then name, then id; keyset-paginated (default page 500, max 500) with optional
+   * `search` (name contains, case-insensitive) and `feedClass`, so a client can reach every item of a
+   * large farm. `meta.hasNextPage` / `meta.endCursor` signal a truncated page.
+   */
+  async listForFormulation(
+    farmId: string,
+    query: ListFormulationQueryDto = new ListFormulationQueryDto(),
+  ): Promise<CursorPage<ReturnType<FeedItemService['present']>>> {
+    const paging = {
+      limit: query.limit ?? 500,
+      cursor: query.cursor,
+      sortOrder: 'asc' as const,
+    };
     const rows = await this.prisma.feedItem.findMany({
-      where: { farmId, deletedAt: null },
+      where: {
+        farmId,
+        deletedAt: null,
+        ...(query.feedClass ? { feedClass: query.feedClass } : {}),
+        ...(query.search
+          ? { name: { contains: query.search, mode: 'insensitive' } }
+          : {}),
+      },
       orderBy: [{ feedClass: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       include: ITEM_INCLUDE,
-      take: 500,
+      ...getCursorArgs(paging),
     });
-    return rows.map((r) => this.present(r));
+    const page = toCursorPage(rows, paging);
+    return {
+      items: await this.presentMany(farmId, page.items),
+      meta: page.meta,
+    };
   }
 
   /** Detail: the list shape (item + current profile + lots). */
   async findOne(farmId: string, id: string) {
-    return this.present(await this.getOrThrow(farmId, id));
+    return this.presentOne(await this.getOrThrow(farmId, id));
   }
 
   async update(
@@ -385,7 +410,7 @@ export class FeedItemService {
         'Feed Item Updated',
         `Feed item "${updated.name}" updated.`,
       );
-      return this.present(updated);
+      return this.presentOne(updated);
     } catch (error) {
       if (this.isUniqueError(error)) {
         throw new ConflictException('Feed item already exists');
@@ -408,7 +433,7 @@ export class FeedItemService {
       'Feed Item Archived',
       `Feed item "${feedItem.name}" archived.`,
     );
-    return this.present(feedItem);
+    return this.presentOne(feedItem);
   }
 
   async restore(farmId: string, id: string, userId?: string) {
@@ -425,7 +450,7 @@ export class FeedItemService {
       'Feed Item Restored',
       `Feed item "${feedItem.name}" restored.`,
     );
-    return this.present(feedItem);
+    return this.presentOne(feedItem);
   }
 
   async remove(farmId: string, id: string, userId?: string) {
@@ -458,7 +483,7 @@ export class FeedItemService {
       'Feed Item Restocked',
       `Feed item "${updated.name}" restocked with ${dto.currentStock} ${updated.unit.symbol}${dto.batchCode ? ` (lot ${dto.batchCode})` : ''}.`,
     );
-    return this.present(updated);
+    return this.presentOne(updated);
   }
 
   /**
@@ -1168,12 +1193,70 @@ export class FeedItemService {
     };
   }
 
-  private present(feedItem: FeedItemFull) {
+  /**
+   * Live prepared-batch kg per concentrate (`FeedStock.currentStockKg`, not deleted), one grouped query
+   * for any number of promoted items (no N+1).
+   */
+  private async preparedKgByConcentration(
+    farmId: string,
+    concentrationIds: string[],
+  ): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (!concentrationIds.length) return out;
+    const groups = await this.prisma.feedStock.groupBy({
+      by: ['sourceConcentrationId'],
+      where: {
+        farmId,
+        deletedAt: null,
+        currentStockKg: { gt: 0 },
+        sourceConcentrationId: { in: [...new Set(concentrationIds)] },
+      },
+      _sum: { currentStockKg: true },
+    });
+    for (const g of groups) {
+      out.set(g.sourceConcentrationId, r6(g._sum.currentStockKg ?? 0));
+    }
+    return out;
+  }
+
+  private async presentMany(farmId: string, rows: FeedItemFull[]) {
+    const prepared = await this.preparedKgByConcentration(
+      farmId,
+      rows
+        .map((r) => r.sourceConcentrationId)
+        .filter((v): v is string => v != null),
+    );
+    return rows.map((r) =>
+      this.present(
+        r,
+        r.sourceConcentrationId
+          ? (prepared.get(r.sourceConcentrationId) ?? 0)
+          : null,
+      ),
+    );
+  }
+
+  private async presentOne(row: FeedItemFull) {
+    return (await this.presentMany(row.farmId, [row]))[0];
+  }
+
+  /**
+   * `preparedKg` is non-null only for an item promoted from a Concentrate Mixer: its physical stock is
+   * the concentrate's prepared batches, which then count into `currentStock` / `inStock` /
+   * `stockStatus` / `kgEquivalent` (converted by the item's kg-per-unit) next to any purchased lots.
+   */
+  private present(feedItem: FeedItemFull, preparedKg: number | null = null) {
     const kgPerUnit = resolveKgPerUnit(feedItem.unit, feedItem.kgPerUnit);
     const { batches, nutritionProfile, ...rest } = feedItem;
     // Product-level summaries derived from the lots (RAKHAL-450: the product stores none of these):
     // total stock, and the newest lot's cost and purchase date.
-    const currentStock = r6(batches.reduce((s, b) => s + b.currentStock, 0));
+    const preparedUnits =
+      preparedKg != null && kgPerUnit != null && kgPerUnit > 0
+        ? preparedKg / kgPerUnit
+        : 0;
+    const currentStock = r6(
+      batches.reduce((s, b) => s + b.currentStock, 0) + preparedUnits,
+    );
     const newest = batches[batches.length - 1];
     // M28: the effective price never depends on stock — newest lot's cost when any lot exists, else the
     // item's own reference price.
@@ -1185,6 +1268,7 @@ export class FeedItemService {
       ...rest,
       currentStock,
       inStock: currentStock > 0,
+      preparedStockKg: preparedKg,
       costPerUnit: effectiveCost,
       effectiveCostPerUnit: effectiveCost,
       effectivePricePerKg:

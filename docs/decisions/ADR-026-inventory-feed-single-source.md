@@ -37,3 +37,7 @@ had run out of.
 - Old formulas that used custom ingredients were remapped where a farm item existed, otherwise dropped (owner accepted).
 - Migration `20261219120000_inventory_feed_single_source` is hand-written; apply with `prisma db execute` then
   `migrate resolve --applied`.
+
+### Note 2026-12-19 (live web test fixes, additive)
+- `GET /inventory/feed-items/formulation` is no longer capped silently. Optional query: `search` (name contains, case-insensitive), `feedClass`, `limit` (1..500, default 500), `cursor`. Order stays feed class, name, id; keyset-paginated. Response is the usual paginated envelope (`data` is still the item array, plus `meta.hasNextPage` / `meta.endCursor`), so a client sending no params gets the same `data` and can see truncation.
+- A promoted concentrate item (`sourceConcentrationId` set) now reports its prepared batches: new field `preparedStockKg` (sum of live `FeedStock.currentStockKg` of that concentrate; `null` for other items), counted into `currentStock` (converted by kg-per-unit), `inStock`, `stockStatus`, `kgEquivalent` in detail, list, formulation and mutation responses (one grouped query per page). Known gap: the list `stock=` filter still derives from purchased lots only.
