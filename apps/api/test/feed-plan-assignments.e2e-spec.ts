@@ -97,12 +97,12 @@ describe('Feed plan assignments (e2e)', () => {
       ['A', 'B', 'C', 'D'].map(mkCow),
     );
 
-    const ing = await postFeedItem(ctx, owner, {
-        name: `E2E PA Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      });
+    await postFeedItem(ctx, owner, {
+      name: `E2E PA Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))

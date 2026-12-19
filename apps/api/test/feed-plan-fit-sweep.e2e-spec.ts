@@ -78,12 +78,12 @@ describe('Feed plan fit sweep (e2e)', () => {
       data: { productionStatus: 'DRY', lastBcs: 3 },
     });
 
-    const ing = await postFeedItem(ctx, owner, {
-        name: `E2E 459b Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      });
+    await postFeedItem(ctx, owner, {
+      name: `E2E 459b Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     const feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))

@@ -30,10 +30,7 @@ const reqStub = (partial: Partial<Requirements>): Requirements => ({
   ...partial,
 });
 
-const eff = (
-  id: string,
-  partial: Partial<EffectiveFeed>,
-): EffectiveFeed => ({
+const eff = (id: string, partial: Partial<EffectiveFeed>): EffectiveFeed => ({
   id,
   pricePerKg: 50,
   dmPct: 88,

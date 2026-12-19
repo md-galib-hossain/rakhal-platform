@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { postFeedItem, createFeedItem } from './utils/feed';
+import { postFeedItem } from './utils/feed';
 import { feedItemStock } from './utils/feed-fixtures';
 
 /**
@@ -22,7 +22,6 @@ describe('Feeding Grid — multi-source confirm (e2e, RAKHAL-430)', () => {
 
   let cowA: string;
   let cowB: string;
-  let ingredientId: string;
 
   const auth = (u: AuthedUser): [string, string] => [
     'Authorization',
@@ -70,11 +69,11 @@ describe('Feeding Grid — multi-source confirm (e2e, RAKHAL-430)', () => {
     cowB = cattleB.body.data.id as string;
 
     const ingredient = await postFeedItem(ctx, owner, {
-        name: `E2E Grid MS Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 16,
-      });
+      name: `E2E Grid MS Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 16,
+    });
     ingredientId = ingredient.body.data.id as string;
   }, 30_000);
 

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { postFeedItem, createFeedItem, stockFeedItem } from './utils/feed';
+import { postFeedItem, stockFeedItem } from './utils/feed';
 
 /**
  * Manual stock-adjustment routes (T-20261208-galib-02):
@@ -32,11 +32,14 @@ describe('Inventory manual adjust-stock (e2e)', () => {
   /** Create one custom ingredient + one feed item (the item REQUIRES the ingredient link). */
   async function createFeedItem(stock: number) {
     const ingredient = await postFeedItem(ctx, owner, {
-        name: `E2E-ADJ-ING-${run}-${stock}`,
-        pricePerKg: 8,
-        dmPct: 90,
-      });
-    await stockFeedItem(ctx, owner, ingredient.body.data.id, { qtyKg: stock, costPerKg: 8 });
+      name: `E2E-ADJ-ING-${run}-${stock}`,
+      pricePerKg: 8,
+      dmPct: 90,
+    });
+    await stockFeedItem(ctx, owner, ingredient.body.data.id, {
+      qtyKg: stock,
+      costPerKg: 8,
+    });
     const created = ingredient;
     return created.body.data as {
       id: string;

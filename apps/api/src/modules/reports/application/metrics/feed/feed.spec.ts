@@ -114,9 +114,7 @@ describe('feed aggregation', () => {
           {
             totalActualKg: 30,
             totalRefusalKg: 2,
-            items: [
-              { sourceId: 'i1', feedName: 'Maize', actualKg: 30 },
-            ],
+            items: [{ sourceId: 'i1', feedName: 'Maize', actualKg: 30 }],
           },
         ],
       }),

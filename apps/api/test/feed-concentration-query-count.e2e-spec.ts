@@ -46,12 +46,12 @@ describe('Feed Formulator — list query count (e2e)', () => {
     // collapses to a single id would hide a per-row lookup.
     for (let i = 0; i < 3; i++) {
       const res = await postFeedItem(ctx, owner, {
-          name: `E2E QueryCount Ingredient ${Date.now()}-${i}`,
-          pricePerKg: 8 + i,
-          dmPct: 90,
-          cpPct: 10,
-          meMjPerKgDm: 9,
-        });
+        name: `E2E QueryCount Ingredient ${Date.now()}-${i}`,
+        pricePerKg: 8 + i,
+        dmPct: 90,
+        cpPct: 10,
+        meMjPerKgDm: 9,
+      });
       ingredientIds.push(res.body.data.id as string);
     }
     concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);

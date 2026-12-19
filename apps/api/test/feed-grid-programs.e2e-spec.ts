@@ -129,12 +129,12 @@ describe('Feeding Grid programs (e2e)', () => {
       ).body.data.id as string;
     [cowX, cowY] = await Promise.all([mkCow('X'), mkCow('Y')]);
 
-    const ing = await postFeedItem(ctx, owner, {
-        name: `E2E GP Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      });
+    await postFeedItem(ctx, owner, {
+      name: `E2E GP Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))

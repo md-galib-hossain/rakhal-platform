@@ -23,7 +23,6 @@ describe('Feeding Grid (e2e)', () => {
   let worker: AuthedUser;
 
   let feedItemId: string;
-  let ingredientId: string;
   let cowA: string;
   let cowB: string;
 
@@ -58,11 +57,11 @@ describe('Feeding Grid (e2e)', () => {
     cowB = cattleB.body.data.id as string;
 
     const ingredient = await postFeedItem(ctx, owner, {
-        name: `E2E Grid Ingredient ${Date.now()}`,
-        pricePerKg: 10,
-        dmPct: 90,
-        cpPct: 16,
-      });
+      name: `E2E Grid Ingredient ${Date.now()}`,
+      pricePerKg: 10,
+      dmPct: 90,
+      cpPct: 16,
+    });
     ingredientId = ingredient.body.data.id as string;
 
     const feedItem = await request(server())

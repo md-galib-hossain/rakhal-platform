@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * Feed Formulator — Phase 12.1 (2026-07-18, no ticket #, plan `composed-pondering-teapot`):
@@ -39,7 +43,11 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
   /** Is a live (non-archived) inventory item with this exact name listed? */
   const itemListed = async (name: string): Promise<boolean> => {
     const res = await request(server())
-      .get(api(`/inventory/feed-items?search=${encodeURIComponent(name)}&limit=100`))
+      .get(
+        api(
+          `/inventory/feed-items?search=${encodeURIComponent(name)}&limit=100`,
+        ),
+      )
       .set(...auth(owner))
       .expect(200);
     return (res.body.data as Array<{ name: string }>).some(
@@ -53,12 +61,12 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
     financialAccountId = await seededCashAccountId(ctx, owner);
 
     const created = await postFeedItem(ctx, owner, {
-        name: `E2E Promotion Base Ingredient ${Date.now()}`,
-        pricePerKg: 20,
-        dmPct: 90,
-        cpPct: 15,
-        meMjPerKgDm: 11,
-      });
+      name: `E2E Promotion Base Ingredient ${Date.now()}`,
+      pricePerKg: 20,
+      dmPct: 90,
+      cpPct: 15,
+      meMjPerKgDm: 11,
+    });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
     await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 20 });
@@ -68,12 +76,12 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
     // totals. Scaling a *single*-ingredient formula linearly (e.g. 20kg → 40kg of the same thing)
     // would keep every %-based rate identical, which wouldn't actually exercise the sync logic.
     const created2 = await postFeedItem(ctx, owner, {
-        name: `E2E Promotion Second Ingredient ${Date.now()}`,
-        pricePerKg: 35,
-        dmPct: 88,
-        cpPct: 40,
-        meMjPerKgDm: 12,
-      });
+      name: `E2E Promotion Second Ingredient ${Date.now()}`,
+      pricePerKg: 35,
+      dmPct: 88,
+      cpPct: 40,
+      meMjPerKgDm: 12,
+    });
     ingredientId2 = created2.body.data.id as string;
     await stockFeedItem(ctx, owner, ingredientId2, { costPerKg: 35 });
     concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
@@ -238,7 +246,6 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       // RAKHAL-428: unlinked cost now requires a financialAccountId.
       .send({ financialAccountId })
       .expect(201);
-    const promotedIngredientId = finalized.body.data.feed_item.id as string;
 
     // The promoted item is listed (zero stock, never hidden for that) before the delete.
     const promotedName = finalized.body.data.feed_item.name as string;

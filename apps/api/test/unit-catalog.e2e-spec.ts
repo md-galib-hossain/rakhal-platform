@@ -163,10 +163,10 @@ describe('Unit catalog (e2e)', () => {
 
   describe('FeedItem now requires a real unitId', () => {
     it('400s a create with no unitId', async () => {
-      const ingredient = await postFeedItem(ctx, owner, {
-          name: `E2E No-Unit Ingredient ${Date.now()}`,
-          pricePerKg: 5,
-        });
+      await postFeedItem(ctx, owner, {
+        name: `E2E No-Unit Ingredient ${Date.now()}`,
+        pricePerKg: 5,
+      });
 
       await request(server())
         .post(api('/inventory/feed-items'))
@@ -183,10 +183,10 @@ describe('Unit catalog (e2e)', () => {
     });
 
     it('creates with a valid unitId and returns the nested unit relation', async () => {
-      const ingredient = await postFeedItem(ctx, owner, {
-          name: `E2E Unit Feed Ingredient ${Date.now()}`,
-          pricePerKg: 5,
-        });
+      await postFeedItem(ctx, owner, {
+        name: `E2E Unit Feed Ingredient ${Date.now()}`,
+        pricePerKg: 5,
+      });
 
       const res = await request(server())
         .post(api('/inventory/feed-items'))

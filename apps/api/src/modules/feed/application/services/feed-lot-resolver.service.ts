@@ -83,7 +83,9 @@ export class FeedLotResolver {
       const stocks = await this.prisma.feedStock.findMany({
         where: {
           farmId,
-          id: { in: [...new Set(stockLines.map((l) => l.feedStockId as string))] },
+          id: {
+            in: [...new Set(stockLines.map((l) => l.feedStockId as string))],
+          },
         },
         include: { nutritionProfile: true },
       });
@@ -124,9 +126,7 @@ export class FeedLotResolver {
     lines: RecipeLineRef[],
   ): Promise<Map<string, string>> {
     const out = new Map<string, string>();
-    const itemIds = lines
-      .filter(isItemLine)
-      .map((l) => l.feedItemId as string);
+    const itemIds = lines.filter(isItemLine).map((l) => l.feedItemId as string);
     const stockIds = lines
       .filter((l) => !isItemLine(l) && l.feedStockId)
       .map((l) => l.feedStockId as string);

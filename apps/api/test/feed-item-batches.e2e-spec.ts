@@ -140,7 +140,12 @@ describe('Feed item batches + nutrition (e2e)', () => {
   });
 
   it('creates an item with ZERO stock (no lot) and keeps it', async () => {
-    const res = await createManual({ initialStock: undefined, costPerUnit: undefined, batchCode: undefined, defaultCostPerUnit: 6 });
+    const res = await createManual({
+      initialStock: undefined,
+      costPerUnit: undefined,
+      batchCode: undefined,
+      defaultCostPerUnit: 6,
+    });
     expect(res.status).toBe(201);
     const item = res.body.data;
     expect(item.batches).toHaveLength(0);
@@ -155,9 +160,14 @@ describe('Feed item batches + nutrition (e2e)', () => {
       .get(api('/inventory/feed-items/formulation'))
       .set(...auth(owner))
       .expect(200);
-    const row = (formulation.body.data as Array<{ id: string; currentStock: number; effectivePricePerKg: number; nutrition: { cpPct: number } }>).find(
-      (r) => r.id === item.id,
-    );
+    const row = (
+      formulation.body.data as Array<{
+        id: string;
+        currentStock: number;
+        effectivePricePerKg: number;
+        nutrition: { cpPct: number };
+      }>
+    ).find((r) => r.id === item.id);
     expect(row).toBeDefined();
     expect(row!.currentStock).toBe(0);
     expect(row!.effectivePricePerKg).toBe(6);
@@ -165,7 +175,12 @@ describe('Feed item batches + nutrition (e2e)', () => {
   });
 
   it('restock keeps the item nutrition; draining to zero never deletes or hides the item', async () => {
-    const created = await createManual({ initialStock: undefined, costPerUnit: undefined, batchCode: undefined, defaultCostPerUnit: 6 });
+    const created = await createManual({
+      initialStock: undefined,
+      costPerUnit: undefined,
+      batchCode: undefined,
+      defaultCostPerUnit: 6,
+    });
     const id = created.body.data.id as string;
     const profileId = created.body.data.nutritionProfileId as string;
 
@@ -193,10 +208,17 @@ describe('Feed item batches + nutrition (e2e)', () => {
     expect(after.body.data.archivedAt ?? null).toBeNull();
 
     const list = await request(server())
-      .get(api('/inventory/feed-items?search=' + encodeURIComponent(after.body.data.name)))
+      .get(
+        api(
+          '/inventory/feed-items?search=' +
+            encodeURIComponent(after.body.data.name),
+        ),
+      )
       .set(...auth(owner))
       .expect(200);
-    expect((list.body.data.items ?? list.body.data) as unknown[]).toHaveLength(1);
+    expect((list.body.data.items ?? list.body.data) as unknown[]).toHaveLength(
+      1,
+    );
   });
 
   it('editing the item nutrition appends a profile and repoints the item; old lots keep theirs', async () => {

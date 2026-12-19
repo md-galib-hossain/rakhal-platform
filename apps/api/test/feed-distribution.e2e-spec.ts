@@ -15,7 +15,6 @@ describe('Feed Distribution (e2e)', () => {
   let ctx: TestContext;
   let owner: AuthedUser;
   let worker: AuthedUser;
-  let prisma: PrismaService;
 
   let ingredientA: { id: string; price: number; name: string };
   let ingredientB: { id: string; price: number };

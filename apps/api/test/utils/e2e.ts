@@ -202,7 +202,9 @@ export async function deleteThrowawayOwner(
   { userId, farmId }: { userId: string; farmId: string },
 ): Promise<void> {
   // M28: every farm starts with the starter feed items (+ their nutrition profiles).
-  await prisma.feedItem.deleteMany({ where: { farmId } }).catch(() => undefined);
+  await prisma.feedItem
+    .deleteMany({ where: { farmId } })
+    .catch(() => undefined);
   await prisma.nutritionProfile
     .updateMany({ where: { farmId }, data: { supersedesId: null } })
     .catch(() => undefined);

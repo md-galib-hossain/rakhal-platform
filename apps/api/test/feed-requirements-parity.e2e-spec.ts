@@ -47,12 +47,12 @@ describe('Feed Formulator — saved ration ↔ requirements parity (e2e)', () =>
     ownerUserId = user.id;
 
     const ing = await postFeedItem(ctx, owner, {
-        name: `E2E Parity Ingredient ${Date.now()}`,
-        pricePerKg: 9,
-        dmPct: 90,
-        cpPct: 12,
-        meMjPerKgDm: 10,
-      });
+      name: `E2E Parity Ingredient ${Date.now()}`,
+      pricePerKg: 9,
+      dmPct: 90,
+      cpPct: 12,
+      meMjPerKgDm: 10,
+    });
     ingredientId = ing.body.data.id as string;
     concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);

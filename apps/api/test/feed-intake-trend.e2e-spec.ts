@@ -34,13 +34,16 @@ describe('Feed Intake Trend (e2e)', () => {
     cow = c.body.data.id as string;
 
     const ing = await postFeedItem(ctx, owner, {
-        name: `E2E Trend Ingredient ${Date.now()}`,
-        pricePerKg: 12,
-        dmPct: 80,
-        cpPct: 16,
-      });
+      name: `E2E Trend Ingredient ${Date.now()}`,
+      pricePerKg: 12,
+      dmPct: 80,
+      cpPct: 16,
+    });
 
-    await stockFeedItem(ctx, owner, ing.body.data.id, { qtyKg: 500, costPerKg: 12 });
+    await stockFeedItem(ctx, owner, ing.body.data.id, {
+      qtyKg: 500,
+      costPerKg: 12,
+    });
     const fi = ing;
     feedItemId = fi.body.data.id as string;
   }, 30_000);

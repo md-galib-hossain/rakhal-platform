@@ -35,12 +35,12 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
 
   const createIngredient = async (name: string, pricePerKg: number) => {
     const res = await postFeedItem(ctx, owner, {
-        name: `${name} ${Date.now()}-${Math.random()}`,
-        pricePerKg,
-        dmPct: 90,
-        cpPct: 10,
-        meMjPerKgDm: 9,
-      });
+      name: `${name} ${Date.now()}-${Math.random()}`,
+      pricePerKg,
+      dmPct: 90,
+      cpPct: 10,
+      meMjPerKgDm: 9,
+    });
     return res.body.data.id as string;
   };
 
@@ -241,7 +241,6 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .post(api(`/feed/concentrations/${templateId}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const promotedIngredientId = finalized.body.data.feed_item.id as string;
     const stockId = finalized.body.data.stock.id as string;
 
     await request(server())
@@ -282,8 +281,6 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .post(api(`/feed/concentrations/${source.body.data.id}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const sourcePromotedIngredientId = sourceFinalized.body.data.feed_item
-      .id as string;
     const sourceStockId = sourceFinalized.body.data.stock.id as string;
     expect(sourceFinalized.body.data.stock.current_stock_kg).toBe(20);
 
@@ -374,15 +371,13 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .post(api(`/feed/concentrations/${source.body.data.id}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const sourcePromotedIngredientId = sourceFinalized.body.data.feed_item
-      .id as string;
     const sourceStockId = sourceFinalized.body.data.stock.id as string;
 
     const feedItem = await createIngredient(
       'E2E RD-090 All-Linked FeedItem Ingredient',
       999, // deliberately wrong catalogue price — proves the real batch cost wins
     );
-    const feedItemId = await createFeedItem(feedItem, 20, 6);
+    await createFeedItem(feedItem, 20, 6);
 
     const consumer = await request(server())
       .post(api('/feed/concentrations'))

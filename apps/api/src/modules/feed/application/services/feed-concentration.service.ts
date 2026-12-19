@@ -715,7 +715,8 @@ export class FeedConcentrationService {
         feedClass: fi?.feedClass ?? null,
         feedSubType: fi?.feedSubType ?? null,
         // Made from a Concentrate Mixer — restocked by finalizing that concentrate, not by buying.
-        isPreparedFeed: Boolean(fi?.sourceConcentrationId) || !!item.feedStockId,
+        isPreparedFeed:
+          Boolean(fi?.sourceConcentrationId) || !!item.feedStockId,
       };
       // A zero-kg line consumes nothing, so it needs nothing in stock.
       if (item.amountKg <= 0) {
@@ -1051,7 +1052,9 @@ export class FeedConcentrationService {
     };
   }
 
-  private mapPromotedItem(item: FeedItem & { nutritionProfile: NutritionProfile }) {
+  private mapPromotedItem(
+    item: FeedItem & { nutritionProfile: NutritionProfile },
+  ) {
     const p = item.nutritionProfile;
     return {
       id: item.id,
@@ -1104,8 +1107,10 @@ export class FeedConcentrationService {
     const note = 'Computed from the concentrate recipe.';
     const keep =
       existing &&
-      diffNutrition(this.lotResolver.toValues(existing.nutritionProfile), values)
-        .length === 0;
+      diffNutrition(
+        this.lotResolver.toValues(existing.nutritionProfile),
+        values,
+      ).length === 0;
     const profile = keep
       ? existing.nutritionProfile
       : await this.profiles.create(
@@ -1140,7 +1145,9 @@ export class FeedConcentrationService {
       orderBy: { id: 'asc' },
     });
     if (!kg) {
-      throw new BadRequestException('The kg unit is missing from the unit catalogue');
+      throw new BadRequestException(
+        'The kg unit is missing from the unit catalogue',
+      );
     }
     const feedItem = await tx.feedItem.create({
       data: {
@@ -1207,7 +1214,9 @@ export class FeedConcentrationService {
     items: { feedItemId?: string; feedStockId?: string }[],
   ) {
     const itemIds = [
-      ...new Set(items.map((i) => i.feedItemId).filter((id): id is string => !!id)),
+      ...new Set(
+        items.map((i) => i.feedItemId).filter((id): id is string => !!id),
+      ),
     ];
     const stockIds = [
       ...new Set(
@@ -1220,12 +1229,20 @@ export class FeedConcentrationService {
     const [promoted, prepared] = await Promise.all([
       itemIds.length
         ? this.prisma.feedItem.count({
-            where: { farmId, id: { in: itemIds }, sourceConcentrationId: { not: null } },
+            where: {
+              farmId,
+              id: { in: itemIds },
+              sourceConcentrationId: { not: null },
+            },
           })
         : 0,
       stockIds.length
         ? this.prisma.feedStock.count({
-            where: { farmId, id: { in: stockIds }, kind: 'CONCENTRATE_TEMPLATE' },
+            where: {
+              farmId,
+              id: { in: stockIds },
+              kind: 'CONCENTRATE_TEMPLATE',
+            },
           })
         : 0,
     ]);

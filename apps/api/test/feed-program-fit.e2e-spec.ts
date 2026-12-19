@@ -96,12 +96,12 @@ describe('Feed program fit (e2e)', () => {
       ).body.data.id as string;
     [cowX, cowY] = await Promise.all([mkCow('X'), mkCow('Y')]);
 
-    const ing = await postFeedItem(ctx, owner, {
-        name: `E2E PF Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      });
+    await postFeedItem(ctx, owner, {
+      name: `E2E PF Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     itemName = `E2E PF Silage ${stamp}`;
     feedItemId = (
       await request(server())

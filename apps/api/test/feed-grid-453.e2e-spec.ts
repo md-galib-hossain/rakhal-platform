@@ -42,13 +42,16 @@ describe('Feeding Grid — RAKHAL-453 (e2e)', () => {
     cow = c.body.data.id as string;
 
     const ing = await postFeedItem(ctx, owner, {
-        name: `E2E 453 Ingredient ${Date.now()}`,
-        pricePerKg: 10,
-        dmPct: 90,
-        cpPct: 16,
-      });
+      name: `E2E 453 Ingredient ${Date.now()}`,
+      pricePerKg: 10,
+      dmPct: 90,
+      cpPct: 16,
+    });
 
-    await stockFeedItem(ctx, owner, ing.body.data.id, { qtyKg: 1000, costPerKg: 10 });
+    await stockFeedItem(ctx, owner, ing.body.data.id, {
+      qtyKg: 1000,
+      costPerKg: 10,
+    });
     const fi = ing;
     feedItemId = fi.body.data.id as string;
   }, 30_000);

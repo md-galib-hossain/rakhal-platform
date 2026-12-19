@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * Feed distribution ↔ stock atomicity (RD-036).
@@ -45,12 +49,12 @@ describe('Feed distribution ↔ stock atomicity (e2e)', () => {
     financialAccountId = await seededCashAccountId(ctx, owner);
 
     const created = await postFeedItem(ctx, owner, {
-        name: `E2E Atomicity Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 10,
-        meMjPerKgDm: 9,
-      });
+      name: `E2E Atomicity Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 10,
+      meMjPerKgDm: 9,
+    });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
     await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 8 });
@@ -106,7 +110,10 @@ describe('Feed distribution ↔ stock atomicity (e2e)', () => {
     return request(server())
       .post(api('/feed/distributions'))
       .set(...auth(owner))
-      .send({ concentrationId, items: [{ sourceId: ingredientId, actualKg, stockId }] });
+      .send({
+        concentrationId,
+        items: [{ sourceId: ingredientId, actualKg, stockId }],
+      });
   }
 
   it('never lets two concurrent distributions over-draw one lot', async () => {

@@ -571,9 +571,7 @@ export class FeedRequirementsService {
     return {
       by_feed: byFeed,
       by_ration: byRation,
-      grand_total_kg: round2(
-        byFeed.reduce((sum, i) => sum + i.total_kg, 0),
-      ),
+      grand_total_kg: round2(byFeed.reduce((sum, i) => sum + i.total_kg, 0)),
       requirement,
       has_active_ration: true,
     };

@@ -41,5 +41,4 @@ export class CreateFeedItemBatchDto {
   @ValidateNested()
   @Type(() => NutritionInputDto)
   nutrition?: NutritionInputDto;
-
 }

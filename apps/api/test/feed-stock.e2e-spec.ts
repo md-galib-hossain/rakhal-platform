@@ -2,7 +2,11 @@ import request from 'supertest';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * Feed Formulator — Phase 4 of the epic in
@@ -68,12 +72,12 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
     worker = await loginAs(ctx, 'worker@demo.rakhal.test', 'WorkerPass123');
 
     const created = await postFeedItem(ctx, owner, {
-        name: `E2E Stock Base Ingredient ${Date.now()}`,
-        pricePerKg: 10,
-        dmPct: 90,
-        cpPct: 12,
-        meMjPerKgDm: 10,
-      });
+      name: `E2E Stock Base Ingredient ${Date.now()}`,
+      pricePerKg: 10,
+      dmPct: 90,
+      cpPct: 12,
+      meMjPerKgDm: 10,
+    });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
     await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 10 });
@@ -219,9 +223,9 @@ describe('Feed Formulator — feed stock production (e2e)', () => {
         .expect(200);
 
       const secondIngredient = await postFeedItem(ctx, owner, {
-          name: `E2E Deleted-Lot Feed Attempt ${Date.now()}`,
-          pricePerKg: 5,
-        });
+        name: `E2E Deleted-Lot Feed Attempt ${Date.now()}`,
+        pricePerKg: 5,
+      });
       const conc = await request(server())
         .post(api('/feed/concentrations'))
         .set(...auth(owner))

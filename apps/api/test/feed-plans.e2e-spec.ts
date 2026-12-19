@@ -64,13 +64,16 @@ describe('Feed Plans (e2e)', () => {
     cow = c.body.data.id as string;
 
     const ing = await postFeedItem(ctx, owner, {
-        name: `E2E Plan Silage ${stamp}`,
-        feedClass: 'FORAGE',
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      });
-    await stockFeedItem(ctx, owner, ing.body.data.id, { qtyKg: 500, costPerKg: 8 });
+      name: `E2E Plan Silage ${stamp}`,
+      feedClass: 'FORAGE',
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
+    await stockFeedItem(ctx, owner, ing.body.data.id, {
+      qtyKg: 500,
+      costPerKg: 8,
+    });
     const fi = ing;
     feedItemId = fi.body.data.id as string;
 

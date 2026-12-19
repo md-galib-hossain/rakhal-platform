@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * `POST /feed/stock/bulk-delete` — the backend half of the shared bulk-select/bulk-delete "dock"
@@ -60,12 +64,12 @@ describe('Feed stock (Prepared) bulk-delete (e2e)', () => {
     worker = await loginAs(ctx, 'worker@demo.rakhal.test', 'WorkerPass123');
 
     const created = await postFeedItem(ctx, owner, {
-        name: `E2E Bulk Stock Base Ingredient ${Date.now()}`,
-        pricePerKg: 10,
-        dmPct: 90,
-        cpPct: 12,
-        meMjPerKgDm: 10,
-      });
+      name: `E2E Bulk Stock Base Ingredient ${Date.now()}`,
+      pricePerKg: 10,
+      dmPct: 90,
+      cpPct: 12,
+      meMjPerKgDm: 10,
+    });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
     await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 10 });

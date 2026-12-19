@@ -1,12 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
-  FeedClass,
   FeedConcentrationKind,
   FeedPlanKind,
   FeedPlanLineType,
   FeedPlanTarget,
   FeedStockMovementReason,
-  FeedSubType,
   NutritionSource as PrismaNutritionSource,
   type Prisma,
 } from '@prisma/client';

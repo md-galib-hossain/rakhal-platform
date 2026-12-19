@@ -66,16 +66,20 @@ export class FeedItemResponseDto {
   feedClass!: FeedClass;
   @ApiProperty({ enum: FeedSubType, enumName: 'FeedSubType', nullable: true })
   feedSubType!: FeedSubType | null;
-  @ApiProperty({ description: "The item's current (immutable) nutrition profile." })
+  @ApiProperty({
+    description: "The item's current (immutable) nutrition profile.",
+  })
   nutritionProfileId!: string;
   @ApiProperty({
     ...NULLABLE_NUMBER,
-    description: 'Reference price in Tk per unit, used when the item has no lot.',
+    description:
+      'Reference price in Tk per unit, used when the item has no lot.',
   })
   defaultCostPerUnit!: number | null;
   @ApiProperty({
     ...NULLABLE_STRING,
-    description: 'Set on the zero-stock item promoted from a finalized concentrate.',
+    description:
+      'Set on the zero-stock item promoted from a finalized concentrate.',
   })
   sourceConcentrationId!: string | null;
   @ApiProperty() unitId!: string;
@@ -88,19 +92,23 @@ export class FeedItemResponseDto {
   @ApiProperty(DATE_TIME) createdAt!: Date;
   @ApiProperty(DATE_TIME) updatedAt!: Date;
   @ApiProperty({ type: () => UnitResponseDto }) unit!: UnitResponseDto;
-  @ApiProperty({ description: 'Sum of the batches (0 for an item with no stock).' })
+  @ApiProperty({
+    description: 'Sum of the batches (0 for an item with no stock).',
+  })
   currentStock!: number;
   @ApiProperty({ description: 'currentStock > 0; never hides the item.' })
   inStock!: boolean;
   @ApiProperty({
-    description: "Newest lot's cost when any lot exists, else defaultCostPerUnit, else 0.",
+    description:
+      "Newest lot's cost when any lot exists, else defaultCostPerUnit, else 0.",
   })
   costPerUnit!: number;
   @ApiProperty({ description: 'Same as costPerUnit (explicit name).' })
   effectiveCostPerUnit!: number;
   @ApiProperty({
     ...NULLABLE_NUMBER,
-    description: 'effectiveCostPerUnit / kg-per-unit; null when the unit has no kg weight.',
+    description:
+      'effectiveCostPerUnit / kg-per-unit; null when the unit has no kg weight.',
   })
   effectivePricePerKg!: number | null;
   @ApiProperty(DATE_TIME) purchaseDate!: Date;

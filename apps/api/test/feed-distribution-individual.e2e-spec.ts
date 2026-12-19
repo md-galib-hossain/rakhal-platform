@@ -40,13 +40,13 @@ describe('Feed Formulator — individual-cow distribution + efficiency (e2e)', (
     ownerUserId = user.id;
 
     const created = await postFeedItem(ctx, owner, {
-        name: `E2E Individual Dist Ingredient ${Date.now()}`,
-        stockKg: 100000,
-        pricePerKg: 12,
-        dmPct: 90,
-        cpPct: 14,
-        meMjPerKgDm: 10,
-      });
+      name: `E2E Individual Dist Ingredient ${Date.now()}`,
+      stockKg: 100000,
+      pricePerKg: 12,
+      dmPct: 90,
+      cpPct: 14,
+      meMjPerKgDm: 10,
+    });
     ingredientId = created.body.data.id as string;
     concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);

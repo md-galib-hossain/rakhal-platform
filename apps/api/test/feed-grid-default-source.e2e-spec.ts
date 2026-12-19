@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { postFeedItem, createFeedItem } from './utils/feed';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-431 (Feeding Favourites, `docs/EPIC_FEEDING_FAVOURITES.md`) — the resolution ladder
@@ -24,8 +24,6 @@ describe('Feeding Grid — default_source resolution ladder (e2e, RAKHAL-431)', 
   const server = () => ctx.app.getHttpServer();
   const tag = (label: string) =>
     `E2E-GRIDDS-${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-
-  let ingredientId: string;
 
   const createCow = async (label: string) => {
     const res = await request(server())
@@ -59,11 +57,11 @@ describe('Feeding Grid — default_source resolution ladder (e2e, RAKHAL-431)', 
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
 
     const ingredient = await postFeedItem(ctx, owner, {
-        name: `E2E GridDS Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 16,
-      });
+      name: `E2E GridDS Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 16,
+    });
     ingredientId = ingredient.body.data.id as string;
   }, 30_000);
 

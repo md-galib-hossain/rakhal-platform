@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { postFeedItem, createFeedItem, stockFeedItem } from './utils/feed';
+import { postFeedItem, stockFeedItem } from './utils/feed';
 
 /**
  * `POST /inventory/feed-items/bulk-delete` — the backend half of the shared bulk-select/
@@ -23,12 +23,15 @@ describe('Feed item (Purchased) bulk-delete (e2e)', () => {
 
   async function createFeedItem(name: string) {
     const ingredient = await postFeedItem(ctx, owner, {
-        name: `E2E Bulk Feed Ingredient ${Date.now()}-${Math.random()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-      });
+      name,
+      pricePerKg: 8,
+      dmPct: 90,
+    });
 
-    await stockFeedItem(ctx, owner, ingredient.body.data.id, { qtyKg: 50, costPerKg: 8 });
+    await stockFeedItem(ctx, owner, ingredient.body.data.id, {
+      qtyKg: 50,
+      costPerKg: 8,
+    });
     const res = ingredient;
     return res.body.data.id as string;
   }

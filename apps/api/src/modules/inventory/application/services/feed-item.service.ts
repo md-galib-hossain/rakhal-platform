@@ -474,13 +474,7 @@ export class FeedItemService {
     dto: CreateFeedItemBatchDto,
     tx: Prisma.TransactionClient,
   ): Promise<{ batchId: string }> {
-    const { batchId } = await this.createLotIn(
-      tx,
-      farmId,
-      userId,
-      itemId,
-      dto,
-    );
+    const { batchId } = await this.createLotIn(tx, farmId, userId, itemId, dto);
     return { batchId };
   }
 
@@ -506,7 +500,10 @@ export class FeedItemService {
         const p = await this.profiles.create(
           farmId,
           userId,
-          { ...this.profileInput(dto.nutrition), supersedesId: item.nutritionProfileId },
+          {
+            ...this.profileInput(dto.nutrition),
+            supersedesId: item.nutritionProfileId,
+          },
           tx,
         );
         profileId = p.id;

@@ -557,7 +557,9 @@ async function seedFeedInventory(
       },
     });
   }
-  console.log(`  ✔ feed inventory seeded for ${prefix} (${items.length} items)`);
+  console.log(
+    `  ✔ feed inventory seeded for ${prefix} (${items.length} items)`,
+  );
 }
 
 async function seedFarmSubscription(

@@ -2,7 +2,11 @@ import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { postFeedItem, stockFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * Feed Formulator — Phase 7 of the epic in
@@ -49,12 +53,12 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
     ownerUserId = user.id;
 
     const created = await postFeedItem(ctx, owner, {
-        name: `E2E Kind Split Base Ingredient ${Date.now()}`,
-        pricePerKg: 15,
-        dmPct: 90,
-        cpPct: 12,
-        meMjPerKgDm: 10,
-      });
+      name: `E2E Kind Split Base Ingredient ${Date.now()}`,
+      pricePerKg: 15,
+      dmPct: 90,
+      cpPct: 12,
+      meMjPerKgDm: 10,
+    });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
     await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 15 });
@@ -221,7 +225,11 @@ describe('Feed Formulator — concentration kind split (e2e)', () => {
 
     // ...and no inventory item named after the TMR exists.
     const listAfterMixtureFinalize = await request(server())
-      .get(api(`/inventory/feed-items?search=${encodeURIComponent(mixtureName)}&limit=100`))
+      .get(
+        api(
+          `/inventory/feed-items?search=${encodeURIComponent(mixtureName)}&limit=100`,
+        ),
+      )
       .set(...auth(owner))
       .expect(200);
     expect(listAfterMixtureFinalize.body.data).toHaveLength(0);

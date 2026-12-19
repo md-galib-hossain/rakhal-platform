@@ -43,12 +43,12 @@ describe('Feeding Grid — concurrent draft save race (e2e, RD-089)', () => {
       .expect(201);
     cattleId = cattle.body.data.id as string;
 
-    const ingredient = await postFeedItem(ctx, owner, {
-        name: `E2E RD089 Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 16,
-      });
+    await postFeedItem(ctx, owner, {
+      name: `E2E RD089 Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 16,
+    });
 
     const item = await request(server())
       .post(api('/inventory/feed-items'))
