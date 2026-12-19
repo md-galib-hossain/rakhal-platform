@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeedItem } from "@/features/inventory/types";
-import { distributionLineKey, effectiveFromFigures, effectiveFromLot, formLineKey, itemStockKg } from "./recipe-line";
+import { distributionLineKey, effectiveFromFigures, effectiveFromItem, formLineKey, itemStockKg } from "./recipe-line";
 
 const profile = (dmPct: number, cpPct: number, meMjPerKgDm: number) =>
   ({
@@ -13,7 +13,6 @@ const profile = (dmPct: number, cpPct: number, meMjPerKgDm: number) =>
     sourceRef: null,
     note: null,
     supersedesId: null,
-    copiedFromIngredientId: null,
     createdAt: "",
     fatPct: null,
     ndfPct: null,
@@ -40,50 +39,59 @@ const lot = (id: string, stock: number, cost: number, cp: number) => ({
   nutrition: profile(90, cp, 10),
 });
 
-const item = (batches: ReturnType<typeof lot>[]) =>
+const item = (batches: ReturnType<typeof lot>[], extra: Partial<FeedItem> = {}) =>
   ({
     unit: { dimension: "WEIGHT", conversionToBase: 1 },
     kgPerUnit: null,
+    nutrition: profile(88, 12, 9),
+    effectivePricePerKg: 6,
     batches,
+    ...extra,
   }) as unknown as FeedItem;
 
 describe("formLineKey", () => {
-  it("keys a catalogue line by its ingredient", () => {
-    expect(formLineKey({ ingredientId: "ing" })).toBe("ing");
+  it("keys an inventory line by its item, plus the pinned lot", () => {
+    expect(formLineKey({ feedItemId: "item" })).toBe("item");
+    expect(formLineKey({ feedItemId: "item", feedItemBatchId: "lot" })).toBe("item:lot");
   });
 
-  it("keys a lot-backed line by its product, plus the pinned lot", () => {
-    expect(formLineKey({ ingredientId: "ing", feedItemId: "item" })).toBe("item");
-    expect(formLineKey({ ingredientId: "ing", feedItemId: "item", feedItemBatchId: "lot" })).toBe("item:lot");
-    expect(formLineKey({ feedItemId: "item" })).toBe("item");
+  it("keys a prepared-batch line by stock:<id>, like the backend", () => {
+    expect(formLineKey({ feedStockId: "s1" })).toBe("stock:s1");
+    expect(formLineKey({ feedItemId: "item", feedStockId: "s1" })).toBe("item");
   });
 });
 
 describe("distributionLineKey", () => {
-  it("prefers the ingredient and falls back to the product", () => {
-    expect(distributionLineKey({ ingredient_id: "ing", feed_item_id: "item" })).toBe("ing");
-    expect(distributionLineKey({ ingredient_id: null, feed_item_id: "item" })).toBe("item");
+  it("uses the item id and falls back to the prepared batch", () => {
+    expect(distributionLineKey({ feed_item_id: "item", feed_stock_id: "s1" })).toBe("item");
+    expect(distributionLineKey({ feed_item_id: null, feed_stock_id: "s1" })).toBe("s1");
   });
 });
 
-describe("effectiveFromLot", () => {
-  const two = item([lot("a", 0, 5, 9), lot("b", 20, 8, 15)]);
-
-  it("uses the first lot that still has stock (FIFO head)", () => {
-    const eff = effectiveFromLot(two);
-    expect(eff?.cpPct).toBe(15);
-    expect(eff?.pricePerKg).toBe(8);
+describe("effectiveFromItem", () => {
+  it("uses the item's own profile and effective price, never its stock", () => {
+    const zeroStock = item([], { currentStock: 0, inStock: false } as Partial<FeedItem>);
+    const eff = effectiveFromItem(zeroStock);
+    expect(eff.dmPct).toBe(88);
+    expect(eff.cpPct).toBe(12);
+    expect(eff.pricePerKg).toBe(6);
   });
 
-  it("uses a pinned lot even when an older one has stock", () => {
-    const pinned = effectiveFromLot(item([lot("a", 10, 5, 9), lot("b", 20, 8, 15)]), "b");
-    expect(pinned?.cpPct).toBe(15);
-    expect(pinned?.pricePerKg).toBe(8);
+  it("is identical for a zero-stock and a stocked item with the same profile and price", () => {
+    const a = effectiveFromItem(item([], { currentStock: 0 } as Partial<FeedItem>));
+    const b = effectiveFromItem(item([lot("a", 50, 6, 12)], { currentStock: 50 } as Partial<FeedItem>));
+    expect(a).toEqual(b);
   });
 
-  it("falls back to the newest lot on an empty shelf and returns null with no lots", () => {
-    expect(effectiveFromLot(item([lot("a", 0, 5, 9), lot("b", 0, 8, 15)]))?.cpPct).toBe(15);
-    expect(effectiveFromLot(item([]))).toBeNull();
+  it("uses a pinned lot's profile and cost instead of the item's", () => {
+    const two = item([lot("a", 10, 5, 9), lot("b", 20, 8, 15)]);
+    const pinned = effectiveFromItem(two, "b");
+    expect(pinned.cpPct).toBe(15);
+    expect(pinned.pricePerKg).toBe(8);
+  });
+
+  it("prices at 0 when the item has no kg weight and no price", () => {
+    expect(effectiveFromItem(item([], { effectivePricePerKg: null } as Partial<FeedItem>)).pricePerKg).toBe(0);
   });
 });
 

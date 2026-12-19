@@ -67,6 +67,7 @@ function FeedItemCard({
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
           <Chip variant="muted">{t(`classOptions.${feedItem.feedClass}`)}</Chip>
           <Chip variant="muted">{feedCategoryLabel(t, feedItem)}</Chip>
+          {feedItem.sourceConcentrationId ? <Chip variant="info">{t("concentrateMixTag")}</Chip> : null}
         </div>
       </div>
 
@@ -97,9 +98,17 @@ function FeedItemCard({
             <Package className="size-[18px]" aria-hidden />
             {t("columns.stock")}
           </span>
-          <span className="flex items-baseline gap-1">
-            <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[feedItem.stockStatus])}>{feedItem.currentStock}</span>
-            <span className="text-sm font-medium text-muted-foreground">{feedItem.unit.symbol}</span>
+          <span className="flex flex-col items-end gap-0.5">
+            <span className="flex items-baseline gap-1">
+              <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[feedItem.stockStatus])}>{feedItem.currentStock}</span>
+              <span className="text-sm font-medium text-muted-foreground">{feedItem.unit.symbol}</span>
+            </span>
+            {feedItem.stockStatus !== "adequate" ? (
+              <span className={cn("text-xs font-medium", STOCK_COLOR[feedItem.stockStatus])}>{t(`stockStatus.${feedItem.stockStatus}`)}</span>
+            ) : null}
+            {feedItem.preparedStockKg != null ? (
+              <span className="text-xs text-muted-foreground">{t("preparedStock", { kg: feedItem.preparedStockKg })}</span>
+            ) : null}
           </span>
         </div>
       </div>

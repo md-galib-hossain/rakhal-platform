@@ -898,6 +898,7 @@ function UnifiedGrid({
         title={t("confirmDialog.title")}
         description={t("confirmDialog.description", { count: selectedIds.length, kg: Math.round(totalKg * 10) / 10 })}
         confirmLabel={t("confirmDialog.confirm")}
+        cancelLabel={t("confirmDialog.cancel")}
         variant="primary"
         onConfirm={() => run("confirm")}
       />

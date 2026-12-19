@@ -13,7 +13,7 @@ const SOURCES: NutritionSource[] = ["MANUFACTURER", "LAB", "FARM_ESTIMATE", "REF
 
 /** A number input that keeps what is typed ("8.", "0.") as text and only reports parsed numbers, so a
  * controlled numeric prop never eats the decimal point mid-typing. Re-syncs when the parent changes
- * the value from outside (e.g. "copy from catalogue"). */
+ * the value from outside (e.g. when the form is reset). */
 function NumField({
   id,
   label,

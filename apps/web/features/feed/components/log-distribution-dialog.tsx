@@ -16,7 +16,8 @@ import { useCattleDetail } from "@/features/cattle/hooks/use-cattle";
 import { useConcentrationDetail, useLogDistribution } from "../hooks/use-feed";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
 import { Label } from "@rakhal/ui/ui/label";
-import { IngredientPicker, type IngredientOption } from "./ingredient-picker";
+import { InventoryItemPicker } from "./inventory-item-picker";
+import type { FeedItem } from "@/features/inventory/types";
 import { X } from "lucide-react";
 import { distributionLineKey } from "../lib/recipe-line";
 
@@ -30,7 +31,7 @@ function todayStr() {
  * Ration's own target (one cow or the herd, always derived server-side from `concentrationId`,
  * never picked here). Single step, mirroring `record-batch-dialog.tsx`'s shell (read-only info
  * tiles + a confirm footer) rather than a multi-step wizard, since there's no target to pick — the
- * TMR already fixed that at creation. Per-ingredient actual-kg inputs default to the TMR's planned
+ * TMR already fixed that at creation. Per-line actual-kg inputs default to the TMR's planned
  * amounts; leaving every one unchanged confirms exactly what was planned. No stock-lot picker (a
  * genuinely new-to-this-codebase UI surface the plan flagged as an open question) — `POST
  * /feed/distributions` auto-resolves the TMR's own finalized batch lot server-side
@@ -66,14 +67,14 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
   const [refusalOverrides, setRefusalOverrides] = useState<Record<string, number>>({});
   // User request 2026-09-23: "Feed Today" must not be limited to whatever's baked into the recipe
   // — a farm feeds whatever's actually in front of the cow. Extra lines, added on top of the fixed
-  // recipe below, from the same ingredient catalogue the ration builder already uses.
-  const [extraLines, setExtraLines] = useState<{ ingredientId: string; name: string; actualKg: number; refusalKg: number }[]>([]);
+  // recipe below, from the same Inventory item picker the ration builder uses.
+  const [extraLines, setExtraLines] = useState<{ sourceId: string; name: string; actualKg: number; refusalKg: number }[]>([]);
   const [notes, setNotes] = useState("");
   const [distributedAt, setDistributedAt] = useState(todayStr());
   const [submitting, setSubmitting] = useState(false);
 
-  const actualByIngredient = Object.fromEntries(
-    (detail.data?.ingredients ?? []).map((line) => [
+  const actualBySource = Object.fromEntries(
+    (detail.data?.lines ?? []).map((line) => [
       distributionLineKey(line),
       actualOverrides[distributionLineKey(line)] ?? line.amount_kg,
     ]),
@@ -85,15 +86,15 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
       : (cattle.data?.name ?? cattle.data?.tagNumber ?? "—");
 
   const totalActualKg =
-    Object.values(actualByIngredient).reduce((sum, v) => sum + (v || 0), 0) +
+    Object.values(actualBySource).reduce((sum, v) => sum + (v || 0), 0) +
     extraLines.reduce((sum, l) => sum + l.actualKg, 0);
 
-  function handleAddIngredient(option: IngredientOption) {
-    setExtraLines((prev) => [...prev, { ingredientId: option.id, name: option.nameEn, actualKg: 0, refusalKg: 0 }]);
+  function handleAddItem(item: FeedItem) {
+    setExtraLines((prev) => [...prev, { sourceId: item.id, name: item.name, actualKg: 0, refusalKg: 0 }]);
   }
 
-  function handleRemoveExtraLine(ingredientId: string) {
-    setExtraLines((prev) => prev.filter((l) => l.ingredientId !== ingredientId));
+  function handleRemoveExtraLine(sourceId: string) {
+    setExtraLines((prev) => prev.filter((l) => l.sourceId !== sourceId));
   }
 
   async function handleConfirm() {
@@ -105,13 +106,13 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
         distributedAt: distributedAt || undefined,
         notes: notes.trim() || undefined,
         items: [
-          ...detail.data.ingredients.map((line) => ({
-            ingredientId: distributionLineKey(line),
-            actualKg: actualByIngredient[distributionLineKey(line)] ?? line.amount_kg,
+          ...detail.data.lines.map((line) => ({
+            sourceId: distributionLineKey(line),
+            actualKg: actualBySource[distributionLineKey(line)] ?? line.amount_kg,
             refusalKg: refusalOverrides[distributionLineKey(line)] ?? 0,
           })),
           ...extraLines.map((l) => ({
-            ingredientId: l.ingredientId,
+            sourceId: l.sourceId,
             actualKg: l.actualKg,
             refusalKg: l.refusalKg,
           })),
@@ -174,9 +175,9 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
             </div>
 
             <div className="flex flex-col gap-3">
-              <p className="text-sm font-semibold text-foreground">{t("ingredients")}</p>
+              <p className="text-sm font-semibold text-foreground">{t("lines")}</p>
               <div className="flex flex-col divide-y divide-border rounded-xl border border-border">
-                {detail.data.ingredients.map((line) => (
+                {detail.data.lines.map((line) => (
                   <div key={distributionLineKey(line)} className="flex items-center justify-between gap-3 p-3">
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-foreground">{line.name ?? distributionLineKey(line)}</span>
@@ -190,7 +191,7 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                           type="number"
                           min={0}
                           step="0.01"
-                          value={actualByIngredient[distributionLineKey(line)] ?? line.amount_kg}
+                          value={actualBySource[distributionLineKey(line)] ?? line.amount_kg}
                           onChange={(e) =>
                             setActualOverrides((prev) => ({
                               ...prev,
@@ -224,7 +225,7 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                   </div>
                 ))}
                 {extraLines.map((line) => (
-                  <div key={line.ingredientId} className="flex items-center justify-between gap-3 p-3">
+                  <div key={line.sourceId} className="flex items-center justify-between gap-3 p-3">
                     <div className="flex flex-col">
                       <span className="text-sm font-medium text-foreground">{line.name}</span>
                       <span className="text-xs text-muted-foreground">{t("notPlanned")}</span>
@@ -239,7 +240,7 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                           onChange={(e) =>
                             setExtraLines((prev) =>
                               prev.map((l) =>
-                                l.ingredientId === line.ingredientId
+                                l.sourceId === line.sourceId
                                   ? { ...l, actualKg: Number(e.target.value) || 0 }
                                   : l,
                               ),
@@ -260,7 +261,7 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                           onChange={(e) =>
                             setExtraLines((prev) =>
                               prev.map((l) =>
-                                l.ingredientId === line.ingredientId
+                                l.sourceId === line.sourceId
                                   ? { ...l, refusalKg: Number(e.target.value) || 0 }
                                   : l,
                               ),
@@ -273,7 +274,7 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                       </div>
                       <button
                         type="button"
-                        onClick={() => handleRemoveExtraLine(line.ingredientId)}
+                        onClick={() => handleRemoveExtraLine(line.sourceId)}
                         aria-label={t("removeLine")}
                         className="text-muted-foreground transition-colors hover:text-destructive"
                       >
@@ -283,10 +284,11 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                   </div>
                 ))}
               </div>
-              <IngredientPicker
-                onSelect={handleAddIngredient}
-                excludeIds={[...detail.data.ingredients.map((l) => distributionLineKey(l)), ...extraLines.map((l) => l.ingredientId)]}
-                placeholder={t("addIngredient")}
+              <InventoryItemPicker
+                selectedIds={[]}
+                onSelect={handleAddItem}
+                excludeIds={[...detail.data.lines.map((l) => distributionLineKey(l)), ...extraLines.map((l) => l.sourceId)]}
+                label={t("addItem")}
                 className="self-start"
               />
             </div>

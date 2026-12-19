@@ -35,12 +35,10 @@ export const medicineFormSchema = z.object({
 });
 export type MedicineFormInput = z.infer<typeof medicineFormSchema>;
 
-/** Mirrors `CreateFeedItemDto`/`UpdateFeedItemDto` (verified live against
- * `rakhal-backend/src/modules/inventory/presentation/dto/{create,update}-feed-item.dto.ts`) — one
- * shape for both create and edit, where `currentStock` stays a normal editable field; tracked
- * corrections go through the separate audited adjust-stock endpoint instead (`feedItemAdjustStockFormSchema`).
- * `ingredientId` is required — every feed
- * item links to a Feed Formulator catalogue/custom ingredient (`feed_taxonomy_unification`). */
+/** "Create Feed Item" (ADR-026, M28) mirrors `CreateFeedItemDto`/`UpdateFeedItemDto`. The item owns its
+ * nutrition profile and a reference price; stock is an optional extra (`addStock` is a UI-only switch,
+ * never sent) so the default creates a zero-stock item. Tracked stock corrections go through the
+ * audited adjust-stock endpoint (`feedItemAdjustStockFormSchema`), restocks through the batch dialog. */
 const optionalPct = z.number().min(0).max(100).nullable().optional();
 
 /** Nutrition profile section (ADR-026): DM/CP/ME required, everything else optional (`null` = not
@@ -65,28 +63,37 @@ export const nutritionFormSchema = z.object({
 });
 export type NutritionFormInput = z.infer<typeof nutritionFormSchema>;
 
-/** `ingredientId` is optional since MILESTONE 26 — a feed item carries its own nutrition profile;
- * the ingredient is only an optional "copy from catalogue" source and price-sync target. On create
- * the `nutrition` object is required (the section renders in create mode only; editing a lot's
- * nutrition happens per batch from the detail sheet), so it stays optional in the schema. */
-export const feedItemFormSchema = z.object({
-  name: z.string().trim().min(1),
-  feedClass: z.enum(["FORAGE", "CONCENTRATE", "MINERAL", "VITAMIN", "ADDITIVE", "OTHER"]),
-  feedSubType: z
-    .enum(["GREEN_FODDER", "ROUGHAGE", "SILAGE", "HAY", "STRAW", "GRAIN", "OILCAKE", "BY_PRODUCT", "COMPOUND_PELLET", "PREMIX", "SUPPLEMENT", "OTHER"])
-    .optional(),
-  ingredientId: z.string().trim().optional(),
-  nutrition: nutritionFormSchema.optional(),
-  batchCode: z.string().trim().optional(),
-  unitId: z.string().min(1),
-  kgPerUnit: z.number().min(0).optional(),
-  currentStock: z.number().min(0),
-  costPerUnit: z.number().min(0),
-  lowStockThreshold: z.number().min(0).optional(),
-  supplier: z.string().trim().optional(),
-  purchaseDate: z.string().min(1),
-  notes: z.string().trim().optional(),
-});
+const feedSubTypes = ["GREEN_FODDER", "ROUGHAGE", "SILAGE", "HAY", "STRAW", "GRAIN", "OILCAKE", "BY_PRODUCT", "COMPOUND_PELLET", "PREMIX", "SUPPLEMENT", "OTHER"] as const;
+
+/** One schema for create and edit. `nutrition` (DM/CP/ME required) is always present; the stock block is
+ * only validated when `addStock` is on, and then `initialStock` must be above zero. */
+export const feedItemFormSchema = z
+  .object({
+    name: z.string().trim().min(1),
+    feedClass: z.enum(["FORAGE", "CONCENTRATE", "MINERAL", "VITAMIN", "ADDITIVE", "OTHER"]),
+    feedSubType: z.enum(feedSubTypes).optional(),
+    unitId: z.string().min(1),
+    kgPerUnit: z.number().min(0).optional(),
+    lowStockThreshold: z.number().min(0).optional(),
+    supplier: z.string().trim().optional(),
+    notes: z.string().trim().optional(),
+    nutrition: nutritionFormSchema,
+    /** Reference price, Tk per unit. */
+    defaultCostPerUnit: z.number().min(0).optional(),
+    addStock: z.boolean(),
+    initialStock: z.number().min(0).optional(),
+    costPerUnit: z.number().min(0).optional(),
+    purchaseDate: z.string().optional(),
+    batchCode: z.string().trim().optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.addStock) return;
+    if (v.initialStock == null || !(v.initialStock > 0)) {
+      ctx.addIssue({ code: "custom", path: ["initialStock"], message: "initialStockRequired" });
+    }
+    if (v.costPerUnit == null) ctx.addIssue({ code: "custom", path: ["costPerUnit"], message: "required" });
+    if (!v.purchaseDate) ctx.addIssue({ code: "custom", path: ["purchaseDate"], message: "required" });
+  });
 export type FeedItemFormInput = z.infer<typeof feedItemFormSchema>;
 
 /** Restock ("Add batch") — mirrors `CreateFeedItemBatchDto`. Nutrition is handled separately (only
