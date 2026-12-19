@@ -56,13 +56,12 @@ describe('Feeding Grid — default_source resolution ladder (e2e, RAKHAL-431)', 
     prisma = ctx.app.get(PrismaService);
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
 
-    const ingredient = await postFeedItem(ctx, owner, {
+    await postFeedItem(ctx, owner, {
       name: `E2E GridDS Ingredient ${Date.now()}`,
       pricePerKg: 8,
       dmPct: 90,
       cpPct: 16,
     });
-    ingredientId = ingredient.body.data.id as string;
   }, 30_000);
 
   afterAll(async () => {

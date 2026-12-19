@@ -1,5 +1,4 @@
 import request from 'supertest';
-import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { postFeedItem } from './utils/feed';
 
@@ -32,7 +31,6 @@ describe('Feed Distribution (e2e)', () => {
     ctx = await createTestApp();
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
     worker = await loginAs(ctx, 'worker@demo.rakhal.test', 'WorkerPass123');
-    prisma = ctx.app.get(PrismaService);
 
     const mkItem = async (label: string, pricePerKg: number) => {
       const res = await postFeedItem(ctx, owner, {

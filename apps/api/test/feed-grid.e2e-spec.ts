@@ -56,13 +56,12 @@ describe('Feeding Grid (e2e)', () => {
       .expect(201);
     cowB = cattleB.body.data.id as string;
 
-    const ingredient = await postFeedItem(ctx, owner, {
+    await postFeedItem(ctx, owner, {
       name: `E2E Grid Ingredient ${Date.now()}`,
       pricePerKg: 10,
       dmPct: 90,
       cpPct: 16,
     });
-    ingredientId = ingredient.body.data.id as string;
 
     const feedItem = await request(server())
       .post(api('/inventory/feed-items'))

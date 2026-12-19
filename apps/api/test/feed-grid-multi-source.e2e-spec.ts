@@ -68,13 +68,12 @@ describe('Feeding Grid — multi-source confirm (e2e, RAKHAL-430)', () => {
       .expect(201);
     cowB = cattleB.body.data.id as string;
 
-    const ingredient = await postFeedItem(ctx, owner, {
+    await postFeedItem(ctx, owner, {
       name: `E2E Grid MS Ingredient ${Date.now()}`,
       pricePerKg: 8,
       dmPct: 90,
       cpPct: 16,
     });
-    ingredientId = ingredient.body.data.id as string;
   }, 30_000);
 
   afterAll(async () => {
