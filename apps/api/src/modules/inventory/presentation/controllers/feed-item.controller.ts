@@ -24,6 +24,7 @@ import { CreateFeedItemBatchDto } from '../dto/create-feed-item-batch.dto';
 import { FeedBatchCodeQueryDto } from '../dto/feed-batch-code-query.dto';
 import { UpdateFeedBatchNutritionDto } from '../dto/update-feed-batch-nutrition.dto';
 import { ListFeedItemQueryDto } from '../dto/list-feed-item-query.dto';
+import { ListFormulationQueryDto } from '../dto/list-formulation-query.dto';
 import { UpdateFeedItemDto } from '../dto/update-feed-item.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
@@ -86,14 +87,18 @@ export class FeedItemController {
 
   /**
    * Every live feed item (zero-stock ones included) with its nutrition profile and effective price —
-   * the picker source for the Concentrate Mixer, TMR and Feed Formulator. Not paginated (capped).
-   * Registered before `:id`.
+   * the picker source for the Concentrate Mixer, TMR and Feed Formulator. Ordered feed class, name, id;
+   * `search` / `feedClass` / `limit` (max 500, default 500) / `cursor` reach every item of a large farm —
+   * `meta.hasNextPage` says the page was truncated. Registered before `:id`.
    */
   @Get('formulation')
   @RequirePermission('inventory.read')
-  @ApiEnvelopeResponse(FeedItemResponseDto, { isArray: true })
-  formulation(@CurrentFarmId() farmId: string) {
-    return this.feedItemService.listForFormulation(farmId);
+  @ApiPaginatedResponse(FeedItemResponseDto)
+  formulation(
+    @CurrentFarmId() farmId: string,
+    @Query() query: ListFormulationQueryDto,
+  ) {
+    return this.feedItemService.listForFormulation(farmId, query);
   }
 
   @Get()

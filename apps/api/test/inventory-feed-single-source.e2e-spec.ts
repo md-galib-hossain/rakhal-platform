@@ -236,7 +236,8 @@ describe('Inventory feed item as the single source (e2e, M28)', () => {
     const created = await getItem(promoted.id);
     expect(created.sourceConcentrationId).toBe(mixerId);
     expect(created.feedClass).toBe('CONCENTRATE');
-    expect(created.currentStock).toBe(0); // the prepared batch lives in /feed/stock
+    expect(created.currentStock).toBe(10); // the prepared batch (10 kg) counts (defect 2)
+    expect(created.preparedStockKg).toBe(10);
     expect(created.effectivePricePerKg).toBe(10);
     expect(created.nutrition.cpPct).toBe(10);
 
@@ -263,6 +264,167 @@ describe('Inventory feed item as the single source (e2e, M28)', () => {
       .send({})
       .expect(201);
     expect(again.body.data.feed_item.id).toBe(promoted.id);
+  });
+
+  it('a promoted concentrate item reports its prepared-batch stock (item, list, formulation), and zero after the batch is deleted', async () => {
+    const base = await createFeedItem(ctx, owner, {
+      name: `E2E-M28 Prep Base ${Date.now()}-${Math.random()}`,
+      pricePerKg: 10,
+      stockKg: 100,
+    });
+    const mixer = await request(server())
+      .post(api('/feed/concentrations'))
+      .set(...auth(owner))
+      .send({
+        kind: 'CONCENTRATE_TEMPLATE',
+        name: `E2E-M28 Prep Mix ${Date.now()}-${Math.random()}`,
+        items: [{ feedItemId: base, amountKg: 20 }],
+      })
+      .expect(201);
+    const mixerId = mixer.body.data.id as string;
+    const finalized = await request(server())
+      .post(api(`/feed/concentrations/${mixerId}/finalize`))
+      .set(...auth(owner))
+      .send({})
+      .expect(201);
+    const itemId = finalized.body.data.feed_item.id as string;
+    const stockId = finalized.body.data.stock.id as string;
+    const kg = finalized.body.data.stock.current_stock_kg as number;
+    expect(kg).toBeGreaterThan(0);
+
+    const check = (row: {
+      currentStock: number;
+      inStock: boolean;
+      preparedStockKg: number | null;
+      kgEquivalent: number | null;
+      stockStatus: string;
+    }) => {
+      expect(row.inStock).toBe(true);
+      expect(row.preparedStockKg).toBeCloseTo(kg, 4);
+      expect(row.currentStock).toBeCloseTo(kg, 4);
+      expect(row.kgEquivalent).toBeCloseTo(kg, 4);
+    };
+    check(await getItem(itemId));
+    const list = await request(server())
+      .get(api('/inventory/feed-items'))
+      .query({ search: 'E2E-M28 Prep Mix', limit: 100 })
+      .set(...auth(owner))
+      .expect(200);
+    check(
+      (list.body.data as Array<{ id: string }>).find(
+        (r) => r.id === itemId,
+      ) as never,
+    );
+    const form = await request(server())
+      .get(api('/inventory/feed-items/formulation'))
+      .query({ search: 'E2E-M28 Prep Mix' })
+      .set(...auth(owner))
+      .expect(200);
+    check(
+      (form.body.data as Array<{ id: string }>).find(
+        (r) => r.id === itemId,
+      ) as never,
+    );
+    // A normal item stays null.
+    expect((await getItem(base)).preparedStockKg).toBeNull();
+
+    await request(server())
+      .delete(api(`/feed/stock/${stockId}`))
+      .set(...auth(owner))
+      .expect(200);
+    const after = await getItem(itemId);
+    expect(after.currentStock).toBe(0);
+    expect(after.inStock).toBe(false);
+    expect(after.preparedStockKg).toBe(0);
+  });
+
+  describe('formulation list is paginated, searchable and never silently truncated', () => {
+    let throwaway: ThrowawayOwner;
+    let concentrateName: string;
+    const FILLER = 520;
+
+    beforeAll(async () => {
+      throwaway = await createThrowawayOwner(ctx, prisma, 'E2E M28 Large');
+      const any = await prisma.feedItem.findFirstOrThrow({
+        where: { farmId: throwaway.farmId },
+      });
+      // 520 FORAGE rows sort before every CONCENTRATE row, pushing the concentrates past the old cap.
+      await prisma.feedItem.createMany({
+        data: Array.from({ length: FILLER }, (_, i) => ({
+          farmId: throwaway.farmId,
+          name: `Filler ${String(i).padStart(4, '0')}`,
+          feedClass: 'FORAGE' as const,
+          nutritionProfileId: any.nutritionProfileId,
+          unitId: any.unitId,
+          createdBy: throwaway.userId,
+        })),
+      });
+      concentrateName = 'Zzz Late Concentrate Mix';
+      await postFeedItem(ctx, throwaway.owner, {
+        name: concentrateName,
+        feedClass: 'CONCENTRATE',
+      });
+    }, 60_000);
+
+    afterAll(async () => {
+      await deleteThrowawayOwner(prisma, throwaway);
+    });
+
+    const page = async (q: Record<string, string | number>) =>
+      (
+        await request(server())
+          .get(api('/inventory/feed-items/formulation'))
+          .query(q)
+          .set(...auth(throwaway.owner))
+          .expect(200)
+      ).body as {
+        data: Array<{ id: string; name: string }>;
+        meta: { hasNextPage: boolean; endCursor: string | null };
+      };
+
+    it('no params: first 500, and meta says more exists', async () => {
+      const res = await page({});
+      expect(res.data).toHaveLength(500);
+      expect(res.meta.hasNextPage).toBe(true);
+      expect(res.meta.endCursor).toBeTruthy();
+    });
+
+    it('search reaches a concentrate beyond the first page; feedClass filters', async () => {
+      const res = await page({ search: 'zzz late' });
+      expect(res.data.map((r) => r.name)).toEqual([concentrateName]);
+      expect(res.meta.hasNextPage).toBe(false);
+      const cls = await page({ feedClass: 'CONCENTRATE' });
+      expect(cls.data.some((r) => r.name === concentrateName)).toBe(true);
+      expect(cls.data.some((r) => r.name.startsWith('Filler'))).toBe(false);
+    });
+
+    it('cursor pages cover every item exactly once', async () => {
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      let pages = 0;
+      do {
+        const res = await page({ limit: 200, ...(cursor ? { cursor } : {}) });
+        seen.push(...res.data.map((r) => r.id));
+        cursor = res.meta.hasNextPage
+          ? (res.meta.endCursor ?? undefined)
+          : undefined;
+        pages += 1;
+      } while (cursor && pages < 20);
+      const total = await prisma.feedItem.count({
+        where: { farmId: throwaway.farmId, deletedAt: null },
+      });
+      expect(seen).toHaveLength(total);
+      expect(new Set(seen).size).toBe(total);
+      expect(pages).toBeGreaterThan(1);
+    });
+
+    it('rejects an out-of-range limit', async () => {
+      await request(server())
+        .get(api('/inventory/feed-items/formulation'))
+        .query({ limit: 501 })
+        .set(...auth(throwaway.owner))
+        .expect(400);
+    });
   });
 
   describe('new farms get the starter catalogue as zero-stock items', () => {
