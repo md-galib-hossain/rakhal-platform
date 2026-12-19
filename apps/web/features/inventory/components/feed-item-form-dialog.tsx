@@ -226,12 +226,12 @@ function FeedItemFormDialogBody({
           <div className="flex flex-col gap-4 sm:flex-row">
             <PhotoPlaceholder label={t("noPhoto")} />
             <div className="grid flex-1 grid-cols-2 gap-3">
-              <LabeledInput id="name" label={t("feedName")} className="col-span-2" {...form.register("name")} error={form.formState.errors.name?.message} />
+              <LabeledInput id="name" label={t("feedName")} className="col-span-2" {...form.register("name")} error={form.formState.errors.name ? t("nameRequired") : undefined} />
               <Controller
                 control={form.control}
                 name="unitId"
                 render={({ field, fieldState }) => (
-                  <UnitPicker value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
+                  <UnitPicker value={field.value} onChange={field.onChange} error={fieldState.error ? t("unitRequired") : undefined} />
                 )}
               />
               {!isWeightUnit ? (

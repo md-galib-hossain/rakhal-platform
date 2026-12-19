@@ -217,3 +217,11 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **Recipe line keys changed:** `item`, `item:lot`, `stock:<id>`. `distributionLineKey` is `feed_item_id ?? feed_stock_id`. A hand-rolled map keyed by `ingredientId` no longer matches anything.
 - **The backend sends no per-field 422 `details` for feed-item create.** Do not build a field mapper for it; errors are form-level toasts.
 - **A TMR needs at least one promoted-concentrate item (`sourceConcentrationId`) or a concentrate FeedStock line.** The server enforces it on create/update, so the web shows a hint in the create dialog instead of failing late.
+
+## 2026-12-19, Claude Code session (T-20261219-galib-02, web live-test fixes)
+
+- **A feed picker must be server-searched and paged; never assume the list fits one page.** `GET /inventory/feed-items/formulation` is cursor-paged now (`search`, `feedClass`, `limit` 1..500). Use `useFormulationFeedItems(params)` (infinite list) for pickers and `useFeedItemsByIds(ids)` to resolve the lines already in a recipe (nutrition, stock): a line can sit on a page the picker never loaded.
+- **A page that is wider than the phone widens the layout viewport, so every `w-[calc(100%-20px)]` dialog gets wider than 390px.** Measure `document.documentElement.scrollWidth` with the dialog closed first: the Mixer "overflow" was a `whitespace-nowrap` page button, not the dialog.
+- **A promoted concentrate item and its prepared batch are one mix.** The API reports `preparedStockKg` on the item and already folds it into `currentStock`/`stockStatus`; the Feeding picker lists the prepared batch (the row that is fed) and hides the promoted item when a batch exists, so the mix is never listed twice. Never print the raw `feedClass` enum word; use the class label keys.
+- **Adjust-stock uses the item's own unit, not kg** (Crushed maize is in 50 kg bags): `adjustment: 10` added 500 kg. Convert before undoing test data.
+- **`Edit`/Python text writes keep CRLF only if you read and write in text mode**; check `git diff --stat` stays small after touching the message files.

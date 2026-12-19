@@ -143,7 +143,7 @@ export function FinalizeTmrDialog({
                       ))}
                     </ul>
                   </div>
-                ) : (
+                ) : data.shortfalls.length === 0 && data.can_finalize ? (
                   <div className="flex items-start gap-2 rounded-xl bg-success-tint p-3">
                     <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
                     <div className="flex flex-col gap-0.5">
@@ -151,15 +151,17 @@ export function FinalizeTmrDialog({
                       <p className="text-xs text-muted-foreground">{tInv("allGoodBody")}</p>
                     </div>
                   </div>
-                )}
+                ) : null}
 
                 {data.shortfalls.length > 0 ? (
                   <div className="flex flex-col gap-1.5 rounded-xl bg-destructive-tint p-3">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="size-4 shrink-0 text-destructive" aria-hidden />
-                      <p className="text-sm font-medium text-destructive">{tInv("shortfallTitle")}</p>
+                      <p className="text-sm font-semibold text-destructive">{tInv("blockedTitle")}</p>
                     </div>
-                    <ul className="flex flex-col gap-1 pl-6 text-xs text-destructive">
+                    <p className="pl-6 text-xs text-foreground">{tInv("blockedBody")}</p>
+                    <p className="pl-6 text-xs font-medium text-destructive">{tInv("shortfallTitle")}</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-10 text-xs text-destructive">
                       {data.shortfalls.map((s) => (
                         <li key={s.name}>
                           {tInv("shortfall", { name: s.name, needed: numberFmt(s.needed_kg), available: numberFmt(s.available_kg) })}
@@ -176,7 +178,7 @@ export function FinalizeTmrDialog({
                     {data.lines.map((l) => (
                       <li key={`${l.name}-${l.feed_item_id ?? l.feed_stock_id ?? "x"}`} className="flex items-center justify-between gap-2 px-3 py-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          {l.status === "IN_INVENTORY" ? (
+                          {l.status === "IN_INVENTORY" && (l.available_kg == null || l.available_kg + 1e-9 >= l.amount_kg) ? (
                             <Check className="size-4 shrink-0 text-success" aria-hidden />
                           ) : (
                             <PackageX className="size-4 shrink-0 text-warning" aria-hidden />

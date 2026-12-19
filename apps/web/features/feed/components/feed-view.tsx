@@ -65,10 +65,11 @@ function ConcentrationSection({
 }) {
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-2xl bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between">
-        <p className="text-xl font-medium text-foreground">{title}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 text-xl font-medium text-foreground">{title}</p>
         <Can I="feed.create">
-          <Button onClick={onCreate}>
+          {/* Wraps its label on a narrow phone instead of pushing the whole page (and every dialog) wider. */}
+          <Button onClick={onCreate} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-start">
             <Plus className="size-4" aria-hidden />
             {createLabel}
           </Button>
