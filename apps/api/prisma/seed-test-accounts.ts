@@ -1,3 +1,4 @@
+import { seedStarterFeedItems } from '../src/modules/inventory/application/starter-feed-items';
 import 'dotenv/config';
 import { PrismaClient, SubscriptionStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
@@ -354,7 +355,6 @@ async function seedFeedInventory(
       name: 'Napier grass (fresh cut)',
       feedClass: 'FORAGE' as const,
       feedSubType: 'ROUGHAGE' as const,
-      ingredientId: 'feed_napier',
       unitId: 'unit_kg',
       kgPerUnit: null,
       lowStockThreshold: 200,
@@ -372,7 +372,6 @@ async function seedFeedInventory(
       name: 'Rice straw',
       feedClass: 'FORAGE' as const,
       feedSubType: 'ROUGHAGE' as const,
-      ingredientId: 'feed_rice_straw',
       unitId: 'unit_bag',
       kgPerUnit: 20,
       lowStockThreshold: 10,
@@ -390,7 +389,6 @@ async function seedFeedInventory(
       name: 'Maize silage',
       feedClass: 'FORAGE' as const,
       feedSubType: 'SILAGE' as const,
-      ingredientId: 'feed_maize_silage',
       unitId: 'unit_kg',
       kgPerUnit: null,
       lowStockThreshold: 400,
@@ -408,7 +406,6 @@ async function seedFeedInventory(
       name: 'Wheat bran',
       feedClass: 'CONCENTRATE' as const,
       feedSubType: 'BY_PRODUCT' as const,
-      ingredientId: 'feed_wheat_bran',
       unitId: 'unit_bag',
       kgPerUnit: 40,
       lowStockThreshold: 5,
@@ -426,7 +423,6 @@ async function seedFeedInventory(
       name: 'Mustard oil cake',
       feedClass: 'CONCENTRATE' as const,
       feedSubType: 'GRAIN' as const,
-      ingredientId: 'feed_mustard_cake',
       unitId: 'unit_bag',
       kgPerUnit: 35,
       lowStockThreshold: 3,
@@ -444,7 +440,6 @@ async function seedFeedInventory(
       name: 'Mineral & vitamin premix',
       feedClass: 'MINERAL' as const,
       feedSubType: 'PREMIX' as const,
-      ingredientId: 'feed_mineral_mix',
       unitId: 'unit_bag',
       kgPerUnit: 5,
       lowStockThreshold: 5,
@@ -462,7 +457,6 @@ async function seedFeedInventory(
       name: 'Soybean meal',
       feedClass: 'CONCENTRATE' as const,
       feedSubType: 'GRAIN' as const,
-      ingredientId: 'feed_soybean_meal',
       unitId: 'unit_bag',
       kgPerUnit: 50,
       lowStockThreshold: 4,
@@ -492,7 +486,6 @@ async function seedFeedInventory(
         fatPct: item.fatPct,
         ndfPct: item.ndfPct,
         nutritionSource: 'REFERENCE',
-        copiedFromIngredientId: item.ingredientId,
         createdBy: ownerId,
       },
       create: {
@@ -504,7 +497,6 @@ async function seedFeedInventory(
         fatPct: item.fatPct,
         ndfPct: item.ndfPct,
         nutritionSource: 'REFERENCE',
-        copiedFromIngredientId: item.ingredientId,
         createdBy: ownerId,
       },
     });
@@ -516,8 +508,8 @@ async function seedFeedInventory(
         name: item.name,
         feedClass: item.feedClass,
         feedSubType: item.feedSubType,
-        ingredientId: item.ingredientId,
-        defaultNutritionProfileId: profileId,
+        nutritionProfileId: profileId,
+        defaultCostPerUnit: item.costPerUnit,
         unitId: item.unitId,
         kgPerUnit: item.kgPerUnit,
         lowStockThreshold: item.lowStockThreshold,
@@ -530,8 +522,8 @@ async function seedFeedInventory(
         name: item.name,
         feedClass: item.feedClass,
         feedSubType: item.feedSubType,
-        ingredientId: item.ingredientId,
-        defaultNutritionProfileId: profileId,
+        nutritionProfileId: profileId,
+        defaultCostPerUnit: item.costPerUnit,
         unitId: item.unitId,
         kgPerUnit: item.kgPerUnit,
         lowStockThreshold: item.lowStockThreshold,
@@ -696,6 +688,7 @@ export async function seedTestAccounts(
       const farmPrefix = f.slug.replace(/-/g, '_');
       await seedHerd(prisma, farm.id, user.id, farmPrefix);
       await seedFeedInventory(prisma, farm.id, user.id, farmPrefix);
+      await seedStarterFeedItems(prisma, farm.id, user.id);
     }
 
     const maskedPass =

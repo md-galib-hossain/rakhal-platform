@@ -8,7 +8,6 @@
     "fatPct": 2,
     "ndfPct": 65,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_napier",
     "note": "Standard fresh-cut Napier grass profile",
     "createdBy": "@user:worker"
   },
@@ -21,7 +20,6 @@
     "fatPct": 1.5,
     "ndfPct": 75,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_rice_straw",
     "note": "Standard rice straw profile",
     "createdBy": "@user:manager"
   },
@@ -34,7 +32,6 @@
     "fatPct": 3,
     "ndfPct": 45,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_maize_silage",
     "note": "Standard maize silage profile",
     "createdBy": "@user:manager"
   },
@@ -47,7 +44,6 @@
     "fatPct": 4,
     "ndfPct": 40,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_wheat_bran",
     "note": "Standard wheat bran profile",
     "createdBy": "@user:manager"
   },
@@ -60,7 +56,6 @@
     "fatPct": 9,
     "ndfPct": 30,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_mustard_cake",
     "note": "Standard mustard oil cake profile",
     "createdBy": "@user:owner"
   },
@@ -73,7 +68,6 @@
     "fatPct": 0,
     "ndfPct": 0,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_mineral_mix",
     "note": "Standard mineral premix profile",
     "createdBy": "@user:owner"
   },
@@ -86,7 +80,6 @@
     "fatPct": 1.5,
     "ndfPct": 13,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_soybean_meal",
     "note": "Standard soybean meal profile",
     "createdBy": "@user:manager"
   },
@@ -99,7 +92,6 @@
     "fatPct": 4,
     "ndfPct": 11,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_maize_grain",
     "note": "Standard crushed maize grain profile",
     "createdBy": "@user:manager"
   },
@@ -112,7 +104,6 @@
     "fatPct": 0,
     "ndfPct": 0,
     "nutritionSource": "REFERENCE",
-    "copiedFromIngredientId": "feed_molasses",
     "note": "Standard molasses profile",
     "createdBy": "@user:owner"
   }
