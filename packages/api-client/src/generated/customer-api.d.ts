@@ -9494,6 +9494,19 @@ export interface components {
             count: number;
             diagnosis: string;
         };
+        HealthGridCellDto: {
+            days: number;
+            /** Format: date-time */
+            doneAt: string | null;
+            /** Format: date-time */
+            dueDate: string;
+            /** @enum {string} */
+            state: "done" | "skipped" | "inactive" | "overdue" | "today" | "upcoming";
+            status: string;
+            stepNumber: number | null;
+            taskId: string;
+            title: string;
+        };
         HealthGridColumnDto: {
             dayNumber: number | null;
             key: string;
@@ -9505,7 +9518,7 @@ export interface components {
             cattle: components["schemas"]["HealthCattleTagDto"];
             /** @description Keyed by column key. */
             cells: {
-                [key: string]: unknown;
+                [key: string]: components["schemas"]["HealthGridCellDto"];
             };
             dueCount: number;
             healthCaseId: string | null;
