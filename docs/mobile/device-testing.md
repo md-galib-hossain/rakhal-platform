@@ -37,12 +37,32 @@ EXPO_PUBLIC_API_PORT=5005 pnpm exec expo start --android   # API on 5005; omit w
 - In development the API address is derived from the Metro host (Expo's `hostUri`) plus `EXPO_PUBLIC_API_PORT` (default 5000). Set `EXPO_PUBLIC_API_BASE_URL` to override it completely (required for a release build).
 - Do **not** rely on `10.0.2.2`: on the Pixel 8 / Android 17 emulator, Expo Go requests to it hung until the app's 20 s timeout although Chrome in the same emulator reached the same address. The LAN address of the machine worked.
 - First launch downloads Expo Go to the emulator. A second `expo start` needs port 8081 free (kill the old Metro with `taskkill /PID <pid> /T /F`).
+- `pnpm dev:mobile` fails with `Cannot find module 'https-proxy-agent'` (stack through `metro-cache`) after pulling: a link in `node_modules` is dangling (`.pnpm/metro-cache@.../node_modules/https-proxy-agent` points at `https-proxy-agent@7.0.6`, the installed folder is `https-proxy-agent@7.0.6_supports-color@10.2.2`) and `pnpm install` says "Already up to date" without repairing it. Re-point that one junction, or delete `node_modules` and run `pnpm install` (stop the API first, it runs from the same `node_modules`). A "Unable to deserialize cloned data" line from Metro's file-map cache is harmless.
 
 ## 2b. Emulator quirks seen
 - An emulator stuck on the Google logo with `Can't find service: package` from `adb shell` never finishes booting: `adb emu kill`, then `emulator -avd Pixel_8 -no-snapshot-load` (a cold boot was ready in about a minute).
 - After `am force-stop host.exp.exponent` the first `am start -a android.intent.action.VIEW -d exp://<host>:8081 host.exp.exponent` sometimes shows the launcher instead of the app; run it again.
 - Pressing Back with the keyboard already hidden leaves the app.
 - Git Bash rewrites `/sdcard/...` arguments; use `MSYS_NO_PATHCONV=1` for `adb pull`/`uiautomator dump`.
+
+## 2c. The real app: install the preview APK (no Metro, no QR code)
+Use this to run Rakhal like an owner would: a standalone APK with the JavaScript bundled inside, talking to the production API. **Do not hand the owner a `development` build for this**: that profile is a dev client, it opens a launcher that asks for a Metro server or a QR code, and it is only for debugging native code (push) against Metro.
+
+| EAS profile | What it is | Needs Metro / QR | API |
+|---|---|---|---|
+| `preview` | standalone APK, bundled JS (this section) | no | `https://api.rakhal.app/api/v1` (set in `eas.json`; `EXPO_PUBLIC_API_PORT` is ignored) |
+| `development` | dev client (`developmentClient: true`, `expo-dev-client`) | yes | derived from the Metro host |
+
+Build (cloud, free tier; D4: billing is not approved, so when the free queue or limits are hit build locally instead, never pay). `eas-cli` is not a repo dependency; use `npx`. You must be logged in to the owner's Expo account (`npx eas-cli@latest whoami`):
+```powershell
+cd apps/mobile
+npx eas-cli@latest build --platform android --profile preview --non-interactive --no-wait
+```
+- It prints a build page URL (`https://expo.dev/accounts/mdgalibhossain/projects/rakhal/builds/<id>`). When the status is "finished" the page has the APK link and a QR code: open it on the phone (or the emulator's browser) and install. `npx eas-cli@latest build:view <id>` shows the status from the terminal.
+- Build from a clean `develop`: EAS uploads the working copy, so uncommitted edits end up in the APK.
+- Environment: the EAS file variable `GOOGLE_SERVICES_JSON` (Firebase client file, `app.config.ts` reads it) must exist in the environment the profile uses (`preview` -> environment `preview`). It is set for `development`, `preview` and `production`; check with `npx eas-cli@latest env:list preview`. Without it the build fails with Expo's own error. `GOOGLE_SERVICE_ACCOUNT_KEY` is an EAS secret; agents never read it (D8).
+- Installing over an older preview APK keeps the data. Push needs a Google Play image on an emulator; the production API needs `FIREBASE_CREDENTIALS_PATH` to send a real push.
+- Test accounts and data in this APK are whatever the production API has; the demo seed (`owner@demo.rakhal.test` ...) lives only in the local database. To test against the local API use Expo Go (section 2) or the dev client.
 
 ## 3. Checked on the device
 Bangla and English sign-in, validation, wrong password, login by email, farm picker (login list and `GET /farms`), choosing a farm, session restore after a cold start, cold start with the API down (stays signed in), network error with retry, session revoked by the server (`logout-all`) showing "You were signed out", sign out, Android Back.
@@ -151,7 +171,7 @@ Expo Go cannot receive FCM push (and the app shows "Push does not work in Expo G
 
 Build (PRs never build; D4: EAS free tier only, local build when its limits are hit, never paid):
 1. Firebase client file: download `google-services.json` for package `com.mdgalibhossain.rakhal` from the Firebase project `rakhal-cff95` (owner decision D8) and either put it at `apps/mobile/google-services.json` (gitignored, never commit it) or upload it to EAS as a **file** environment variable named `GOOGLE_SERVICES_JSON` (`app.config.ts` reads it). The service-account key is a different thing: it lives only in EAS as `GOOGLE_SERVICE_ACCOUNT_KEY` and in the API's `FIREBASE_CREDENTIALS_PATH`; agents never touch it.
-2. `cd apps/mobile`, then `pnpm.cmd exec eas build --profile development --platform android` (cloud, free tier), or build on the machine with `pnpm.cmd exec expo run:android` (needs the Android SDK; `eas build --local` is documented by Expo for macOS and Linux only, so on this Windows machine use `expo run:android` or WSL).
+2. (Only to test push against a local Metro and API. For the app itself, use the preview APK in section 2c.) `cd apps/mobile`, then `npx eas-cli@latest build --profile development --platform android` (cloud, free tier), or build on the machine with `pnpm.cmd exec expo run:android` (needs the Android SDK; `eas build --local` is documented by Expo for macOS and Linux only, so on this Windows machine use `expo run:android` or WSL).
 3. Install the APK on the Pixel 8 emulator (needs a Google Play image: push does not exist without Google Play services), then `EXPO_PUBLIC_API_PORT=5005 pnpm.cmd exec expo start --dev-client --port 8081` and open the dev client.
 
 Check, in this order:
