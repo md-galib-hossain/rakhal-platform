@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   FeedClass,
   FeedConcentrationKind,
-  FeedNutrientGroup,
   FeedPlanKind,
   FeedPlanLineType,
   FeedPlanTarget,
@@ -15,19 +14,14 @@ import type { CursorPage } from 'src/common/pagination/cursor-page.type';
 import type { BulkDeleteResponseDto } from 'src/modules/inventory/presentation/dto/inventory-response.dto';
 import type { FeedConcentrationService } from '../../application/services/feed-concentration.service';
 import type { FeedDistributionService } from '../../application/services/feed-distribution.service';
-import type { FeedIngredientService } from '../../application/services/feed-ingredient.service';
 import type { FeedPlanAssignmentService } from '../../application/services/feed-plan-assignment.service';
 import type { ProgramVia } from '../../application/services/feed-plan-resolver.service';
 import type { FeedPlanService } from '../../application/services/feed-plan.service';
 import type { FeedStockService } from '../../application/services/feed-stock.service';
-import type {
-  NutritionSource,
-  PriceSource,
-} from '../../domain/ingredient-resolver';
 
 /**
  * Documented response shapes for the feed routes typed under RD-140 (stock, plans and plan assignments,
- * distributions, ingredients). Each class mirrors what the service really returns and is pinned to it by a
+ * distributions). Each class mirrors what the service really returns and is pinned to it by a
  * compile-time guard at the bottom of this file, so a change in a service (or a Prisma column) fails
  * `nest build` until this file follows. These services build their responses by hand, so the keys are
  * snake_case. `Date` fields are ISO-8601 strings on the wire; quantities and costs are plain JSON numbers.
@@ -40,9 +34,9 @@ const DATE_TIME = { type: String, format: 'date-time' } as const;
 const NULLABLE_NUMBER = { type: Number, nullable: true } as const;
 const NULLABLE_STRING = { type: String, nullable: true } as const;
 
-// ─── Ingredients ───────────────────────────────────────────────────────────
+// ─── Nutrition ─────────────────────────────────────────────────────────────
 
-/** Nutrient figures of a catalogue ingredient (all present, % of dry matter unless stated). */
+/** Nutrient figures of a feed (all present, % of dry matter unless stated). */
 export class FeedNutritionDto {
   @ApiProperty() dm_pct!: number;
   @ApiProperty() cp_pct!: number;
@@ -56,80 +50,6 @@ export class FeedNutritionDto {
   @ApiProperty() calcium_pct!: number;
   @ApiProperty() phosphorus_pct!: number;
   @ApiProperty() tdn_pct!: number;
-}
-
-export class FeedIngredientResponseDto {
-  @ApiProperty() id!: string;
-  @ApiProperty() name_en!: string;
-  @ApiProperty(NULLABLE_STRING) name_bn!: string | null;
-  @ApiProperty({ enum: FeedClass, enumName: 'FeedClass' })
-  feed_class!: FeedClass;
-  @ApiProperty({ enum: FeedSubType, enumName: 'FeedSubType', nullable: true })
-  feed_sub_type!: FeedSubType | null;
-  @ApiProperty({
-    enum: FeedNutrientGroup,
-    enumName: 'FeedNutrientGroup',
-    nullable: true,
-  })
-  nutrient_group!: FeedNutrientGroup | null;
-  @ApiProperty() is_custom!: boolean;
-  @ApiProperty(NULLABLE_STRING) nutrition_source!: string | null;
-  @ApiProperty({
-    enum: ['REFERENCE', 'MANUFACTURER', 'LAB', 'FARM_ESTIMATE'],
-    enumName: 'IngredientNutritionSource',
-  })
-  nutrition_source_type!: NutritionSource;
-  @ApiProperty(NULLABLE_STRING) source_ref!: string | null;
-  @ApiProperty() rakhal_price_per_kg!: number;
-  @ApiProperty({ ...DATE_TIME, nullable: true })
-  price_updated_at!: Date | null;
-  @ApiProperty() effective_price_per_kg!: number;
-  @ApiProperty({
-    enum: ['rakhal_market', 'farm_override'],
-    enumName: 'IngredientPriceSource',
-  })
-  price_source!: PriceSource;
-  @ApiProperty() has_nutrition_override!: boolean;
-  @ApiProperty() is_available_bd!: boolean;
-  @ApiProperty({ type: () => FeedNutritionDto })
-  nutrition!: FeedNutritionDto;
-  @ApiProperty(NULLABLE_STRING) override_notes!: string | null;
-}
-
-/** A farm's own price / nutrition override row for one catalogue ingredient (camelCase: raw row). */
-export class FeedIngredientOverrideResponseDto {
-  @ApiProperty() id!: string;
-  @ApiProperty() farmId!: string;
-  @ApiProperty() ingredientId!: string;
-  @ApiProperty(NULLABLE_NUMBER) customPricePerKg!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customDmPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customCpPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customMeMjPerKgDm!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customFatPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customNdfPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customRdpPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customRupPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customStarchPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customAdfPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customCalciumPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customPhosphorusPct!: number | null;
-  @ApiProperty(NULLABLE_NUMBER) customTdnPct!: number | null;
-  @ApiProperty({
-    enum: PrismaNutritionSource,
-    enumName: 'NutritionSource',
-    nullable: true,
-  })
-  nutritionSource!: PrismaNutritionSource | null;
-  @ApiProperty(NULLABLE_STRING) sourceRef!: string | null;
-  @ApiProperty(NULLABLE_STRING) notes!: string | null;
-  @ApiProperty() createdBy!: string;
-  @ApiProperty(DATE_TIME) createdAt!: Date;
-  @ApiProperty(DATE_TIME) updatedAt!: Date;
-}
-
-export class ResetOverrideResponseDto {
-  @ApiProperty() ingredient_id!: string;
-  @ApiProperty() price_source!: string;
 }
 
 // ─── Stock (prepared feed made from a finalised recipe) ────────────────────
@@ -287,7 +207,11 @@ export class ApplyFeedPlanResponseDto {
 // ─── Distributions ─────────────────────────────────────────────────────────
 
 export class FeedDistributionLineDto {
-  @ApiProperty() ingredient_id!: string;
+  @ApiProperty({
+    description:
+      'The inventory item id (or the producing concentration id for a prepared batch).',
+  })
+  source_id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() planned_kg!: number;
   @ApiProperty() actual_kg!: number;
@@ -405,7 +329,6 @@ type Stock = FeedStockService;
 type Plan = FeedPlanService;
 type Assign = FeedPlanAssignmentService;
 type Dist = FeedDistributionService;
-type Ingr = FeedIngredientService;
 
 export type FeedShapeGuards = [
   // stock
@@ -436,14 +359,4 @@ export type FeedShapeGuards = [
   Assert<Same<Ret<Dist, 'getDmiComparison'>, FeedDmiComparisonDto>>,
   Assert<Same<Ret<Dist, 'getIntakeTrend'>, FeedIntakeTrendResponseDto>>,
   Assert<Same<Ret<Dist, 'efficiency'>, FeedEfficiencyDto>>,
-  // ingredients
-  Assert<Same<Ret<Ingr, 'listMerged'>, FeedIngredientResponseDto[]>>,
-  Assert<Same<Ret<Ingr, 'listPaged'>, CursorPage<FeedIngredientResponseDto>>>,
-  Assert<Same<Ret<Ingr, 'setOverride'>, FeedIngredientOverrideResponseDto>>,
-  Assert<Same<Ret<Ingr, 'resetOverride'>, ResetOverrideResponseDto>>,
-  Assert<Same<Ret<Ingr, 'createCustom'>, FeedIngredientResponseDto>>,
-  Assert<Same<Ret<Ingr, 'updateCustomIngredient'>, FeedIngredientResponseDto>>,
-  Assert<
-    Same<Ret<Ingr, 'deactivateCustomIngredient'>, FeedIngredientResponseDto>
-  >,
 ];

@@ -34,7 +34,7 @@ const ADMIN_ROLE_GRANTS: Record<PlatformAdminRole, string[]> = {
     'plan.read',
     'audit.read',
   ],
-  CONTENT_ADMIN: ['audit.read', 'feed-ingredient.*', 'requirement-preset.*'],
+  CONTENT_ADMIN: ['audit.read', 'requirement-preset.*'],
 };
 
 function matches(grant: string, required: string): boolean {

@@ -32,7 +32,6 @@ import {
 } from 'src/common/swagger/api-envelope';
 import {
   FeedItemBatchLookupDto,
-  FeedItemDetailResponseDto,
   FeedItemResponseDto,
 } from '../dto/feed-item-response.dto';
 import { BulkDeleteResponseDto } from 'src/modules/inventory/presentation/dto/inventory-response.dto';
@@ -85,6 +84,18 @@ export class FeedItemController {
     return this.feedItemService.findByBatchCode(farmId, query.code);
   }
 
+  /**
+   * Every live feed item (zero-stock ones included) with its nutrition profile and effective price —
+   * the picker source for the Concentrate Mixer, TMR and Feed Formulator. Not paginated (capped).
+   * Registered before `:id`.
+   */
+  @Get('formulation')
+  @RequirePermission('inventory.read')
+  @ApiEnvelopeResponse(FeedItemResponseDto, { isArray: true })
+  formulation(@CurrentFarmId() farmId: string) {
+    return this.feedItemService.listForFormulation(farmId);
+  }
+
   @Get()
   @RequirePermission('inventory.read')
   @ApiPaginatedResponse(FeedItemResponseDto)
@@ -97,7 +108,7 @@ export class FeedItemController {
 
   @Get(':id')
   @RequirePermission('inventory.read')
-  @ApiEnvelopeResponse(FeedItemDetailResponseDto)
+  @ApiEnvelopeResponse(FeedItemResponseDto)
   findOne(@CurrentFarmId() farmId: string, @Param('id') id: string) {
     return this.feedItemService.findOne(farmId, id);
   }
@@ -145,7 +156,7 @@ export class FeedItemController {
   /** Edit a lot's nutrition — appends a new immutable profile (manager+). */
   @Patch(':id/batches/:batchId/nutrition')
   @RequirePermission('inventory.update')
-  @ApiEnvelopeResponse(FeedItemDetailResponseDto)
+  @ApiEnvelopeResponse(FeedItemResponseDto)
   reviseNutrition(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
@@ -165,7 +176,7 @@ export class FeedItemController {
   /** One-click revert to the previous nutrition profile of this lot. */
   @Post(':id/batches/:batchId/nutrition/revert')
   @RequirePermission('inventory.update')
-  @ApiEnvelopeResponse(FeedItemDetailResponseDto, { status: 201 })
+  @ApiEnvelopeResponse(FeedItemResponseDto, { status: 201 })
   revertNutrition(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
@@ -173,24 +184,6 @@ export class FeedItemController {
     @Param('batchId') batchId: string,
   ) {
     return this.feedItemService.revertBatchNutrition(
-      farmId,
-      userId,
-      id,
-      batchId,
-    );
-  }
-
-  /** Re-copy today's catalogue values into a new profile for this lot ("Re-sync"). */
-  @Post(':id/batches/:batchId/nutrition/resync')
-  @RequirePermission('inventory.update')
-  @ApiEnvelopeResponse(FeedItemDetailResponseDto, { status: 201 })
-  resyncNutrition(
-    @CurrentFarmId() farmId: string,
-    @CurrentUserId() userId: string,
-    @Param('id') id: string,
-    @Param('batchId') batchId: string,
-  ) {
-    return this.feedItemService.resyncBatchNutrition(
       farmId,
       userId,
       id,

@@ -50,7 +50,6 @@ export class ConcentrationRequirementsDto {
 
 /** One recipe line with its computed nutrient contribution. */
 export class ConcentrationLineDto {
-  @ApiProperty(NULLABLE_STRING) ingredient_id!: string | null;
   @ApiProperty(NULLABLE_STRING) name!: string | null;
   @ApiProperty() amount_kg!: number;
   @ApiProperty() dm_kg!: number;
@@ -98,7 +97,7 @@ export class ConcentrationSummaryDto {
 /** A concentration with its recipe lines (GET one, create, update). */
 export class ConcentrationDetailDto extends ConcentrationSummaryDto {
   @ApiProperty({ type: () => [ConcentrationLineDto] })
-  ingredients!: ConcentrationLineDto[];
+  lines!: ConcentrationLineDto[];
 }
 
 export class ConcentrationRemoveResponseDto {
@@ -125,8 +124,9 @@ export class ConcentrationVersionDetailDto extends ConcentrationVersionDto {
 }
 
 export class ConcentrationNormalizeItemDto {
-  @ApiProperty(NULLABLE_STRING) ingredient_id!: string | null;
   @ApiProperty(NULLABLE_STRING) feed_item_id!: string | null;
+  @ApiProperty(NULLABLE_STRING) feed_item_batch_id!: string | null;
+  @ApiProperty(NULLABLE_STRING) feed_stock_id!: string | null;
   @ApiProperty() amount_kg!: number;
 }
 
@@ -140,13 +140,10 @@ export class ConcentrationNormalizeResponseDto {
   @ApiProperty() balance_score!: number;
 }
 
-export class ConcentrationFinalizedIngredientDto {
+export class ConcentrationFinalizedItemDto {
   @ApiProperty() id!: string;
-  @ApiProperty() name_en!: string;
-  @ApiProperty() is_custom!: boolean;
-  @ApiProperty() is_latest_version!: boolean;
+  @ApiProperty() name!: string;
   @ApiProperty(NULLABLE_STRING) source_concentration_id!: string | null;
-  @ApiProperty(NULLABLE_NUMBER) source_concentration_version!: number | null;
   @ApiProperty() effective_price_per_kg!: number;
   @ApiProperty({ type: () => FeedStockNutritionDto })
   nutrition!: FeedStockNutritionDto;
@@ -161,11 +158,12 @@ export class ConcentrationFinalizeResponseDto {
   })
   stock!: FeedStockResponseDto | null;
   @ApiProperty({
-    type: () => ConcentrationFinalizedIngredientDto,
+    type: () => ConcentrationFinalizedItemDto,
     nullable: true,
-    description: 'The ingredient the finalized mix is published as.',
+    description:
+      'The zero-stock inventory feed item the finalized Concentrate Mixer is published as (null for a TMR).',
   })
-  ingredient!: ConcentrationFinalizedIngredientDto | null;
+  feed_item!: ConcentrationFinalizedItemDto | null;
   @ApiProperty({
     type: Object,
     nullable: true,
@@ -175,7 +173,6 @@ export class ConcentrationFinalizeResponseDto {
 }
 
 export class ConcentrationInventoryLineDto {
-  @ApiProperty(NULLABLE_STRING) ingredient_id!: string | null;
   @ApiProperty() name!: string;
   @ApiProperty() amount_kg!: number;
   @ApiProperty({ enum: ['IN_INVENTORY', 'MISSING'] })
@@ -186,7 +183,8 @@ export class ConcentrationInventoryLineDto {
 }
 
 export class ConcentrationMissingLineDto {
-  @ApiProperty(NULLABLE_STRING) ingredient_id!: string | null;
+  @ApiProperty(NULLABLE_STRING) feed_item_id!: string | null;
+  @ApiProperty(NULLABLE_STRING) feed_stock_id!: string | null;
   @ApiProperty() name!: string;
   @ApiProperty() amount_kg!: number;
   @ApiProperty({ enum: FeedClass, enumName: 'FeedClass', nullable: true })
@@ -224,7 +222,7 @@ type Ret<K extends keyof FeedConcentrationService> =
     ? Awaited<R>
     : never;
 /** The branch of a summary-or-detail union that carries the recipe lines. */
-type DetailBranch<T> = Extract<T, { ingredients: unknown }>;
+type DetailBranch<T> = Extract<T, { lines: unknown }>;
 
 export type FeedConcentrationShapeGuards = [
   Assert<Same<FormulaTotals, ConcentrationTotalsDto>>,

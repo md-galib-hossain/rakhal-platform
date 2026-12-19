@@ -7,13 +7,20 @@ import {
   FeedConcentration,
   FeedConcentrationItem,
   FeedConcentrationKind,
-  FeedIngredient,
+  FeedItem,
+  NutritionProfile,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { activeHerd } from 'src/modules/cattle/domain/herd-scope';
-import { EffectiveIngredient } from '../../domain/ingredient-resolver';
+import { EffectiveFeed } from '../../domain/effective-feed';
+import {
+  diffNutrition,
+  NutritionValues,
+  toNutritionValues,
+} from '../../domain/nutrition-profile';
+import { NutritionProfileService } from './nutrition-profile.service';
 import {
   balanceScore,
   computeTotals,
@@ -47,20 +54,20 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** A saved or draft recipe line, however it arrived (Prisma row or request DTO). */
 type LineLike = {
-  ingredientId?: string | null;
   feedItemId?: string | null;
   feedItemBatchId?: string | null;
+  feedStockId?: string | null;
   amountKg: number;
 };
 const lineRef = (i: LineLike): RecipeLineRef => ({
-  ingredientId: i.ingredientId ?? null,
   feedItemId: i.feedItemId ?? null,
   feedItemBatchId: i.feedItemBatchId ?? null,
+  feedStockId: i.feedStockId ?? null,
 });
 
 /**
  * Concentration templates (PRD §12.3–12.4, RAKHAL-082): the formula builder.
- * Persists name + target + ingredient lines; on read, enriches with nutritional
+ * Persists name + target + recipe lines (inventory items / prepared batches); on read, enriches with nutritional
  * totals, a 0–100 balance score vs the target's requirements, and cost — all via
  * the pure `formula-math`/`requirements` domain. `normalize` scales a draft to
  * meet the dry-matter target. Farm-scoped throughout.
@@ -78,6 +85,7 @@ export class FeedConcentrationService {
     private readonly feedDistribution: FeedDistributionService,
     private readonly lotResolver: FeedLotResolver,
     private readonly feedItems: FeedItemService,
+    private readonly profiles: NutritionProfileService,
   ) {
     this.log = this.logger.setContext(FeedConcentrationService.name);
   }
@@ -103,7 +111,7 @@ export class FeedConcentrationService {
     // One batched resolve for the whole page (RAKHAL-411) — resolving per row would be an
     // O(N) round-trip to cattle/reproduction/milk for a list that is usually a handful of rows
     // but need not stay that way.
-    // RD-079: price every ingredient on the page in one pass too. `enrich()` used to call
+    // RD-079: price every line on the page in one pass too. `enrich()` used to call
     // `effectiveMap()` itself, which is two queries, so listing N rations cost 2N round-trips
     // just to resolve prices — measured at 2691 for ~1345 rations, growing by exactly 2 per
     // ration added. The map is keyed by ingredient id, so one shared map serves every row.
@@ -138,7 +146,7 @@ export class FeedConcentrationService {
 
   /** Which of these concentration ids have ever been finalized at least once. The two kinds
    * finalize into different things — a Concentrate Mixer is a virtual recipe/calculator that
-   * never touches inventory, only ever promotes/refreshes a reusable `FeedIngredient`; a Total
+   * never consumes inventory, only ever promotes/refreshes its zero-stock inventory `FeedItem`; a Total
    * Mixed Ration is the real ration, and finalizing one produces an actual `FeedStock` inventory
    * lot (see `finalize()`'s doc comment) — so each kind needs its own existence check, never the
    * other's. */
@@ -157,9 +165,9 @@ export class FeedConcentrationService {
     // ternary's two `Promise.all` branches (a real query vs `Promise.resolve([])`) collapse to `any`.
     // No `deletedAt` filter on either read (RAKHAL-310): this only asks
     // "has this concentration ever been finalized", which must stay true
-    // even if the resulting ingredient/stock row was later archived.
-    const [ingredientRows, stockRows] = await Promise.all([
-      this.prisma.feedIngredient.findMany({
+    // even if the resulting item/stock row was later archived.
+    const [itemRows, stockRows] = await Promise.all([
+      this.prisma.feedItem.findMany({
         where: { farmId, sourceConcentrationId: { in: templateIds } },
         select: { sourceConcentrationId: true },
       }),
@@ -170,7 +178,7 @@ export class FeedConcentrationService {
       }),
     ]);
     return new Set([
-      ...ingredientRows.map((r) => r.sourceConcentrationId as string),
+      ...itemRows.map((r) => r.sourceConcentrationId as string),
       ...stockRows.map((r) => r.sourceConcentrationId),
     ]);
   }
@@ -210,10 +218,9 @@ export class FeedConcentrationService {
 
     await this.validateTargets(farmId, cattleId);
     this.assertLineIdentity(dto.items);
-    await this.assertIngredients(dto.items.map((i) => i.ingredientId));
     await this.assertBatchLinks(farmId, dto.items);
     if (!isTemplate) {
-      await this.assertHasConcentrateDerivedLine(dto.items);
+      await this.assertHasConcentrateDerivedLine(farmId, dto.items);
     }
 
     const created = await this.prisma.feedConcentration.create({
@@ -229,7 +236,6 @@ export class FeedConcentrationService {
         createdBy: userId,
         items: {
           create: dto.items.map((i) => ({
-            ingredientId: i.ingredientId,
             amountKg: i.amountKg,
             feedItemId: i.feedItemId,
             feedItemBatchId: i.feedItemBatchId,
@@ -251,12 +257,17 @@ export class FeedConcentrationService {
    * `kind` is immutable — a template can never pick up a target via edit either (same
    * defense-in-depth as `create`, see that method's comment). Live-sync (user request
    * 2026-07-18): if this template has already been finalized at least once, every save keeps its
-   * promoted `FeedIngredient` in sync — no extra Finalize click needed for the change to reach
-   * every TMR that already uses it. Never auto-promotes an ingredient that doesn't exist yet
-   * (see `refreshPromotedIngredientIfExists`'s doc comment) — that stays a deliberate Finalize
+   * promoted `FeedItem` in sync — no extra Finalize click needed for the change to reach
+   * every TMR that already uses it. Never auto-promotes an item that doesn't exist yet
+   * (see `refreshPromotedItemIfExists`'s doc comment) — that stays a deliberate Finalize
    * action.
    */
-  async update(farmId: string, id: string, dto: UpdateConcentrationDto) {
+  async update(
+    farmId: string,
+    id: string,
+    dto: UpdateConcentrationDto,
+    userId?: string,
+  ) {
     const existing = await this.getOrThrow(farmId, id);
     const isTemplate = existing.kind === 'CONCENTRATE_TEMPLATE';
     const targetType = isTemplate ? undefined : dto.targetType;
@@ -267,10 +278,9 @@ export class FeedConcentrationService {
     await this.validateTargets(farmId, cattleId);
     if (dto.items) {
       this.assertLineIdentity(dto.items);
-      await this.assertIngredients(dto.items.map((i) => i.ingredientId));
       await this.assertBatchLinks(farmId, dto.items);
       if (!isTemplate) {
-        await this.assertHasConcentrateDerivedLine(dto.items);
+        await this.assertHasConcentrateDerivedLine(farmId, dto.items);
       }
     }
 
@@ -282,7 +292,6 @@ export class FeedConcentrationService {
         await tx.feedConcentrationItem.createMany({
           data: dto.items.map((i) => ({
             concentrationId: id,
-            ingredientId: i.ingredientId,
             amountKg: i.amountKg,
             feedItemId: i.feedItemId,
             feedItemBatchId: i.feedItemBatchId,
@@ -305,17 +314,16 @@ export class FeedConcentrationService {
     });
 
     if (isTemplate) {
-      await this.refreshPromotedIngredientIfExists(farmId, updated);
+      await this.refreshPromotedItemIfExists(farmId, userId, updated);
     }
 
     this.log.info('Feed concentration updated', { farmId, id });
     return this.enrich(farmId, updated, true);
   }
 
-  /** Archiving a concentration must also archive any `FeedIngredient` promoted from it
-   * (`finalize()`'s `sourceConcentrationId`) — otherwise the ghost ingredient keeps passing
-   * `listMerged`'s `deletedAt: null` filter and stays selectable in every ingredient picker
-   * forever, even though the user believes they deleted it (user report 2026-07-18). */
+  /** Archiving a concentration must also archive the `FeedItem` promoted from it
+   * (`finalize()`'s `sourceConcentrationId`) — otherwise the ghost item stays selectable in every
+   * picker forever, even though the user believes they deleted it (user report 2026-07-18). */
   async remove(farmId: string, id: string) {
     await this.getOrThrow(farmId, id);
     await this.prisma.$transaction([
@@ -323,8 +331,8 @@ export class FeedConcentrationService {
         where: { id },
         data: { deletedAt: new Date() },
       }),
-      this.prisma.feedIngredient.updateMany({
-        where: { sourceConcentrationId: id, deletedAt: null },
+      this.prisma.feedItem.updateMany({
+        where: { farmId, sourceConcentrationId: id, deletedAt: null },
         data: { deletedAt: new Date() },
       }),
     ]);
@@ -334,15 +342,15 @@ export class FeedConcentrationService {
 
   /** Multi-select delete (user request 2026-07-18) — one `updateMany`, silently skipping any id
    * outside this farm or already inactive rather than erroring the whole batch. Also archives any
-   * `FeedIngredient` promoted from these concentrations — see `remove()`'s doc comment. */
+   * `FeedItem` promoted from these concentrations — see `remove()`'s doc comment. */
   async removeMany(farmId: string, ids: string[]) {
     const [result] = await this.prisma.$transaction([
       this.prisma.feedConcentration.updateMany({
         where: { farmId, id: { in: ids }, deletedAt: null },
         data: { deletedAt: new Date() },
       }),
-      this.prisma.feedIngredient.updateMany({
-        where: { sourceConcentrationId: { in: ids }, deletedAt: null },
+      this.prisma.feedItem.updateMany({
+        where: { farmId, sourceConcentrationId: { in: ids }, deletedAt: null },
         data: { deletedAt: new Date() },
       }),
     ]);
@@ -357,11 +365,10 @@ export class FeedConcentrationService {
   /**
    * **Concentrate Mixer** (`kind=CONCENTRATE_TEMPLATE`) is a formula builder — a farm can create
    * unlimited templates. Finalizing one promote-or-refreshes the formula into a reusable
-   * `FeedIngredient` row, an **upsert by `sourceConcentrationId`**, not "always create a new frozen
-   * version" (that versioning/freeze design was retired 2026-07-18 per user request: editing the
-   * template must live-propagate to every TMR already using it, and since a TMR's line item
-   * resolves nutrition via a live join on `ingredientId` — see `effectiveMap()` — updating this one
-   * row in place is all propagation needs). RAKHAL-421 (2026-09-13, closes RD-080): finalizing a
+   * zero-stock inventory `FeedItem`, an **upsert by `sourceConcentrationId`**, not "always create a new
+   * frozen version" (editing the template live-propagates to every TMR already using it: the TMR line
+   * resolves nutrition from that item's current profile — see `effectiveLineMap()` — so updating this
+   * one item in place is all propagation needs). RAKHAL-421 (2026-09-13, closes RD-080): finalizing a
    * Concentrate Mixer now **also** produces a `FeedStock` batch/lot (`kind: CONCENTRATE_TEMPLATE`)
    * via `FeedStockService.produceFromConcentration` — RAKHAL-406 (2026-08-28) had this produce a
    * plain Inventory `FeedItem` instead, which put two incompatible "prepared feed" shapes in the
@@ -370,23 +377,23 @@ export class FeedConcentrationService {
    * always had, and needs no "kg unit exists in the catalog" precondition (`FeedStock` is
    * kg-native). `producedQtyKg`/`currentStockKg` set from `batchQuantityKg` (defaults to the
    * formula's own `totalAsFedKg` when omitted) — every finalize call creates a **new** `FeedStock`
-   * row (not an upsert, unlike the ingredient promotion above), since each finalize represents a
+   * row (not an upsert, unlike the item promotion above), since each finalize represents a
    * distinct physical batch the farmer mixed. `producedCostTk` is always the recipe's full
    * `total_cost_tk`, regardless of `batchQuantityKg` — that parameter scales how much of the batch
    * was produced, not the recipe's cost.
    * **Total Mixed Ration** (`kind=FEED_MIXTURE`) is the real ration actually fed to cows —
-   * finalizing one produces a `FeedStock` lot the same way, but with no ingredient promotion
+   * finalizing one produces a `FeedStock` lot the same way, but with no item promotion
    * (user request 2026-07-18: a TMR is the final ration, never a building block for another
    * recipe). Producing a new physical stock batch on every finalize stays a **deliberate,
    * unconditional action** for both kinds (not idempotent — refinalizing produces another lot);
-   * only the ingredient-promotion half (Concentrate Mixer only) stays idempotent. A plain
+   * only the item-promotion half (Concentrate Mixer only) stays idempotent. A plain
    * edit-save (`update()`) can refresh nutrition on either kind, but never produces stock.
    * RAKHAL-428 (2026-09-15, closes RD-090): payment is symmetric across both kinds too — a
    * finalize with real unlinked cost (lines not backed by an owned batch) requires
    * `financialAccountId` and posts an Inventory-debit/cash-credit journal for the unlinked
    * portion, whether the batch produced is a Concentrate Mixer's or a TMR's. Before this, only
    * `FEED_MIXTURE` paid — a Concentrate Mixer could produce a real, sellable `FeedStock` batch
-   * from ingredients it never paid for.
+   * from feed it never paid for.
    */
   async finalize(
     farmId: string,
@@ -397,7 +404,7 @@ export class FeedConcentrationService {
     const row = await this.getOrThrow(farmId, id);
     if (row.items.length === 0) {
       throw new BadRequestException(
-        'Cannot finalize an empty concentration — add ingredients first',
+        'Cannot finalize an empty concentration — add feed lines first',
       );
     }
 
@@ -412,11 +419,11 @@ export class FeedConcentrationService {
       );
     }
 
-    // 2026-09-24 (user request): a recipe may be *built* from ingredients the farm doesn't stock,
-    // but it can only be *finalized* from inventory the farm already owns — so finalize never
-    // buys anything and needs no wallet (the purchase already happened, in Inventory). Every line
-    // must resolve to a feed item / prepared batch; anything else blocks with the names the
-    // farmer must add to Inventory first (`inventoryCheck` returns the same list for the UI).
+    // A recipe may be *built* (virtual formulation) from items the farm has no stock of, but it can
+    // only be *finalized* from inventory the farm actually holds — finalize never buys anything and
+    // needs no wallet (the purchase already happened, in Inventory). A line whose item/batch is gone
+    // blocks with its name; a stock shortfall surfaces as a clear error from the draw plan
+    // (`inventoryCheck` returns the same facts for the UI).
     const inventory = await this.resolveInventoryLines(farmId, row.items);
     const missing = inventory.filter((l) => l.status === 'MISSING');
     if (missing.length > 0) {
@@ -426,8 +433,14 @@ export class FeedConcentrationService {
     }
     const resolvedItems = row.items.map((it) => {
       const hit = inventory.find((l) => l.item.id === it.id);
+      // A promoted-concentrate item is physically held as its concentrate's prepared batch.
       return hit?.source === 'MATCHED'
-        ? { ...it, feedItemId: hit.feedItemId, feedStockId: hit.feedStockId }
+        ? {
+            ...it,
+            feedItemId: hit.feedItemId,
+            feedItemBatchId: null,
+            feedStockId: hit.feedStockId,
+          }
         : it;
     });
 
@@ -442,51 +455,31 @@ export class FeedConcentrationService {
     );
     const correctedTotalCostTk = round2(deductions.linkedCostTk);
 
-    let ingredientResult: ReturnType<typeof this.mapIngredient> | null = null;
+    let promotedItem: ReturnType<typeof this.mapPromotedItem> | null = null;
     let stock: Awaited<
       ReturnType<typeof this.feedStock.produceFromConcentration>
     > | null = null;
     if (row.kind === 'CONCENTRATE_TEMPLATE') {
-      const nutrition = this.buildIngredientNutrition(
-        row.name,
-        totals,
-        totalAsFedKg,
+      const item = await this.prisma.$transaction((tx) =>
+        this.upsertPromotedItem(tx, farmId, userId, row, totals, totalAsFedKg, {
+          createIfMissing: true,
+        }),
       );
-      const ingredient = await this.prisma.$transaction(async (tx) => {
-        const existing = await tx.feedIngredient.findFirst({
-          where: { sourceConcentrationId: row.id },
-        });
-        if (existing) {
-          return tx.feedIngredient.update({
-            where: { id: existing.id },
-            data: { ...nutrition, deletedAt: null },
-          });
-        }
-        return tx.feedIngredient.create({
-          data: {
+      if (item) {
+        this.log.info(
+          'Feed concentration promoted/refreshed into a zero-stock feed item',
+          {
             farmId,
-            ...nutrition,
-            isSystemDefault: false,
-            isAvailableBd: true,
-            sourceConcentrationId: row.id,
-            sourceConcentrationVersion: 1,
-            isLatestVersion: true,
+            concentrationId: row.id,
+            feedItemId: item.id,
+            userId,
           },
-        });
-      });
-      this.log.info(
-        'Feed concentration promoted/refreshed into a reusable ingredient',
-        {
-          farmId,
-          concentrationId: row.id,
-          ingredientId: ingredient.id,
-          userId,
-        },
-      );
-      ingredientResult = this.mapIngredient(ingredient);
+        );
+        promotedItem = this.mapPromotedItem(item.feedItem);
+      }
 
       // RAKHAL-421: every finalize also produces a fresh FeedStock batch — a distinct physical
-      // lot, not an upsert like the ingredient promotion above.
+      // lot, not an upsert like the item promotion above.
       const qtyKg = batchQuantityKg ?? totalAsFedKg;
       if (qtyKg <= 0) {
         throw new BadRequestException(
@@ -538,7 +531,7 @@ export class FeedConcentrationService {
             qtyKg: totalAsFedKg,
             costTk: correctedTotalCostTk,
             // RAKHAL-327: batch nutrient snapshot, same back-derivation math as
-            // `buildIngredientNutrition` (a Concentrate Mixer's promoted-ingredient path) —
+            // `buildPromotedNutrition` (a Concentrate Mixer's promoted-item path) —
             // this is the recipe's on-paper composition, not a lab measurement, hence the
             // service-side `nutritionSource: REFERENCE` default.
             nutrition: this.buildStockNutritionSnapshot(totals, totalAsFedKg),
@@ -565,7 +558,7 @@ export class FeedConcentrationService {
     return {
       concentration_id: row.id,
       stock,
-      ingredient: ingredientResult,
+      feed_item: promotedItem,
       // Kept (always null) so existing clients reading `finance` don't break — finalize no longer
       // posts money; the purchase happened in Inventory.
       finance: null,
@@ -575,8 +568,8 @@ export class FeedConcentrationService {
   /**
    * Which of this recipe's lines are backed by inventory the farm owns (and which are not) — the
    * same check `finalize` enforces, so the UI can show the farmer exactly what to add first.
-   * A line is in inventory when it links a feed item / prepared batch, or when its catalogue
-   * ingredient has a live feed item (`FeedItem.ingredientId`) — the fullest-stocked one is used.
+   * Every line names a live feed item or prepared batch; `available_kg` is that source's current stock
+   * (0 for an item the farm holds none of — it can still be formulated, just not finalized).
    */
   async inventoryCheck(farmId: string, id: string) {
     const row = await this.getOrThrow(farmId, id);
@@ -608,7 +601,8 @@ export class FeedConcentrationService {
     const missing = lines
       .filter((l) => l.status === 'MISSING')
       .map((l) => ({
-        ingredient_id: l.item.ingredientId,
+        feed_item_id: l.item.feedItemId,
+        feed_stock_id: l.item.feedStockId,
         name: l.name,
         amount_kg: l.item.amountKg,
         feed_class: l.feedClass,
@@ -619,7 +613,6 @@ export class FeedConcentrationService {
     return {
       can_finalize: missing.length === 0 && shortfalls.length === 0,
       lines: lines.map((l) => ({
-        ingredient_id: l.item.ingredientId,
         name: l.name,
         amount_kg: l.item.amountKg,
         status: l.status,
@@ -636,15 +629,14 @@ export class FeedConcentrationService {
     farmId: string,
     items: FeedConcentrationItem[],
   ) {
-    const linkedItemIds = items
-      .filter((i) => i.feedItemId)
-      .map((i) => i.feedItemId as string);
+    const linkedItemIds = [
+      ...new Set(
+        items.filter((i) => i.feedItemId).map((i) => i.feedItemId as string),
+      ),
+    ];
     const linkedStockIds = items
       .filter((i) => !i.feedItemId && i.feedStockId)
       .map((i) => i.feedStockId as string);
-    const ingredientIds = items
-      .filter((i) => !i.feedItemId && !i.feedStockId && i.ingredientId)
-      .map((i) => i.ingredientId as string);
 
     // RAKHAL-450: a product's stock is the sum of its live lots (it has no stock column of its own).
     const lotsInclude = {
@@ -656,20 +648,12 @@ export class FeedConcentrationService {
     }>;
     const stockOf = (fi: FeedItemWithUnit) =>
       fi.batches.reduce((sum, b) => sum + b.currentStock, 0);
-    const feedItems: FeedItemWithUnit[] =
-      linkedItemIds.length || ingredientIds.length
-        ? await this.prisma.feedItem.findMany({
-            where: {
-              farmId,
-              deletedAt: null,
-              OR: [
-                { id: { in: linkedItemIds } },
-                { ingredientId: { in: ingredientIds } },
-              ],
-            },
-            include: lotsInclude,
-          })
-        : [];
+    const feedItems: FeedItemWithUnit[] = linkedItemIds.length
+      ? await this.prisma.feedItem.findMany({
+          where: { farmId, deletedAt: null, id: { in: linkedItemIds } },
+          include: lotsInclude,
+        })
+      : [];
     const stocks: { id: string; currentStockKg: number }[] =
       linkedStockIds.length
         ? await this.prisma.feedStock.findMany({
@@ -677,24 +661,9 @@ export class FeedConcentrationService {
             select: { id: true, currentStockKg: true },
           })
         : [];
-    const ingredients: Pick<
-      FeedIngredient,
-      'id' | 'nameEn' | 'feedClass' | 'feedSubType' | 'sourceConcentrationId'
-    >[] = ingredientIds.length
-      ? await this.prisma.feedIngredient.findMany({
-          where: { id: { in: [...new Set(ingredientIds)] } },
-          select: {
-            id: true,
-            nameEn: true,
-            feedClass: true,
-            feedSubType: true,
-            sourceConcentrationId: true,
-          },
-        })
-      : [];
-    // An ingredient promoted from a Concentrate Mixer lives in inventory as that concentrate's
-    // prepared batches (`FeedStock`), not as a purchased `FeedItem` — resolve it to the fullest one.
-    const sourceConcentrationIds = ingredients
+    // An item promoted from a Concentrate Mixer is physically held as that concentrate's prepared
+    // batches (`FeedStock`), not as purchased lots — resolve it to the fullest one.
+    const sourceConcentrationIds = feedItems
       .map((i) => i.sourceConcentrationId)
       .filter((v): v is string => v != null);
     const preparedStocks: {
@@ -729,38 +698,24 @@ export class FeedConcentrationService {
     }
     const names = await this.lotResolver.lineNames(farmId, items.map(lineRef));
 
-    const kgOf = (fi: (typeof feedItems)[number]) => {
+    const kgOf = (fi: FeedItemWithUnit) => {
       const kgPerUnit = resolveKgPerUnit(fi.unit, fi.kgPerUnit);
       return kgPerUnit && kgPerUnit > 0 ? stockOf(fi) * kgPerUnit : null;
     };
     const itemById = new Map(feedItems.map((f) => [f.id, f] as const));
     const stockById = new Map(stocks.map((s) => [s.id, s] as const));
-    const ingredientById = new Map(ingredients.map((i) => [i.id, i] as const));
-    // Fullest-stocked live feed item per catalogue ingredient.
-    const bestByIngredient = new Map<string, (typeof feedItems)[number]>();
-    for (const f of feedItems) {
-      if (!f.ingredientId) continue;
-      const cur = bestByIngredient.get(f.ingredientId);
-      if (!cur || stockOf(f) > stockOf(cur)) {
-        bestByIngredient.set(f.ingredientId, f);
-      }
-    }
 
     return items.map((item) => {
-      const ing = item.ingredientId
-        ? ingredientById.get(item.ingredientId)
-        : undefined;
+      const fi = item.feedItemId ? itemById.get(item.feedItemId) : undefined;
       const name =
-        names.get(lineKey(lineRef(item))) ??
-        ing?.nameEn ??
-        'Unknown ingredient';
+        names.get(lineKey(lineRef(item))) ?? fi?.name ?? 'Unknown feed';
       const base = {
         item,
         name,
-        feedClass: ing?.feedClass ?? null,
-        feedSubType: ing?.feedSubType ?? null,
+        feedClass: fi?.feedClass ?? null,
+        feedSubType: fi?.feedSubType ?? null,
         // Made from a Concentrate Mixer — restocked by finalizing that concentrate, not by buying.
-        isPreparedFeed: Boolean(ing?.sourceConcentrationId),
+        isPreparedFeed: Boolean(fi?.sourceConcentrationId) || !!item.feedStockId,
       };
       // A zero-kg line consumes nothing, so it needs nothing in stock.
       if (item.amountKg <= 0) {
@@ -773,33 +728,9 @@ export class FeedConcentrationService {
           availableKg: null,
         };
       }
-      if (item.feedItemId) {
-        const fi = itemById.get(item.feedItemId);
-        if (fi) {
-          return {
-            ...base,
-            status: 'IN_INVENTORY' as const,
-            source: 'LINKED' as const,
-            feedItemId: fi.id,
-            feedStockId: null,
-            availableKg: kgOf(fi),
-          };
-        }
-      } else if (item.feedStockId) {
-        const st = stockById.get(item.feedStockId);
-        if (st) {
-          return {
-            ...base,
-            status: 'IN_INVENTORY' as const,
-            source: 'LINKED' as const,
-            feedItemId: null,
-            feedStockId: st.id,
-            availableKg: st.currentStockKg,
-          };
-        }
-      } else if (item.ingredientId) {
-        if (ing?.sourceConcentrationId) {
-          const st = bestPreparedByConcentration.get(ing.sourceConcentrationId);
+      if (item.feedItemId && fi) {
+        if (fi.sourceConcentrationId) {
+          const st = bestPreparedByConcentration.get(fi.sourceConcentrationId);
           if (st) {
             return {
               ...base,
@@ -810,16 +741,35 @@ export class FeedConcentrationService {
               availableKg: st.currentStockKg,
             };
           }
-        }
-        const fi = bestByIngredient.get(item.ingredientId);
-        if (fi) {
+          // No prepared batch left: still a real item, just nothing to draw — reported as 0 available.
           return {
             ...base,
             status: 'IN_INVENTORY' as const,
-            source: 'MATCHED' as const,
+            source: 'LINKED' as const,
             feedItemId: fi.id,
             feedStockId: null,
-            availableKg: kgOf(fi),
+            availableKg: 0,
+          };
+        }
+        return {
+          ...base,
+          status: 'IN_INVENTORY' as const,
+          source: 'LINKED' as const,
+          feedItemId: fi.id,
+          feedStockId: null,
+          availableKg: kgOf(fi),
+        };
+      }
+      if (!item.feedItemId && item.feedStockId) {
+        const st = stockById.get(item.feedStockId);
+        if (st) {
+          return {
+            ...base,
+            status: 'IN_INVENTORY' as const,
+            source: 'LINKED' as const,
+            feedItemId: null,
+            feedStockId: st.id,
+            availableKg: st.currentStockKg,
           };
         }
       }
@@ -856,7 +806,7 @@ export class FeedConcentrationService {
     }
     if (row.items.length === 0) {
       throw new BadRequestException(
-        'Cannot version an empty concentration — add ingredients first',
+        'Cannot version an empty concentration — add feed lines first',
       );
     }
 
@@ -871,9 +821,9 @@ export class FeedConcentrationService {
     const snapshotItems = row.items.map((i) => {
       const key = lineKey(lineRef(i));
       return {
-        ingredientId: i.ingredientId,
         feedItemId: i.feedItemId,
-        ingredientName: nameByKey.get(key) ?? key,
+        feedStockId: i.feedStockId,
+        feedName: nameByKey.get(key) ?? key,
         amountKg: i.amountKg,
         pricePerKg: effById.get(key)?.pricePerKg ?? 0,
       };
@@ -930,7 +880,6 @@ export class FeedConcentrationService {
   /** Scale a draft formula's amounts so total DM meets the requirement (§12.4). */
   async normalize(farmId: string, dto: NormalizeConcentrationDto) {
     this.assertLineIdentity(dto.items);
-    await this.assertIngredients(dto.items.map((i) => i.ingredientId));
     const effById = await this.effectiveLineMap(farmId, dto.items);
     // RAKHAL-411: the farm's own tuned model, not the built-in defaults — otherwise a
     // farm that adjusted its settings would still be balanced against stock numbers here.
@@ -950,8 +899,9 @@ export class FeedConcentrationService {
     return {
       requirements: this.reqShape(req),
       items: normalized.map((l) => ({
-        ingredient_id: dtoByKey.get(l.ingredientId)?.ingredientId ?? null,
-        feed_item_id: dtoByKey.get(l.ingredientId)?.feedItemId ?? null,
+        feed_item_id: dtoByKey.get(l.lineKey)?.feedItemId ?? null,
+        feed_item_batch_id: dtoByKey.get(l.lineKey)?.feedItemBatchId ?? null,
+        feed_stock_id: dtoByKey.get(l.lineKey)?.feedStockId ?? null,
         amount_kg: l.amountKg,
       })),
       totals: comp.totals,
@@ -968,10 +918,10 @@ export class FeedConcentrationService {
     finalizedIds?: Set<string>,
     /** Pre-resolved by the caller for a batch; omit and this row resolves its own. */
     requirement?: Requirements | null,
-    /** Likewise for ingredient pricing and nutrition (RD-079) — the list path resolves the whole
-     * page's ingredients once instead of two queries per row. Keyed by ingredient id, so one
-     * shared map serves every row; single-row callers still resolve their own. */
-    effByIdForBatch?: Map<string, EffectiveIngredient>,
+    /** Likewise for line pricing and nutrition (RD-079) — the list path resolves the whole
+     * page's lines once instead of queries per row. Keyed by line key, so one shared map serves
+     * every row; single-row callers still resolve their own. */
+    effByIdForBatch?: Map<string, EffectiveFeed>,
   ) {
     const effById =
       effByIdForBatch ?? (await this.effectiveLineMap(farmId, row.items));
@@ -1015,16 +965,14 @@ export class FeedConcentrationService {
     );
     // RAKHAL-422: batch link lives on the raw `FeedConcentrationItem` row, not on
     // `computeTotals`'s output — keyed by `lineKey` (not index: `computeTotals` silently
-    // skips a line whose ingredient has no resolvable nutrition, so the two arrays can differ in
+    // skips a line whose source has no resolvable nutrition, so the two arrays can differ in
     // length; last-write-wins is fine here since two lines sharing one key is already an
     // edge case the formula math itself doesn't disambiguate).
     const rowByKey = new Map(row.items.map((i) => [lineKey(lineRef(i)), i]));
     return {
       ...base,
-      ingredients: comp.items.map((it) => ({
-        // Null for a line that names only an inventory product (RAKHAL-447).
-        ingredient_id: rowByKey.get(it.ingredientId)?.ingredientId ?? null,
-        name: lineNames.get(it.ingredientId) ?? null,
+      lines: comp.items.map((it) => ({
+        name: lineNames.get(it.lineKey) ?? null,
         amount_kg: it.amount_kg,
         dm_kg: it.dm_kg,
         cp_kg: it.cp_kg,
@@ -1039,78 +987,46 @@ export class FeedConcentrationService {
         phosphorus_kg: it.phosphorus_kg,
         tdn_kg: it.tdn_kg,
         cost_tk: it.cost_tk,
-        feed_item_id: rowByKey.get(it.ingredientId)?.feedItemId ?? null,
-        feed_item_batch_id:
-          rowByKey.get(it.ingredientId)?.feedItemBatchId ?? null,
-        feed_stock_id: rowByKey.get(it.ingredientId)?.feedStockId ?? null,
+        feed_item_id: rowByKey.get(it.lineKey)?.feedItemId ?? null,
+        feed_item_batch_id: rowByKey.get(it.lineKey)?.feedItemBatchId ?? null,
+        feed_stock_id: rowByKey.get(it.lineKey)?.feedStockId ?? null,
       })),
     };
   }
 
-  /** RAKHAL-447: nutrition + price per recipe line, keyed by `lineKey` — lot-backed lines resolve from
-   * their linked lot, the rest from the catalogue. */
+  /** Nutrition + price per recipe line, keyed by `lineKey` — from the item's profile (or a pinned lot /
+   * prepared batch), independent of stock. */
   private effectiveLineMap(
     farmId: string,
     items: LineLike[],
-  ): Promise<Map<string, EffectiveIngredient>> {
+  ): Promise<Map<string, EffectiveFeed>> {
     return this.lotResolver.effectiveLines(farmId, items.map(lineRef));
   }
 
   /** The formula-math view of saved/draft lines: keyed by `lineKey`. */
   private formulaLines(items: LineLike[]): FormulaLine[] {
     return items.map((i) => ({
-      ingredientId: lineKey(lineRef(i)),
+      lineKey: lineKey(lineRef(i)),
       amountKg: i.amountKg,
     }));
   }
 
-  /** Effective (override-merged) ingredient nutrition/price by id, farm-scoped. */
-  private effectiveMap(
-    farmId: string,
-    ingredientIds: string[],
-  ): Promise<Map<string, EffectiveIngredient>> {
-    // Shared `FeedLotResolver` (RAKHAL-443); no `deletedAt` filter (RAKHAL-310) so saved formulas
-    // keep resolving after an ingredient is archived.
-    return this.lotResolver.effectiveIngredients(farmId, ingredientIds);
-  }
-
-  /** Back-derives per-DM/per-CP nutrient rates from a formula's computed totals onto the shape
-   * `FeedIngredient` needs — shared by `finalize()` (first promotion / refresh-on-reFinalize) and
-   * `refreshPromotedIngredientIfExists()` (live-sync on plain edit-save), so the two call sites
-   * can never drift from each other. */
-  private buildIngredientNutrition(
-    name: string,
+  /** Back-derives per-DM/per-CP nutrient rates from a formula's computed totals onto the profile
+   * values a promoted `FeedItem` needs — shared by `finalize()` and `refreshPromotedItemIfExists()` so
+   * the two call sites can never drift. Price is Tk per kg (the promoted item is kg-based). */
+  private buildPromotedNutrition(
     totals: FormulaTotals,
     totalAsFedKg: number,
-  ) {
-    const pctOfDm = (kg: number) =>
-      totals.dm_kg > 0 ? (kg / totals.dm_kg) * 100 : 0;
-    const pctOfCp = (kg: number) =>
-      totals.cp_kg > 0 ? (kg / totals.cp_kg) * 100 : 0;
+  ): { values: NutritionValues; pricePerKg: number } {
     return {
-      nameEn: name,
-      feedClass: 'CONCENTRATE' as const,
-      feedSubType: 'COMPOUND_PELLET' as const,
-      dmPct: (totalAsFedKg > 0 ? totals.dm_kg / totalAsFedKg : 0) * 100,
-      cpPct: pctOfDm(totals.cp_kg),
-      meMjPerKgDm: totals.dm_kg > 0 ? totals.me_mj / totals.dm_kg : 0,
-      fatPct: pctOfDm(totals.fat_kg),
-      ndfPct: pctOfDm(totals.ndf_kg),
-      rdpPct: pctOfCp(totals.rdp_kg),
-      rupPct: pctOfCp(totals.rup_kg),
-      starchPct: pctOfDm(totals.starch_kg),
-      adfPct: pctOfDm(totals.adf_kg),
-      calciumPct: pctOfDm(totals.calcium_kg),
-      phosphorusPct: pctOfDm(totals.phosphorus_kg),
-      tdnPct: pctOfDm(totals.tdn_kg),
-      currentPricePerKg: totals.total_cost_tk / totalAsFedKg,
+      values: toNutritionValues(
+        this.buildStockNutritionSnapshot(totals, totalAsFedKg),
+      ),
+      pricePerKg: totalAsFedKg > 0 ? totals.total_cost_tk / totalAsFedKg : 0,
     };
   }
 
-  /** RAKHAL-327: the same DM/CP back-derivation `buildIngredientNutrition` uses, trimmed to just
-   * the nutrient fields `FeedStock`'s batch snapshot needs (no name/class/price). Kept as its own
-   * method rather than reusing `buildIngredientNutrition`'s output directly so the two call sites
-   * (promoted-ingredient vs. produced-stock) can diverge later without coupling. */
+  /** RAKHAL-327: the DM/CP back-derivation shared by the promoted item and the produced stock batch. */
   private buildStockNutritionSnapshot(
     totals: FormulaTotals,
     totalAsFedKg: number,
@@ -1135,137 +1051,197 @@ export class FeedConcentrationService {
     };
   }
 
-  private mapIngredient(ing: FeedIngredient) {
+  private mapPromotedItem(item: FeedItem & { nutritionProfile: NutritionProfile }) {
+    const p = item.nutritionProfile;
     return {
-      id: ing.id,
-      name_en: ing.nameEn,
-      is_custom: true,
-      is_latest_version: ing.isLatestVersion,
-      source_concentration_id: ing.sourceConcentrationId,
-      source_concentration_version: ing.sourceConcentrationVersion,
-      effective_price_per_kg: ing.currentPricePerKg,
+      id: item.id,
+      name: item.name,
+      source_concentration_id: item.sourceConcentrationId,
+      effective_price_per_kg: item.defaultCostPerUnit ?? 0,
       nutrition: {
-        dm_pct: ing.dmPct,
-        cp_pct: ing.cpPct,
-        me_mj_per_kg_dm: ing.meMjPerKgDm,
-        fat_pct: ing.fatPct,
-        ndf_pct: ing.ndfPct,
-        rdp_pct: ing.rdpPct,
-        rup_pct: ing.rupPct,
-        starch_pct: ing.starchPct,
-        adf_pct: ing.adfPct,
-        calcium_pct: ing.calciumPct,
-        phosphorus_pct: ing.phosphorusPct,
-        tdn_pct: ing.tdnPct,
+        dm_pct: p.dmPct,
+        cp_pct: p.cpPct,
+        me_mj_per_kg_dm: p.meMjPerKgDm,
+        fat_pct: p.fatPct,
+        ndf_pct: p.ndfPct,
+        rdp_pct: p.rdpPct,
+        rup_pct: p.rupPct,
+        starch_pct: p.starchPct,
+        adf_pct: p.adfPct,
+        calcium_pct: p.calciumPct,
+        phosphorus_pct: p.phosphorusPct,
+        tdn_pct: p.tdnPct,
       },
     };
   }
 
-  /** Live-sync half of the 2026-07-18 rework (see `update()`'s doc comment) — if this template has
-   * already been finalized at least once (a `FeedIngredient` with matching `sourceConcentrationId`
-   * exists), refresh its nutrition/price to match the just-saved formula. **Never creates one** —
-   * a template that hasn't been finalized yet stays un-promoted until the farmer deliberately
-   * clicks Finalize; a plain edit must not silently start affecting other formulas' ingredient
-   * pickers or any TMR. No-ops (leaves the promoted ingredient as it was) if the edit left the
-   * formula with no measurable dry matter — same guard `finalize()` itself uses — rather than
-   * writing nonsensical zeroed-out nutrition onto a row that's still actively referenced. */
-  private async refreshPromotedIngredientIfExists(
+  /**
+   * Upserts the zero-stock `FeedItem` promoted from a concentrate (unique `sourceConcentrationId`).
+   * Nutrition + price are computed from the recipe totals; a changed nutrition appends a new immutable
+   * profile (history kept) and repoints the item, an unchanged one is left alone. With
+   * `createIfMissing: false` (live-sync on a plain edit) it only refreshes an item that already exists —
+   * a never-finalized template stays un-promoted until the farmer deliberately finalizes.
+   */
+  private async upsertPromotedItem(
+    tx: Prisma.TransactionClient,
     farmId: string,
+    userId: string,
     row: ConcentrationWithItems,
+    totals: FormulaTotals,
+    totalAsFedKg: number,
+    opts: { createIfMissing: boolean },
   ) {
-    // No `deletedAt` filter (RAKHAL-310) — mirrors `finalize()`'s own upsert,
-    // which resurrects (`deletedAt: null`) a previously-archived promoted
-    // ingredient on refinalize, so the lookup here must find it either way.
-    const promoted = await this.prisma.feedIngredient.findFirst({
-      where: { sourceConcentrationId: row.id },
+    const existing = await tx.feedItem.findFirst({
+      where: { farmId, sourceConcentrationId: row.id },
+      include: { nutritionProfile: true },
     });
-    if (!promoted) return;
+    if (!existing && !opts.createIfMissing) return null;
 
-    const effById = await this.effectiveLineMap(farmId, row.items);
-    const lines = this.formulaLines(row.items);
-    const { totals } = computeTotals(lines, effById);
-    const totalAsFedKg = row.items.reduce((sum, i) => sum + i.amountKg, 0);
-    if (totalAsFedKg <= 0 || totals.dm_kg <= 0) return;
-
-    const nutrition = this.buildIngredientNutrition(
-      row.name,
+    const { values, pricePerKg } = this.buildPromotedNutrition(
       totals,
       totalAsFedKg,
     );
-    await this.prisma.feedIngredient.update({
-      where: { id: promoted.id },
-      data: nutrition,
+    const note = 'Computed from the concentrate recipe.';
+    const keep =
+      existing &&
+      diffNutrition(this.lotResolver.toValues(existing.nutritionProfile), values)
+        .length === 0;
+    const profile = keep
+      ? existing.nutritionProfile
+      : await this.profiles.create(
+          farmId,
+          userId,
+          {
+            values,
+            nutritionSource: 'REFERENCE',
+            note,
+            supersedesId: existing?.nutritionProfileId ?? null,
+            trusted: true,
+          },
+          tx,
+        );
+
+    if (existing) {
+      const feedItem = await tx.feedItem.update({
+        where: { id: existing.id },
+        data: {
+          name: row.name,
+          nutritionProfileId: profile.id,
+          defaultCostPerUnit: pricePerKg,
+          deletedAt: null,
+        },
+        include: { nutritionProfile: true },
+      });
+      return { id: feedItem.id, feedItem };
+    }
+    const kg = await tx.unit.findFirst({
+      where: { symbol: 'kg', farmId: null },
+      select: { id: true },
+      orderBy: { id: 'asc' },
     });
+    if (!kg) {
+      throw new BadRequestException('The kg unit is missing from the unit catalogue');
+    }
+    const feedItem = await tx.feedItem.create({
+      data: {
+        farmId,
+        name: row.name,
+        feedClass: 'CONCENTRATE',
+        feedSubType: 'COMPOUND_PELLET',
+        unitId: kg.id,
+        nutritionProfileId: profile.id,
+        defaultCostPerUnit: pricePerKg,
+        sourceConcentrationId: row.id,
+        createdBy: userId,
+      },
+      include: { nutritionProfile: true },
+    });
+    return { id: feedItem.id, feedItem };
   }
 
-  // No `deletedAt` filter (RAKHAL-310): resolves display names for an
-  // existing formula's line items, which must still show a name even for an
-  // ingredient archived after the formula was built.
-  private async ingredientNames(ids: string[]) {
-    const rows = await this.prisma.feedIngredient.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, nameEn: true },
-    });
-    return new Map(rows.map((r) => [r.id, r.nameEn]));
+  /** Live-sync half (see `update()`): if this template was already finalized at least once (its promoted
+   * item exists), refresh that item to match the just-saved formula. **Never creates one.** No-ops when
+   * the edit left the formula with no measurable dry matter (same guard as `finalize()`) rather than
+   * writing zeroed-out nutrition onto an item that is still actively referenced. */
+  private async refreshPromotedItemIfExists(
+    farmId: string,
+    userId: string | undefined,
+    row: ConcentrationWithItems,
+  ) {
+    const effById = await this.effectiveLineMap(farmId, row.items);
+    const { totals } = computeTotals(this.formulaLines(row.items), effById);
+    const totalAsFedKg = row.items.reduce((sum, i) => sum + i.amountKg, 0);
+    if (totalAsFedKg <= 0 || totals.dm_kg <= 0) return;
+    await this.prisma.$transaction((tx) =>
+      this.upsertPromotedItem(
+        tx,
+        farmId,
+        userId ?? row.createdBy,
+        row,
+        totals,
+        totalAsFedKg,
+        { createIfMissing: false },
+      ),
+    );
   }
 
-  /** RAKHAL-447: a line must name an ingredient, or an inventory product to take its nutrition from. */
+  /** Exactly one source per line: an inventory item (optionally pinned to a lot) or a prepared batch. */
   private assertLineIdentity(
-    items: { ingredientId?: string; feedItemId?: string }[],
+    items: { feedItemId?: string; feedStockId?: string }[],
   ) {
     for (const item of items) {
-      if (!item.ingredientId && !item.feedItemId) {
+      if (!item.feedItemId && !item.feedStockId) {
         throw new BadRequestException(
-          'Each line needs an ingredientId, or a feedItemId to take its nutrition from',
+          'Each line needs a feedItemId (inventory item) or a feedStockId (prepared batch)',
         );
       }
     }
   }
 
-  private async assertIngredients(ingredientIds: (string | undefined)[]) {
-    const ids = [
-      ...new Set(ingredientIds.filter((id): id is string => Boolean(id))),
-    ];
-    if (ids.length === 0) return;
-    const count = await this.prisma.feedIngredient.count({
-      where: { id: { in: ids }, deletedAt: null },
-    });
-    if (count !== ids.length) {
-      throw new BadRequestException('One or more ingredients are invalid');
-    }
-  }
-
-  /** RAKHAL-425: a Total Mixed Ration must build on at least one finalized Concentrate Mixer —
-   * one line whose ingredient was promoted from a concentrate (`FeedIngredient.sourceConcentrationId
-   * != null`), not purely catalogue ingredients. A concentrate only becomes referenceable once
-   * finalized at least once (promotion happens in `finalize()`), which is why the error names that
-   * path explicitly rather than just saying "invalid ingredient". */
+  /** RAKHAL-425: a Total Mixed Ration must build on at least one finalized Concentrate Mixer — a line
+   * on its promoted item (`FeedItem.sourceConcentrationId != null`) or on a concentrate's prepared
+   * batch. A concentrate only becomes referenceable once finalized at least once (promotion happens in
+   * `finalize()`), which is why the error names that path. */
   private async assertHasConcentrateDerivedLine(
-    items: { ingredientId?: string }[],
+    farmId: string,
+    items: { feedItemId?: string; feedStockId?: string }[],
   ) {
-    const ids = [
+    const itemIds = [
+      ...new Set(items.map((i) => i.feedItemId).filter((id): id is string => !!id)),
+    ];
+    const stockIds = [
       ...new Set(
-        items.map((i) => i.ingredientId).filter((id): id is string => !!id),
+        items
+          .filter((i) => !i.feedItemId)
+          .map((i) => i.feedStockId)
+          .filter((id): id is string => !!id),
       ),
     ];
-    const count = await this.prisma.feedIngredient.count({
-      where: { id: { in: ids }, sourceConcentrationId: { not: null } },
-    });
-    if (count === 0) {
+    const [promoted, prepared] = await Promise.all([
+      itemIds.length
+        ? this.prisma.feedItem.count({
+            where: { farmId, id: { in: itemIds }, sourceConcentrationId: { not: null } },
+          })
+        : 0,
+      stockIds.length
+        ? this.prisma.feedStock.count({
+            where: { farmId, id: { in: stockIds }, kind: 'CONCENTRATE_TEMPLATE' },
+          })
+        : 0,
+    ]);
+    if (promoted + prepared === 0) {
       throw new BadRequestException(
-        'A Total Mixed Ration requires at least one line using a finalized Concentrate Mixer — build and finalize a Concentrate Mixer first, then reference its promoted ingredient here',
+        'A Total Mixed Ration requires at least one line using a finalized Concentrate Mixer — build and finalize a Concentrate Mixer first, then reference its feed item here',
       );
     }
   }
 
   /** RAKHAL-422: validates each line's optional batch link — at most one of
-   * `feedItemId`/`feedStockId`, the referenced batch is farm-owned and not soft-deleted, and its
-   * own ingredient matches the line's `ingredientId` (a line cannot claim to be maize while
-   * consuming bran). Batched (not per-line) to avoid N+1 on a multi-line recipe. */
+   * `feedItemId`/`feedStockId`, the referenced item/batch is farm-owned and not soft-deleted, and a
+   * prepared batch is a concentrate's. Batched (not per-line) to avoid N+1 on a multi-line recipe. */
   private async assertBatchLinks(
     farmId: string,
     items: {
-      ingredientId?: string;
       feedItemId?: string;
       feedItemBatchId?: string;
       feedStockId?: string;
@@ -1274,7 +1250,7 @@ export class FeedConcentrationService {
     for (const item of items) {
       if (item.feedItemId && item.feedStockId) {
         throw new BadRequestException(
-          `Line for ingredient ${item.ingredientId ?? item.feedItemId} cannot link both a purchased batch and a prepared batch — pick one`,
+          `Line for ${item.feedItemId} cannot link both an inventory item and a prepared batch — pick one`,
         );
       }
       if (item.feedItemBatchId && !item.feedItemId) {
@@ -1316,54 +1292,30 @@ export class FeedConcentrationService {
     if (feedItemIds.length === 0 && feedStockIds.length === 0) return;
 
     const [feedItems, feedStocks]: [
-      { id: string; ingredientId: string | null }[],
-      { id: string; sourceConcentrationId: string }[],
+      { id: string }[],
+      { id: string; kind: FeedConcentrationKind }[],
     ] = await Promise.all([
       feedItemIds.length
         ? this.prisma.feedItem.findMany({
             where: { id: { in: feedItemIds }, farmId, deletedAt: null },
-            select: { id: true, ingredientId: true },
+            select: { id: true },
           })
         : [],
       feedStockIds.length
         ? this.prisma.feedStock.findMany({
             where: { id: { in: feedStockIds }, farmId, deletedAt: null },
-            select: { id: true, sourceConcentrationId: true },
+            select: { id: true, kind: true },
           })
         : [],
     ]);
     const feedItemById = new Map(feedItems.map((f) => [f.id, f]));
     const stockById = new Map(feedStocks.map((s) => [s.id, s]));
 
-    // A FeedStock has no direct ingredientId — the batch's composition is the concentration's
-    // own promoted FeedIngredient (upserted by sourceConcentrationId, see `finalize()`).
-    const sourceConcIds = [
-      ...new Set(feedStocks.map((s) => s.sourceConcentrationId)),
-    ];
-    const promotedIngredients = sourceConcIds.length
-      ? await this.prisma.feedIngredient.findMany({
-          where: { sourceConcentrationId: { in: sourceConcIds } },
-          select: { id: true, sourceConcentrationId: true },
-        })
-      : [];
-    const ingredientIdBySourceConc = new Map(
-      promotedIngredients.map((i) => [i.sourceConcentrationId as string, i.id]),
-    );
-
     for (const item of items) {
-      if (item.feedItemId) {
-        const linked = feedItemById.get(item.feedItemId);
-        if (!linked) {
-          throw new BadRequestException(
-            `Linked feed item ${item.feedItemId} not found`,
-          );
-        }
-        // Only a line that also names an ingredient can contradict the product (RAKHAL-447).
-        if (item.ingredientId && linked.ingredientId !== item.ingredientId) {
-          throw new BadRequestException(
-            `Linked feed item ${item.feedItemId} does not match this line's ingredient`,
-          );
-        }
+      if (item.feedItemId && !feedItemById.get(item.feedItemId)) {
+        throw new BadRequestException(
+          `Linked feed item ${item.feedItemId} not found`,
+        );
       }
       if (item.feedStockId) {
         const linked = stockById.get(item.feedStockId);
@@ -1372,12 +1324,9 @@ export class FeedConcentrationService {
             `Linked feed stock ${item.feedStockId} not found`,
           );
         }
-        const promotedIngredientId = ingredientIdBySourceConc.get(
-          linked.sourceConcentrationId,
-        );
-        if (promotedIngredientId !== item.ingredientId) {
+        if (linked.kind !== 'CONCENTRATE_TEMPLATE') {
           throw new BadRequestException(
-            `Linked feed stock ${item.feedStockId} does not match this line's ingredient`,
+            `Linked feed stock ${item.feedStockId} is not a concentrate batch`,
           );
         }
       }
@@ -1399,22 +1348,20 @@ export class FeedConcentrationService {
    *    `FeedDistributionService.computeFeedItemUsage` (FeedItem, which also resolves its real
    *    per-kg price) — before anything is written, same fail-fast-before-transaction convention
    *    `feed-distribution.service.ts`'s own `computeFeedItemUsage` doc comment describes.
-   * 4. Splits the recipe's real cost: a linked line prices from the batch's own real cost (what
-   *    was actually consumed), an unlinked line keeps the catalogue price — this is `producedCostTk`
-   *    accuracy for RAKHAL-423, and the RAKHAL-424 purchase/transfer split for the caller to journal.
+   * 4. Prices the recipe from what is actually consumed (the draw plan's real FIFO cost) — this is
+   *    `producedCostTk` accuracy for RAKHAL-423.
    */
   private async resolveBatchDeductions(
     farmId: string,
     userId: string,
     concentrationId: string,
     items: {
-      ingredientId: string | null;
       amountKg: number;
       feedItemId: string | null;
       feedItemBatchId: string | null;
       feedStockId: string | null;
     }[],
-    effById: Map<string, EffectiveIngredient>,
+    effById: Map<string, EffectiveFeed>,
   ): Promise<{
     linkedCostTk: number;
     unlinkedCostTk: number;
