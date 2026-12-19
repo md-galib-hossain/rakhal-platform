@@ -238,12 +238,41 @@ export interface FeedLotRow {
   purchaseDate: string | null;
 }
 
+/** The 13 nutrient fields of a feed item's profile (`FeedItemNutritionDto`); null = not measured, never 0. */
+export const NUTRIENT_KEYS = [
+  'dmPct',
+  'cpPct',
+  'meMjPerKgDm',
+  'fatPct',
+  'ndfPct',
+  'adfPct',
+  'rdpPct',
+  'rupPct',
+  'starchPct',
+  'sugarsPct',
+  'calciumPct',
+  'phosphorusPct',
+  'tdnPct',
+] as const;
+export type NutrientKey = (typeof NUTRIENT_KEYS)[number];
+export type FeedNutrition = Record<NutrientKey, number | null>;
+
 export interface FeedRow {
   id: string;
   name: string;
   feedClass: string;
   feedSubType: string | null;
-  ingredientId: string | null;
+  /** Required nutrition profile (ADR-026); owned by the item, independent of stock. */
+  nutritionProfileId: string | null;
+  nutrition: FeedNutrition | null;
+  /** Reference price (Tk per item unit), used when no lot has a cost. */
+  defaultCostPerUnit: number | null;
+  /** Newest live lot cost, else the reference price. */
+  effectiveCostPerUnit: number | null;
+  effectivePricePerKg: number | null;
+  /** Set when this item is a finalized Concentrate Mixer recipe (shown as a "concentrate mix" tag). */
+  sourceConcentrationId: string | null;
+  inStock: boolean;
   unitId: string | null;
   unitSymbol: string;
   kgPerUnit: number | null;
@@ -469,6 +498,15 @@ function toFeedLot(rec: Record<string, unknown>): FeedLotRow | null {
   };
 }
 
+/** `nutrition` of a feed item response: every nutrient as number | null; null object stays null. */
+export function toFeedNutrition(raw: unknown): FeedNutrition | null {
+  const rec = asRecord(raw);
+  if (!rec) return null;
+  const out = {} as FeedNutrition;
+  for (const key of NUTRIENT_KEYS) out[key] = asNumber(rec[key]);
+  return out;
+}
+
 export function toFeedRow(rec: Record<string, unknown>): FeedRow | null {
   const id = asText(rec.id);
   const name = asRequiredText(rec.name);
@@ -488,7 +526,13 @@ export function toFeedRow(rec: Record<string, unknown>): FeedRow | null {
     name,
     feedClass: asText(rec.feedClass) ?? 'OTHER',
     feedSubType: asText(rec.feedSubType),
-    ingredientId: asText(rec.ingredientId),
+    nutritionProfileId: asText(rec.nutritionProfileId),
+    nutrition: toFeedNutrition(rec.nutrition),
+    defaultCostPerUnit: asNumber(rec.defaultCostPerUnit),
+    effectiveCostPerUnit: asNumber(rec.effectiveCostPerUnit),
+    effectivePricePerKg: asNumber(rec.effectivePricePerKg),
+    sourceConcentrationId: asText(rec.sourceConcentrationId),
+    inStock: typeof rec.inStock === 'boolean' ? rec.inStock : currentStock > 0,
     unitId: asText(rec.unitId),
     unitSymbol: unitSymbolFrom(rec) ?? '',
     kgPerUnit: asNumber(rec.kgPerUnit),

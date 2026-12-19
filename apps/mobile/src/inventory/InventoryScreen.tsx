@@ -32,6 +32,7 @@ import { can } from '../permissions/can.ts';
 import { AdjustStockSheet } from './AdjustStockSheet.tsx';
 import { MedicineFormSheet } from './MedicineFormSheet.tsx';
 import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
+import { FeedNutritionSheet } from './FeedNutritionSheet.tsx';
 import { MilkAdjustSheet } from './MilkAdjustSheet.tsx';
 import { MilkFormSheet } from './MilkFormSheet.tsx';
 import { medicineErrorMessage } from './medicine-write-model.ts';
@@ -127,8 +128,25 @@ function buildFeedDetail(row: FeedRow, t: Translate, format: Formatters): SheetC
       label: t('inventory.field.stock'),
       value: `${format.numberSafe(row.currentStock)}${row.unitSymbol ? ` ${row.unitSymbol}` : ''}`,
     },
-    { label: t('inventory.field.costPerUnit'), value: format.moneySafe(row.costPerUnit) },
+    { label: t('inventory.field.costPerUnit'), value: format.moneySafe(row.effectiveCostPerUnit ?? row.costPerUnit) },
   ];
+  if (row.defaultCostPerUnit !== null) {
+    lines.push({ label: t('inventory.feed.referencePrice'), value: format.moneySafe(row.defaultCostPerUnit) });
+  }
+  if (row.effectivePricePerKg !== null) {
+    lines.push({ label: t('inventory.feed.pricePerKg'), value: format.moneySafe(row.effectivePricePerKg) });
+  }
+  if (row.nutrition) {
+    const nutriText = (v: number | null) => (v === null ? '-' : format.numberSafe(v));
+    lines.push({
+      label: t('inventory.nutri.title'),
+      value: t('inventory.feed.nutritionSummary', {
+        dm: nutriText(row.nutrition.dmPct),
+        cp: nutriText(row.nutrition.cpPct),
+        me: nutriText(row.nutrition.meMjPerKgDm),
+      }),
+    });
+  }
   if (row.purchaseDate) lines.push({ label: t('inventory.field.received'), value: format.dateSafe(new Date(row.purchaseDate)) });
   if (row.kgEquivalent !== null) {
     lines.push({
@@ -145,7 +163,11 @@ function buildFeedDetail(row: FeedRow, t: Translate, format: Formatters): SheetC
   });
   if (row.notes) lines.push({ label: t('inventory.field.notes'), value: row.notes });
   const stock = stockBadge(row.stockStatus);
-  const subtitle = [t(FEED_CLASS_KEYS[row.feedClass] ?? FEED_CLASS_KEYS['OTHER']!), stock ? t(stock.labelKey) : null]
+  const subtitle = [
+    t(FEED_CLASS_KEYS[row.feedClass] ?? FEED_CLASS_KEYS['OTHER']!),
+    row.sourceConcentrationId ? t('inventory.feed.concentrateMix') : null,
+    stock ? t(stock.labelKey) : null,
+  ]
     .filter(Boolean)
     .join(' · ');
   return { title: row.name, subtitle: subtitle || null, lines };
@@ -336,6 +358,7 @@ function InventoryContent() {
   const [adjustTarget, setAdjustTarget] = useState<{ category: AdjustCategory; row: AdjustStockTarget } | null>(null);
   const [detailFeed, setDetailFeed] = useState<FeedRow | null>(null);
   const [detailEquip, setDetailEquip] = useState<EquipmentRow | null>(null);
+  const [nutritionTarget, setNutritionTarget] = useState<FeedRow | null>(null);
   const [feedFormTarget, setFeedFormTarget] = useState<{ mode: 'create' | 'edit'; row?: FeedRow } | null>(null);
   const [equipmentFormTarget, setEquipmentFormTarget] = useState<{ mode: 'create' | 'edit'; row?: EquipmentRow } | null>(null);
   // Semen write wiring (T-20261207-galib-06): tanks + batches add/edit, detail Edit actions.
@@ -1130,6 +1153,19 @@ function InventoryContent() {
                   ) : null}
                 </View>
               ) : null}
+              {canUpdate && detailFeed ? (
+                <Button
+                  label={t('inventory.action.editNutrition')}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => {
+                    const row = detailFeed;
+                    setNutritionTarget(row);
+                    closeDetailSheet();
+                  }}
+                  testID="inventory-detail-nutrition"
+                />
+              ) : null}
               {canUpdate && detailMilk && !detailMilk.isPrimary ? (
                 <Button
                   label={t('inventory.milk.primary.action')}
@@ -1203,6 +1239,16 @@ function InventoryContent() {
         onClose={() => setFeedFormTarget(null)}
         onSuccess={(message) => {
           setFeedFormTarget(null);
+          toast.show({ message, tone: 'success', bottomOffset: 90 });
+          data.reload();
+        }}
+      />
+      <FeedNutritionSheet
+        visible={nutritionTarget !== null}
+        row={nutritionTarget}
+        onClose={() => setNutritionTarget(null)}
+        onSuccess={(message) => {
+          setNutritionTarget(null);
           toast.show({ message, tone: 'success', bottomOffset: 90 });
           data.reload();
         }}

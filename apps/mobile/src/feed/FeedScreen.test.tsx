@@ -103,6 +103,7 @@ function serverHandler(opts: {
   posts?: Array<Record<string, unknown>>;
   grid?: { date: string; sections: unknown[]; cows: unknown[] };
   calendar?: Array<{ date: string; status: string }>;
+  items?: unknown[];
 }): Handler {
   return (url, body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
@@ -111,7 +112,7 @@ function serverHandler(opts: {
     if (method === 'GET' && /\/feed\/grid(\?|$)/.test(url)) return ok(opts.grid ?? grid);
     if (method === 'GET' && /\/feed\/grid\/calendar/.test(url)) return ok({ month: TODAY.slice(0, 7), days: opts.calendar ?? [] });
     if (method === 'GET' && /\/inventory\/feed-items/.test(url)) {
-      return ok([{ id: 'soy', name: 'Soybean meal', currentStock: 40, kgEquivalent: 40, batches: [] }]);
+      return ok(opts.items ?? [{ id: 'soy', name: 'Soybean meal', currentStock: 40, kgEquivalent: 40, batches: [] }]);
     }
     if (method === 'GET' && /\/feed\/plans/.test(url)) return ok([]);
     if (method === 'POST' && url.endsWith('/feed/grid/confirm')) {
@@ -536,6 +537,53 @@ describe('FeedScreen', () => {
     await waitFor(() => expect(screen.getByTestId('feed-screen')).toBeTruthy());
     expect(screen.queryByText('Save daily feeding')).toBeNull();
     expect(screen.getByText('দৈনিক খাদ্য সংরক্ষণ করুন')).toBeTruthy();
+  });
+});
+
+describe('FeedScreen feed item picker (ADR-026)', () => {
+  const items = [
+    { id: 'soy', name: 'Soybean meal', feedClass: 'CONCENTRATE', currentStock: 40, kgEquivalent: 40, inStock: true, batches: [] },
+    { id: 'nap', name: 'Napier grass', feedClass: 'FORAGE', currentStock: 0, kgEquivalent: 0, inStock: false, batches: [] },
+    { id: 'mix', name: 'Dairy mix', feedClass: 'CONCENTRATE', currentStock: 0, kgEquivalent: 0, inStock: false, sourceConcentrationId: 'conc-1', batches: [] },
+  ];
+
+  it('lists a zero-stock item with an out-of-stock badge and still lets it be picked; a mix carries its tag', async () => {
+    const h = syncHarness({ handler: serverHandler({ items }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+    await press('feed-open-c3');
+    await press('feed-add-line');
+    await waitFor(() => expect(screen.getByTestId('feed-item-nap')).toBeTruthy());
+    expect(screen.getByTestId('feed-item-out-nap')).toBeTruthy();
+    expect(screen.queryByTestId('feed-item-out-soy')).toBeNull();
+    expect(screen.getByTestId('feed-item-mix-mix')).toBeTruthy();
+    // Never hidden or disabled by stock: the zero-stock item is a normal checkbox row.
+    expect(screen.getByTestId('feed-item-nap').props.accessibilityState.disabled).toBeFalsy();
+    await press('feed-item-nap');
+    expect(screen.getByTestId('feed-item-nap').props.accessibilityState.checked).toBe(true);
+    // What the screen reader says: name, mix tag, stock state. Update with a TalkBack pass if this changes.
+    expect(screen.getByTestId('feed-item-nap').props.accessibilityLabel).toBe('Napier grass, Out of stock');
+    expect(screen.getByTestId('feed-item-mix').props.accessibilityLabel).toBe('Dairy mix, Concentrate mix, Out of stock');
+    expect(screen.getByTestId('feed-item-soy').props.accessibilityLabel).toBe('Soybean meal');
+  });
+
+  it('offers Create feed item in the picker to a user who may create inventory, and hides it otherwise', async () => {
+    const h = syncHarness({ handler: serverHandler({ items }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+    await press('feed-open-c3');
+    await press('feed-add-line');
+    await waitFor(() => expect(screen.getByTestId('feed-picker-create')).toBeTruthy());
+  });
+
+  it('hides Create feed item without inventory.create', async () => {
+    const h = syncHarness({ handler: serverHandler({ items, permissions: ['feed.read', 'feed.distribution-log'] }) });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-open-c3')).toBeTruthy());
+    await press('feed-open-c3');
+    await press('feed-add-line');
+    await waitFor(() => expect(screen.getByTestId('feed-item-nap')).toBeTruthy());
+    expect(screen.queryByTestId('feed-picker-create')).toBeNull();
   });
 });
 

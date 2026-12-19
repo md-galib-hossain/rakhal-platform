@@ -13,8 +13,9 @@ import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { InventoryScreen } from './InventoryScreen.tsx';
 import { AdjustStockSheet } from './AdjustStockSheet.tsx';
+import { FeedNutritionSheet } from './FeedNutritionSheet.tsx';
 import { EquipmentFormSheet, FeedFormSheet } from './FeedEquipFormSheets.tsx';
-import type { AdjustStockTarget } from './feed-equip-write-model.ts';
+import { EMPTY_NUTRITION, type AdjustStockTarget } from './feed-equip-write-model.ts';
 import type { EquipmentRow, FeedRow } from './inventory-model.ts';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -28,7 +29,13 @@ const feedRow: FeedRow = {
   name: 'Maize Grain',
   feedClass: 'CONCENTRATE',
   feedSubType: 'GRAIN',
-  ingredientId: 'feed_maize_grain',
+  nutritionProfileId: 'np1',
+  nutrition: { ...EMPTY_NUTRITION, dmPct: 88, cpPct: 9, meMjPerKgDm: 12.5 },
+  defaultCostPerUnit: 30,
+  effectiveCostPerUnit: 32,
+  effectivePricePerKg: 0.64,
+  sourceConcentrationId: null,
+  inStock: true,
   unitId: 'unit_kg',
   unitSymbol: 'kg',
   kgPerUnit: 50,
@@ -97,7 +104,35 @@ async function tapUntil(tap: () => void, check: () => void, tries = 4): Promise<
 }
 
 describe('FeedFormSheet', () => {
-  it('create mode: the ingredient rule blocks submit with its own copy, no POST', async () => {
+  it('create mode: missing nutrition blocks submit with its own copy, no POST; opening stock is off by default', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <FeedFormSheet visible mode="create" initial={null} onClose={() => {}} onSuccess={() => {}} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-form')).toBeTruthy());
+    // Zero-stock default: the opening stock fields are not on screen until the switch is turned on.
+    expect(screen.queryByTestId('inventory-feed-field-stock')).toBeNull();
+    expect(screen.getByTestId('inventory-feed-field-opening-toggle').props.accessibilityState.checked).toBe(false);
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-feed-form-save')).getByText('Create')),
+      () => expect(screen.getAllByText('Required').length).toBeGreaterThan(0),
+    );
+    // Regression (device report: "Save ignores touches"): a failed validation MUST produce
+    // feedback in the PINNED header zone, not only on fields that may sit below the scroll fold.
+    await waitFor(() => expect(screen.getByText('Check the highlighted fields')).toBeTruthy());
+    expect(h.api.requests.some((r) => r.method === 'POST' && r.url.includes('/inventory/feed-items'))).toBe(false);
+    // The ONE nutrition group: three required fields; the other ten sit behind "More nutrients".
+    expect(screen.getByTestId('inventory-feed-field-dmPct')).toBeTruthy();
+    expect(screen.queryByTestId('inventory-feed-field-fatPct')).toBeNull();
+    await fireEvent.press(within(screen.getByTestId('inventory-feed-field-more')).getByText('More nutrients'));
+    await waitFor(() => expect(screen.getByTestId('inventory-feed-field-fatPct')).toBeTruthy());
+  }, 20000);
+
+  it('create mode: turning opening stock on reveals quantity, cost, date and batch code', async () => {
     const h = syncHarness({ handler: makeHandler() });
     await mount(
       <h.Tree>
@@ -108,18 +143,15 @@ describe('FeedFormSheet', () => {
     );
     await waitFor(() => expect(screen.getByTestId('inventory-feed-form')).toBeTruthy());
     await tapUntil(
-      () => fireEvent.press(within(screen.getByTestId('inventory-feed-form-save')).getByText('Save')),
-      () => expect(screen.getAllByText('Choose an ingredient (nutrients come from it)').length).toBeGreaterThan(0),
+      () => fireEvent.press(screen.getByTestId('inventory-feed-field-opening-toggle')),
+      () => expect(screen.getByTestId('inventory-feed-field-stock')).toBeTruthy(),
     );
-    // Regression (device report: "Save ignores touches"): a failed validation MUST produce
-    // feedback in the PINNED header zone, not only on fields that may sit below the scroll fold.
-    await waitFor(() => expect(screen.getByText('Check the highlighted fields')).toBeTruthy());
-    expect(h.api.requests.some((r) => r.method === 'POST' && r.url.includes('/inventory/feed-items'))).toBe(false);
-    // The helper copy about nutrition copying is present.
-    expect(screen.getByTestId('inventory-feed-ingredient-hint').props.children).toContain('Nutrition will be copied');
-  });
+    expect(screen.getByTestId('inventory-feed-field-cost')).toBeTruthy();
+    expect(screen.getByTestId('inventory-feed-field-date')).toBeTruthy();
+    expect(screen.getByTestId('inventory-feed-field-batch')).toBeTruthy();
+  }, 20000);
 
-  it('edit mode prefills and PATCHes the exact UpdateFeedItemDto body (no batchCode/nutrition)', async () => {
+  it('edit mode prefills and PATCHes the details body (no nutrition, no stock, no lot)', async () => {
     const h = syncHarness({ handler: makeHandler() });
     const onSuccess = jest.fn();
     await mount(
@@ -140,23 +172,45 @@ describe('FeedFormSheet', () => {
     );
     const patch = h.api.requests.find((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/feed-items/f1'))!;
     expect(Object.keys(patch.body ?? {}).sort()).toEqual([
-      'costPerUnit',
-      'currentStock',
+      'defaultCostPerUnit',
       'feedClass',
       'feedSubType',
-      'ingredientId',
       'kgPerUnit',
       'lowStockThreshold',
       'moisturePct',
       'name',
       'notes',
-      'purchaseDate',
       'supplier',
       'unitId',
     ]);
-    expect(patch.body).toMatchObject({ name: 'Maize Fine', ingredientId: 'feed_maize_grain', purchaseDate: '2026-12-01' });
+    expect(patch.body).toMatchObject({ name: 'Maize Fine', defaultCostPerUnit: 30 });
     expect('farmId' in (patch.body ?? {})).toBe(false);
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Feed item saved'));
+  }, 20000);
+});
+
+describe('FeedNutritionSheet', () => {
+  it('prefills the profile and PATCHes the complete nutrition body (optional nulls are not sent)', async () => {
+    const h = syncHarness({ handler: makeHandler() });
+    const onSuccess = jest.fn();
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <FeedNutritionSheet visible row={feedRow} onClose={() => {}} onSuccess={onSuccess} />
+        </ToastProvider>
+      </h.Tree>,
+    );
+    await waitFor(() => expect(String(screen.getByTestId('inventory-nutrition-dmPct').props.value ?? '')).toBe('88'));
+    await fireEvent.changeText(screen.getByTestId('inventory-nutrition-cpPct'), '10.5');
+    await waitFor(() => expect(String(screen.getByTestId('inventory-nutrition-cpPct').props.value ?? '')).toBe('10.5'));
+    await tapUntil(
+      () => fireEvent.press(within(screen.getByTestId('inventory-nutrition-form-save')).getByText('Save')),
+      () => expect(h.api.requests.some((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/feed-items/f1'))).toBe(true),
+      6,
+    );
+    const patch = h.api.requests.find((r) => r.method === 'PATCH' && r.url.endsWith('/inventory/feed-items/f1'))!;
+    expect(patch.body).toEqual({ nutrition: { dmPct: 88, cpPct: 10.5, meMjPerKgDm: 12.5 } });
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Nutrition updated'));
   }, 20000);
 });
 

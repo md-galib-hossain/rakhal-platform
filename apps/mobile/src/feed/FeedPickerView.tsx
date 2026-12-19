@@ -19,7 +19,8 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { FEED_CLASS_KEYS } from '../inventory/inventory-model.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { hasSource, matchesQuery, type FeedCow, type PickerFilter, type PlanOption, type SourceOption } from './feed-model.ts';
+import { FeedFormSheet } from '../inventory/FeedEquipFormSheets.tsx';
+import { groupSources, hasSource, matchesQuery, type FeedCow, type PickerFilter, type PlanOption } from './feed-model.ts';
 import type { useFeedScreen } from './useFeedScreen.ts';
 
 type Feed = ReturnType<typeof useFeedScreen>;
@@ -61,6 +62,7 @@ export function FeedPickerView({
   const format = useFormat();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<PickerFilter>('all');
+  const [creating, setCreating] = useState(false);
   const lines = f.linesByCow[cow.cattle_id] ?? [];
   const count = lines.length;
   // What she looked like when the picker opened, so Cancel can put it back.
@@ -90,16 +92,7 @@ export function FeedPickerView({
     [f.plans, filter, query],
   );
   // One group per feed class, in the order the classes first appear: the same grouping as the web picker.
-  const groups = useMemo(() => {
-    if (filter === 'plans') return [];
-    const out: Array<{ cls: string; items: SourceOption[] }> = [];
-    for (const [cls] of classes) {
-      if (filter !== 'all' && filter !== `class:${cls}`) continue;
-      const items = f.sources.filter((s) => s.feedClass === cls && matchesQuery(query, s.name, classLabel(cls, t)));
-      if (items.length > 0) out.push({ cls, items });
-    }
-    return out;
-  }, [classes, f.sources, filter, query, t]);
+  const groups = useMemo(() => groupSources(f.sources, filter, query, (cls) => classLabel(cls, t)), [f.sources, filter, query, t]);
 
   const planKg = (p: PlanOption) => p.lines.reduce((sum, l) => sum + l.kgPerDay, 0);
   const rowStyle = (on: boolean) => ({
@@ -127,6 +120,16 @@ export function FeedPickerView({
         <>
           <SearchField value={query} onChangeText={setQuery} placeholder={t('feed.searchItems')} testID="feed-picker-search" />
           <FilterChips options={chips} selected={filter} onSelect={setFilter} accessibilityLabel={t('feed.filter')} />
+          {f.canCreateItem ? (
+            <Button
+              label={t('feed.createItem')}
+              variant="secondary"
+              size="md"
+              onPress={() => setCreating(true)}
+              disabled={f.offline}
+              testID="feed-picker-create"
+            />
+          ) : null}
 
           <ScrollView
             style={{ flex: 1 }}
@@ -176,12 +179,13 @@ export function FeedPickerView({
                 </Text>
                 {g.items.map((s) => {
                   const checked = hasSource(lines, { sourceType: 'FEED_ITEM', itemId: s.id });
-                  const inStock = s.stockKg === null || s.stockKg > 0;
                   return (
                     <PressableSurface
                       key={s.id}
                       accessibilityRole="checkbox"
-                      accessibilityLabel={s.name}
+                      accessibilityLabel={[s.name, s.concentrateMix ? t('inventory.feed.concentrateMix') : null, s.inStock ? null : t('feed.outOfStock')]
+                        .filter(Boolean)
+                        .join(', ')}
                       accessibilityState={{ checked }}
                       pressedStyle="overlay"
                       onPress={() => f.toggleSource(cow.cattle_id, s)}
@@ -192,13 +196,20 @@ export function FeedPickerView({
                         <Text weight="semibold" style={{ flexShrink: 1 }}>
                           {s.name}
                         </Text>
-                        <Text role="caption" color={inStock ? 'success' : 'destructive'}>
-                          {!inStock
-                            ? t('feed.outOfStock')
-                            : s.stockKg !== null
-                              ? t('feed.stockKg', { kg: format.number(s.stockKg, { fractionDigits: 1 }) })
-                              : t('feed.stockUnknown')}
-                        </Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacing.xs }}>
+                          {s.inStock ? (
+                            <Text role="caption" color="success">
+                              {s.stockKg !== null
+                                ? t('feed.stockKg', { kg: format.number(s.stockKg, { fractionDigits: 1 }) })
+                                : t('feed.stockUnknown')}
+                            </Text>
+                          ) : (
+                            <StatusBadge tone="destructive" label={t('feed.outOfStock')} testID={`feed-item-out-${s.id}`} />
+                          )}
+                          {s.concentrateMix ? (
+                            <StatusBadge tone="info" label={t('inventory.feed.concentrateMix')} testID={`feed-item-mix-${s.id}`} />
+                          ) : null}
+                        </View>
                       </View>
                       <CheckBox checked={checked} />
                     </PressableSurface>
@@ -246,6 +257,26 @@ export function FeedPickerView({
           </View>
         </View>
       </View>
+      <FeedFormSheet
+        visible={creating}
+        mode="create"
+        initialName={query}
+        onClose={() => setCreating(false)}
+        onSuccess={(_message, created) => {
+          setCreating(false);
+          if (!created) return;
+          // The new item is selected at once; the list refreshes quietly so it also shows up (zero stock) in the groups.
+          void f.refreshSources();
+          f.addSource(cow.cattle_id, {
+            id: created.id,
+            name: created.name,
+            stockKg: null,
+            feedClass: 'OTHER',
+            inStock: false,
+            concentrateMix: false,
+          });
+        }}
+      />
     </View>
   );
 }
