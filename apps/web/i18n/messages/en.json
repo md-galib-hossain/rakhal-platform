@@ -2254,14 +2254,13 @@
         }
       },
       "form": {
-        "add": "Add Feed Item",
-        "createTitle": "Add Feed Item",
+        "add": "Create Feed Item",
+        "createTitle": "Create Feed Item",
         "editTitle": "Edit Feed Item",
         "close": "Close",
         "basicInfo": "Basic Info",
         "noPhoto": "No Photo",
         "feedName": "Feed Name",
-        "currentStock": "Current Stock",
         "unit": "Unit",
         "unitPlaceholder": "e.g. bag, kg, sack",
         "kgPerUnit": "Kg Per Unit",
@@ -2269,16 +2268,12 @@
         "kgPerUnitAuto": "1 {unit} = {kg} kg — calculated automatically.",
         "costPerUnit": "Cost Per Unit (CPU)",
         "feedDetails": "Feed Details",
-        "ingredient": "Linked Ingredient",
-        "ingredientPlaceholder": "Search the feed catalogue…",
-        "ingredientRequired": "Select a linked ingredient",
         "category": "Category",
         "categoryPlaceholder": "Select category",
         "categoryRequired": "Select a category",
         "moisture": "Moisture",
         "supplier": "Supplier",
         "supplierPlaceholder": "Enter supplier name",
-        "stockExpiry": "Stock & Expiry",
         "purchaseDate": "Purchase Date",
         "lowStockAlert": "Low Stock Alert",
         "note": "Note",
@@ -2291,14 +2286,17 @@
         "batchCode": "Batch / Lot Code",
         "batchCodePlaceholder": "Optional — from the bag or invoice",
         "nutritionSection": "Nutrition Profile",
-        "nutritionIntro": "Type this feed's nutrition (usually on the bag label or a lab report), or copy it from the Rakhal catalogue and adjust. It is saved with this batch and reused when you restock.",
-        "copyFromCatalogue": "Copy from catalogue (optional)",
-        "copyFromCataloguePlaceholder": "Search the feed catalogue…",
-        "copyFromCatalogueHint": "Pre-fills the fields below from a Rakhal catalogue feed. You can still edit every value.",
-        "copiedHint": "Copied from the catalogue — edit any value to make it your own.",
-        "removeCatalogueLink": "Remove catalogue link",
+        "nutritionIntro": "Type this feed's nutrition (usually on the bag label or a lab report). It belongs to the item, is used in every recipe, and is reused when you restock.",
         "nutritionRequired": "Required",
-        "nutritionEditNote": "Nutrition is stored per batch. To change it, open this item's details and edit the batch's nutrition there — the old values are kept and can be restored."
+        "referencePrice": "Reference price per unit (৳)",
+        "referencePriceHint": "Used to cost recipes when you have no stock. A purchase's real cost takes over once you add stock.",
+        "stockSection": "Opening stock (optional)",
+        "addStockSwitch": "Add opening stock now",
+        "addStockOffHint": "Off: the item is created with zero stock. You can use it in the Mixer, TMR and Formulator right away and add stock later by restocking.",
+        "addStockOnHint": "A first batch is recorded with the cost below.",
+        "initialStock": "Opening stock",
+        "initialStockRequired": "Enter an amount above zero",
+        "nutritionEditIntro": "Changing these values saves a new nutrition profile for the item; the old one stays in its history."
       },
       "nutrition": {
         "dm": "Dry matter (% of feed)",
@@ -2314,7 +2312,7 @@
           "MANUFACTURER": "Manufacturer label",
           "LAB": "Lab analysis",
           "FARM_ESTIMATE": "My own estimate",
-          "REFERENCE": "Rakhal catalogue"
+          "REFERENCE": "Reference values"
         },
         "fields": {
           "fatPct": "Fat (% of DM)",
@@ -2358,7 +2356,6 @@
         "stock": "In stock",
         "cost": "Cost",
         "profileSummary": "DM {dm}% · CP {cp}% · ME {me} MJ/kg DM",
-        "differsFromCatalogue": "Differs from the linked catalogue feed: {fields}",
         "allNutrients": "All nutrients",
         "noOptional": "No optional nutrients recorded.",
         "sourceRef": "Reference: {ref}",
@@ -2367,8 +2364,6 @@
         "revertTitle": "Revert to the previous nutrition?",
         "revertDescription": "This batch goes back to the nutrition it had before the last edit. Nothing is deleted — you can edit it again.",
         "revertedToast": "Reverted to the previous nutrition.",
-        "resync": "Re-sync from catalogue",
-        "resyncedToast": "Nutrition re-synced from the catalogue.",
         "genericError": "Something went wrong. Please try again."
       },
       "batchNutrition": {
@@ -2433,7 +2428,8 @@
         "apply": "Apply Adjustment",
         "adjustedToast": "Stock adjusted.",
         "genericError": "Something went wrong. Please try again."
-      }
+      },
+      "concentrateMixTag": "Concentrate mix"
     },
     "milk": {
       "physicalStorage": "Physical Storage",
@@ -6129,48 +6125,6 @@
     }
   },
   "feed": {
-    "ingredientsManager": {
-      "title": "Ingredients",
-      "addIngredient": "Add Ingredient",
-      "addTitle": "Add Ingredient",
-      "editTitle": "Edit Ingredient",
-      "saveChanges": "Save Changes",
-      "empty": "No ingredients yet",
-      "colName": "Name",
-      "colClass": "Class",
-      "colPrice": "Price/kg",
-      "colCp": "CP",
-      "colMe": "ME",
-      "colSource": "Source",
-      "colActions": "Actions",
-      "sourceCustom": "Your ingredient",
-      "sourceCatalogue": "Rakhal catalogue",
-      "edit": "Edit",
-      "delete": "Delete",
-      "resetOverride": "Reset to default",
-      "addedToast": "Ingredient added",
-      "editedToast": "Ingredient updated",
-      "deletedToast": "Ingredient deleted",
-      "resetToast": "Reset to Rakhal's default price/nutrition",
-      "moreActions": "More actions",
-      "deleteConfirmTitle": "Delete \"{name}\"?",
-      "deleteConfirmDescription": "This can't be undone. If it's still used in an active Concentrate Mixer or TMR, remove it from that formula first.",
-      "filters": {
-        "searchPlaceholder": "Find ingredient by name",
-        "class": "Class",
-        "classOptions": {
-          "FORAGE": "Forage",
-          "CONCENTRATE": "Concentrate",
-          "MINERAL": "Mineral",
-          "VITAMIN": "Vitamin",
-          "ADDITIVE": "Additive",
-          "OTHER": "Other"
-        },
-        "priceRange": "Price/kg range",
-        "priceMinPlaceholder": "Min ৳",
-        "priceMaxPlaceholder": "Max ৳"
-      }
-    },
     "concentrationTemplate": "Concentrate Mixer",
     "createNewTemplate": "Create New Concentrate Mixer",
     "feedMixture": "Total Mixed Ration (TMR)",
@@ -6180,40 +6134,16 @@
     "addItems": "Add Items",
     "allSources": "All",
     "sourceInventory": "Inventory",
-    "sourceCatalogue": "Rakhal Catalogue",
     "inStockBadge": "{stock} kg in stock",
     "outOfStockBadge": "Out of stock",
     "stockAmount": "Stock: {stock} kg",
-    "stockLimit": "Max: {stock} kg",
-    "exceedsStockWarning": "Amount exceeds available inventory stock ({stock} kg)",
-    "cannotExceedStock": "Amount cannot exceed available stock for {name} ({stock} kg)",
     "requirementsLegend": "Requirements Status",
     "legendNotMet": "Below requirement (<98%)",
     "legendMet": "Requirement met (98-105%)",
     "legendExceeded": "Exceeded requirement (>105%)",
     "addedBadge": "Added",
     "addNewItem": "Add New Item",
-    "searchIngredient": "Search ingredient…",
     "loading": "Loading…",
-    "noIngredientsFound": "No ingredients found",
-    "addCustomIngredient": "Add Custom Ingredient",
-    "customName": "Ingredient Name",
-    "customNamePlaceholder": "e.g. Local Rice Bran",
-    "customCost": "Cost per kg",
-    "advancedNutritionProfile": "Advanced: full nutrition profile",
-    "advancedNutritionHint": "Optional — fill in values from a lab report or feed-bag label. Left blank, this ingredient contributes cost only.",
-    "customDmPct": "Dry Matter (%)",
-    "customCpPct": "Crude Protein (% of DM)",
-    "customMePerKgDm": "ME (MJ/kg DM)",
-    "customFatPct": "Fat (% of DM)",
-    "customNdfPct": "NDF (% of DM)",
-    "customRdpPct": "RDP (% of CP)",
-    "customRupPct": "RUP (% of CP)",
-    "customStarchPct": "Starch (% of DM)",
-    "customAdfPct": "ADF (% of DM)",
-    "customCalciumPct": "Calcium (% of DM)",
-    "customPhosphorusPct": "Phosphorus (% of DM)",
-    "customTdnPct": "TDN (% of DM)",
     "back": "Back",
     "addItem": "Add",
     "classForage": "Forage",
@@ -6246,7 +6176,7 @@
       "feedDurationDays": "{days} {days, plural, one {Day} other {Days}}"
     },
     "deleteConfirmTitle": "Delete this formula?",
-    "deleteConfirmDescription": "This can't be undone. Any Total Mixed Ration (TMR) that already reused an ingredient promoted from this formula will keep working.",
+    "deleteConfirmDescription": "This can't be undone. Any Total Mixed Ration (TMR) that already uses the inventory item made from this formula will keep working.",
     "deletedToast": "Formula deleted",
     "finalizeInventory": {
       "loading": "Checking your inventory…",
@@ -6254,21 +6184,22 @@
       "retry": "Try again",
       "allGoodTitle": "Everything is in your inventory",
       "allGoodBody": "Finalizing uses these from your stock — no payment needed, since you've already bought them.",
-      "missingTitle": "{count, plural, one {# ingredient isn't} other {# ingredients aren't}} in your inventory yet",
-      "missingBody": "You can keep editing this recipe, but to finalize it every ingredient must already be in inventory. Add the ones below first.",
+      "missingTitle": "{count, plural, one {# item isn't} other {# items aren't}} in your inventory",
+      "missingBody": "You can keep editing this recipe, but to finalize it every item must exist in Inventory with enough stock. Create the ones below first.",
       "needs": "Needs {kg} kg",
-      "addToInventory": "Add to inventory",
       "askForAccess": "Ask someone with inventory access to add it.",
       "preparedHint": "Made from a Concentrate Mixer — finalize that concentrate first to stock it.",
-      "ingredientsTitle": "Ingredients",
       "statusMissing": "Not in inventory",
       "inStock": "{kg} kg in stock",
       "inStockUnknown": "In stock",
       "shortfallTitle": "Not enough stock",
-      "shortfall": "{name}: needs {needed} kg, only {available} kg in stock"
+      "shortfall": "{name}: needs {needed} kg, only {available} kg in stock",
+      "shortfallHint": "Add stock to these items in Inventory (Restock) to finalize. You can still edit and save the recipe.",
+      "linesTitle": "Items",
+      "createFeedItem": "Create Feed Item"
     },
     "finalizeConfirmTitle": "Finalize this Concentrate Mixer?",
-    "finalizeConfirmDescription": "This promotes the recipe into a reusable ingredient for Total Mixed Rations (TMR) and adds a new inventory stock batch matching today's total amount, under this feed's name. Once finalized, editing the recipe automatically keeps that ingredient's values up to date — you don't need to Finalize again just to sync a change.",
+    "finalizeConfirmDescription": "This adds a zero-stock \"concentrate mix\" item to Inventory (usable in Total Mixed Rations) and a new stock batch matching today's total amount, under this feed's name. Once finalized, editing the recipe automatically keeps that item's values up to date — you don't need to Finalize again just to sync a change.",
     "finalizeConfirmTitleMixture": "Finalize this Total Mixed Ration (TMR)?",
     "finalizeConfirmDescriptionMixture": "This adds a new inventory stock batch matching today's total amount, under this feed's name. A TMR never becomes a reusable ingredient — it stays the final ration fed to cows.",
     "finalizedToast": "Concentrate Mixer finalized",
@@ -6276,18 +6207,6 @@
     "finalizeMixtureConfirm": "Finalize & Pay",
     "finalizeMixtureConfirmNoPay": "Finalize",
     "finalizeMixtureCancel": "Cancel",
-    "finalizePreview": {
-      "loading": "Checking stock…",
-      "deductingTitle": "Deducting from inventory",
-      "deductingCount": "{count, plural, one {# ingredient line will be deducted from stock} other {# ingredient lines will be deducted from stock}}",
-      "purchasingTitle": "Purchasing",
-      "purchasingAmount": "will be charged when you finalize — choose an account below",
-      "noPurchase": "Nothing to purchase — fully covered by linked inventory",
-      "shortfallTitle": "Not enough stock to finalize",
-      "shortfall": "{name}: needs {needed} kg, only {available} kg available",
-      "uncheckedTitle": "Not checked here",
-      "unchecked": "{name} — its unit has no kg conversion set, so stock isn't verified until you finalize"
-    },
     "genericError": "Something went wrong. Please try again.",
     "bulk": {
       "selectedCount": "{count} selected",
@@ -6295,7 +6214,7 @@
       "deleteSelected": "Delete selected",
       "cancel": "Cancel",
       "deleteConfirmTitle": "Delete the selected items?",
-      "deleteConfirmDescription": "This archives all {count} selected item(s). This can't be undone. Any Total Mixed Ration (TMR) that already reused an ingredient promoted from one of them will keep working.",
+      "deleteConfirmDescription": "This archives all {count} selected item(s). This can't be undone. Any Total Mixed Ration (TMR) that already uses the inventory item made from one of them will keep working.",
       "deletedToast": "{count} item(s) deleted",
       "genericError": "Something went wrong. Please try again."
     },
@@ -6347,7 +6266,6 @@
       }
     },
     "table": {
-      "ingredientName": "Ingredient Name",
       "amount": "Amount",
       "dmKg": "DM (kg)",
       "protein": "Protein",
@@ -6373,26 +6291,6 @@
       "dailyTotalRequirement": "Daily Total Requirement",
       "feedMixture": "TMR",
       "percentCompleted": "{score}% Completed",
-      "batchLink": {
-        "none": "No inventory link",
-        "clear": "Remove link",
-        "title": "Link an inventory batch",
-        "hint": "Optional — leave unset for a virtual line costed from the catalogue. Link a specific batch to deduct it from inventory and price this line from what it actually cost when finalized.",
-        "searchPurchased": "Search purchased items…",
-        "purchasedGroup": "Purchased",
-        "noPurchasedFound": "No matching purchased items",
-        "concentrateGroup": "Concentrate batches",
-        "concentrateHint": "Shown for every concentrate batch on file — the ingredient match is checked when you save.",
-        "noConcentrateBatches": "No concentrate batches with stock",
-        "linkedToast": "Batch linked",
-        "clearedToast": "Link removed",
-        "anyBatch": "Any batch — oldest first",
-        "pinLot": "Only {code} · {stock} {unit} left",
-        "pinnedLot": "batch",
-        "lotProfile": "৳{cost}/unit · CP {cp}% · ME {me}",
-        "fromInventory": "From inventory (uses the batch's nutrition)",
-        "fromInventoryPinned": "From inventory · pinned batch"
-      },
       "makingForDays": "Make for (Days)",
       "batchDuration": "Batch Duration",
       "daysLabel": "{count, plural, one {day} other {days}}",
@@ -6407,7 +6305,8 @@
       "dailyAmountFormulaSubtext": "1 day formula",
       "itemBatchTotal": "Total: {amount} kg ({days}d)",
       "batchStockWarning": "Needs {needed} kg for {days}d batch ({stock} kg in stock)",
-      "multiplierHint": "Showing multiplied total quantities for {days} days"
+      "multiplierHint": "Showing multiplied total quantities for {days} days",
+      "itemName": "Item Name"
     },
     "create": {
       "titleConcentrate": "Create New Concentrate Mixer",
@@ -6441,17 +6340,7 @@
       "fiber": "Fiber",
       "kgPerDay": "kg/day",
       "mjPerDay": "MJ/day",
-      "noItemsYet": "No ingredients added yet — use \"Add New Item\" to start building the formula.",
-      "productLine": {
-        "add": "Add from inventory",
-        "title": "Add a feed you stock",
-        "hint": "Uses that feed's own nutrition and cost from its batches — no catalogue ingredient needed.",
-        "search": "Search your feed…",
-        "none": "No matching feed in inventory.",
-        "nextLot": "Next: {code} · ৳{cost}/unit · CP {cp}%",
-        "oldestBatch": "oldest batch",
-        "noStock": "Out of stock"
-      },
+      "noItemsYet": "No items added yet — use \"Add Items\" to start building the formula.",
       "normalize": "Normalize to 100%",
       "cancel": "Cancel",
       "previous": "Previous",
@@ -6472,7 +6361,7 @@
         "assumed_zero": "no data — assumed 0"
       },
       "feedDurationPlaceholder": "e.g. 7",
-      "cannotExceedStockBatch": "Ingredient {name} needs {needed} kg for {days} days but only {stock} kg is in stock."
+      "tmrNeedsConcentrate": "A Total Mixed Ration needs at least one finalized Concentrate Mixer. Finalize a Concentrate Mixer first, then add its \"concentrate mix\" item here."
     },
     "detail": {
       "title": "Feed Details",
@@ -6484,7 +6373,6 @@
       "feedName": "Feed",
       "targetCow": "Cow",
       "date": "Date",
-      "ingredients": "Ingredients",
       "planned": "Planned",
       "notes": "Notes",
       "notesPlaceholder": "Optional note (e.g. leftover, why actual differs from planned)",
@@ -6493,14 +6381,15 @@
       "refusalKg": "Refusal kg",
       "refusalShort": "refusal",
       "notPlanned": "Not planned — added today",
-      "addIngredient": "Add ingredient",
       "removeLine": "Remove this line",
       "cancel": "Cancel",
       "confirm": "Confirm",
       "loggedToast": "Feeding logged — stock updated",
       "genericError": "Something went wrong. Please try again.",
       "targetHerd": "Herd",
-      "wholeHerd": "Whole herd"
+      "wholeHerd": "Whole herd",
+      "lines": "Feed items",
+      "addItem": "Add item"
     },
     "requirements": {
       "tab": "Requirements",
@@ -6651,7 +6540,6 @@
         "showMore": "+{count} more",
         "allTargets": "Applied to {count}",
         "compositionTitle": "Ration Composition",
-        "moreIngredients": "+{count} more ingredients",
         "herdDemand": "Herd Daily Demand",
         "herdDemandFormula": "{count, plural, one {# cow} other {# cows}} × {kg} kg/day",
         "herdDemandPerHead": "{kg} kg/head/day · Whole Herd",
@@ -6677,7 +6565,8 @@
         "forceDeleteTitle": "Remove from all and delete?",
         "forceDeleteDescription": "This plan is still applied. It will be removed from every animal, group and the herd, then deleted.",
         "forceDelete": "Remove from all & delete",
-        "deletedToast": "Plan deleted"
+        "deletedToast": "Plan deleted",
+        "moreItems": "+{count} more items"
       },
       "assignedModal": {
         "title": "Assigned Cattle — {name}",
@@ -6884,7 +6773,13 @@
         "removedToast": "Program removed",
         "genericError": "Something went wrong. Try again."
       }
-    }
+    },
+    "searchItem": "Search item…",
+    "noItemsFound": "No items found",
+    "itemsLoadError": "Couldn't load your inventory items",
+    "concentrateMixTag": "Concentrate mix",
+    "createFeedItem": "Create Feed Item",
+    "lowStockBadge": "Low: {stock} kg"
   },
   "feeding": {
     "subtitle": "Today's feed requirement, cost, and quick actions.",
@@ -6971,7 +6866,6 @@
         "filterConcentrate": "Concentrate",
         "filterTmr": "TMR",
         "filterPurchased": "Purchased Items",
-        "ingredientsCount": "{count, plural, one {# ingredient} other {# ingredients}}",
         "kgPerDay": "{kg} kg/day",
         "inStock": "{kg} kg in stock",
         "outOfStock": "Out of stock",
@@ -6980,7 +6874,8 @@
         "nextLot": "Next: {code} · ৳{cost}/{unit} · CP {cp}%",
         "oldestBatch": "oldest batch",
         "moreBatches": "{n} batches in stock",
-        "clear": "Clear source"
+        "clear": "Clear source",
+        "linesCount": "{count, plural, one {# item} other {# items}}"
       },
       "summary": {
         "selectedCount": "{count} of {total} cattle selected",
@@ -8357,14 +8252,15 @@
       "unitRequired": "Choose a unit",
       "medicineType": "Form",
       "medicineCategory": "Category",
-      "ingredient": "Feed ingredient",
-      "ingredientPlaceholder": "Choose an ingredient",
-      "ingredientRequired": "Choose the ingredient this feed is",
-      "ingredientHint": "The new feed item copies its nutrition from the ingredient. Not listed? Add a custom ingredient from the list.",
-      "clearIngredient": "Remove ingredient",
       "zeroStockNote": "The item is created together with this purchase — its stock starts at what you buy here.",
       "cancel": "Cancel",
-      "add": "Use this item"
+      "add": "Use this item",
+      "feedCategory": "Feed category",
+      "feedCategoryPlaceholder": "Choose a category",
+      "feedCategoryRequired": "Choose a category",
+      "nutrition": "Nutrition profile",
+      "nutritionRequired": "Required",
+      "nutritionHint": "Dry matter, crude protein and energy are required. The new feed item keeps this profile for recipes and restocks."
     },
     "detailSheet": {
       "title": "Purchase",
