@@ -8,7 +8,8 @@ on:
   pull_request:
     paths:
       - "apps/web/**"
-      - "packages/**"
+      - "packages/ui/**"
+      - "packages/config/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
