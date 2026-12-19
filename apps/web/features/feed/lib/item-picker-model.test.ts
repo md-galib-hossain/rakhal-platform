@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { FeedItem } from "@/features/inventory/types";
+import { buildFormulationParams, FORMULATION_SEARCH_MAX } from "@/features/inventory/formulation-query";
 import {
   groupItemsByClass,
   isConcentrateMix,
   isSelectableForFormulation,
   itemStockState,
   matchesSearch,
+  mergeSelectedItems,
 } from "./item-picker-model";
 
 const item = (over: Partial<FeedItem> & { id: string; name: string }): FeedItem =>
@@ -57,6 +59,46 @@ describe("groupItemsByClass", () => {
   it("drops excluded ids", () => {
     const groups = groupItemsByClass(all, "", ["1", "2"]);
     expect(groups.flatMap((g) => g.items.map((i) => i.id))).toEqual(["4", "3"]);
+  });
+});
+
+describe("buildFormulationParams", () => {
+  it("trims, drops an empty term and keeps the class", () => {
+    expect(buildFormulationParams("  maize ", "CONCENTRATE")).toEqual({ search: "maize", feedClass: "CONCENTRATE" });
+    expect(buildFormulationParams("   ")).toEqual({ search: undefined, feedClass: undefined });
+    expect(buildFormulationParams("", null)).toEqual({ search: undefined, feedClass: undefined });
+  });
+
+  it("caps the term at the route's 120-char limit", () => {
+    const params = buildFormulationParams("x".repeat(300));
+    expect(params.search).toHaveLength(FORMULATION_SEARCH_MAX);
+  });
+});
+
+describe("late (beyond the first page) concentrate item", () => {
+  // A farm with 3,800 items: the server's first page only holds FORAGE rows, so the promoted mix is
+  // reachable only through a server-side search. The picker model must show whatever the search returns.
+  const firstPage = Array.from({ length: 50 }, (_, n) => item({ id: `f${n}`, name: `Forage ${n}`, feedClass: "FORAGE" }));
+  const lateMix = item({ id: "late", name: "ZZ-TEST Dairy Mix", feedClass: "CONCENTRATE", sourceConcentrationId: "c9", preparedStockKg: 45 } as never);
+
+  it("is absent from the first page but present in the search result", () => {
+    expect(groupItemsByClass(firstPage, "").flatMap((g) => g.items).some((i) => i.id === "late")).toBe(false);
+    const searched = groupItemsByClass([lateMix], "").flatMap((g) => g.items);
+    expect(searched.map((i) => i.id)).toEqual(["late"]);
+    expect(isConcentrateMix(searched[0]!)).toBe(true);
+  });
+
+  it("stays visible once selected even when the page that holds it is not loaded", () => {
+    const merged = mergeSelectedItems(firstPage, [lateMix], {});
+    expect(merged).toHaveLength(51);
+    expect(groupItemsByClass(merged, "").find((g) => g.feedClass === "CONCENTRATE")?.items[0]?.id).toBe("late");
+  });
+
+  it("does not add selected items that the current search or class excludes, nor duplicates", () => {
+    expect(mergeSelectedItems(firstPage, [lateMix], { search: "forage" })).toBe(firstPage);
+    expect(mergeSelectedItems(firstPage, [lateMix], { feedClass: "FORAGE" })).toBe(firstPage);
+    expect(mergeSelectedItems([lateMix], [lateMix], {})).toHaveLength(1);
+    expect(mergeSelectedItems(firstPage, [lateMix], { search: "dairy mix", feedClass: "CONCENTRATE" })).toHaveLength(51);
   });
 });
 

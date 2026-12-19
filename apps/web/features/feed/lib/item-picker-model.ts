@@ -10,6 +10,11 @@ export const FEED_CLASS_ORDER: { feedClass: FeedClass; labelKey: string }[] = [
   { feedClass: "OTHER", labelKey: "classOther" },
 ];
 
+/** `feed.*` i18n key of a feed class' plural label (never show the raw enum word). */
+export function feedClassLabelKey(feedClass: FeedClass): string {
+  return FEED_CLASS_ORDER.find((c) => c.feedClass === feedClass)?.labelKey ?? "classOther";
+}
+
 export interface PickerGroup {
   feedClass: FeedClass;
   labelKey: string;
@@ -43,6 +48,28 @@ export function isConcentrateMix(item: Pick<FeedItem, "sourceConcentrationId">):
 export function matchesSearch(item: FeedItem, query: string): boolean {
   const q = query.trim().toLowerCase();
   return q === "" || item.name.toLowerCase().includes(q);
+}
+
+/**
+ * The picker only holds the pages loaded so far, so an item already in the recipe may be missing from them.
+ * Append such selected items (those matching the current search and class) so a ticked item never vanishes;
+ * items already loaded are left where the server put them.
+ */
+export function mergeSelectedItems(
+  loaded: FeedItem[],
+  selected: Iterable<FeedItem>,
+  params: { search?: string; feedClass?: FeedClass },
+): FeedItem[] {
+  const have = new Set(loaded.map((i) => i.id));
+  const extra: FeedItem[] = [];
+  for (const item of selected) {
+    if (have.has(item.id)) continue;
+    if (params.feedClass && item.feedClass !== params.feedClass) continue;
+    if (!matchesSearch(item, params.search ?? "")) continue;
+    have.add(item.id);
+    extra.push(item);
+  }
+  return extra.length === 0 ? loaded : [...loaded, ...extra];
 }
 
 /** Search, then group by feed class in the fixed display order; empty groups are dropped and items keep

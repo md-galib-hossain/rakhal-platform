@@ -29,7 +29,7 @@ import { RequirementTile } from "./requirement-tile";
 import { fromApiRequirements, type EffectiveNutrition } from "../lib/formula-math";
 import { effectiveFromFigures, effectiveFromItem, formLineKey, itemStockKg } from "../lib/recipe-line";
 import type { FeedItem } from "@/features/inventory/types";
-import { useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
+import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
 import type {
   CreateFeedConcentrationPayload,
   FeedConcentrationKind,
@@ -127,7 +127,6 @@ function CreateFeedDialogBody({
   const isTemplate = kind === "CONCENTRATE_TEMPLATE";
   const [step, setStep] = useState<1 | 2>(1);
 
-  const feedItemsQuery = useFormulationFeedItems();
   const editDetail = useConcentrationDetail(editId);
   const createConcentration = useCreateConcentration();
   const updateConcentration = useUpdateConcentration();
@@ -199,10 +198,18 @@ function CreateFeedDialogBody({
 
   /** A TMR must build on at least one finalized Concentrate Mixer (a promoted "concentrate mix" item or a
    * prepared concentrate batch) — the server enforces it; this only explains it before saving. */
-  const hasConcentrateLine = useMemo(() => {
-    const byId = new Map((feedItemsQuery.data ?? []).map((fi) => [fi.id, fi] as const));
-    return items.some((i) => Boolean(i.feedStockId) || Boolean(i.isConcentrateMix) || Boolean(i.feedItemId && byId.get(i.feedItemId)?.sourceConcentrationId));
-  }, [items, feedItemsQuery.data]);
+  const lineItemIds = useMemo(() => items.flatMap((i) => (i.feedItemId ? [i.feedItemId] : [])), [items]);
+  const lineItemsById = useFeedItemsByIds(lineItemIds);
+  const hasConcentrateLine = useMemo(
+    () =>
+      items.some(
+        (i) =>
+          Boolean(i.feedStockId) ||
+          Boolean(i.isConcentrateMix) ||
+          Boolean(i.feedItemId && lineItemsById.get(i.feedItemId)?.sourceConcentrationId),
+      ),
+    [items, lineItemsById],
+  );
 
   // Per-cow figures only — a herd-wide ration has no fixed head count here.
   const cowCount = 1;

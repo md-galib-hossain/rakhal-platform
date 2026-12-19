@@ -1,18 +1,21 @@
 "use client"; // popover search state + the Create Feed Item sheet it opens
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronsUpDown, Plus, Sparkles } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Plus, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Chip } from "@rakhal/ui/ui/chip";
 import { Popover, PopoverContent, PopoverTrigger } from "@rakhal/ui/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@rakhal/ui/ui/command";
+import { InfiniteScrollFooter } from "@rakhal/ui/shared/infinite-scroll-footer";
 import { Can } from "@/lib/auth/permissions";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { FeedItemFormDialog } from "@/features/inventory/components/feed-item-form-dialog";
-import { useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
-import type { FeedItem } from "@/features/inventory/types";
-import { groupItemsByClass, isConcentrateMix } from "../lib/item-picker-model";
+import { useFeedItemsByIds, useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
+import { buildFormulationParams } from "@/features/inventory/formulation-query";
+import type { FeedClass, FeedItem } from "@/features/inventory/types";
+import { FEED_CLASS_ORDER, groupItemsByClass, isConcentrateMix, mergeSelectedItems } from "../lib/item-picker-model";
 import { effectiveFromItem } from "../lib/recipe-line";
 import { FeedItemStockBadge } from "./feed-item-stock-badge";
 
@@ -45,10 +48,21 @@ export function InventoryItemPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
-  const query = useFormulationFeedItems();
+  const [feedClass, setFeedClass] = useState<FeedClass | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Server-side search + class filter over the whole farm; only the first page loads, the rest append on scroll.
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const params = useMemo(() => buildFormulationParams(debouncedSearch, feedClass), [debouncedSearch, feedClass]);
+  const settling = buildFormulationParams(search, feedClass).search !== params.search;
+  const query = useFormulationFeedItems(params, { enabled: open });
+
+  // An item already in the recipe stays listed (ticked) even if the server page that holds it isn't loaded.
+  const selectedItems = useFeedItemsByIds(selectedIds);
+  const items = useMemo(() => mergeSelectedItems(query.items, selectedItems.values(), params), [query.items, selectedItems, params]);
 
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const groups = useMemo(() => groupItemsByClass(query.data ?? [], search, excludeIds), [query.data, search, excludeIds]);
+  const groups = useMemo(() => groupItemsByClass(items, "", excludeIds), [items, excludeIds]);
 
   function toggle(item: FeedItem) {
     if (selected.has(item.id) && onRemove) onRemove(item.id);
@@ -61,7 +75,10 @@ export function InventoryItemPicker({
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setSearch("");
+          if (!next) {
+            setSearch("");
+            setFeedClass(null);
+          }
         }}
         modal={false}
       >
@@ -77,12 +94,42 @@ export function InventoryItemPicker({
           <Command shouldFilter={false} className="rounded-xl">
             <div className="border-b border-border p-2.5">
               <CommandInput placeholder={t("searchItem")} value={search} onValueChange={setSearch} className="h-9" />
+              <div role="group" aria-label={t("classFilterLabel")} className="mt-2 flex flex-wrap gap-1.5">
+                {[{ feedClass: null, labelKey: "classAll" }, ...FEED_CLASS_ORDER].map((c) => {
+                  const active = feedClass === c.feedClass;
+                  return (
+                    <button
+                      key={c.feedClass ?? "all"}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setFeedClass(c.feedClass)}
+                      className={cn(
+                        "min-h-9 rounded-lg px-3 py-1 text-xs font-semibold transition-colors",
+                        active
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      {t(c.labelKey)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <CommandList className="max-h-80 overflow-y-auto p-1">
+            <CommandList ref={listRef} className="max-h-80 overflow-y-auto overscroll-contain p-1">
               {groups.length === 0 ? (
                 <CommandEmpty>
-                  {query.isLoading ? t("loading") : query.isError ? t("itemsLoadError") : t("noItemsFound")}
+                  {query.isLoading || settling ? (
+                    <span role="status" className="inline-flex items-center gap-2">
+                      <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+                      {t("searchingItems")}
+                    </span>
+                  ) : query.isError ? (
+                    t("itemsLoadError")
+                  ) : (
+                    t("noItemsFound")
+                  )}
                 </CommandEmpty>
               ) : null}
 
@@ -137,6 +184,18 @@ export function InventoryItemPicker({
                   })}
                 </CommandGroup>
               ))}
+
+              {query.items.length > 0 ? (
+                <InfiniteScrollFooter
+                  hasNextPage={Boolean(query.hasNextPage)}
+                  isFetchingNextPage={query.isFetchingNextPage}
+                  isError={query.isNextPageError}
+                  onLoadMore={query.fetchNextPage}
+                  loadedCount={query.items.length}
+                  rootRef={listRef}
+                  rootMargin="120px"
+                />
+              ) : null}
             </CommandList>
 
             <Can I="inventory.create">

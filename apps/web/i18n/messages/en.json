@@ -2288,6 +2288,8 @@
         "nutritionSection": "Nutrition Profile",
         "nutritionIntro": "Type this feed's nutrition (usually on the bag label or a lab report). It belongs to the item, is used in every recipe, and is reused when you restock.",
         "nutritionRequired": "Required",
+        "nameRequired": "Enter a feed name",
+        "unitRequired": "Choose a unit",
         "referencePrice": "Reference price per unit (৳)",
         "referencePriceHint": "Used to cost recipes when you have no stock. A purchase's real cost takes over once you add stock.",
         "stockSection": "Opening stock (optional)",
@@ -2429,7 +2431,8 @@
         "adjustedToast": "Stock adjusted.",
         "genericError": "Something went wrong. Please try again."
       },
-      "concentrateMixTag": "Concentrate mix"
+      "concentrateMixTag": "Concentrate mix",
+      "preparedStock": "Prepared batch: {kg} kg"
     },
     "milk": {
       "physicalStorage": "Physical Storage",
@@ -6182,8 +6185,10 @@
       "loading": "Checking your inventory…",
       "checkError": "Couldn't check your inventory.",
       "retry": "Try again",
-      "allGoodTitle": "Everything is in your inventory",
-      "allGoodBody": "Finalizing uses these from your stock — no payment needed, since you've already bought them.",
+      "allGoodTitle": "Ready to finalize: every item is in stock",
+      "allGoodBody": "Finalizing deducts these quantities from your real stock and produces a prepared batch of this mix. No payment is needed, since you already bought them.",
+      "blockedTitle": "Can't finalize yet",
+      "blockedBody": "Finalizing uses real stock, so every item needs enough on hand. Restock the items below, then finalize. You can still edit and save this recipe, and use it in the Mixer, at any time.",
       "missingTitle": "{count, plural, one {# item isn't} other {# items aren't}} in your inventory",
       "missingBody": "You can keep editing this recipe, but to finalize it every item must exist in Inventory with enough stock. Create the ones below first.",
       "needs": "Needs {kg} kg",
@@ -6194,14 +6199,14 @@
       "inStockUnknown": "In stock",
       "shortfallTitle": "Not enough stock",
       "shortfall": "{name}: needs {needed} kg, only {available} kg in stock",
-      "shortfallHint": "Add stock to these items in Inventory (Restock) to finalize. You can still edit and save the recipe.",
+      "shortfallHint": "Restock these items in Inventory, then come back and finalize.",
       "linesTitle": "Items",
       "createFeedItem": "Create Feed Item"
     },
     "finalizeConfirmTitle": "Finalize this Concentrate Mixer?",
-    "finalizeConfirmDescription": "This adds a zero-stock \"concentrate mix\" item to Inventory (usable in Total Mixed Rations) and a new stock batch matching today's total amount, under this feed's name. Once finalized, editing the recipe automatically keeps that item's values up to date — you don't need to Finalize again just to sync a change.",
+    "finalizeConfirmDescription": "Finalizing deducts the real stock of every item in this recipe from Inventory and produces a prepared batch of this mix. The mix then shows in Inventory as a \"concentrate mix\" feed item, with that prepared amount as its stock, and you can pick it in Total Mixed Rations and when feeding. If you edit the recipe later, the mix item's values update automatically.",
     "finalizeConfirmTitleMixture": "Finalize this Total Mixed Ration (TMR)?",
-    "finalizeConfirmDescriptionMixture": "This adds a new inventory stock batch matching today's total amount, under this feed's name. A TMR never becomes a reusable ingredient — it stays the final ration fed to cows.",
+    "finalizeConfirmDescriptionMixture": "Finalizing deducts the real stock of every item in this ration from Inventory and produces a prepared batch of this TMR that you can feed to cows. A TMR is the final ration, so it can't be used inside another recipe.",
     "finalizedToast": "Concentrate Mixer finalized",
     "finalizedToastMixture": "Total Mixed Ration (TMR) finalized — stock added",
     "finalizeMixtureConfirm": "Finalize & Pay",
@@ -6775,8 +6780,12 @@
       }
     },
     "searchItem": "Search item…",
+    "classAll": "All",
+    "classFilterLabel": "Filter by feed class",
+    "searchingItems": "Searching…",
     "noItemsFound": "No items found",
     "itemsLoadError": "Couldn't load your inventory items",
+    "preparedBatchStock": "Prepared batch: {kg} kg",
     "concentrateMixTag": "Concentrate mix",
     "createFeedItem": "Create Feed Item",
     "lowStockBadge": "Low: {stock} kg"
@@ -6896,7 +6905,8 @@
       "confirmDialog": {
         "title": "Confirm feeding?",
         "description": "This records today's feeding and decrements inventory for {count} selected cows ({kg} kg in total). This action cannot be undone.",
-        "confirm": "Confirm Feeding"
+        "confirm": "Confirm Feeding",
+        "cancel": "Cancel"
       },
       "cowHistory": {
         "openButton": "{name}'s feeding history",
@@ -9870,6 +9880,8 @@
   },
   "pickers": {
     "cattle": {
+      "placeholder": "Select cattle…",
+      "selectedCount": "{count} selected",
       "searchPlaceholder": "Search tag or name…",
       "searching": "Searching…",
       "empty": "No animals match",

@@ -40,6 +40,7 @@ import type {
   UpdateSemenBatchPayload,
   UpdateSemenTankPayload,
 } from "./types";
+import { FORMULATION_PAGE_SIZE, type FormulationFeedItemParams } from "./formulation-query";
 
 /** `/inventory/medicines*` — real backend routes (`medicine.controller.ts`), `inventory.*`-gated. */
 export const inventoryApi = {
@@ -85,10 +86,13 @@ export const inventoryApi = {
       searchParams: { search: filters.search, feedClass: filters.feedClass, cursor, limit },
     });
   },
-  /** `GET /inventory/feed-items/formulation` — every live item, zero stock included, with nutrition and
-   * effective price. Not paginated (server cap 500). The only list the Mixer/TMR/Formulator pickers use. */
-  listFormulationFeedItems(): Promise<FeedItem[]> {
-    return apiFetch<FeedItem[]>("/inventory/feed-items/formulation");
+  /** `GET /inventory/feed-items/formulation` — live items, zero stock included, with nutrition and effective
+   * price. Cursor-paged (limit 1..500) and server-searchable (`search` = name contains, max 120), ordered
+   * feedClass, name, id. The only list the Mixer/TMR/Formulator/plan pickers use. */
+  listFormulationFeedItems(params: FormulationFeedItemParams, cursor?: string, limit = FORMULATION_PAGE_SIZE): Promise<CursorPage<FeedItem>> {
+    return apiFetchPage<FeedItem>("/inventory/feed-items/formulation", {
+      searchParams: { search: params.search, feedClass: params.feedClass, cursor, limit },
+    });
   },
   findFeedItem(id: string): Promise<FeedItem> {
     return apiFetch<FeedItem>(`/inventory/feed-items/${id}`);

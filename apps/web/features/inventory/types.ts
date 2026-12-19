@@ -240,6 +240,9 @@ export interface FeedItem {
   effectivePricePerKg: number | null;
   /** Set on the zero-stock item promoted from a finalized Concentrate Mixer ("concentrate mix"). */
   sourceConcentrationId: string | null;
+  /** Live kg of the prepared batch(es) of a promoted concentrate-mix item (0 if none made yet); `null` for
+   * a normal item. For a promoted item `currentStock`, `inStock` and `stockStatus` already include it. */
+  preparedStockKg: number | null;
   nutritionProfileId: string;
   lowStockThreshold: number;
   moisturePct: number | null;

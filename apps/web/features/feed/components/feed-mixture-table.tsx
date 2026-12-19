@@ -20,7 +20,7 @@ import type { CreateFeedFormItem } from "../schemas";
 import { formLineKey, itemStockKg, kgPerUnit } from "../lib/recipe-line";
 import { Chip } from "@rakhal/ui/ui/chip";
 import { useFeedStock } from "../hooks/use-feed";
-import { useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
+import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
 import { FeedItemStockBadge } from "./feed-item-stock-badge";
 
 /** Keeps its own text so the field can be emptied. Never capped by stock: formulation does not depend on
@@ -200,15 +200,15 @@ export function FeedMixtureTable({
     return out;
   }, [totals, cowCount, totalAmountKg]);
 
-  const feedItemsQuery = useFormulationFeedItems();
+  const lineItemIds = useMemo(() => items.flatMap((i) => (i.feedItemId ? [i.feedItemId] : [])), [items]);
+  // Only the recipe's own items are needed here — looked up by id so a line beyond the picker's first page still resolves.
+  const itemById = useFeedItemsByIds(lineItemIds);
   const feedStockQuery = useFeedStock();
-
-  const itemById = useMemo(() => new Map((feedItemsQuery.data ?? []).map((fi) => [fi.id, fi] as const)), [feedItemsQuery.data]);
 
   /** kg on hand per line key — informational only (a badge and, for a TMR, a finalize hint). */
   const inventoryStockMap = useMemo(() => {
     const map = new Map<string, number>();
-    for (const fi of feedItemsQuery.data ?? []) {
+    for (const fi of itemById.values()) {
       map.set(fi.id, itemStockKg(fi));
       for (const batch of fi.batches ?? []) {
         const kg = kgPerUnit(fi);
@@ -219,7 +219,7 @@ export function FeedMixtureTable({
       map.set(`stock:${st.id}`, st.current_stock_kg);
     }
     return map;
-  }, [feedItemsQuery.data, feedStockQuery.data]);
+  }, [itemById, feedStockQuery.data]);
 
   const score = requirements ? balanceScore(totals, requirements) : null;
   const band = score != null ? balanceScoreBand(score) : null;
@@ -245,7 +245,7 @@ export function FeedMixtureTable({
             <CalendarDays className="size-4 text-primary shrink-0" aria-hidden />
             <span>{t("makingForDays")}:</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div className="flex items-center rounded-lg border border-input bg-background px-2.5 py-1 shadow-2xs focus-within:ring-2 focus-within:ring-primary/20">
               <input
                 type="number"
@@ -263,7 +263,7 @@ export function FeedMixtureTable({
                 {t("daysLabel", { count: effectiveDays })}
               </span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {[1, 3, 7, 14, 30].map((preset) => (
                 <button
                   key={preset}
