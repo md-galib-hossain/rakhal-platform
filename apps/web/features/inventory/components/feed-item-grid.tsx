@@ -67,6 +67,7 @@ function FeedItemCard({
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
           <Chip variant="muted">{t(`classOptions.${feedItem.feedClass}`)}</Chip>
           <Chip variant="muted">{feedCategoryLabel(t, feedItem)}</Chip>
+          {feedItem.sourceConcentrationId ? <Chip variant="info">{t("concentrateMixTag")}</Chip> : null}
         </div>
       </div>
 

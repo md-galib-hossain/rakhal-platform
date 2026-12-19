@@ -3,6 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback } from "@rakhal/ui/ui/avatar";
 import { Wheat } from "lucide-react";
+import { Chip } from "@rakhal/ui/ui/chip";
 import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { avatarTint } from "../avatar-tint";
@@ -51,6 +52,7 @@ export function buildFeedItemColumns(
               </AvatarFallback>
             </Avatar>
             <TruncatedText className="max-w-[16rem] text-sm font-medium text-foreground">{feedItem.name}</TruncatedText>
+            {feedItem.sourceConcentrationId ? <Chip variant="info">{t("concentrateMixTag")}</Chip> : null}
           </button>
         );
       },

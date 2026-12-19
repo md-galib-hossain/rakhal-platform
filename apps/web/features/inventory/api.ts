@@ -85,6 +85,11 @@ export const inventoryApi = {
       searchParams: { search: filters.search, feedClass: filters.feedClass, cursor, limit },
     });
   },
+  /** `GET /inventory/feed-items/formulation` — every live item, zero stock included, with nutrition and
+   * effective price. Not paginated (server cap 500). The only list the Mixer/TMR/Formulator pickers use. */
+  listFormulationFeedItems(): Promise<FeedItem[]> {
+    return apiFetch<FeedItem[]>("/inventory/feed-items/formulation");
+  },
   findFeedItem(id: string): Promise<FeedItem> {
     return apiFetch<FeedItem>(`/inventory/feed-items/${id}`);
   },
@@ -110,10 +115,6 @@ export const inventoryApi = {
   /** Point the lot back at the profile it had before the last edit. */
   revertFeedBatchNutrition(id: string, batchId: string): Promise<FeedItem> {
     return apiFetch<FeedItem>(`/inventory/feed-items/${id}/batches/${batchId}/nutrition/revert`, { method: "POST" });
-  },
-  /** Re-copy the linked catalogue ingredient's current values onto the lot (as a new profile). */
-  resyncFeedBatchNutrition(id: string, batchId: string): Promise<FeedItem> {
-    return apiFetch<FeedItem>(`/inventory/feed-items/${id}/batches/${batchId}/nutrition/resync`, { method: "POST" });
   },
   archiveFeedItem(id: string): Promise<FeedItem> {
     return apiFetch<FeedItem>(`/inventory/feed-items/${id}/archive`, { method: "PATCH" });

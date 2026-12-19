@@ -157,6 +157,17 @@ export function useFeedItemInfiniteList(filters: FeedItemListFilters) {
   );
 }
 
+/** Every live feed item for the formulation pickers (Mixer, TMR, Formulator): zero stock included, with
+ * nutrition and effective price. Key sits under `["inventory","feed-item","list"]`, so every feed-item
+ * mutation (create, restock, edit, adjust) refreshes it. */
+export function useFormulationFeedItems() {
+  return useQuery({
+    queryKey: qk.inventory.feedItemFormulation(),
+    queryFn: () => inventoryApi.listFormulationFeedItems(),
+    staleTime: STALE_TIME,
+  });
+}
+
 export function useFeedItemDetail(id: string | undefined) {
   return useQuery({
     queryKey: qk.inventory.feedItemDetail(id ?? ""),
@@ -203,14 +214,6 @@ export function useRevertFeedBatchNutrition() {
   const invalidate = useInvalidateFeedItem();
   return useMutation({
     mutationFn: ({ id, batchId }: { id: string; batchId: string }) => inventoryApi.revertFeedBatchNutrition(id, batchId),
-    onSuccess: (_data, { id }) => invalidate(id),
-  });
-}
-
-export function useResyncFeedBatchNutrition() {
-  const invalidate = useInvalidateFeedItem();
-  return useMutation({
-    mutationFn: ({ id, batchId }: { id: string; batchId: string }) => inventoryApi.resyncFeedBatchNutrition(id, batchId),
     onSuccess: (_data, { id }) => invalidate(id),
   });
 }
@@ -543,8 +546,7 @@ export function useRestoreEquipment() {
 }
 
 /** Unit catalog (RAKHAL-326) — merged system + farm units, small list, no cursor pager. Used by
- * `UnitPicker` (`features/inventory/components/unit-picker.tsx`), same pattern as
- * `useFeedIngredients()`. */
+ * `UnitPicker` (`features/inventory/components/unit-picker.tsx`), small list. */
 export function useUnits(dimension?: UnitDimension) {
   return useQuery({
     queryKey: qk.inventory.units(dimension),
@@ -554,7 +556,7 @@ export function useUnits(dimension?: UnitDimension) {
 }
 
 /** "+ Add custom unit" quick-add — invalidates every dimension-filtered units query so the new unit
- * shows up in the picker immediately (same broad-invalidate shape `useCreateCustomIngredient` uses). */
+ * shows up in the picker immediately (broad invalidate). */
 export function useCreateCustomUnit() {
   const queryClient = useQueryClient();
   return useMutation({
