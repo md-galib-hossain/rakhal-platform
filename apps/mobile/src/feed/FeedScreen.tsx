@@ -419,6 +419,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
       <FeedNutritionSheet cow={nutritionCow} date={f.date} onClose={() => setNutritionFor(null)} />
       <DatePickerSheet
         visible={pickDate}
+        mode="single"
         onClose={() => setPickDate(false)}
         value={f.date}
         maxDate={today}

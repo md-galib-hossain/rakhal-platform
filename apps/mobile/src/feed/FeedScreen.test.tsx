@@ -451,6 +451,25 @@ describe('FeedScreen', () => {
     expect(screen.getByTestId(`day-${day}`).props.accessibilityLabel).toContain('Some animals not fed');
   });
 
+  it('picking another day in the date picker loads that day\'s grid (the picker must be in single mode)', async () => {
+    const day = `${TODAY.slice(0, 8)}01`;
+    const gridUrls: string[] = [];
+    const inner = serverHandler({});
+    const h = syncHarness({
+      handler: (url, body, method) => {
+        if (method === 'GET' && /\/feed\/grid(\?|$)/.test(url)) gridUrls.push(url);
+        return inner(url, body, method);
+      },
+    });
+    await render(h);
+    await waitFor(() => expect(screen.getByTestId('feed-date-button')).toBeTruthy());
+    await press('feed-date-button');
+    await press(`day-${day}`);
+    await press('picker-apply');
+    await waitFor(() => expect(gridUrls.some((u) => u.includes(`date=${day}`))).toBe(true));
+    expect(screen.getByTestId('feed-date-button').props.accessibilityLabel).toContain(day);
+  });
+
   it('a plan line can be removed, so a plan animal is not forced to eat the plan', async () => {
     const posts: Array<Record<string, unknown>> = [];
     const h = syncHarness({ handler: serverHandler({ posts }) });
