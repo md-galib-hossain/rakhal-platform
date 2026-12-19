@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@rakhal/ui/shared/confirm-dialog";
 import { useRevertFeedBatchNutrition } from "../hooks/use-inventory";
 import { OPTIONAL_NUTRIENT_KEYS, type FeedItem, type FeedItemBatch } from "../types";
 import { FeedBatchNutritionDialog } from "./feed-batch-nutrition-dialog";
+import { formatQuantity } from "@/lib/format";
 
 /**
  * Batch list + per-batch nutrition panel for the feed item detail sheet (RFE-122, ADR-026). Lots are
@@ -64,7 +65,7 @@ export function FeedBatchList({ feedItem }: { feedItem: FeedItem }) {
               <div>
                 <p className="text-xs text-muted-foreground">{t("stock")}</p>
                 <p className="font-medium text-foreground">
-                  {batch.currentStock} {feedItem.unit.symbol}
+                  {formatQuantity(batch.currentStock)} {feedItem.unit.symbol}
                 </p>
               </div>
               <div>

@@ -13,6 +13,7 @@ import { avatarTint } from "../avatar-tint";
 import { MedicineRowActions } from "./medicine-row-actions";
 import type { Medicine } from "../types";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { formatQuantity } from "@/lib/format";
 
 const STOCK_COLOR: Record<Medicine["stockStatus"], string> = {
   adequate: "text-success",
@@ -104,7 +105,7 @@ function MedicineCard({
             {t("columns.stock")}
           </span>
           <span className="flex items-baseline gap-1">
-            <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[medicine.stockStatus])}>{medicine.currentStock}</span>
+            <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[medicine.stockStatus])}>{formatQuantity(medicine.currentStock)}</span>
             <span className="text-sm font-medium text-muted-foreground">{medicine.unit.symbol}</span>
           </span>
         </div>

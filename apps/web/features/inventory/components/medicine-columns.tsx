@@ -9,6 +9,7 @@ import { MedicineRowActions } from "./medicine-row-actions";
 import { StockStatusIcon } from "./stock-status-icon";
 import type { Medicine } from "../types";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { formatQuantity } from "@/lib/format";
 
 /**
  * Column set matched to the Figma "Inventory - Medicine - Table View" frame (732:12409): No. /
@@ -85,7 +86,7 @@ export function buildMedicineColumns(
       cell: ({ row }) => (
         <span className="flex items-center gap-2">
           <span className="text-sm font-medium text-foreground">
-            {row.original.currentStock} <span className="font-normal text-muted-foreground">{row.original.unit.symbol}</span>
+            {formatQuantity(row.original.currentStock)} <span className="font-normal text-muted-foreground">{row.original.unit.symbol}</span>
           </span>
           <StockStatusIcon status={row.original.stockStatus} />
         </span>

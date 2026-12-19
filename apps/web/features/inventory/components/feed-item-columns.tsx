@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { StockStatusIcon } from "./stock-status-icon";
 import type { FeedItem } from "../types";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { formatQuantity } from "@/lib/format";
 
 /**
  * Column set matched to the Figma "Inventory - Forage - Table View" frame (732:12950): No. / Feed
@@ -85,24 +86,24 @@ export function buildFeedItemColumns(
         <span className="flex flex-col">
           <span className="flex items-center gap-2">
             <span className="text-sm font-medium text-foreground">
-              {row.original.currentStock} <span className="font-normal text-muted-foreground">{row.original.unit.symbol}</span>
+              {formatQuantity(row.original.currentStock)} <span className="font-normal text-muted-foreground">{row.original.unit.symbol}</span>
             </span>
             <StockStatusIcon status={row.original.stockStatus} />
             {row.original.stockStatus !== "adequate" ? (
               // Text twin of the icon: colour/glyph is never the only signal.
               <span className={cn("text-xs font-medium", row.original.stockStatus === "out" ? "text-destructive" : "text-warning")}>
-                {t(`stockStatus.${row.original.stockStatus}`)}
+                {t(`detail.stockStatus.${row.original.stockStatus}`)}
               </span>
             ) : null}
           </span>
           {row.original.preparedStockKg != null ? (
-            <span className="text-xs text-muted-foreground">{t("preparedStock", { kg: row.original.preparedStockKg })}</span>
+            <span className="text-xs text-muted-foreground">{t("preparedStock", { kg: formatQuantity(row.original.preparedStockKg) })}</span>
           ) : null}
           {row.original.kgEquivalent != null ? (
             // Server-computed via `resolveKgPerUnit()` — for a WEIGHT-dimension item this is
             // always right (derived from the unit's own `conversionToBase`), never a possibly
             // stale farmer-entered `kgPerUnit` copy.
-            <span className="text-xs text-muted-foreground">{t("columns.kgEquivalent", { kg: row.original.kgEquivalent })}</span>
+            <span className="text-xs text-muted-foreground">{t("columns.kgEquivalent", { kg: formatQuantity(row.original.kgEquivalent) })}</span>
           ) : null}
         </span>
       ),
