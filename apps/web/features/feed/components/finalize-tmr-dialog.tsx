@@ -1,4 +1,4 @@
-"use client"; // pending mutation click + which missing ingredient's "add to inventory" form is open
+"use client"; // pending mutation click + which missing item's "add to inventory" form is open
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,17 +25,19 @@ const numberFmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2)
 
 /**
  * Finalizing either kind — a Concentrate Mixer (`kind=CONCENTRATE_TEMPLATE`) or a Total Mixed
- * Ration (`kind=FEED_MIXTURE`) — produces a `FeedStock` lot and **consumes the recipe's ingredients
- * from inventory**.
+ * Ration (`kind=FEED_MIXTURE`) — produces a `FeedStock` lot and **consumes the recipe's items from
+ * inventory**.
  *
- * **2026-09-24 (user request):** a recipe can be *built* from ingredients the farm doesn't stock, but
- * can only be *finalized* when every ingredient is already in inventory. So finalize never buys
+ * **2026-09-24 (user request), ADR-026:** a recipe can be *built* from any inventory item, zero stock
+ * included (stock never gates formulation), but can only be *finalized* when every line has enough on
+ * hand. A zero-stock item comes back under `shortfalls` (available 0) and the server rejects finalize
+ * with 400 "Not enough ... in stock", so the button stays off and the shortfalls are listed here. So finalize never buys
  * anything and this sheet no longer asks for a wallet (the feed was paid for when it was bought into
  * Inventory) — this replaces RFE-113's account picker + client-side purchase preview. The backend's
  * `GET …/inventory-check` (the same check `finalize` enforces) drives everything here: a checklist of
- * every line, a clear "not in inventory yet" block naming what to add, and an **Add to inventory**
- * button per missing line that opens the real Inventory feed-item form, prefilled with that
- * ingredient's name/class/catalogue link. While that form is open this sheet steps aside (no stacked
+ * every line, a clear "short on stock" block, a "not in inventory" block for a line whose item was
+ * deleted, and a **Create Feed Item** button per missing line that opens the shared Create Feed Item
+ * sheet, prefilled with that line's name/class. While that form is open this sheet steps aside (no stacked
  * modals); saving refreshes the check and this sheet comes back with the line ticked.
  */
 export function FinalizeTmrDialog({
@@ -109,7 +111,7 @@ export function FinalizeTmrDialog({
                     <ul className="flex flex-col gap-2">
                       {missing.map((m) => (
                         <li
-                          key={m.ingredient_id ?? m.name}
+                          key={m.feed_item_id ?? m.feed_stock_id ?? m.name}
                           className="flex items-center justify-between gap-2 rounded-lg bg-card p-2.5 shadow-xs"
                         >
                           <div className="flex min-w-0 flex-col">
@@ -127,14 +129,13 @@ export function FinalizeTmrDialog({
                                 onClick={() =>
                                   setAddFor({
                                     name: m.name,
-                                    ingredientId: m.ingredient_id,
                                     feedClass: m.feed_class,
                                     feedSubType: m.feed_sub_type,
                                   })
                                 }
                               >
                                 <PackagePlus className="size-3.5" aria-hidden />
-                                {tInv("addToInventory")}
+                                {tInv("createFeedItem")}
                               </Button>
                             </Can>
                           )}
@@ -142,7 +143,7 @@ export function FinalizeTmrDialog({
                       ))}
                     </ul>
                   </div>
-                ) : (
+                ) : data.shortfalls.length === 0 && data.can_finalize ? (
                   <div className="flex items-start gap-2 rounded-xl bg-success-tint p-3">
                     <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
                     <div className="flex flex-col gap-0.5">
@@ -150,31 +151,34 @@ export function FinalizeTmrDialog({
                       <p className="text-xs text-muted-foreground">{tInv("allGoodBody")}</p>
                     </div>
                   </div>
-                )}
+                ) : null}
 
                 {data.shortfalls.length > 0 ? (
                   <div className="flex flex-col gap-1.5 rounded-xl bg-destructive-tint p-3">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="size-4 shrink-0 text-destructive" aria-hidden />
-                      <p className="text-sm font-medium text-destructive">{tInv("shortfallTitle")}</p>
+                      <p className="text-sm font-semibold text-destructive">{tInv("blockedTitle")}</p>
                     </div>
-                    <ul className="flex flex-col gap-1 pl-6 text-xs text-destructive">
+                    <p className="pl-6 text-xs text-foreground">{tInv("blockedBody")}</p>
+                    <p className="pl-6 text-xs font-medium text-destructive">{tInv("shortfallTitle")}</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-10 text-xs text-destructive">
                       {data.shortfalls.map((s) => (
                         <li key={s.name}>
                           {tInv("shortfall", { name: s.name, needed: numberFmt(s.needed_kg), available: numberFmt(s.available_kg) })}
                         </li>
                       ))}
                     </ul>
+                    <p className="pl-6 text-xs text-muted-foreground">{tInv("shortfallHint")}</p>
                   </div>
                 ) : null}
 
                 <div className="flex flex-col gap-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">{tInv("ingredientsTitle")}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{tInv("linesTitle")}</p>
                   <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
                     {data.lines.map((l) => (
-                      <li key={`${l.ingredient_id ?? l.name}-${l.feed_item_id ?? l.feed_stock_id ?? "x"}`} className="flex items-center justify-between gap-2 px-3 py-2">
+                      <li key={`${l.name}-${l.feed_item_id ?? l.feed_stock_id ?? "x"}`} className="flex items-center justify-between gap-2 px-3 py-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          {l.status === "IN_INVENTORY" ? (
+                          {l.status === "IN_INVENTORY" && (l.available_kg == null || l.available_kg + 1e-9 >= l.amount_kg) ? (
                             <Check className="size-4 shrink-0 text-success" aria-hidden />
                           ) : (
                             <PackageX className="size-4 shrink-0 text-warning" aria-hidden />

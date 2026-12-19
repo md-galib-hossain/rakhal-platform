@@ -3,11 +3,13 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Avatar, AvatarFallback } from "@rakhal/ui/ui/avatar";
 import { Wheat } from "lucide-react";
+import { Chip } from "@rakhal/ui/ui/chip";
 import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { avatarTint } from "../avatar-tint";
 import { feedCategoryLabel } from "../feed-category";
 import { FeedItemRowActions } from "./feed-item-row-actions";
+import { cn } from "@/lib/utils";
 import { StockStatusIcon } from "./stock-status-icon";
 import type { FeedItem } from "../types";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
@@ -51,6 +53,7 @@ export function buildFeedItemColumns(
               </AvatarFallback>
             </Avatar>
             <TruncatedText className="max-w-[16rem] text-sm font-medium text-foreground">{feedItem.name}</TruncatedText>
+            {feedItem.sourceConcentrationId ? <Chip variant="info">{t("concentrateMixTag")}</Chip> : null}
           </button>
         );
       },
@@ -85,7 +88,16 @@ export function buildFeedItemColumns(
               {row.original.currentStock} <span className="font-normal text-muted-foreground">{row.original.unit.symbol}</span>
             </span>
             <StockStatusIcon status={row.original.stockStatus} />
+            {row.original.stockStatus !== "adequate" ? (
+              // Text twin of the icon: colour/glyph is never the only signal.
+              <span className={cn("text-xs font-medium", row.original.stockStatus === "out" ? "text-destructive" : "text-warning")}>
+                {t(`stockStatus.${row.original.stockStatus}`)}
+              </span>
+            ) : null}
           </span>
+          {row.original.preparedStockKg != null ? (
+            <span className="text-xs text-muted-foreground">{t("preparedStock", { kg: row.original.preparedStockKg })}</span>
+          ) : null}
           {row.original.kgEquivalent != null ? (
             // Server-computed via `resolveKgPerUnit()` — for a WEIGHT-dimension item this is
             // always right (derived from the unit's own `conversionToBase`), never a possibly

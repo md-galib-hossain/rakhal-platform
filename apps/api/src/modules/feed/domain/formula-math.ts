@@ -5,7 +5,7 @@
  * score against requirements, and a pragmatic "normalize" that scales amounts to
  * meet the dry-matter target (a full least-cost LP solver is deferred — TECH_DEBT).
  *
- * Nutrient convention (matches API §8 and `ingredient-resolver.ts`): `dm_kg =
+ * Nutrient convention (matches API §8 and `effective-feed.ts`): `dm_kg =
  * asFed × dm%`; `cp_kg`/`me_mj`/`ndf_kg`/`fat_kg`/`starch_kg`/`adf_kg`/
  * `calcium_kg`/`phosphorus_kg`/`tdn_kg` are all computed **off the DM**
  * (per-kg-DM rates). `rdp_kg`/`rup_kg` are the one exception — computed off
@@ -13,16 +13,16 @@
  * and rate-% structurally distinct per-field is what prevents the classic
  * spreadsheet bug of a kg total getting mislabeled as a percentage.
  */
-import { EffectiveIngredient } from './ingredient-resolver';
+import { EffectiveFeed } from './effective-feed';
 import { Requirements } from './requirements';
 
 export interface FormulaLine {
-  ingredientId: string;
+  lineKey: string;
   amountKg: number;
 }
 
 export interface ItemContribution {
-  ingredientId: string;
+  lineKey: string;
   amount_kg: number;
   dm_kg: number;
   cp_kg: number;
@@ -80,18 +80,18 @@ const emptyTotals = (): FormulaTotals => ({
 
 export function computeTotals(
   lines: FormulaLine[],
-  effectiveById: Map<string, EffectiveIngredient>,
+  effectiveById: Map<string, EffectiveFeed>,
 ): FormulaComputation {
   const items: ItemContribution[] = [];
   const totals = emptyTotals();
 
   for (const line of lines) {
-    const eff = effectiveById.get(line.ingredientId);
+    const eff = effectiveById.get(line.lineKey);
     if (!eff) continue;
     const dm = line.amountKg * (eff.dmPct / 100);
     const cpKg = dm * (eff.cpPct / 100);
     const item: ItemContribution = {
-      ingredientId: line.ingredientId,
+      lineKey: line.lineKey,
       amount_kg: round(line.amountKg),
       dm_kg: round(dm),
       cp_kg: round(cpKg),
@@ -170,7 +170,7 @@ export function balanceScore(totals: FormulaTotals, req: Requirements): number {
 export function normalize(
   lines: FormulaLine[],
   req: Requirements,
-  effectiveById: Map<string, EffectiveIngredient>,
+  effectiveById: Map<string, EffectiveFeed>,
 ): FormulaLine[] {
   const { totals } = computeTotals(lines, effectiveById);
   if (totals.dm_kg <= 0 || req.dmKg <= 0) {
@@ -178,7 +178,7 @@ export function normalize(
   }
   const factor = req.dmKg / totals.dm_kg;
   return lines.map((l) => ({
-    ingredientId: l.ingredientId,
+    lineKey: l.lineKey,
     amountKg: round(l.amountKg * factor),
   }));
 }

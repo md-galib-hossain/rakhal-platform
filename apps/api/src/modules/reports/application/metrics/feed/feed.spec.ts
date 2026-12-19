@@ -107,16 +107,14 @@ describe('feed aggregation', () => {
     expect(f.ledgerFeedSpend).toBeNull();
   });
 
-  it('recorded actual comes from distribution totals only; items by ingredient', () => {
+  it('recorded actual comes from distribution totals only; items by feed', () => {
     const f = computePeriodFigures(
       emptyRaw({
         distributions: [
           {
             totalActualKg: 30,
             totalRefusalKg: 2,
-            items: [
-              { ingredientId: 'i1', ingredientName: 'Maize', actualKg: 30 },
-            ],
+            items: [{ sourceId: 'i1', feedName: 'Maize', actualKg: 30 }],
           },
         ],
       }),
@@ -211,7 +209,7 @@ function makeDb(opts: { costTk?: number | null; noLedger?: boolean } = {}) {
         {
           totalActualKg: 20,
           totalRefusalKg: 1,
-          items: [{ ingredientId: 'i', ingredientName: 'Hay', actualKg: 20 }],
+          items: [{ sourceId: 'i', feedName: 'Hay', actualKg: 20 }],
         },
       ]),
     },

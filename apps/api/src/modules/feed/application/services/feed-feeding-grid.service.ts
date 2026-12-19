@@ -845,8 +845,8 @@ export class FeedFeedingGridService {
         plan: PlanSnap | null;
       };
       type LotLine = {
-        ingredientId: string;
-        ingredientName: string;
+        sourceId: string;
+        feedName: string;
         kg: number;
         refusalKg: number;
         costTk: number;
@@ -860,8 +860,8 @@ export class FeedFeedingGridService {
       for (const g of groupPlans) {
         if (g.source.sourceType !== 'FEED_ITEM') {
           lotLines.push({
-            ingredientId: g.ingredientId,
-            ingredientName: g.ingredientName,
+            sourceId: g.sourceId,
+            feedName: g.feedName,
             kg: g.totalKg,
             refusalKg: g.totalRefusalKg,
             costTk: round2(g.totalKg * g.pricePerKg),
@@ -876,7 +876,7 @@ export class FeedFeedingGridService {
               refusalKg: l.refusalKg,
               source: l.source,
               costTk: round2(l.offeredKg * g.pricePerKg),
-              feedName: g.ingredientName,
+              feedName: g.feedName,
               snapshot: g.nutritionSnapshot,
               feedItemBatchId: null,
               nutritionProfileId: null,
@@ -916,7 +916,7 @@ export class FeedFeedingGridService {
               refusalKg: round2(l.refusalKg * share),
               source: l.source,
               costTk: round2(cost),
-              feedName: g.ingredientName,
+              feedName: g.feedName,
               snapshot: snapshotOf(this.lotResolver.toValues(lot.profile)),
               feedItemBatchId: lot.batchId,
               nutritionProfileId: lot.nutritionProfileId,
@@ -935,8 +935,8 @@ export class FeedFeedingGridService {
         for (const lot of lots) {
           if (lot.kg <= 0) continue;
           lotLines.push({
-            ingredientId: g.ingredientId,
-            ingredientName: g.ingredientName,
+            sourceId: g.sourceId,
+            feedName: g.feedName,
             kg: round2(lot.kg),
             refusalKg: round2(lot.refusalKg),
             costTk: round2(lot.costTk),
@@ -965,8 +965,8 @@ export class FeedFeedingGridService {
           createdBy: userId,
           items: {
             create: lotLines.map((l) => ({
-              ingredientId: l.ingredientId,
-              ingredientName: l.ingredientName,
+              sourceId: l.sourceId,
+              feedName: l.feedName,
               plannedKg: l.kg,
               actualKg: l.kg,
               refusalKg: l.refusalKg,
@@ -1139,8 +1139,8 @@ export class FeedFeedingGridService {
     source: ResolvedSource,
     totalKg: number,
   ): Promise<{
-    ingredientId: string;
-    ingredientName: string;
+    sourceId: string;
+    feedName: string;
     pricePerKg: number;
     nutritionSnapshot: NutrientSnapshot;
     /** Runs INSIDE the confirm transaction (RAKHAL-453/RD-105) so a failed decrement rolls back the distribution. */
@@ -1166,8 +1166,8 @@ export class FeedFeedingGridService {
         ),
       );
       return {
-        ingredientId: usage.ingredientId,
-        ingredientName: usage.ingredientName,
+        sourceId: usage.sourceId,
+        feedName: usage.feedName,
         pricePerKg: usage.pricePerKg,
         nutritionSnapshot,
         applyStock: async () => {},
@@ -1196,8 +1196,8 @@ export class FeedFeedingGridService {
       select: { name: true },
     });
     return {
-      ingredientId: stock.sourceConcentrationId,
-      ingredientName: recipe?.name ?? `Batch ${stock.id}`,
+      sourceId: stock.sourceConcentrationId,
+      feedName: recipe?.name ?? `Batch ${stock.id}`,
       pricePerKg:
         stock.producedQtyKg > 0
           ? round2(stock.producedCostTk / stock.producedQtyKg)
@@ -1388,33 +1388,33 @@ export class FeedFeedingGridService {
     const dist = item.distribution;
     const costTk = item.costTk ?? 0;
 
-    // Re-derive this cow's own source's catalogue `ingredientId` (same lookups
-    // `resolveGroupPlan` makes) to find the sibling `FeedDistributionItem` to shrink —
-    // `FeedDistributionItem` is keyed by `ingredientId`, not `feedItemId`/`feedStockId`.
+    // Re-derive this cow's own source's `sourceId` (same lookups `resolveGroupPlan` makes) to find
+    // the sibling `FeedDistributionItem` to shrink — it is keyed by `sourceId` (the item id, or the
+    // producing concentration id for a prepared batch), not `feedItemId`/`feedStockId`.
     // RAKHAL-446: a purchased-feed cow-line names its lot, and the group-level line for that lot
     // carries the same `feedItemBatchId` — that is the sibling. Rows written before lots existed have
-    // no `feedItemBatchId` and fall back to the ingredient key.
+    // no `feedItemBatchId` and fall back to the source key.
     let siblingItem = item.feedItemBatchId
       ? dist.items.find((i) => i.feedItemBatchId === item.feedItemBatchId)
       : undefined;
     if (!siblingItem) {
-      let ingredientId: string;
+      let sourceId: string;
       if (item.sourceType === 'FEED_ITEM') {
         const feedItem = await this.prisma.feedItem.findFirst({
           where: { id: item.feedItemId ?? undefined, farmId },
-          select: { id: true, ingredientId: true },
+          select: { id: true },
         });
         if (!feedItem) throw new NotFoundException('Feed item not found');
-        ingredientId = feedItem.ingredientId ?? feedItem.id;
+        sourceId = feedItem.id;
       } else {
         const stock = await this.prisma.feedStock.findFirst({
           where: { id: item.feedStockId ?? undefined, farmId },
           select: { sourceConcentrationId: true },
         });
         if (!stock) throw new NotFoundException('Feed stock lot not found');
-        ingredientId = stock.sourceConcentrationId;
+        sourceId = stock.sourceConcentrationId;
       }
-      siblingItem = dist.items.find((i) => i.ingredientId === ingredientId);
+      siblingItem = dist.items.find((i) => i.sourceId === sourceId);
     }
     if (!siblingItem) {
       throw new NotFoundException('Distribution line not found');

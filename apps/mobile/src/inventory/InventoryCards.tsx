@@ -305,6 +305,7 @@ export function FeedCard({ row, onOpen, testID }: CardProps<FeedRow>) {
           <>
             <MetaChip label={classLabel} />
             {subTypeLabel ? <MetaChip label={t(subTypeLabel)} /> : null}
+            {row.sourceConcentrationId ? <MetaChip label={t('inventory.feed.concentrateMix')} /> : null}
             {row.batches.length > 0 ? (
               <MetaChip label={t('inventory.feed.lots', { count: format.numberSafe(row.batches.length) })} />
             ) : null}

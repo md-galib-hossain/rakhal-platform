@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 import { feedItemStock } from './utils/feed-fixtures';
 
 /**
@@ -21,7 +22,6 @@ describe('Feeding Grid — multi-source confirm (e2e, RAKHAL-430)', () => {
 
   let cowA: string;
   let cowB: string;
-  let ingredientId: string;
 
   const auth = (u: AuthedUser): [string, string] => [
     'Authorization',
@@ -37,11 +37,11 @@ describe('Feeding Grid — multi-source confirm (e2e, RAKHAL-430)', () => {
       .post(api('/inventory/feed-items'))
       .set(...auth(owner))
       .send({
+        nutrition: { dmPct: 90, cpPct: 12, meMjPerKgDm: 10 },
         name: `E2E Grid MS Item ${Date.now()}-${Math.random()}`,
         feedClass: 'CONCENTRATE',
-        ingredientId,
         unitId: 'unit_kg',
-        currentStock: stock,
+        initialStock: stock,
         costPerUnit: 8,
         purchaseDate: new Date().toISOString(),
       })
@@ -68,17 +68,12 @@ describe('Feeding Grid — multi-source confirm (e2e, RAKHAL-430)', () => {
       .expect(201);
     cowB = cattleB.body.data.id as string;
 
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Grid MS Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 16,
-      })
-      .expect(201);
-    ingredientId = ingredient.body.data.id as string;
+    await postFeedItem(ctx, owner, {
+      name: `E2E Grid MS Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 16,
+    });
   }, 30_000);
 
   afterAll(async () => {

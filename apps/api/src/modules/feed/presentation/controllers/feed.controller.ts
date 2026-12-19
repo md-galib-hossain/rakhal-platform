@@ -20,7 +20,6 @@ import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/
 import { SubscriptionFeatureGuard } from 'src/modules/subscription/presentation/guards/subscription-feature.guard';
 import { RequireFeature } from 'src/modules/subscription/presentation/decorators/require-feature.decorator';
 import { FeedConcentrationService } from '../../application/services/feed-concentration.service';
-import { FeedIngredientService } from '../../application/services/feed-ingredient.service';
 import { FeedRequirementsService } from '../../application/services/feed-requirements.service';
 import { RequirementSettingsService } from '../../application/services/requirement-settings.service';
 import { FeedDistributionService } from '../../application/services/feed-distribution.service';
@@ -35,13 +34,9 @@ import {
   NormalizeConcentrationDto,
   UpdateConcentrationDto,
 } from '../dto/concentration.dto';
-import { ListIngredientsQueryDto } from '../dto/list-ingredients-query.dto';
 import { ListFeedStockQueryDto } from '../dto/list-feed-stock-query.dto';
 import { FeedRequirementsQueryDto } from '../dto/feed-requirements-query.dto';
 import { UpdateRequirementSettingsDto } from '../dto/update-requirement-settings.dto';
-import { SetFeedOverrideDto } from '../dto/set-feed-override.dto';
-import { CreateCustomIngredientDto } from '../dto/create-custom-ingredient.dto';
-import { UpdateCustomIngredientDto } from '../dto/update-custom-ingredient.dto';
 import { LogDistributionDto } from '../dto/log-distribution.dto';
 import { PatchRefusalDto } from '../dto/patch-refusal.dto';
 import { UpdateStockNutritionDto } from '../dto/update-stock-nutrition.dto';
@@ -75,12 +70,9 @@ import {
   FeedDistributionResponseDto,
   FeedDmiComparisonDto,
   FeedEfficiencyDto,
-  FeedIngredientOverrideResponseDto,
-  FeedIngredientResponseDto,
   FeedIntakeTrendResponseDto,
   FeedStockDetailResponseDto,
   FeedStockResponseDto,
-  ResetOverrideResponseDto,
 } from 'src/modules/feed/presentation/dto/feed-response.dto';
 import {
   RequirementSettingsResponseDto,
@@ -134,7 +126,6 @@ import { BulkDeleteResponseDto } from 'src/modules/inventory/presentation/dto/in
 @RequireFeature('feed.formulator')
 export class FeedController {
   constructor(
-    private readonly ingredients: FeedIngredientService,
     private readonly requirements: FeedRequirementsService,
     private readonly requirementSettings: RequirementSettingsService,
     private readonly concentrations: FeedConcentrationService,
@@ -144,82 +135,6 @@ export class FeedController {
     private readonly feedingGrid: FeedFeedingGridService,
     private readonly plans: FeedPlanService,
   ) {}
-
-  // ---- Ingredients --------------------------------------------------------
-  @Get('ingredients')
-  @RequirePermission('feed.read')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto, { isArray: true })
-  listIngredients(
-    @CurrentFarmId() farmId: string,
-    @Query() query: ListIngredientsQueryDto,
-  ) {
-    return this.ingredients.listMerged(farmId, query.includeArchived);
-  }
-
-  /** Cursor-paginated + filterable ingredients list (search/`feedClass`/price-range) for the
-   * Ingredients management table (2026-08-14) — registered before `ingredients/:id/override` so
-   * Nest doesn't try to match "paged" as an `:id` (no real conflict, GET vs the override routes'
-   * POST/DELETE, kept static for clarity/precedent per this controller's other bulk/static routes). */
-  @Get('ingredients/paged')
-  @RequirePermission('feed.read')
-  @ApiPaginatedResponse(FeedIngredientResponseDto)
-  listIngredientsPaged(
-    @CurrentFarmId() farmId: string,
-    @Query() query: ListIngredientsQueryDto,
-  ) {
-    return this.ingredients.listPaged(farmId, query);
-  }
-
-  @Post('ingredients/custom')
-  @RequirePermission('feed.create')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto, { status: 201 })
-  createCustomIngredient(
-    @CurrentFarmId() farmId: string,
-    @CurrentUserId() userId: string,
-    @Body() dto: CreateCustomIngredientDto,
-  ) {
-    return this.ingredients.createCustom(farmId, userId, dto);
-  }
-
-  @Patch('ingredients/custom/:id')
-  @RequirePermission('feed.update')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto)
-  updateCustomIngredient(
-    @CurrentFarmId() farmId: string,
-    @Param('id') id: string,
-    @Body() dto: UpdateCustomIngredientDto,
-  ) {
-    return this.ingredients.updateCustomIngredient(farmId, id, dto);
-  }
-
-  @Delete('ingredients/custom/:id')
-  @RequirePermission('feed.delete')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto)
-  deactivateCustomIngredient(
-    @CurrentFarmId() farmId: string,
-    @Param('id') id: string,
-  ) {
-    return this.ingredients.deactivateCustomIngredient(farmId, id);
-  }
-
-  @Post('ingredients/:id/override')
-  @RequirePermission('feed.update')
-  @ApiEnvelopeResponse(FeedIngredientOverrideResponseDto, { status: 201 })
-  setOverride(
-    @CurrentFarmId() farmId: string,
-    @CurrentUserId() userId: string,
-    @Param('id') id: string,
-    @Body() dto: SetFeedOverrideDto,
-  ) {
-    return this.ingredients.setOverride(farmId, userId, id, dto);
-  }
-
-  @Delete('ingredients/:id/override')
-  @RequirePermission('feed.update')
-  @ApiEnvelopeResponse(ResetOverrideResponseDto)
-  resetOverride(@CurrentFarmId() farmId: string, @Param('id') id: string) {
-    return this.ingredients.resetOverride(farmId, id);
-  }
 
   // ---- Requirements -------------------------------------------------------
   @Get('requirements')
@@ -367,10 +282,11 @@ export class FeedController {
   @ApiEnvelopeResponse(ConcentrationDetailDto)
   updateConcentration(
     @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
     @Param('id') id: string,
     @Body() dto: UpdateConcentrationDto,
   ) {
-    return this.concentrations.update(farmId, id, dto);
+    return this.concentrations.update(farmId, id, dto, userId);
   }
 
   @Delete('concentrations/:id')
@@ -403,8 +319,8 @@ export class FeedController {
     return this.concentrations.listVersions(farmId, id);
   }
 
-  /** Promote this concentration into a reusable, versioned `FeedIngredient` (user request
-   * 2026-07-17, "concentrates become reusable ingredients") — see `FeedConcentrationService.finalize`. */
+  /** Promote this concentration into a reusable zero-stock inventory `FeedItem` kept in sync with the
+   * recipe ("concentrates become reusable feed items") — see `FeedConcentrationService.finalize`. */
   @Post('concentrations/:id/finalize')
   @RequirePermission('feed.update')
   @ApiEnvelopeResponse(ConcentrationFinalizeResponseDto, { status: 201 })

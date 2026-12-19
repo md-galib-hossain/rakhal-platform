@@ -465,8 +465,8 @@ export class FeedRequirementsService {
   /**
    * Farm-wide "Today's Feed Requirement" rollup (2026-08-13, user request — doc's §5/§12
    * mockup: "Corn silage 300kg, Grass 180kg..."). Every active `FEED_MIXTURE` concentration's
-   * per-cow-per-day ingredient lines, multiplied by that ration's resolved headcount
-   * (INDIVIDUAL = 1, HERD = whole active herd), aggregated by ingredient across every ration
+   * per-cow-per-day feed lines, multiplied by that ration's resolved headcount
+   * (INDIVIDUAL = 1, HERD = whole active herd), aggregated by feed across every ration
    * on the farm. Read-only aggregation, no persisted state.
    */
   async getTodaysRequirement(farmId: string) {
@@ -490,7 +490,7 @@ export class FeedRequirementsService {
     // or not a program exists — it depends only on having cows.
     if (programs.size === 0) {
       return {
-        by_ingredient: [],
+        by_feed: [],
         by_ration: [],
         grand_total_kg: 0,
         requirement,
@@ -560,20 +560,18 @@ export class FeedRequirementsService {
       });
     }
 
-    const byIngredient = [...totalsByKey.entries()]
+    const byFeed = [...totalsByKey.entries()]
       .map(([key, totalKg]) => ({
-        ingredient_id: key,
+        feed_id: key,
         name: nameByKey.get(key) ?? key,
         total_kg: round2(totalKg),
       }))
       .sort((x, y) => y.total_kg - x.total_kg);
 
     return {
-      by_ingredient: byIngredient,
+      by_feed: byFeed,
       by_ration: byRation,
-      grand_total_kg: round2(
-        byIngredient.reduce((sum, i) => sum + i.total_kg, 0),
-      ),
+      grand_total_kg: round2(byFeed.reduce((sum, i) => sum + i.total_kg, 0)),
       requirement,
       has_active_ration: true,
     };

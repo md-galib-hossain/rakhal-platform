@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-431 (Feeding Favourites, `docs/EPIC_FEEDING_FAVOURITES.md`) — the resolution ladder
@@ -24,8 +25,6 @@ describe('Feeding Grid — default_source resolution ladder (e2e, RAKHAL-431)', 
   const tag = (label: string) =>
     `E2E-GRIDDS-${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
-  let ingredientId: string;
-
   const createCow = async (label: string) => {
     const res = await request(server())
       .post(api('/cattle'))
@@ -40,11 +39,11 @@ describe('Feeding Grid — default_source resolution ladder (e2e, RAKHAL-431)', 
       .post(api('/inventory/feed-items'))
       .set(...auth(owner))
       .send({
+        nutrition: { dmPct: 90, cpPct: 12, meMjPerKgDm: 10 },
         name: `E2E GridDS Item ${Date.now()}-${Math.random()}`,
         feedClass: 'CONCENTRATE',
-        ingredientId,
         unitId: 'unit_kg',
-        currentStock: stock,
+        initialStock: stock,
         costPerUnit: 8,
         purchaseDate: new Date().toISOString(),
       })
@@ -57,17 +56,12 @@ describe('Feeding Grid — default_source resolution ladder (e2e, RAKHAL-431)', 
     prisma = ctx.app.get(PrismaService);
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
 
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E GridDS Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 16,
-      })
-      .expect(201);
-    ingredientId = ingredient.body.data.id as string;
+    await postFeedItem(ctx, owner, {
+      name: `E2E GridDS Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 16,
+    });
   }, 30_000);
 
   afterAll(async () => {

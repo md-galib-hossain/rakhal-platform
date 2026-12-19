@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { concentrateDerivedIngredientId, stockIngredient } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * RAKHAL-423 (batch deduction on finalize) as reshaped by the 2026-09-24 rule "a recipe can be
@@ -30,40 +34,27 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
   const server = () => ctx.app.getHttpServer();
 
   const createIngredient = async (name: string, pricePerKg: number) => {
-    const res = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `${name} ${Date.now()}-${Math.random()}`,
-        nutrientGroup: 'ENERGY',
-        pricePerKg,
-        dmPct: 90,
-        cpPct: 10,
-        meMjPerKgDm: 9,
-      })
-      .expect(201);
+    const res = await postFeedItem(ctx, owner, {
+      name: `${name} ${Date.now()}-${Math.random()}`,
+      pricePerKg,
+      dmPct: 90,
+      cpPct: 10,
+      meMjPerKgDm: 9,
+    });
     return res.body.data.id as string;
   };
 
+  /** Stocks an existing item (a lot of `stock` kg at `costPerUnit`) and returns its id. */
   const createFeedItem = async (
-    ingredientId: string,
+    itemId: string,
     stock: number,
     costPerUnit: number,
   ) => {
-    const res = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Deduction Feed Item ${Date.now()}-${Math.random()}`,
-        feedClass: 'FORAGE',
-        ingredientId,
-        unitId: 'unit_kg',
-        currentStock: stock,
-        costPerUnit,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
-    return res.body.data.id as string;
+    await stockFeedItem(ctx, owner, itemId, {
+      qtyKg: stock,
+      costPerKg: costPerUnit,
+    });
+    return itemId;
   };
 
   const getFeedItemStock = async (feedItemId: string) => {
@@ -78,7 +69,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
     ctx = await createTestApp();
     prisma = ctx.app.get(PrismaService);
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);
 
   afterAll(async () => {
@@ -99,8 +90,8 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
         targetWeightKg: 450,
         targetMilkL: 15,
         items: [
-          { ingredientId: ingredient, amountKg: 5, feedItemId },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredient, amountKg: 5 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -137,9 +128,9 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
         targetWeightKg: 450,
         targetMilkL: 15,
         items: [
-          { ingredientId: linkedIngredient, amountKg: 5, feedItemId },
-          { ingredientId: missingIngredient, amountKg: 3 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: linkedIngredient, amountKg: 5 },
+          { feedItemId: missingIngredient, amountKg: 3 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -151,9 +142,11 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .set(...auth(owner))
       .expect(200);
     expect(check.body.data.can_finalize).toBe(false);
-    expect(check.body.data.missing).toHaveLength(1);
-    expect(check.body.data.missing[0].ingredient_id).toBe(missingIngredient);
-    expect(check.body.data.missing[0].amount_kg).toBe(3);
+    // A zero-stock item is a defined feed with nothing on the shelf: a shortfall, not an unknown line.
+    expect(check.body.data.missing).toHaveLength(0);
+    expect(check.body.data.shortfalls).toHaveLength(1);
+    expect(check.body.data.shortfalls[0].needed_kg).toBe(3);
+    expect(check.body.data.shortfalls[0].available_kg).toBe(0);
 
     // Finalize is refused with the same list — and nothing is deducted or produced.
     const blocked = await request(server())
@@ -161,7 +154,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .set(...auth(owner));
     expect(blocked.status).toBe(400);
     expect((blocked.body as { message?: string }).message).toContain(
-      'Not in inventory yet',
+      'Not enough',
     );
     expect(await getFeedItemStock(feedItemId)).toBe(50);
     expect(
@@ -169,7 +162,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
     ).toBe(0);
 
     // Once the ingredient is in inventory the same recipe finalizes, no wallet involved.
-    await stockIngredient(ctx, owner, missingIngredient, {
+    await stockFeedItem(ctx, owner, missingIngredient, {
       qtyKg: 100,
       costPerKg: 8,
     });
@@ -198,8 +191,8 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
         targetWeightKg: 450,
         targetMilkL: 15,
         items: [
-          { ingredientId: ingredient, amountKg: 10, feedItemId },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredient, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -231,7 +224,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       'E2E Self-Consumption Ingredient',
       10,
     );
-    await stockIngredient(ctx, owner, ingredient, { costPerKg: 10 });
+    await stockFeedItem(ctx, owner, ingredient, { costPerKg: 10 });
 
     const template = await request(server())
       .post(api('/feed/concentrations'))
@@ -239,7 +232,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Self-Consumption Template ${Date.now()}`,
-        items: [{ ingredientId: ingredient, amountKg: 10 }],
+        items: [{ feedItemId: ingredient, amountKg: 10 }],
       })
       .expect(201);
     const templateId = template.body.data.id as string;
@@ -248,7 +241,6 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .post(api(`/feed/concentrations/${templateId}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const promotedIngredientId = finalized.body.data.ingredient.id as string;
     const stockId = finalized.body.data.stock.id as string;
 
     await request(server())
@@ -257,9 +249,8 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .send({
         items: [
           {
-            ingredientId: promotedIngredientId,
-            amountKg: 2,
             feedStockId: stockId,
+            amountKg: 2,
           },
         ],
       })
@@ -276,22 +267,20 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       'E2E Cross-Template Source Ingredient',
       10,
     );
-    await stockIngredient(ctx, owner, sourceIngredient, { costPerKg: 10 });
+    await stockFeedItem(ctx, owner, sourceIngredient, { costPerKg: 10 });
     const source = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Cross-Template Source ${Date.now()}`,
-        items: [{ ingredientId: sourceIngredient, amountKg: 20 }],
+        items: [{ feedItemId: sourceIngredient, amountKg: 20 }],
       })
       .expect(201);
     const sourceFinalized = await request(server())
       .post(api(`/feed/concentrations/${source.body.data.id}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const sourcePromotedIngredientId = sourceFinalized.body.data.ingredient
-      .id as string;
     const sourceStockId = sourceFinalized.body.data.stock.id as string;
     expect(sourceFinalized.body.data.stock.current_stock_kg).toBe(20);
 
@@ -303,9 +292,8 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
         name: `E2E Cross-Template Consumer ${Date.now()}`,
         items: [
           {
-            ingredientId: sourcePromotedIngredientId,
-            amountKg: 7,
             feedStockId: sourceStockId,
+            amountKg: 7,
           },
         ],
       })
@@ -335,7 +323,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E RD-090 Template ${Date.now()}`,
-        items: [{ ingredientId: ingredient, amountKg: 4 }],
+        items: [{ feedItemId: ingredient, amountKg: 4 }],
       })
       .expect(201);
 
@@ -344,7 +332,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .set(...auth(owner));
     expect(blocked.status).toBe(400);
     expect((blocked.body as { message?: string }).message).toContain(
-      'Not in inventory yet',
+      'Not enough',
     );
     expect(
       await prisma.feedStock.count({
@@ -353,7 +341,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
     ).toBe(0);
 
     // The farm buys it (here at ৳7/kg — not the catalogue's ৳10), and finalize now goes through.
-    await stockIngredient(ctx, owner, ingredient, { costPerKg: 7 });
+    await stockFeedItem(ctx, owner, ingredient, { costPerKg: 7 });
     const finalized = await request(server())
       .post(api(`/feed/concentrations/${template.body.data.id}/finalize`))
       .set(...auth(owner))
@@ -369,29 +357,27 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       'E2E RD-090 All-Linked Source Ingredient',
       10,
     );
-    await stockIngredient(ctx, owner, sourceIngredient, { costPerKg: 10 });
+    await stockFeedItem(ctx, owner, sourceIngredient, { costPerKg: 10 });
     const source = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E RD-090 All-Linked Source ${Date.now()}`,
-        items: [{ ingredientId: sourceIngredient, amountKg: 10 }],
+        items: [{ feedItemId: sourceIngredient, amountKg: 10 }],
       })
       .expect(201);
     const sourceFinalized = await request(server())
       .post(api(`/feed/concentrations/${source.body.data.id}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const sourcePromotedIngredientId = sourceFinalized.body.data.ingredient
-      .id as string;
     const sourceStockId = sourceFinalized.body.data.stock.id as string;
 
     const feedItem = await createIngredient(
       'E2E RD-090 All-Linked FeedItem Ingredient',
       999, // deliberately wrong catalogue price — proves the real batch cost wins
     );
-    const feedItemId = await createFeedItem(feedItem, 20, 6);
+    await createFeedItem(feedItem, 20, 6);
 
     const consumer = await request(server())
       .post(api('/feed/concentrations'))
@@ -401,11 +387,10 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
         name: `E2E RD-090 All-Linked Consumer ${Date.now()}`,
         items: [
           {
-            ingredientId: sourcePromotedIngredientId,
-            amountKg: 3,
             feedStockId: sourceStockId,
+            amountKg: 3,
           },
-          { ingredientId: feedItem, amountKg: 2, feedItemId },
+          { feedItemId: feedItem, amountKg: 2 },
         ],
       })
       .expect(201);
@@ -420,21 +405,21 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
 
   it('a TMR line for a promoted concentrate ingredient resolves to that concentrate’s prepared batch (no link needed) and is flagged prepared when none is in stock', async () => {
     const baseIngredient = await createIngredient('E2E Prepared Base', 10);
-    await stockIngredient(ctx, owner, baseIngredient, { costPerKg: 10 });
+    await stockFeedItem(ctx, owner, baseIngredient, { costPerKg: 10 });
     const source = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Prepared Source ${Date.now()}`,
-        items: [{ ingredientId: baseIngredient, amountKg: 10 }],
+        items: [{ feedItemId: baseIngredient, amountKg: 10 }],
       })
       .expect(201);
     const sourceFinalized = await request(server())
       .post(api(`/feed/concentrations/${source.body.data.id}/finalize`))
       .set(...auth(owner))
       .expect(201);
-    const promotedId = sourceFinalized.body.data.ingredient.id as string;
+    const promotedId = sourceFinalized.body.data.feed_item.id as string;
     const stockId = sourceFinalized.body.data.stock.id as string;
 
     const tmr = await request(server())
@@ -446,7 +431,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
         durationDays: 1,
         targetWeightKg: 450,
         targetMilkL: 15,
-        items: [{ ingredientId: promotedId, amountKg: 4 }],
+        items: [{ feedItemId: promotedId, amountKg: 4 }],
       })
       .expect(201);
 
@@ -457,7 +442,7 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
     expect(ok.body.data.can_finalize).toBe(true);
     expect(ok.body.data.lines[0].feed_stock_id).toBe(stockId);
 
-    // Remove that prepared batch (soft-delete) → the line is missing, and flagged as prepared feed
+    // Remove that prepared batch (soft-delete) → the promoted item is still defined but has nothing to draw: a shortfall
     // (the UI points at finalizing the concentrate instead of the feed-item form).
     await request(server())
       .delete(api(`/feed/stock/${stockId}`))
@@ -468,6 +453,6 @@ describe('Feed Formulator — batch deduction + inventory gate on finalize (e2e,
       .set(...auth(owner))
       .expect(200);
     expect(gone.body.data.can_finalize).toBe(false);
-    expect(gone.body.data.missing[0].is_prepared_feed).toBe(true);
+    expect(gone.body.data.shortfalls[0].available_kg).toBe(0);
   });
 });

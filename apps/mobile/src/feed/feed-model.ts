@@ -601,6 +601,63 @@ export interface SourceOption {
   stockKg: number | null;
   /** `FORAGE` / `CONCENTRATE` / ... as the inventory returns it. */
   feedClass: string;
+  /** False = no stock on hand. Never hides or disables the item: formulation uses nutrition and price, not stock. */
+  inStock: boolean;
+  /** A finalized Concentrate Mixer recipe (the "concentrate mix" tag). */
+  concentrateMix: boolean;
+}
+
+/** Kg on hand for a feed row: the API's kg equivalent, else the stock itself when the unit is kg, else unknown. */
+export function sourceStockKg(row: { kgEquivalent: number | null; unitSymbol: string; currentStock: number }): number | null {
+  return row.kgEquivalent ?? (row.unitSymbol === 'kg' ? row.currentStock : null);
+}
+
+/** `GET /inventory/feed-items/formulation` row (parsed `FeedRow`) -> picker option. Zero stock stays selectable. */
+export function toSourceOption(row: {
+  id: string;
+  name: string;
+  feedClass: string;
+  inStock: boolean;
+  sourceConcentrationId: string | null;
+  kgEquivalent: number | null;
+  unitSymbol: string;
+  currentStock: number;
+}): SourceOption {
+  return {
+    id: row.id,
+    name: row.name,
+    stockKg: sourceStockKg(row),
+    feedClass: row.feedClass,
+    inStock: row.inStock,
+    concentrateMix: row.sourceConcentrationId !== null,
+  };
+}
+
+export interface SourceGroup {
+  cls: string;
+  items: SourceOption[];
+}
+
+/**
+ * The picker list: one group per feed class in the order the classes first appear, optionally narrowed to one class
+ * (`filter` = `class:<CLASS>`) and by the search text (name or class label). Every item is kept whatever its stock.
+ */
+export function groupSources(
+  sources: readonly SourceOption[],
+  filter: string,
+  query: string,
+  classLabel: (cls: string) => string,
+): SourceGroup[] {
+  if (filter === 'plans') return [];
+  const order: string[] = [];
+  for (const s of sources) if (!order.includes(s.feedClass)) order.push(s.feedClass);
+  const out: SourceGroup[] = [];
+  for (const cls of order) {
+    if (filter !== 'all' && filter !== `class:${cls}`) continue;
+    const items = sources.filter((s) => s.feedClass === cls && matchesQuery(query, s.name, classLabel(cls)));
+    if (items.length > 0) out.push({ cls, items });
+  }
+  return out;
 }
 
 export interface PlanOptionLine {

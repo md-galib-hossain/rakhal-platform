@@ -29,8 +29,7 @@ async function searchByKind(kind: PurchasableItemKind, search: string): Promise<
 /**
  * RAKHAL-359 — combined Medicine/FeedItem/Equipment search-select for a `PurchaseLine`. No such
  * combined picker existed anywhere in `features/inventory/**` before this ticket (only a
- * medicine-only picker at `features/health/components/medicine-picker.tsx` and a feed-ingredient
- * picker unrelated to `FeedItem` stock) — checked per the ticket brief before building this rather
+ * medicine-only picker at `features/health/components/medicine-picker.tsx`) — checked per the ticket brief before building this rather
  * than assuming one existed. Reuses the exact Popover+Command search-select shape from
  * `MedicinePicker`/`UnitPicker` (same template both those components already document as theirs);
  * the one addition is a `Select` above the search box to switch which of the 3 inventory tables is

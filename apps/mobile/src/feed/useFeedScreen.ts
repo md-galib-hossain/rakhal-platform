@@ -37,6 +37,7 @@ import {
   type FeedLine,
   type LineSource,
   type PlanOption,
+  toSourceOption,
   type SourceOption,
 } from './feed-model.ts';
 
@@ -152,34 +153,34 @@ export function useFeedScreen(today: string) {
   const dismissSaved = useCallback(() => setSavedMessage(null), []);
 
   /** Feed items and plans for the add sheet: fetched once the grid has loaded, kept for the session. */
-  const loadSources = useCallback(async () => {
-    setSourcesState('loading');
-    try {
-      const [itemsRes, plansRes] = await Promise.all([
-        client.get<unknown>('/inventory/feed-items', { query: { limit: 100 } }),
-        client.get<unknown>('/feed/plans', { query: { limit: 100 } }),
-      ]);
-      const items = parseInventoryPage(itemsRes.data, itemsRes.meta, toFeedRow).items;
-      setSources(
-        items.map((r) => ({
-          id: r.id,
-          name: r.name,
-          stockKg: r.kgEquivalent ?? (r.unitSymbol === 'kg' ? r.currentStock : null),
-          feedClass: r.feedClass,
-        })),
-      );
-      setPlans(parseInventoryPage(plansRes.data, plansRes.meta, toPlanOption).items);
-      setSourcesState('ready');
-    } catch {
-      setSourcesState('error');
-    }
-  }, [client]);
+  const loadSources = useCallback(
+    async (silent = false) => {
+      if (!silent) setSourcesState('loading');
+      try {
+        // The formulation list: every live item incl. zero stock (cap 500, not paginated), so a pick is never stock-gated.
+        const [itemsRes, plansRes] = await Promise.all([
+          client.get<unknown>('/inventory/feed-items/formulation'),
+          client.get<unknown>('/feed/plans', { query: { limit: 100 } }),
+        ]);
+        setSources(parseInventoryPage(itemsRes.data, itemsRes.meta, toFeedRow).items.map(toSourceOption));
+        setPlans(parseInventoryPage(plansRes.data, plansRes.meta, toPlanOption).items);
+        setSourcesState('ready');
+      } catch {
+        if (!silent) setSourcesState('error');
+      }
+    },
+    [client],
+  );
 
   useEffect(() => {
     if (sourcesState === 'idle' && load === 'ready') void loadSources();
   }, [sourcesState, load, loadSources]);
 
   const retrySources = useCallback(() => setSourcesState('idle'), []);
+
+  /** A feed item was just created from the picker: refresh the list quietly (it now holds the item). */
+  const refreshSources = useCallback(() => loadSources(true), [loadSources]);
+  const canCreateItem = can(permissions, 'inventory.create');
 
   const tick = useCallback((cattleId: string) => {
     setSelected((prev) => (prev.has(cattleId) ? prev : new Set(prev).add(cattleId)));
@@ -362,6 +363,8 @@ export function useFeedScreen(today: string) {
     plans,
     sourcesState,
     retrySources,
+    refreshSources,
+    canCreateItem,
     confirm,
     submitting,
     failure,

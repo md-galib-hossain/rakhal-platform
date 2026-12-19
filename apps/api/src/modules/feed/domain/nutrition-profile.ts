@@ -1,6 +1,6 @@
 /**
  * Pure nutrition-profile rules (MILESTONE 26, RAKHAL-443, docs/EPIC_FEED_NUTRITION_PROFILE.md D4/D5/D9).
- * No framework/Prisma. Basis matches `ingredient-resolver.ts`: every `xPct` is % of dry matter except
+ * No framework/Prisma. Basis matches `effective-feed.ts`: every `xPct` is % of dry matter except
  * `rdpPct`/`rupPct` (% of CP). `null` = not measured, never zero.
  */
 
@@ -121,53 +121,6 @@ export function validateNutrition(v: NutritionValues): string[] {
   }
 
   return problems;
-}
-
-type CatalogueNutrients = Pick<
-  NutritionValues,
-  'dmPct' | 'cpPct' | 'meMjPerKgDm'
-> &
-  Partial<Record<(typeof OPTIONAL_NUTRIENT_KEYS)[number], number | null>>;
-
-type OverrideNutrients = Partial<
-  Record<`custom${Capitalize<NutrientKey>}`, number | null | undefined>
->;
-
-/**
- * Null-preserving merge of a catalogue ingredient with a farm override (any custom field wins, null
- * falls through). Unlike `resolveEffective()` — which coerces a missing optional nutrient to 0 for
- * formula math — this keeps "not measured" as null, which is what a copied profile must record (D4).
- */
-export function mergeCatalogueNutrition(
-  ingredient: CatalogueNutrients,
-  override?: OverrideNutrients | null,
-): NutritionValues {
-  const pick = (
-    custom: number | null | undefined,
-    standard: number | null | undefined,
-  ): number | null => custom ?? standard ?? null;
-  return {
-    dmPct: pick(override?.customDmPct, ingredient.dmPct) as number,
-    cpPct: pick(override?.customCpPct, ingredient.cpPct) as number,
-    meMjPerKgDm: pick(
-      override?.customMeMjPerKgDm,
-      ingredient.meMjPerKgDm,
-    ) as number,
-    fatPct: pick(override?.customFatPct, ingredient.fatPct),
-    ndfPct: pick(override?.customNdfPct, ingredient.ndfPct),
-    adfPct: pick(override?.customAdfPct, ingredient.adfPct),
-    rdpPct: pick(override?.customRdpPct, ingredient.rdpPct),
-    rupPct: pick(override?.customRupPct, ingredient.rupPct),
-    starchPct: pick(override?.customStarchPct, ingredient.starchPct),
-    // The override table has no sugars column — catalogue value only.
-    sugarsPct: ingredient.sugarsPct ?? null,
-    calciumPct: pick(override?.customCalciumPct, ingredient.calciumPct),
-    phosphorusPct: pick(
-      override?.customPhosphorusPct,
-      ingredient.phosphorusPct,
-    ),
-    tdnPct: pick(override?.customTdnPct, ingredient.tdnPct),
-  };
 }
 
 /** Moisture is derived, never stored (D5). */

@@ -1,6 +1,6 @@
 import request from 'supertest';
-import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * Feed Distribution (§12.5) e2e. Builds a concentration from seeded ingredients,
@@ -14,7 +14,6 @@ describe('Feed Distribution (e2e)', () => {
   let ctx: TestContext;
   let owner: AuthedUser;
   let worker: AuthedUser;
-  let prisma: PrismaService;
 
   let ingredientA: { id: string; price: number; name: string };
   let ingredientB: { id: string; price: number };
@@ -32,24 +31,21 @@ describe('Feed Distribution (e2e)', () => {
     ctx = await createTestApp();
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
     worker = await loginAs(ctx, 'worker@demo.rakhal.test', 'WorkerPass123');
-    prisma = ctx.app.get(PrismaService);
 
-    const ings = await request(server())
-      .get(api('/feed/ingredients'))
-      .set(...auth(owner))
-      .expect(200);
-    const list = ings.body.data as Array<{
-      id: string;
-      name_en: string;
-      effective_price_per_kg: number;
-    }>;
-    expect(list.length).toBeGreaterThanOrEqual(2);
-    ingredientA = {
-      id: list[0].id,
-      price: list[0].effective_price_per_kg,
-      name: list[0].name_en,
+    const mkItem = async (label: string, pricePerKg: number) => {
+      const res = await postFeedItem(ctx, owner, {
+        name: `E2E Distribution ${label} ${Date.now()}-${Math.random()}`,
+        pricePerKg,
+        stockKg: 100_000,
+      });
+      return {
+        id: res.body.data.id as string,
+        name: res.body.data.name as string,
+        price: res.body.data.effectivePricePerKg as number,
+      };
     };
-    ingredientB = { id: list[1].id, price: list[1].effective_price_per_kg };
+    ingredientA = await mkItem('A', 4);
+    ingredientB = await mkItem('B', 6);
 
     const conc = await request(server())
       .post(api('/feed/concentrations'))
@@ -58,8 +54,8 @@ describe('Feed Distribution (e2e)', () => {
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Distribution Formula ${Date.now()}`,
         items: [
-          { ingredientId: ingredientA.id, amountKg: 4 },
-          { ingredientId: ingredientB.id, amountKg: 2 },
+          { feedItemId: ingredientA.id, amountKg: 4 },
+          { feedItemId: ingredientB.id, amountKg: 2 },
         ],
       })
       .expect(201);
@@ -92,7 +88,7 @@ describe('Feed Distribution (e2e)', () => {
       .send({
         concentrationId,
         items: [
-          { ingredientId: ingredientA.id, actualKg: 5, refusalKg: 1 },
+          { sourceId: ingredientA.id, actualKg: 5, refusalKg: 1 },
           // ingredientB omitted → falls back to planned 2kg
         ],
       })
@@ -146,30 +142,17 @@ describe('Feed Distribution (e2e)', () => {
     expect(res.body.data).toHaveProperty('feed_cost_per_litre');
   });
 
-  it('decrements a matching feed item on log via its ingredientId FK (§15.3)', async () => {
-    // Hermetic: remove any same-ingredient feed item left by a prior run so the
-    // FK match is unambiguous.
-    await prisma.feedItem.deleteMany({
-      where: { farmId: owner.farmId, ingredientId: ingredientA.id },
-    });
+  it('decrements the matching feed item on log (§15.3)', async () => {
+    const stockOf = async () =>
+      (
+        await request(server())
+          .get(api(`/inventory/feed-items/${ingredientA.id}`))
+          .set(...auth(owner))
+          .expect(200)
+      ).body.data.currentStock as number;
+    const before = await stockOf();
 
-    // A feed item linked to ingredient A, in kg, is the match target.
-    const feedItem = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name: ingredientA.name,
-        feedClass: 'FORAGE',
-        ingredientId: ingredientA.id,
-        unitId: 'unit_kg',
-        currentStock: 100,
-        costPerUnit: 10,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
-    const feedItemId = feedItem.body.data.id as string;
-
-    // Default-planned distribution → ingredient A actual = 4 kg.
+    // Default-planned distribution -> item A actual = 4 kg.
     const dist = await request(server())
       .post(api('/feed/distributions'))
       .set(...auth(owner))
@@ -177,13 +160,7 @@ describe('Feed Distribution (e2e)', () => {
       .expect(201);
     expect(dist.body.data.forage_decrements).toBeGreaterThanOrEqual(1);
 
-    const after = await request(server())
-      .get(api(`/inventory/feed-items/${feedItemId}`))
-      .set(...auth(owner))
-      .expect(200);
-    expect(after.body.data.currentStock).toBe(96); // 100 − 4
-
-    await prisma.feedItem.deleteMany({ where: { id: feedItemId } });
+    expect(await stockOf()).toBe(before - 4);
   });
 
   describe('validation + RBAC', () => {
@@ -195,13 +172,13 @@ describe('Feed Distribution (e2e)', () => {
         .expect(404);
     });
 
-    it('404s an ingredient that does not exist in the catalogue at all', async () => {
+    it('404s a feed item that does not exist', async () => {
       await request(server())
         .post(api('/feed/distributions'))
         .set(...auth(owner))
         .send({
           concentrationId,
-          items: [{ ingredientId: 'not-a-real-ingredient', actualKg: 1 }],
+          items: [{ sourceId: 'not-a-real-ingredient', actualKg: 1 }],
         })
         .expect(404);
     });
@@ -211,31 +188,24 @@ describe('Feed Distribution (e2e)', () => {
     // EXTRA line (plannedKg 0), not rejected. Superseded the old "400s an ingredient not in the
     // concentration" test, which asserted the opposite of this now-intended behavior.
     it('adds a real ingredient outside the formula as a new extra line', async () => {
-      const ings = await request(server())
-        .get(api('/feed/ingredients'))
-        .set(...auth(owner))
-        .expect(200);
-      const list = ings.body.data as Array<{
-        id: string;
-        effective_price_per_kg: number;
-      }>;
-      const extra = list.find(
-        (i) => i.id !== ingredientA.id && i.id !== ingredientB.id,
-      )!;
-      expect(extra).toBeDefined();
+      const extraRes = await postFeedItem(ctx, owner, {
+        name: `E2E Distribution Extra ${Date.now()}`,
+        stockKg: 100,
+      });
+      const extra = { id: extraRes.body.data.id as string };
 
       const res = await request(server())
         .post(api('/feed/distributions'))
         .set(...auth(owner))
         .send({
           concentrationId,
-          items: [{ ingredientId: extra.id, actualKg: 3 }],
+          items: [{ sourceId: extra.id, actualKg: 3 }],
         })
         .expect(201);
 
       const d = res.body.data;
       const extraLine = d.items.find(
-        (i: { ingredient_id: string }) => i.ingredient_id === extra.id,
+        (i: { source_id: string }) => i.source_id === extra.id,
       );
       expect(extraLine).toBeDefined();
       expect(extraLine.planned_kg).toBe(0);
@@ -298,36 +268,17 @@ describe('Feed Distribution — stock enforcement (e2e)', () => {
   });
 
   async function createIngredientAndFeedItem(currentStock: number) {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Stock-Enforce Ingredient ${Date.now()}-${Math.random()}`,
-        pricePerKg: 10,
-      })
-      .expect(201);
-    const ingredientId = ingredient.body.data.id as string;
-
-    const feedItem = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Stock-Enforce Feed Item ${Date.now()}`,
-        feedClass: 'CONCENTRATE',
-        ingredientId,
-        unitId: 'unit_kg',
-        currentStock,
-        costPerUnit: 10,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
-    const feedItemId = feedItem.body.data.id as string;
-
-    return { ingredientId, feedItemId };
+    const created = await postFeedItem(ctx, owner, {
+      name: `E2E Stock-Enforce Feed Item ${Date.now()}-${Math.random()}`,
+      pricePerKg: 10,
+      stockKg: currentStock,
+    });
+    return { feedItemId: created.body.data.id as string };
   }
 
   it('blocks "Feed Today" (concentration-based) logging more than the matching FeedItem has in stock', async () => {
-    const { ingredientId, feedItemId } = await createIngredientAndFeedItem(5);
+    const { feedItemId } = await createIngredientAndFeedItem(5);
+    const ingredientId = feedItemId;
 
     const conc = await request(server())
       .post(api('/feed/concentrations'))
@@ -335,7 +286,7 @@ describe('Feed Distribution — stock enforcement (e2e)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Stock-Enforce Formula ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
 
@@ -344,7 +295,7 @@ describe('Feed Distribution — stock enforcement (e2e)', () => {
       .set(...auth(owner))
       .send({
         concentrationId: conc.body.data.id,
-        items: [{ ingredientId, actualKg: 999 }],
+        items: [{ sourceId: ingredientId, actualKg: 999 }],
       })
       .expect(400);
 
@@ -356,7 +307,8 @@ describe('Feed Distribution — stock enforcement (e2e)', () => {
   });
 
   it('allows logging exactly what is in stock', async () => {
-    const { ingredientId, feedItemId } = await createIngredientAndFeedItem(5);
+    const { feedItemId } = await createIngredientAndFeedItem(5);
+    const ingredientId = feedItemId;
 
     const conc = await request(server())
       .post(api('/feed/concentrations'))
@@ -364,7 +316,7 @@ describe('Feed Distribution — stock enforcement (e2e)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Stock-Enforce Exact Formula ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
 
@@ -373,7 +325,7 @@ describe('Feed Distribution — stock enforcement (e2e)', () => {
       .set(...auth(owner))
       .send({
         concentrationId: conc.body.data.id,
-        items: [{ ingredientId, actualKg: 5 }],
+        items: [{ sourceId: ingredientId, actualKg: 5 }],
       })
       .expect(201);
 

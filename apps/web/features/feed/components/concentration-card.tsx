@@ -28,8 +28,8 @@ function StatBox({ label, value }: { label: string; value: string | number }) {
  * present (only ever true for a `FEED_MIXTURE`). "Weight Range (kg)"/"Avg. Daily Milk Yield (L)"
  * render as single "Target Weight"/"Target Milk" values (no range exists in the schema, see
  * `types.ts`) — "Number of Cow" is 1 for an Individual target, a dash for a whole-herd one. "Finalize" (user request 2026-07-17/18) is offered on both kinds as of Phase
- * 12.2 (2026-07-18) — a `CONCENTRATE_TEMPLATE` promotes into a reusable ingredient + produces stock;
- * a `FEED_MIXTURE` produces stock only (never an ingredient — see `feed-concentration.service.ts`'s
+ * 12.2 (2026-07-18) — a `CONCENTRATE_TEMPLATE` promotes into a zero-stock Inventory item + produces stock;
+ * a `FEED_MIXTURE` produces stock only (never an item — see `feed-concentration.service.ts`'s
  * `finalize()` doc comment). The multi-select checkbox (user request
  * 2026-07-18, reworked 2026-07-18 follow-up) is now always visible alongside the edit/delete/finalize
  * `⋯` menu — no separate "select mode" that hides one or the other; a card is simultaneously
@@ -39,7 +39,7 @@ function StatBox({ label, value }: { label: string; value: string | number }) {
  * permission — feeding a cow is a day-to-day worker action, not a manager-only one like edit/delete).
  * **Draft/Finalized status + primary Finalize CTA** (user report 2026-07-19: Finalize was buried in
  * the "⋯" menu with no visible signal that a brand-new recipe isn't usable anywhere yet — a
- * Concentrate Mixer can't be picked in any TMR's ingredient picker, and a TMR has no inventory batch
+ * Concentrate Mixer's item can't be used in a TMR, and a TMR has no inventory batch
  * to feed from, until it's been finalized at least once). `concentration.is_finalized` (added
  * 2026-07-19, backed by whether a `FeedStock` lot with this id as `sourceConcentrationId` exists —
  * see `feed-concentration.service.ts`'s `finalizedIds()`) drives a status `Badge` next to the name

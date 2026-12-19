@@ -15,7 +15,7 @@ export class RefusalItemDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  ingredientId!: string;
+  sourceId!: string;
 
   @IsNumber()
   @Min(0)

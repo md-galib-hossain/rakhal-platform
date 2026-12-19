@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { seedStarterFeedItems } from 'src/modules/inventory/application/starter-feed-items';
 import { Farm, FarmStatus } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
@@ -108,6 +109,10 @@ export class FarmService {
       // a seeding failure now rolls back farm creation entirely instead of
       // leaving a half-usable farm behind.
       await this.ledgerAccounts.seedDefaultChart(createdFarm.id, tx);
+
+      // M28: every farm starts with the starter feed catalogue as zero-stock inventory items (own rows,
+      // editable); cheap (one read + two createMany), same transaction, no job.
+      await seedStarterFeedItems(tx, createdFarm.id, userId);
 
       return createdFarm;
     });

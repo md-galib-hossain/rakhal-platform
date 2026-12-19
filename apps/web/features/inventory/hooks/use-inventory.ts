@@ -1,7 +1,9 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/lib/query/keys";
+import { FORMULATION_PAGE_SIZE, type FormulationFeedItemParams } from "../formulation-query";
 import { useCursorPager } from "@/lib/hooks/use-cursor-pager";
 import { useInfiniteCursorList } from "@/lib/hooks/use-infinite-cursor-list";
 import { inventoryApi } from "../api";
@@ -20,6 +22,7 @@ import type {
   CreateSemenTankPayload,
   CreateUnitPayload,
   EquipmentListFilters,
+  FeedItem,
   FeedItemListFilters,
   MedicineListFilters,
   MilkTankListFilters,
@@ -157,6 +160,40 @@ export function useFeedItemInfiniteList(filters: FeedItemListFilters) {
   );
 }
 
+/** Server-searched, cursor-paged feed items for the formulation pickers (Mixer, TMR, Formulator, plans):
+ * zero stock included, with nutrition and effective price. Only the first page loads; more append via
+ * `fetchNextPage`. The key holds `params`, so a new search/class starts at page one. Sits under
+ * `["inventory","feed-item","list"]`, so every feed-item mutation (create, restock, edit, adjust)
+ * refreshes it. */
+export function useFormulationFeedItems(params: FormulationFeedItemParams = {}, options: { enabled?: boolean } = {}) {
+  return useInfiniteCursorList<FeedItem>(
+    [...qk.inventory.feedItemFormulation(), { search: params.search ?? "", feedClass: params.feedClass ?? "" }],
+    (cursor, limit) => inventoryApi.listFormulationFeedItems(params, cursor, limit),
+    { staleTime: STALE_TIME, pageSize: FORMULATION_PAGE_SIZE, enabled: options.enabled },
+  );
+}
+
+/** Looks up specific feed items (the lines already in a recipe) by id, independent of which picker page
+ * they sit on. Shares the detail cache with the Inventory drawer. Missing/failed ids are simply absent. */
+export function useFeedItemsByIds(ids: readonly string[]): Map<string, FeedItem> {
+  const unique = useMemo(() => [...new Set(ids)].sort(), [ids]);
+  return useQueries({
+    queries: unique.map((id) => ({
+      queryKey: qk.inventory.feedItemDetail(id),
+      queryFn: () => inventoryApi.findFeedItem(id),
+      staleTime: STALE_TIME,
+    })),
+    combine: combineFeedItemsById,
+  });
+}
+
+/** Module-level so `useQueries` can memoize the combined Map between renders. */
+function combineFeedItemsById(results: { data: FeedItem | undefined }[]): Map<string, FeedItem> {
+  const map = new Map<string, FeedItem>();
+  for (const r of results) if (r.data) map.set(r.data.id, r.data);
+  return map;
+}
+
 export function useFeedItemDetail(id: string | undefined) {
   return useQuery({
     queryKey: qk.inventory.feedItemDetail(id ?? ""),
@@ -203,14 +240,6 @@ export function useRevertFeedBatchNutrition() {
   const invalidate = useInvalidateFeedItem();
   return useMutation({
     mutationFn: ({ id, batchId }: { id: string; batchId: string }) => inventoryApi.revertFeedBatchNutrition(id, batchId),
-    onSuccess: (_data, { id }) => invalidate(id),
-  });
-}
-
-export function useResyncFeedBatchNutrition() {
-  const invalidate = useInvalidateFeedItem();
-  return useMutation({
-    mutationFn: ({ id, batchId }: { id: string; batchId: string }) => inventoryApi.resyncFeedBatchNutrition(id, batchId),
     onSuccess: (_data, { id }) => invalidate(id),
   });
 }
@@ -543,8 +572,7 @@ export function useRestoreEquipment() {
 }
 
 /** Unit catalog (RAKHAL-326) — merged system + farm units, small list, no cursor pager. Used by
- * `UnitPicker` (`features/inventory/components/unit-picker.tsx`), same pattern as
- * `useFeedIngredients()`. */
+ * `UnitPicker` (`features/inventory/components/unit-picker.tsx`), small list. */
 export function useUnits(dimension?: UnitDimension) {
   return useQuery({
     queryKey: qk.inventory.units(dimension),
@@ -554,7 +582,7 @@ export function useUnits(dimension?: UnitDimension) {
 }
 
 /** "+ Add custom unit" quick-add — invalidates every dimension-filtered units query so the new unit
- * shows up in the picker immediately (same broad-invalidate shape `useCreateCustomIngredient` uses). */
+ * shows up in the picker immediately (broad invalidate). */
 export function useCreateCustomUnit() {
   const queryClient = useQueryClient();
   return useMutation({

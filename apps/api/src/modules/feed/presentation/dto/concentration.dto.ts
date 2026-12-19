@@ -32,26 +32,14 @@ export class ListConcentrationsQueryDto {
   includeArchived = false;
 }
 
-/** One ingredient line in a concentration formula. */
+/** One recipe line: exactly one of `feedItemId` (an inventory feed item, stocked or not) or `feedStockId` (a prepared batch). */
 export class ConcentrationItemDto {
-  /** Required unless `feedItemId` is set (RAKHAL-447): a purchased product carries its own nutrition,
-   * so a line naming an inventory product needs no catalogue ingredient. */
-  @IsOptional()
-  @Transform(trimString)
-  @IsString()
-  @IsNotEmpty()
-  ingredientId?: string;
-
   @IsNumber()
   @Min(0)
   amountKg!: number;
 
-  /** RAKHAL-422: optional link to a real inventory batch this line actually consumes on
-   * finalize (RAKHAL-423) — at most one of `feedItemId`/`feedStockId`, validated service-side
-   * against farm ownership. When both `feedItemId` and `ingredientId` are given the product's own
-   * ingredient must match (a line cannot claim to be maize while consuming bran). A `feedItemId`
-   * line takes its nutrition and price from the linked lot (RAKHAL-447). Absent (the default) = a
-   * virtual catalogue line, unchanged from before this ticket. */
+  /** The inventory feed item this line uses. Nutrition and price come from the item (its profile and
+   * effective price) — stock is NOT required to formulate. Mutually exclusive with `feedStockId`. */
   @IsOptional()
   @Transform(trimString)
   @IsString()

@@ -75,11 +75,13 @@ function useCattlePickerList(open: boolean, search: string, filters: CattlePicke
 export function CattlePicker({
   value,
   onValueChange,
-  placeholder = "Select cattle…",
+  placeholder,
   disabled,
   className,
   filters,
 }: CattlePickerProps) {
+  const tPick = useTranslations("pickers.cattle");
+  const placeholderText = placeholder ?? tPick("placeholder");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -119,7 +121,7 @@ export function CattlePicker({
           className={cn("w-full justify-between font-normal", !selected && "text-muted-foreground", className)}
         >
           <span className="min-w-0 truncate">
-            {selected ? `${selected.tagNumber}${selected.name ? ` — ${selected.name}` : ""}` : placeholder}
+            {selected ? `${selected.tagNumber}${selected.name ? ` — ${selected.name}` : ""}` : placeholderText}
           </span>
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>
@@ -217,12 +219,14 @@ export interface CattleMultiPickerProps {
 export function CattleMultiPicker({
   value,
   onValueChange,
-  placeholder = "Select cattle…",
+  placeholder,
   disabled,
   className,
   filters,
   excludeIds,
 }: CattleMultiPickerProps) {
+  const tPick = useTranslations("pickers.cattle");
+  const placeholderText = placeholder ?? tPick("placeholder");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -257,7 +261,7 @@ export function CattleMultiPicker({
           disabled={disabled}
           className={cn("w-full justify-between font-normal", value.length === 0 && "text-muted-foreground", className)}
         >
-          {value.length > 0 ? `${value.length} selected` : placeholder}
+          {value.length > 0 ? tPick("selectedCount", { count: value.length }) : placeholderText}
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>

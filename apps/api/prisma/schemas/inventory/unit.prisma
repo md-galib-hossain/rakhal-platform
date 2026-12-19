@@ -1,7 +1,7 @@
 /// Unit catalog (RAKHAL-326) — replaces the free-text `unit` string previously stored
 /// directly on Medicine/Equipment/FeedItem ("kg", "KG", "Kg", "kilogram", ...) with a
 /// controlled system-seeded + farm-custom catalogue. Same "system catalogue + farm-custom
-/// rows" convention as `FeedIngredient` (`prisma/schemas/feed/feed.prisma`).
+/// rows" convention as other system catalogues.
 enum UnitDimension {
   WEIGHT
   VOLUME
@@ -24,7 +24,7 @@ model Unit {
 
   /// null = Rakhal system unit (seeded, visible to every farm). Non-null = one
   /// farm's own custom unit, invisible to other farms. Same convention as
-  /// `FeedIngredient.farmId` (feed.prisma).
+  /// other farm-scoped catalogues.
   farmId String?
   farm   Farm?   @relation("FarmToUnit", fields: [farmId], references: [id])
 

@@ -1,14 +1,74 @@
 [
-  { "id": "sd_fci_high_1", "concentrationId": "sd_feedconc_high", "ingredientId": "feed_napier", "amountKg": 15 },
-  { "id": "sd_fci_high_2", "concentrationId": "sd_feedconc_high", "ingredientId": "feed_maize_silage", "amountKg": 8 },
-  { "id": "sd_fci_high_3", "concentrationId": "sd_feedconc_high", "ingredientId": "feed_wheat_bran", "amountKg": 3 },
-  { "id": "sd_fci_high_4", "concentrationId": "sd_feedconc_high", "ingredientId": "feed_soybean_meal", "amountKg": 2 },
-  { "id": "sd_fci_high_5", "concentrationId": "sd_feedconc_high", "ingredientId": "feed_mineral_mix", "amountKg": 0.15 },
-  { "id": "sd_fci_mid_1", "concentrationId": "sd_feedconc_mid", "ingredientId": "feed_napier", "amountKg": 12 },
-  { "id": "sd_fci_mid_2", "concentrationId": "sd_feedconc_mid", "ingredientId": "feed_rice_straw", "amountKg": 3 },
-  { "id": "sd_fci_mid_3", "concentrationId": "sd_feedconc_mid", "ingredientId": "feed_wheat_bran", "amountKg": 2 },
-  { "id": "sd_fci_mid_4", "concentrationId": "sd_feedconc_mid", "ingredientId": "feed_mustard_cake", "amountKg": 1 },
-  { "id": "sd_fci_dry_1", "concentrationId": "sd_feedconc_dry", "ingredientId": "feed_rice_straw", "amountKg": 6 },
-  { "id": "sd_fci_dry_2", "concentrationId": "sd_feedconc_dry", "ingredientId": "feed_napier", "amountKg": 4 },
-  { "id": "sd_fci_dry_3", "concentrationId": "sd_feedconc_dry", "ingredientId": "feed_mineral_mix", "amountKg": 0.1 }
+  {
+    "id": "sd_fci_high_1",
+    "concentrationId": "sd_feedconc_high",
+    "amountKg": 15,
+    "feedItemId": "sd_forage_napier"
+  },
+  {
+    "id": "sd_fci_high_2",
+    "concentrationId": "sd_feedconc_high",
+    "amountKg": 8,
+    "feedItemId": "sd_forage_silage"
+  },
+  {
+    "id": "sd_fci_high_3",
+    "concentrationId": "sd_feedconc_high",
+    "amountKg": 3,
+    "feedItemId": "sd_forage_wheatbran"
+  },
+  {
+    "id": "sd_fci_high_4",
+    "concentrationId": "sd_feedconc_high",
+    "amountKg": 2,
+    "feedItemId": "sd_forage_soybeanmeal"
+  },
+  {
+    "id": "sd_fci_high_5",
+    "concentrationId": "sd_feedconc_high",
+    "amountKg": 0.15,
+    "feedItemId": "sd_forage_mineral"
+  },
+  {
+    "id": "sd_fci_mid_1",
+    "concentrationId": "sd_feedconc_mid",
+    "amountKg": 12,
+    "feedItemId": "sd_forage_napier"
+  },
+  {
+    "id": "sd_fci_mid_2",
+    "concentrationId": "sd_feedconc_mid",
+    "amountKg": 3,
+    "feedItemId": "sd_forage_ricestraw"
+  },
+  {
+    "id": "sd_fci_mid_3",
+    "concentrationId": "sd_feedconc_mid",
+    "amountKg": 2,
+    "feedItemId": "sd_forage_wheatbran"
+  },
+  {
+    "id": "sd_fci_mid_4",
+    "concentrationId": "sd_feedconc_mid",
+    "amountKg": 1,
+    "feedItemId": "sd_forage_mustardcake"
+  },
+  {
+    "id": "sd_fci_dry_1",
+    "concentrationId": "sd_feedconc_dry",
+    "amountKg": 6,
+    "feedItemId": "sd_forage_ricestraw"
+  },
+  {
+    "id": "sd_fci_dry_2",
+    "concentrationId": "sd_feedconc_dry",
+    "amountKg": 4,
+    "feedItemId": "sd_forage_napier"
+  },
+  {
+    "id": "sd_fci_dry_3",
+    "concentrationId": "sd_feedconc_dry",
+    "amountKg": 0.1,
+    "feedItemId": "sd_forage_mineral"
+  }
 ]
