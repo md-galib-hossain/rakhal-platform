@@ -21,7 +21,7 @@ import { feedPlanFormSchema, type FeedPlanFormInput, type FeedPlanFormValues } f
 import { feedTargetTypes } from "../../schemas";
 import { RequirementTile } from "../requirement-tile";
 import { fromApiRequirements } from "../../lib/formula-math";
-import { useFeedItemPagedList } from "@/features/inventory/hooks/use-inventory";
+import { useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
 import { PlanUnifiedItemPicker } from "./plan-unified-item-picker";
 import { PlanMixtureTable } from "./plan-mixture-table";
 import type { FeedItem } from "@/features/inventory/types";
@@ -53,7 +53,7 @@ function PlanEditorDialogBody({
   const [step, setStep] = useState<1 | 2>(1);
 
   const editPlan = useFeedPlan(planId ?? undefined);
-  const feedItemsPaged = useFeedItemPagedList({});
+  const formulationItems = useFormulationFeedItems();
   const concentrations = useConcentrations();
   const groups = useAnimalGroups();
   const createPlan = useCreateFeedPlan();
@@ -481,7 +481,7 @@ function PlanEditorDialogBody({
 
                 <PlanMixtureTable
                   lines={lines}
-                  feedItems={feedItemsPaged.items ?? []}
+                  feedItems={formulationItems.data ?? []}
                   concentrations={concentrations.data ?? []}
                   requirements={requirements}
                   previewFit={previewFit.data}

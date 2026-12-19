@@ -8,9 +8,9 @@ import { Button } from "@rakhal/ui/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rakhal/ui/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@rakhal/ui/ui/command";
 import { Chip } from "@rakhal/ui/ui/chip";
-import { useFeedItemPagedList } from "@/features/inventory/hooks/use-inventory";
+import { useFormulationFeedItems } from "@/features/inventory/hooks/use-inventory";
 import { useConcentrations } from "../../hooks/use-feed";
-import { itemStockKg, kgPerUnit } from "../../lib/recipe-line";
+import { FeedItemStockBadge } from "../feed-item-stock-badge";
 import type { FeedItem } from "@/features/inventory/types";
 import type { FeedConcentrationSummary } from "../../types";
 
@@ -47,7 +47,7 @@ export function PlanUnifiedItemPicker({
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
 
-  const feedItemsPaged = useFeedItemPagedList({ search: search || undefined });
+  const feedItemsQuery = useFormulationFeedItems();
   const concentrationsQuery = useConcentrations();
 
   const selectedFeedItemIds = useMemo(
@@ -64,11 +64,11 @@ export function PlanUnifiedItemPicker({
   );
 
   const filteredInventoryItems = useMemo(() => {
-    const list = feedItemsPaged.items ?? [];
+    const list = feedItemsQuery.data ?? [];
     if (!search.trim()) return list;
     const lower = search.toLowerCase();
     return list.filter((item) => item.name.toLowerCase().includes(lower));
-  }, [feedItemsPaged.items, search]);
+  }, [feedItemsQuery.data, search]);
 
   const filteredRecipes = useMemo(() => {
     const list = concentrationsQuery.data ?? [];
@@ -113,7 +113,7 @@ export function PlanUnifiedItemPicker({
         <Command shouldFilter={false}>
           <div className="border-b border-border p-2">
             <CommandInput
-              placeholder={t("searchIngredient")}
+              placeholder={t("searchItem")}
               value={search}
               onValueChange={setSearch}
               className="h-9"
@@ -163,7 +163,7 @@ export function PlanUnifiedItemPicker({
           <CommandList className="max-h-[320px] overflow-y-auto p-1">
             {showInventory && filteredInventoryItems.length === 0 && showRecipes && filteredRecipes.length === 0 ? (
               <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-                {t("noIngredientsFound")}
+                {t("noItemsFound")}
               </CommandEmpty>
             ) : null}
 
@@ -171,8 +171,6 @@ export function PlanUnifiedItemPicker({
               <CommandGroup heading={t("sourceInventory")}>
                 {filteredInventoryItems.map((item) => {
                   const isSelected = selectedFeedItemIds.has(item.id);
-                  const stockKg = Math.round(itemStockKg(item) * 100) / 100;
-                  const hasStock = stockKg > 0;
 
                   return (
                     <CommandItem
@@ -189,11 +187,7 @@ export function PlanUnifiedItemPicker({
                             {item.feedClass}
                           </Chip>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className={cn(hasStock ? "text-success font-medium" : "text-destructive font-medium")}>
-                            {hasStock ? t("inStockBadge", { stock: stockKg }) : t("outOfStockBadge")}
-                          </span>
-                        </div>
+                        <FeedItemStockBadge item={item} />
                       </div>
                       <div
                         className={cn(

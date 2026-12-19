@@ -1,7 +1,7 @@
 /**
  * Client-side mirror of the backend's pure `formula-math.ts` (Repos/rakhal-backend
  * `src/modules/feed/domain/formula-math.ts`) — duplicated intentionally (not imported, this is a
- * separate Next.js app) so the ingredient table can show a *live* per-keystroke preview (contribution
+ * separate Next.js app) so the recipe table can show a *live* per-keystroke preview (contribution
  * per line, balance score, normalize) without a round trip per edit. The server-computed values from
  * `POST /feed/concentrations` / `POST /feed/concentrations/normalize` remain the source of truth on
  * save — this is a preview only. Kept in exact numeric lockstep with the backend: same rounding
@@ -10,13 +10,13 @@
  * As of the unified-nutrient-schema pass (2026-07-17), the backend's `ItemContribution` carries 12
  * nutrients (dm/cp/me/fat/ndf/rdp/rup/starch/adf/calcium/phosphorus/tdn — `rdp_kg`/`rup_kg` computed
  * off `cp_kg`, everything else off `dm_kg`, see the backend file's doc comment) and this mirror now
- * matches. The Figma ingredient table (`1065:35817`) only has DM/CP/ME/FAT/NDF columns (Protein/
+ * matches. The Figma recipe table (`1065:35817`) only has DM/CP/ME/FAT/NDF columns (Protein/
  * Energy/Fibers group headers) — `feed-mixture-table.tsx` intentionally still renders only those 5;
- * the other 7 are computed here (so a full-profile custom ingredient's cost/DM contribution is
+ * the other 7 are computed here (so a full-profile item's cost/DM contribution is
  * accurate) but have no column to render into yet without a new Figma frame.
  */
 
-export interface EffectiveIngredientNutrition {
+export interface EffectiveNutrition {
   dmPct: number;
   cpPct: number;
   meMjPerKgDm: number;
@@ -35,12 +35,12 @@ export interface EffectiveIngredientNutrition {
 }
 
 export interface FormulaLine {
-  ingredientId: string;
+  lineKey: string;
   amountKg: number;
 }
 
 export interface ItemContribution {
-  ingredientId: string;
+  lineKey: string;
   amountKg: number;
   dmKg: number;
   cpKg: number;
@@ -97,7 +97,7 @@ const round = (v: number) => Math.round(v * 100) / 100;
 
 export function computeTotals(
   lines: FormulaLine[],
-  effectiveById: Map<string, EffectiveIngredientNutrition>,
+  effectiveById: Map<string, EffectiveNutrition>,
 ): { items: ItemContribution[]; totals: FormulaTotals } {
   const items: ItemContribution[] = [];
   const totals: FormulaTotals = {
@@ -117,12 +117,12 @@ export function computeTotals(
   };
 
   for (const line of lines) {
-    const eff = effectiveById.get(line.ingredientId);
+    const eff = effectiveById.get(line.lineKey);
     if (!eff) continue;
     const dm = line.amountKg * (eff.dmPct / 100);
     const cpKg = dm * (eff.cpPct / 100);
     const item: ItemContribution = {
-      ingredientId: line.ingredientId,
+      lineKey: line.lineKey,
       amountKg: round(line.amountKg),
       dmKg: round(dm),
       cpKg: round(cpKg),
@@ -188,14 +188,14 @@ export function balanceScore(totals: FormulaTotals, req: Requirements): number {
 export function normalize(
   lines: FormulaLine[],
   req: Requirements,
-  effectiveById: Map<string, EffectiveIngredientNutrition>,
+  effectiveById: Map<string, EffectiveNutrition>,
 ): FormulaLine[] {
   const { totals } = computeTotals(lines, effectiveById);
   if (totals.dmKg <= 0 || req.dmKg <= 0) {
     return lines.map((l) => ({ ...l, amountKg: round(l.amountKg) }));
   }
   const factor = req.dmKg / totals.dmKg;
-  return lines.map((l) => ({ ingredientId: l.ingredientId, amountKg: round(l.amountKg * factor) }));
+  return lines.map((l) => ({ lineKey: l.lineKey, amountKg: round(l.amountKg * factor) }));
 }
 
 /** 100 → success, 70-99 → warning, below → destructive — matches the Figma sample data exactly

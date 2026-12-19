@@ -367,7 +367,7 @@ function PickerBody({
                       </Chip>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>{t("rowSource.ingredientsCount", { count: plan.lines?.length ?? 0 })}</span>
+                      <span>{t("rowSource.linesCount", { count: plan.lines?.length ?? 0 })}</span>
                       <span>·</span>
                       <span className="font-semibold text-foreground">{t("rowSource.kgPerDay", { kg: plan.total_kg_per_day })}</span>
                     </div>
