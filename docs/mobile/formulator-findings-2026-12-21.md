@@ -87,3 +87,19 @@ Permission holes: none found on the formulator routes (each has `@RequirePermiss
 - Normalize is local and shown with the per-nutrient result, so it can never be a silent no-op.
 - Everything here is online-only (ADR-006 section 2 lists no feed writes); finalize and apply are guarded by a synchronous
   ref and carry an `Idempotency-Key`.
+
+## Web status after the web fix commits (same PR)
+Resolved on web (tsc, eslint, unit tests green; hand-checked in the browser only where noted):
+- **W2** normalize now runs locally from the requirement on screen (cow, group, average cow), hidden for a Concentrate Mixer, disabled with an explanation when no target. Not hand-checked.
+- **W4** step 1 errors are i18n keys. Hand-checked in Bangla.
+- **W5** list uses `GET /feed/concentrations/page`, debounced server search, infinite scroll footer. Hand-checked (paged call, search, empty state).
+- **W6** unmeasured nutrients show a dash per line and in totals. Not hand-checked.
+- **W7** `Idempotency-Key` on finalize and Feed Today (API + web), double-submit guard. e2e covers replay; not hand-clicked.
+- **W8** totals round once at the end (API and web mirror), unit test added.
+- **W9** minerals to 4 dp in the maths, shown in grams on web. Not hand-checked.
+- **W10** whole-herd target shows an "average cow" note. Not hand-checked.
+- Finalize of a Concentrate Mixer is now one transaction (item promotion + deductions + stock).
+
+Still open:
+- **W1** group TMR still uses the first animal. Needs a group-mean target type on the API: owner decision. The dialog now says so under the group picker.
+- **W3** balance score unchanged (product decision); per-nutrient over/under not added.
