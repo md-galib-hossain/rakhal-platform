@@ -42752,6 +42752,15 @@
           },
           {
             "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": true,
             "schema": {
@@ -42803,7 +42812,17 @@
       },
       "post": {
         "operationId": "ExpenseController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -42844,6 +42863,13 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -43036,6 +43062,32 @@
       }
     },
     "/api/v1/purchasing/payables/{id}/payments": {
+      "get": {
+        "operationId": "PayableController_payments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Purchasing"
+        ]
+      },
       "post": {
         "operationId": "PayableController_pay",
         "parameters": [
@@ -43043,6 +43095,15 @@
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -43124,6 +43185,15 @@
           },
           {
             "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": true,
             "schema": {
@@ -43175,7 +43245,17 @@
       },
       "post": {
         "operationId": "PurchaseController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
