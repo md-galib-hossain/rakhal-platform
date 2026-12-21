@@ -1,6 +1,6 @@
 import { EXTERNALLY_POSTED_EXPENSE_CATEGORIES, type ExpenseCategory, type PayableStatus } from "./types";
 
-/** What a payment badge shows. `PART_PAID` is the server's PARTIALLY_PAID: since owner option A (T-20261221-galib-03)
+/** What a payment badge shows. `PART_PAID` is the server's PARTIALLY_PAID: since owner option A (T-20261221-galib-04)
  * the server counts the amount paid up front, so a purchase part-paid at the counter is PARTIALLY_PAID. The
  * amounts check below is kept as a safety net so the badge never contradicts the figures beside it. */
 export type PaymentDisplay = PayableStatus | "PART_PAID";

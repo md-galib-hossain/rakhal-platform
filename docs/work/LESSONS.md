@@ -260,8 +260,8 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **Two sessions edit `nav-config.ts` and `messages.ts` at once** (Purchasing and Feed Formulator). Put both in `shared` in the claim and rebase carefully: insert, never reorder.
 - **GateGuard (harness hook) denies the first Write of each new file path.** State importers/callers, the API and data shapes, and the user's instruction, then retry; the retry passes.
 - **A `|` in a jest `-t` or `--testNamePattern` regex breaks under cmd.** Run jest through PowerShell or use one pattern per run.
-- **Expo Go shows `Cannot find native module 'ExpoApplication'` once at start** (expo-notifications). Dismiss it; not an app bug.
+- **Expo Go shows `Cannot find native module 'ExpoApplication'` once at start** (expo-notifications). Dismiss it; not an app bug.
 
-### 2026-12-21 purchase payment status (T-20261221-galib-03)
+### 2026-12-21 purchase payment status (T-20261221-galib-04)
 - A `Payable` holds only the unpaid remainder, so what was paid at the counter is `purchase.totalAmount - payable.totalAmount`; it is not stored. Status code that looks only at allocations calls a part-paid purchase UNPAID. Prisma cannot compare two columns in a `where`, so the `?paymentStatus=` filter looks the up-front-paid ids up with one raw query. When you change status semantics, grep the e2e specs for the old status too: three older specs asserted `UNPAID` for a part-paid purchase.
 - `pnpm exec jest --config ./test/jest-e2e.json` inside a `.claude` worktree: pass `--testRegex`, not `--testMatch` (they cannot be combined), or name the spec files as positional patterns.

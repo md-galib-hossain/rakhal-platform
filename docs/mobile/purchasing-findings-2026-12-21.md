@@ -65,7 +65,7 @@ No expense detail view, no pay action on an expense payable, no purchase search,
 - **A7.** `GET /purchasing/suppliers` is un-paginated and has no search (fine for real farms, 242 here). Left as is; mobile filters client-side.
 
 ### Not done / owner calls
-- ~~Part-paid-at-creation status semantics (W1)~~ **Resolved (owner option A, T-20261221-galib-03):** the server now counts the up-front payment. paid = up front + allocations, outstanding = total - paid; UNPAID = nothing paid, PARTIALLY_PAID = paid and still owed, PAID = nothing owed, OVERDUE (past due, still owed) first, VOIDED has no status. Applied to `derivePurchasePayment`, `PayableService` status, and the `?paymentStatus=` purchase filter. Aging and the summary KPIs already used money amounts (total - allocated, total - paid) and did not change. Demo Farm before/after is in the PR.
+- ~~Part-paid-at-creation status semantics (W1)~~ **Resolved (owner option A, T-20261221-galib-04):** the server now counts the up-front payment. paid = up front + allocations, outstanding = total - paid; UNPAID = nothing paid, PARTIALLY_PAID = paid and still owed, PAID = nothing owed, OVERDUE (past due, still owed) first, VOIDED has no status. Applied to `derivePurchasePayment`, `PayableService` status, and the `?paymentStatus=` purchase filter. Aging and the summary KPIs already used money amounts (total - allocated, total - paid) and did not change. Demo Farm before/after is in the PR.
 - Offline: ADR-006 section 2 does not list any purchasing write, so all purchasing writes stay online-only (stock + ledger + payable must be atomic and checked server-side). Writes still carry an `Idempotency-Key` so a retry on a flaky network never double-posts.
 
 ## 5. Resolved in this PR (T-20261221-galib-02)

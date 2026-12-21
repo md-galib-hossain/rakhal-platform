@@ -9,7 +9,7 @@ import {
 } from './utils/e2e';
 
 /**
- * Purchase payment status counts what was paid up front (T-20261221-galib-03, owner option A):
+ * Purchase payment status counts what was paid up front (T-20261221-galib-04, owner option A):
  * paid = up front + allocated payments, outstanding = total - paid. A purchase part-paid when it was recorded
  * reads PARTIALLY_PAID (row, `?paymentStatus=` filter and payable), a credit purchase UNPAID, a settled one PAID,
  * a voided one has no status. Requires the dev stack up + `pnpm seed`.
