@@ -73,6 +73,17 @@ export const feedApi = {
       searchParams: kind ? { kind } : undefined,
     });
   },
+  /** `GET /feed/concentrations/page` — newest first, cursor-paged, server search + kind (W5: the plain list is one
+   * unpaged array and was 3,495 rows on the dev farm). */
+  listConcentrationsPage(
+    params: { kind?: FeedConcentrationKind; search?: string },
+    cursor?: string,
+    limit = 20,
+  ): Promise<CursorPage<FeedConcentrationSummary>> {
+    return apiFetchPage<FeedConcentrationSummary>("/feed/concentrations/page", {
+      searchParams: { kind: params.kind, search: params.search || undefined, cursor, limit },
+    });
+  },
   getConcentration(id: string): Promise<FeedConcentrationDetail> {
     return apiFetch<FeedConcentrationDetail>(`/feed/concentrations/${id}`);
   },

@@ -19,14 +19,13 @@ import {
   useCattleOrGroupRequirements,
   useConcentrationDetail,
   useCreateConcentration,
-  useNormalizeConcentration,
   useUpdateConcentration,
 } from "../hooks/use-feed";
 import { createFeedFormSchema, feedTargetTypes, type CreateFeedFormInput } from "../schemas";
 import { FeedMixtureTable } from "./feed-mixture-table";
 import { InventoryItemPicker } from "./inventory-item-picker";
 import { RequirementTile } from "./requirement-tile";
-import { fromApiRequirements, type EffectiveNutrition } from "../lib/formula-math";
+import { fromApiRequirements, normalize as normalizeLines, type EffectiveNutrition } from "../lib/formula-math";
 import { effectiveFromFigures, effectiveFromItem, formLineKey, itemStockKg } from "../lib/recipe-line";
 import type { FeedItem } from "@/features/inventory/types";
 import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
@@ -124,13 +123,14 @@ function CreateFeedDialogBody({
 }) {
   const t = useTranslations("feed.create");
   const isEdit = Boolean(editId);
+  /** Schema messages are i18n keys (errNameRequired...), never raw zod English in a Bangla UI. */
+  const errText = (key?: string) => (key ? (t.has(key) ? t(key) : key) : undefined);
   const isTemplate = kind === "CONCENTRATE_TEMPLATE";
   const [step, setStep] = useState<1 | 2>(1);
 
   const editDetail = useConcentrationDetail(editId);
   const createConcentration = useCreateConcentration();
   const updateConcentration = useUpdateConcentration();
-  const normalizeMutation = useNormalizeConcentration();
 
   const form = useForm<CreateFeedFormInput>({
     resolver: zodResolver(createFeedFormSchema),
@@ -254,24 +254,21 @@ function CreateFeedDialogBody({
     );
   }
 
-  async function handleNormalize() {
-    if (!targetWeightKg || targetMilkL == null || items.length === 0) return;
-    const result = await normalizeMutation.mutateAsync({
-      weightKg: targetWeightKg,
-      milkTargetL: targetMilkL,
-      items: items.map((i) => ({
-        feedItemId: i.feedItemId,
-        feedItemBatchId: i.feedItemBatchId,
-        feedStockId: i.feedStockId,
-        amountKg: i.amountKg,
-      })),
-    });
-    // `/feed/concentrations/normalize` only ever rescales amounts and returns lines in the order it was
-    // given — so write the new amounts back onto the same rows. That keeps every lot pin and preview a
-    // rebuilt array would silently drop.
+  /** Scales every amount by one factor so total dry matter meets the requirement (same maths as the server's
+   * normalize). It uses the requirement already on screen, so it works for a cow, a group and an average
+   * animal alike (it used to return silently unless the herd weight/milk inputs were filled). */
+  function handleNormalize() {
+    if (!requirements || items.length === 0) return;
+    const scaled = normalizeLines(
+      items.map((i) => ({ lineKey: formLineKey(i), amountKg: i.amountKg })),
+      requirements,
+      effectiveById,
+    );
+    // Write the new amounts back onto the same rows: keeps every lot pin and preview.
     form.setValue(
       "items",
-      items.map((item, index) => ({ ...item, amountKg: result.items[index]?.amount_kg ?? item.amountKg })),
+      items.map((item, index) => ({ ...item, amountKg: scaled[index]?.amountKg ?? item.amountKg })),
+      { shouldDirty: true },
     );
   }
 
@@ -433,7 +430,7 @@ function CreateFeedDialogBody({
 
           {step === 1 ? (
             <div className="flex flex-col gap-5">
-              <LabeledInput id="name" label={t("feedName")} placeholder={t("feedNamePlaceholder")} {...form.register("name")} error={form.formState.errors.name?.message} />
+              <LabeledInput id="name" label={t("feedName")} placeholder={t("feedNamePlaceholder")} {...form.register("name")} error={errText(form.formState.errors.name?.message)} />
 
               {!isTemplate ? (
                 <>
@@ -494,6 +491,7 @@ function CreateFeedDialogBody({
                               {groupCattle.length > 0
                                 ? t("cowCount", { count: groupCattle.length })
                                 : t("herdTargetHint")}
+                              {groupCattle.length > 0 ? ` ${t("groupFirstCowNote")}` : ""}
                             </p>
                           )}
                         </div>
@@ -504,10 +502,10 @@ function CreateFeedDialogBody({
                   )}
 
                   {form.formState.errors.cattleId ? (
-                    <p className="-mt-3 text-sm text-destructive">{form.formState.errors.cattleId.message}</p>
+                    <p className="-mt-3 text-sm text-destructive">{errText(form.formState.errors.cattleId.message)}</p>
                   ) : null}
                   {form.formState.errors.groupId ? (
-                    <p className="-mt-3 text-sm text-destructive">{form.formState.errors.groupId.message}</p>
+                    <p className="-mt-3 text-sm text-destructive">{errText(form.formState.errors.groupId.message)}</p>
                   ) : null}
 
                   {/* Manual inputs shown only for HERD mode where no specific animal or group record exists */}
@@ -596,16 +594,24 @@ function CreateFeedDialogBody({
                     onAmountChange={updateAmount}
                     onRemove={removeLine}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="self-end rounded-lg"
-                    onClick={handleNormalize}
-                    disabled={normalizeMutation.isPending}
-                  >
-                    {t("normalize")}
-                  </Button>
+                  {!isTemplate ? (
+                    <div className="flex flex-col items-end gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-lg"
+                        onClick={handleNormalize}
+                        disabled={!requirements}
+                      >
+                        {t("normalize")}
+                      </Button>
+                      {!requirements ? <p className="text-xs text-muted-foreground">{t("normalizeNeedsTarget")}</p> : null}
+                    </div>
+                  ) : null}
+                  {!isTemplate && targetType === "HERD" ? (
+                    <p className="text-xs text-muted-foreground">{t("perAverageCow")}</p>
+                  ) : null}
                 </>
               )}
             </div>

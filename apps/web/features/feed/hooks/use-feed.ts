@@ -4,8 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/query/keys";
 import { useCursorPager } from "@/lib/hooks/use-cursor-pager";
+import { useInfiniteCursorList } from "@/lib/hooks/use-infinite-cursor-list";
 import { feedApi } from "../api";
 import type {
+  FeedConcentrationKind,
   ConfirmFeedGridPayload,
   CreateFeedConcentrationPayload,
   FinalizeConcentrationPayload,
@@ -34,6 +36,16 @@ export function useConcentrations() {
     queryFn: () => feedApi.listConcentrations(),
     staleTime: STALE_TIME,
   });
+}
+
+/** Paged + searchable list of one kind (the Formulator page). Key starts with `feed/concentrations`, so every
+ * create/update/finalize/delete invalidation already refreshes it. */
+export function useConcentrationsInfinite(params: { kind: FeedConcentrationKind; search: string }) {
+  return useInfiniteCursorList(
+    ["feed", "concentrations", "page", params.kind, params.search],
+    (cursor, limit) => feedApi.listConcentrationsPage({ kind: params.kind, search: params.search }, cursor, limit),
+    { staleTime: STALE_TIME },
+  );
 }
 
 export function useConcentrationDetail(id: string | undefined) {

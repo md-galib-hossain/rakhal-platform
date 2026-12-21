@@ -1,12 +1,15 @@
 "use client"; // list state + create/edit/detail dialog + delete-confirm open state
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { Wheat } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { Button } from "@rakhal/ui/ui/button";
+import { Input } from "@rakhal/ui/ui/input";
+import { InfiniteScrollFooter } from "@rakhal/ui/shared/infinite-scroll-footer";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
@@ -17,7 +20,7 @@ import { Can } from "@/lib/auth/permissions";
 import { useGridBulkSelection } from "@/lib/hooks/use-bulk-selection";
 import {
   useBulkDeleteConcentrations,
-  useConcentrations,
+  useConcentrationsInfinite,
   useRemoveConcentration,
 } from "../hooks/use-feed";
 import { ConcentrationCard } from "./concentration-card";
@@ -46,6 +49,7 @@ function ConcentrationSection({
   onFeedToday,
   onApply,
   selection,
+  footer,
 }: {
   title: string;
   createLabel: string;
@@ -62,6 +66,7 @@ function ConcentrationSection({
   onFeedToday?: (concentration: FeedConcentrationSummary) => void;
   onApply?: (concentration: FeedConcentrationSummary) => void;
   selection: { isSelected: (id: string) => boolean; toggle: (id: string) => void };
+  footer?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-2xl bg-card p-4 shadow-card">
@@ -104,6 +109,7 @@ function ConcentrationSection({
           ))}
         </div>
       )}
+      {footer}
     </div>
   );
 }
@@ -143,7 +149,10 @@ function ConcentrationSection({
  */
 export function FeedView() {
   const t = useTranslations("feed");
-  const concentrations = useConcentrations();
+  const [searchText, setSearchText] = useState("");
+  const search = useDebouncedValue(searchText.trim(), 300);
+  const templateList = useConcentrationsInfinite({ kind: "CONCENTRATE_TEMPLATE", search });
+  const mixtureList = useConcentrationsInfinite({ kind: "FEED_MIXTURE", search });
   const removeConcentration = useRemoveConcentration();
   const [createOpen, setCreateOpen] = useState(false);
   const [createKind, setCreateKind] = useState<FeedConcentrationKind>("CONCENTRATE_TEMPLATE");
@@ -156,14 +165,18 @@ export function FeedView() {
   const bulkDeleteConcentrations = useBulkDeleteConcentrations();
   const tBulk = useTranslations("feed.bulk");
 
-  const templates = useMemo(
-    () => (concentrations.data ?? []).filter((c) => c.kind === "CONCENTRATE_TEMPLATE"),
-    [concentrations.data],
-  );
-  const mixtures = useMemo(
-    () => (concentrations.data ?? []).filter((c) => c.kind === "FEED_MIXTURE"),
-    [concentrations.data],
-  );
+  const templates = templateList.items;
+  const mixtures = mixtureList.items;
+  const listFooter = (list: typeof templateList) =>
+    !list.isLoading && !list.isError && list.items.length > 0 ? (
+      <InfiniteScrollFooter
+        hasNextPage={list.hasNextPage}
+        isFetchingNextPage={list.isFetchingNextPage}
+        isError={list.isNextPageError}
+        onLoadMore={list.fetchNextPage}
+        loadedCount={list.items.length}
+      />
+    ) : null;
 
   const templateSelection = useGridBulkSelection(templates.map((c) => c.id));
   const mixtureSelection = useGridBulkSelection(mixtures.map((c) => c.id));
@@ -247,14 +260,23 @@ export function FeedView() {
           <RequirementsTab />
         </TabsContent>
         <TabsContent value="templates" className="flex flex-1 flex-col mt-4">
+          <Input
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder={t("searchRecipes")}
+            aria-label={t("searchRecipes")}
+            maxLength={80}
+            className="mb-3 max-w-md"
+          />
           <ConcentrationSection
             title={t("concentrationTemplate")}
             createLabel={t("createNewTemplate")}
             items={templates}
-            isLoading={concentrations.isLoading}
-            isError={concentrations.isError}
-            onRetry={() => concentrations.refetch()}
-            emptyDescription={t("noTemplates")}
+            isLoading={templateList.isLoading}
+            isError={templateList.isError}
+            onRetry={() => templateList.refetch()}
+            emptyDescription={search ? t("noRecipesFound") : t("noTemplates")}
+            footer={listFooter(templateList)}
             onSeeDetails={setDetailId}
             onCreate={() => openCreate("CONCENTRATE_TEMPLATE")}
             onEdit={openEdit}
@@ -265,14 +287,23 @@ export function FeedView() {
           />
         </TabsContent>
         <TabsContent value="mixtures" className="flex flex-1 flex-col mt-4">
+          <Input
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder={t("searchRecipes")}
+            aria-label={t("searchRecipes")}
+            maxLength={80}
+            className="mb-3 max-w-md"
+          />
           <ConcentrationSection
             title={t("feedMixture")}
             createLabel={t("createNewFeed")}
             items={mixtures}
-            isLoading={concentrations.isLoading}
-            isError={concentrations.isError}
-            onRetry={() => concentrations.refetch()}
-            emptyDescription={t("noFeeds")}
+            isLoading={mixtureList.isLoading}
+            isError={mixtureList.isError}
+            onRetry={() => mixtureList.refetch()}
+            emptyDescription={search ? t("noRecipesFound") : t("noFeeds")}
+            footer={listFooter(mixtureList)}
             onSeeDetails={setDetailId}
             onCreate={() => openCreate("FEED_MIXTURE")}
             onEdit={openEdit}
