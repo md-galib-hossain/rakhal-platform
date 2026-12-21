@@ -42,7 +42,7 @@ is the real gate).
 
 Web bugs / UX (mobile does not copy these):
 
-1. **W1 (RESOLVED in T-20261221-galib-04) Group TMR is the first animal of the group.** `create-feed-dialog.tsx`: `groupTargetCattleId = groupCattle[0]?.id`; the
+1. **W1 (RESOLVED in T-20261221-galib-09) Group TMR is the first animal of the group.** `create-feed-dialog.tsx`: `groupTargetCattleId = groupCattle[0]?.id`; the
    TMR is saved as `INDIVIDUAL` for that one cow, and only page one of the group is read. A group ration is sized for one cow.
 2. **W2 "Normalize to 100%" silently does nothing for a cow or group TMR.** `handleNormalize` returns when `targetWeightKg` is
    empty, but those inputs only exist in Herd mode. It is also not offered for a Concentrate Mixer (no requirement).
@@ -101,5 +101,5 @@ Resolved on web (tsc, eslint, unit tests green; hand-checked in the browser only
 - Finalize of a Concentrate Mixer is now one transaction (item promotion + deductions + stock).
 
 Still open:
-- **W1 resolved (T-20261221-galib-04):** a TMR can target an Animal Group (`targetType: GROUP` + `animalGroupId`). The requirement is the mean of the current members' per-cow requirements, computed on read; Feed Today logs for every current member; a mixed group (members differ by more than the farm's alert band) shows a warning that never blocks. Old recipes saved as INDIVIDUAL for a first cow, or converted GROUP to HERD in 2026, are NOT restored.
+- **W1 resolved (T-20261221-galib-09):** a TMR can target an Animal Group (`targetType: GROUP` + `animalGroupId`). The requirement is the mean of the current members' per-cow requirements, computed on read; Feed Today logs for every current member; a mixed group (members differ by more than the farm's alert band) shows a warning that never blocks. Old recipes saved as INDIVIDUAL for a first cow, or converted GROUP to HERD in 2026, are NOT restored.
 - **W3** balance score unchanged (product decision); per-nutrient over/under not added.
