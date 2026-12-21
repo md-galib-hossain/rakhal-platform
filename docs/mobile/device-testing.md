@@ -191,3 +191,9 @@ Pixel 8 AVD, Expo Go SDK 58, Metro on 8082 (8081 was taken), API built from the 
 Verified: Create feed item sheet from Inventory (validation errors, pinned footer, zero-stock default, reference price); detail sheet shows reference price and nutrition; Edit nutrition sheet opens prefilled; feeding picker shows the Create button and the Out of stock badge on zero-stock rows; Create from the picker with an opening stock (50 kg, cost 15, date) selects the new item and shows "50 kg in stock".
 Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offline state of the Create button (jest only). Test rows are named `ZZ-TEST-M-*`; delete them through the API afterwards.
 
+
+## Purchasing (T-20261221-galib-02), checked on the device 2026-12-21
+
+Pixel 8 AVD, Expo Go SDK 58, Metro on 8082, API from the task worktree on 5015 (owner login, Demo Farm). Verified: More lists Purchasing (owner); the screen opens with KPI tiles, segment chips, search, filter button and "Record purchase"; the Record purchase sheet shows a fixed header, a scrolling body and the pinned footer (Cancel + Record purchase).
+Not covered on device: Pay / Void / expense / supplier flows with real rows (jest covers them against real payload shapes), TalkBack, Bangla, dark theme, 200% font scale (jest only for the last two), iOS, offline state. Expo Go shows a red "Cannot find native module 'ExpoApplication'" screen once at start (expo-notifications in Expo Go); dismiss it, it is not Purchasing.
+Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/suppliers/:id {"deleted_at": ...}` and void purchases/expenses through the API afterwards.

@@ -67,3 +67,10 @@ No expense detail view, no pay action on an expense payable, no purchase search,
 ### Not done / owner calls
 - Part-paid-at-creation status semantics (W1) change what `PARTIALLY_PAID` means in aging and summary. Mobile shows the truth from the amounts (paid vs owed); the server filter keeps its meaning. Needs an owner decision before the SQL filter changes.
 - Offline: ADR-006 section 2 does not list any purchasing write, so all purchasing writes stay online-only (stock + ledger + payable must be atomic and checked server-side). Writes still carry an `Idempotency-Key` so a retry on a flaky network never double-posts.
+
+## 5. Resolved in this PR (T-20261221-galib-02)
+
+- **Fixed in the API:** A1 (idempotency on the three POSTs), A2 (audit write guarded), A3 (joined names, due dates, expense payment state, detail line names), A4 (search), A5 (`GET payables/:id/payments`), A6 (expense `paymentStatus` filter excludes voided). Regenerated OpenAPI and `packages/api-client`. New e2e `purchasing-mobile-api.e2e-spec.ts`.
+- **Not repeated on mobile:** W1 (Part paid from amounts), W4 (server state), W5 (atomic pay route), W6 (per-payable history), W7 (Void hidden for HEALTH/BREEDING), W8 (supplier create gated on `settings.update`, pay on `purchasing.create`), W9 (server joins and search). W2 (OTHER offered, every category labelled) and W3 (permission gate shows a loader, never "no access" while loading).
+- **Still open on the web app** (web files are outside this claim): W1 to W9 as listed above. **Still open in the API:** A7 (suppliers un-paged), the server `PARTIALLY_PAID` semantics (owner call).
+- **Mobile limits:** medicine and equipment items cannot be created from the purchase sheet (feed can); add them in Inventory first. Mobile requires a supplier for credit and part-paid purchases and credit expenses (the server treats it as optional).
