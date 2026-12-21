@@ -24,7 +24,27 @@
 
 /** `HERD` is the whole-herd default ration, fallen through to when a cow has no INDIVIDUAL
  * override ("herd default -> individual override, most specific wins"). */
-export type FeedTargetType = "INDIVIDUAL" | "HERD";
+export type FeedTargetType = "INDIVIDUAL" | "HERD" | "GROUP";
+
+/** W1: the average ration may underfeed the hungriest members of a mixed group (warning only). */
+export interface MixedGroupWarning {
+  nutrient: "dm" | "cp" | "me";
+  max_over_mean_pct: number;
+  underfed_members: number;
+  member_count: number;
+}
+
+/** `GET /feed/requirements?animalGroupId=`: the mean per-cow requirement of the group's current members. */
+export interface FeedGroupRequirementResult {
+  animal_group_id: string;
+  animal_group_name: string | null;
+  group_member_count: number | null;
+  group_removed: boolean;
+  mixed_group_warning: MixedGroupWarning | null;
+  data_source: { weight: string; milk_yield: string };
+  /** Null when the group was deleted or has no active animals. */
+  requirements: FeedRequirements | null;
+}
 /** See this file's top-of-file doc comment — explicit, immutable, server-enforced. */
 export type FeedConcentrationKind = "CONCENTRATE_TEMPLATE" | "FEED_MIXTURE";
 /** Feed is the umbrella term; `FeedClass` is its scientific class. `FeedSubType` is the optional operational
@@ -168,6 +188,13 @@ export interface FeedConcentrationSummary {
   name: string;
   target_type: FeedTargetType;
   cattle_id: string | null;
+  /** W1: set for a GROUP recipe (live membership). */
+  animal_group_id: string | null;
+  animal_group_name: string | null;
+  group_member_count: number | null;
+  /** The group was deleted: no requirement until a new group is chosen. */
+  group_removed: boolean;
+  mixed_group_warning: MixedGroupWarning | null;
   duration_days: number | null;
   target_weight_kg: number | null;
   target_milk_l: number | null;
@@ -207,6 +234,8 @@ export interface CreateFeedConcentrationPayload {
   durationDays?: number;
   targetType: FeedTargetType;
   cattleId?: string;
+  /** Required with `targetType: "GROUP"`. */
+  animalGroupId?: string;
   targetWeightKg?: number;
   targetMilkL?: number;
   items: FeedConcentrationItemInput[];
@@ -219,6 +248,7 @@ export interface UpdateFeedConcentrationPayload {
   durationDays?: number;
   targetType?: FeedTargetType;
   cattleId?: string;
+  animalGroupId?: string;
   targetWeightKg?: number;
   targetMilkL?: number;
   items?: FeedConcentrationItemInput[];

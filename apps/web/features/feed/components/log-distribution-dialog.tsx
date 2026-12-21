@@ -1,5 +1,6 @@
 "use client"; // per-line actual-kg inputs + a real mutation on submit
 
+import { GroupTargetNote } from "./group-target-note";
 import { todayLocalIso } from "@/lib/local-date";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -84,10 +85,13 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
     ]),
   );
 
+  const isGroup = detail.data?.target_type === "GROUP";
   const targetLabel =
     detail.data?.target_type === "HERD"
       ? t("wholeHerd")
-      : (cattle.data?.name ?? cattle.data?.tagNumber ?? "—");
+      : isGroup
+        ? (detail.data?.animal_group_name ?? "—")
+        : (cattle.data?.name ?? cattle.data?.tagNumber ?? "—");
 
   const totalActualKg =
     Object.values(actualBySource).reduce((sum, v) => sum + (v || 0), 0) +
@@ -166,7 +170,11 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
               </div>
               <div className="flex flex-1 flex-col gap-1 rounded-lg border border-border p-2">
                 <span className="text-xs font-bold text-muted-foreground">
-                  {detail.data.target_type === "HERD" ? t("targetHerd") : t("targetCow")}
+                  {detail.data.target_type === "HERD"
+                    ? t("targetHerd")
+                    : isGroup
+                      ? t("targetGroup")
+                      : t("targetCow")}
                 </span>
                 {detail.data.target_type === "INDIVIDUAL" && cattleId ? (
                   <AnimalLink id={cattleId} animalName={cattle.data?.name} tagNumber={cattle.data?.tagNumber} className="truncate text-sm font-normal text-foreground" />
@@ -175,6 +183,14 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
                 )}
               </div>
             </div>
+
+            {isGroup ? (
+              <GroupTargetNote
+                memberCount={detail.data.group_member_count}
+                removed={detail.data.group_removed}
+                warning={detail.data.mixed_group_warning}
+              />
+            ) : null}
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="distributedAt">{t("date")}</Label>

@@ -91,6 +91,16 @@ export function useRequirements(params: RequirementParams) {
   });
 }
 
+/** W1: the mean requirement of an Animal Group's current members (`GET /feed/requirements?animalGroupId=`). */
+export function useGroupRequirements(animalGroupId: string | undefined) {
+  return useQuery({
+    queryKey: ["feed", "requirements", "group", animalGroupId ?? ""],
+    queryFn: () => feedApi.groupRequirements(animalGroupId as string),
+    enabled: Boolean(animalGroupId),
+    staleTime: STALE_TIME,
+  });
+}
+
 /** @deprecated Use {@link useRequirements}. Kept so `create-feed-dialog.tsx` (RAKHAL-263's
  * lane) does not have to change in this ticket. */
 export const useCattleOrGroupRequirements = useRequirements;
