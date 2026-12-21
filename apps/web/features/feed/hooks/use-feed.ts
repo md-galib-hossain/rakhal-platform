@@ -155,8 +155,8 @@ export function useFinalizeConcentration() {
   const invalidateFeedItems = useInvalidateFeedItems();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, dto }: { id: string; dto?: FinalizeConcentrationPayload }) =>
-      feedApi.finalizeConcentration(id, dto),
+    mutationFn: ({ id, dto, idempotencyKey }: { id: string; dto?: FinalizeConcentrationPayload; idempotencyKey?: string }) =>
+      feedApi.finalizeConcentration(id, dto, idempotencyKey),
     onSuccess: () => {
       invalidateConcentrations();
       invalidateFeedItems();
@@ -219,7 +219,8 @@ export function useFeedStockDetail(id: string | undefined) {
 export function useLogDistribution() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: LogDistributionPayload) => feedApi.logDistribution(dto),
+    mutationFn: ({ dto, idempotencyKey }: { dto: LogDistributionPayload; idempotencyKey?: string }) =>
+      feedApi.logDistribution(dto, idempotencyKey),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.feed.stock() });
       void queryClient.invalidateQueries({

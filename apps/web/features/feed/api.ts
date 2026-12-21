@@ -92,8 +92,16 @@ export const feedApi = {
   getConcentrationInventoryCheck(id: string): Promise<ConcentrationInventoryCheck> {
     return apiFetch<ConcentrationInventoryCheck>(`/feed/concentrations/${id}/inventory-check`);
   },
-  finalizeConcentration(id: string, dto?: FinalizeConcentrationPayload): Promise<FinalizeConcentrationResult> {
-    return apiFetch<FinalizeConcentrationResult>(`/feed/concentrations/${id}/finalize`, { method: "POST", body: dto });
+  finalizeConcentration(
+    id: string,
+    dto?: FinalizeConcentrationPayload,
+    idempotencyKey?: string,
+  ): Promise<FinalizeConcentrationResult> {
+    return apiFetch<FinalizeConcentrationResult>(`/feed/concentrations/${id}/finalize`, {
+      method: "POST",
+      body: dto,
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
+    });
   },
   normalize(dto: NormalizeConcentrationPayload): Promise<NormalizeConcentrationResult> {
     return apiFetch<NormalizeConcentrationResult>("/feed/concentrations/normalize", { method: "POST", body: dto });
@@ -136,8 +144,12 @@ export const feedApi = {
   },
   /** "Feed Today" — the target (one cow vs the herd) is derived server-side from `concentrationId`,
    * never supplied here directly (see `LogDistributionPayload`'s doc comment). */
-  logDistribution(dto: LogDistributionPayload): Promise<FeedDistribution> {
-    return apiFetch<FeedDistribution>("/feed/distributions", { method: "POST", body: dto });
+  logDistribution(dto: LogDistributionPayload, idempotencyKey?: string): Promise<FeedDistribution> {
+    return apiFetch<FeedDistribution>("/feed/distributions", {
+      method: "POST",
+      body: dto,
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
+    });
   },
   listDistributions(params: {
     cattleId?: string;

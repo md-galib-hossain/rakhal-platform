@@ -459,12 +459,27 @@ export class FeedController {
   @Post('distributions')
   @RequirePermission('feed.distribution-log')
   @ApiEnvelopeResponse(FeedDistributionResponseDto, { status: 201 })
-  logDistribution(
+  @ApiIdempotencyKey()
+  async logDistribution(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: LogDistributionDto,
   ) {
-    return this.distributions.create(farmId, userId, dto);
+    // Feed Today deducts stock on every call; with an Idempotency-Key a double tap or a retry returns the first
+    // answer instead of logging (and deducting) twice. Without a key it behaves as before.
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'feed.logDistribution',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.distributions.create(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   // ---- Feeding Grid (2026-08-15, replaces Quick Feed) ---------------------

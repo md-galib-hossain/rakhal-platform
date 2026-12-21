@@ -175,4 +175,23 @@ describe('Feed Formulator — paged concentration list and idempotent finalize (
       .send({})
       .expect(403);
   });
+  it('Feed Today (POST /feed/distributions) with an Idempotency-Key logs once and replays', async () => {
+    const id = ids[0]; // finalized in the first finalize test, so it has a batch to feed from
+    const key = `dist-${run}-0001`;
+    const first = await request(server())
+      .post(api('/feed/distributions'))
+      .set(...auth(owner))
+      .set('Idempotency-Key', key)
+      .send({ concentrationId: id })
+      .expect(201);
+    expect(first.headers['idempotency-replayed']).toBeUndefined();
+    const replay = await request(server())
+      .post(api('/feed/distributions'))
+      .set(...auth(owner))
+      .set('Idempotency-Key', key)
+      .send({ concentrationId: id })
+      .expect(201);
+    expect(replay.headers['idempotency-replayed']).toBe('true');
+    expect(replay.body.data.id).toBe(first.body.data.id);
+  });
 });

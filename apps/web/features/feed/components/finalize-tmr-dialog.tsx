@@ -1,6 +1,6 @@
 "use client"; // pending mutation click + which missing item's "add to inventory" form is open
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import {
 import { Button } from "@rakhal/ui/ui/button";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { FeedItemFormDialog, type FeedItemPrefill } from "@/features/inventory/components/feed-item-form-dialog";
+import { newIdempotencyKey } from "../lib/idempotency";
 import { useConcentrationInventoryCheck, useFinalizeConcentration } from "../hooks/use-feed";
 import type { FeedConcentrationSummary } from "../types";
 
@@ -53,6 +54,14 @@ export function FinalizeTmrDialog({
   const finalizeConcentration = useFinalizeConcentration();
   const check = useConcentrationInventoryCheck(target?.id);
   const [pending, setPending] = useState(false);
+  // One key per finalize attempt (kept until it succeeds, so a retry replays) + a sync guard against a double click.
+  const attemptKey = useRef(newIdempotencyKey());
+  const busy = useRef(false);
+  const targetId = target?.id;
+  useEffect(() => {
+    attemptKey.current = newIdempotencyKey();
+    busy.current = false;
+  }, [targetId]);
   const [addFor, setAddFor] = useState<FeedItemPrefill | null>(null);
 
   const isTemplate = target?.kind === "CONCENTRATE_TEMPLATE";
@@ -60,10 +69,12 @@ export function FinalizeTmrDialog({
   const missing = data?.missing ?? [];
 
   async function handleConfirm() {
-    if (!target || !data?.can_finalize) return;
+    if (!target || !data?.can_finalize || busy.current) return;
+    busy.current = true;
     setPending(true);
     try {
-      await finalizeConcentration.mutateAsync({ id: target.id, dto: {} });
+      await finalizeConcentration.mutateAsync({ id: target.id, dto: {}, idempotencyKey: attemptKey.current });
+      attemptKey.current = newIdempotencyKey();
       toast.success(t(isTemplate ? "finalizedToast" : "finalizedToastMixture"));
       onOpenChange(false);
     } catch (err) {
@@ -71,6 +82,7 @@ export function FinalizeTmrDialog({
       // The backend re-checks at finalize time — refresh so a race (stock changed) shows the truth.
       void check.refetch();
     } finally {
+      busy.current = false;
       setPending(false);
     }
   }
