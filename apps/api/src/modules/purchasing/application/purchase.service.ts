@@ -115,6 +115,23 @@ export type PurchaseWithLines = Prisma.PurchaseGetPayload<{
  * state (`paymentStatus` is `null` for a VOIDED purchase). */
 export type PurchaseListRow = Purchase & {
   _count: { lines: number };
+  /** Joined here so a client never loads the whole supplier directory just to label rows. */
+  supplierName: string | null;
+  /** The unpaid remainder's due date; `null` when nothing is owed or no date was set. */
+  dueDate: Date | null;
+} & PurchasePayment;
+
+/** One purchase line with the item's name and unit resolved (one query per kind, not one per line). */
+export type PurchaseDetailLine = PurchaseWithLines['lines'][number] & {
+  itemKind: 'MEDICINE' | 'FEED_ITEM' | 'EQUIPMENT';
+  itemName: string | null;
+  itemUnit: string | null;
+};
+
+/** `GET /purchasing/purchases/:id`: the purchase as stored plus what a screen needs to draw it. */
+export type PurchaseDetail = Omit<PurchaseWithLines, 'lines'> & {
+  lines: PurchaseDetailLine[];
+  supplierName: string | null;
 } & PurchasePayment;
 
 /**
@@ -616,6 +633,20 @@ export class PurchaseService {
   ): Promise<CursorPage<PurchaseListRow>> {
     const where: Prisma.PurchaseWhereInput = {
       farmId,
+      ...(query.search
+        ? {
+            OR: [
+              {
+                purchaseNumber: { contains: query.search, mode: 'insensitive' },
+              },
+              {
+                supplier: {
+                  name: { contains: query.search, mode: 'insensitive' },
+                },
+              },
+            ],
+          }
+        : {}),
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
       ...(query.from || query.to
         ? {
@@ -641,6 +672,7 @@ export class PurchaseService {
       include: {
         _count: { select: { lines: true } },
         payable: { select: { id: true, totalAmount: true, dueDate: true } },
+        supplier: { select: { name: true } },
       },
     });
 
@@ -662,22 +694,103 @@ export class PurchaseService {
       sums.map((s) => [s.payableId as string, s._sum.amount ?? 0]),
     );
 
-    const items: PurchaseListRow[] = page.items.map(({ payable, ...row }) => ({
-      ...row,
-      ...derivePurchasePayment(
-        row.totalAmount.toString(),
-        row.status === PurchaseStatus.VOIDED,
-        payable
-          ? {
-              totalAmount: payable.totalAmount.toString(),
-              dueDate: payable.dueDate,
-            }
-          : null,
-        (allocatedById.get(payable?.id ?? '') ?? 0).toString(),
-      ),
-    }));
+    const items: PurchaseListRow[] = page.items.map(
+      ({ payable, supplier, ...row }) => ({
+        ...row,
+        supplierName: supplier?.name ?? null,
+        dueDate: payable?.dueDate ?? null,
+        ...derivePurchasePayment(
+          row.totalAmount.toString(),
+          row.status === PurchaseStatus.VOIDED,
+          payable
+            ? {
+                totalAmount: payable.totalAmount.toString(),
+                dueDate: payable.dueDate,
+              }
+            : null,
+          (allocatedById.get(payable?.id ?? '') ?? 0).toString(),
+        ),
+      }),
+    );
 
     return { items, meta: page.meta };
+  }
+
+  /**
+   * `GET /purchasing/purchases/:id`: the stored purchase plus the supplier name, each line's item
+   * name/unit/kind (three `findMany`s, one per kind) and the derived payment figures, so a screen
+   * needs one request instead of one per line.
+   */
+  async findOneDetailed(farmId: string, id: string): Promise<PurchaseDetail> {
+    const purchase = await this.getOrThrow(this.prisma, farmId, id);
+    const ids = (
+      pick: (l: PurchaseWithLines['lines'][number]) => string | null,
+    ) =>
+      purchase.lines.flatMap((l) => {
+        const v = pick(l);
+        return v ? [v] : [];
+      });
+    const [medicines, feeds, equipment, supplier, allocated] =
+      await Promise.all([
+        this.prisma.medicine.findMany({
+          where: { id: { in: ids((l) => l.medicineId) }, farmId },
+          select: { id: true, name: true, unit: { select: { symbol: true } } },
+        }),
+        this.prisma.feedItem.findMany({
+          where: { id: { in: ids((l) => l.feedItemId) }, farmId },
+          select: { id: true, name: true, unit: { select: { symbol: true } } },
+        }),
+        this.prisma.equipment.findMany({
+          where: { id: { in: ids((l) => l.equipmentId) }, farmId },
+          select: { id: true, name: true, unit: { select: { symbol: true } } },
+        }),
+        purchase.supplierId
+          ? this.prisma.supplier.findUnique({
+              where: { id: purchase.supplierId },
+              select: { name: true },
+            })
+          : null,
+        purchase.payable
+          ? this.prisma.paymentAllocation.aggregate({
+              where: { payableId: purchase.payable.id },
+              _sum: { amount: true },
+            })
+          : null,
+      ]);
+    const byId = <T extends { id: string }>(rows: T[]) =>
+      new Map(rows.map((r) => [r.id, r]));
+    const med = byId(medicines);
+    const feed = byId(feeds);
+    const eq = byId(equipment);
+    const lines: PurchaseDetailLine[] = purchase.lines.map((line) => {
+      const [itemKind, item] = line.medicineId
+        ? (['MEDICINE', med.get(line.medicineId)] as const)
+        : line.feedItemId
+          ? (['FEED_ITEM', feed.get(line.feedItemId)] as const)
+          : (['EQUIPMENT', eq.get(line.equipmentId ?? '')] as const);
+      return {
+        ...line,
+        itemKind,
+        itemName: item?.name ?? null,
+        itemUnit: item?.unit?.symbol ?? null,
+      };
+    });
+    return {
+      ...purchase,
+      lines,
+      supplierName: supplier?.name ?? null,
+      ...derivePurchasePayment(
+        purchase.totalAmount.toString(),
+        purchase.status === PurchaseStatus.VOIDED,
+        purchase.payable
+          ? {
+              totalAmount: purchase.payable.totalAmount.toString(),
+              dueDate: purchase.payable.dueDate,
+            }
+          : null,
+        (allocated?._sum.amount ?? 0).toString(),
+      ),
+    };
   }
 
   /** RAKHAL-365: `Payable.dueDate` defaults to `purchaseDate +

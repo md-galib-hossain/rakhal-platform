@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { CursorPaginationQueryDto } from 'src/common/pagination';
 import { trimString } from 'src/common/dto';
 import { PayableStatus } from '../../domain/payable-status';
@@ -29,4 +35,11 @@ export class ListPurchasesQueryDto extends CursorPaginationQueryDto {
   @IsOptional()
   @IsEnum(PayableStatus)
   paymentStatus?: PayableStatus;
+
+  /** Case-insensitive contains match on purchase number or supplier name (mobile search box). */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }

@@ -249,3 +249,15 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **Do not show 0 for a nutrient that is not measured.** The fit grid shows a dash and the "Not measured" badge; the web showed 0 (finding W6).
 - **An emulator can vanish between sessions** (not killed by you). Cold boot: `emulator -avd Pixel_8 -no-snapshot-load`; if `adb shell` hangs for minutes, kill only the qemu you started, `adb kill-server`, boot again.
 - **GateGuard denies the first Write of every new file.** State importers, API and the instruction in one line, then repeat the identical Write; the whole content is sent twice, so keep new files few and write each once.
+## 2026-12-21, Claude Code session (T-20261221-galib-02, mobile Purchasing)
+
+- **i18n keys must be camelCase segments.** `messages.test.ts` rejects `purchasing.method.CASH`; map enum values to keys through a lookup table (`purchasing.method.cash`, `...bankTransfer`), never build the key from the raw enum.
+- **Purchase payment state is derived from amounts, not from `paymentStatus`.** A purchase part-paid at creation has `paidAmount > 0` and `outstanding > 0` but the server says `UNPAID`; show "Part paid" from the figures (`payDisplay`). The server `PARTIALLY_PAID` filter keeps its meaning (owner call).
+- **Pay through `POST /purchasing/payables/:id/payments`** (atomic, `Idempotency-Key`), never the two-step `/finance/payments` + `/allocations`: a failed second call leaves money out with no payable closed. Generate the key once per sheet open and keep it for retries; guard the tap with a synchronous ref.
+- **`GET /purchasing/summary` needs ISO `from` and `to`** (400 otherwise). Money fields on rows are decimal strings; run them through `num()` once.
+- **`POST /settings/suppliers` needs `settings.update`, not `purchasing.create`.** Offer "New supplier" only with the former.
+- **HEALTH and BREEDING expenses are posted by other modules.** Voiding them from Purchasing voids the document but not the source record; mobile hides Void for them.
+- **Two sessions edit `nav-config.ts` and `messages.ts` at once** (Purchasing and Feed Formulator). Put both in `shared` in the claim and rebase carefully: insert, never reorder.
+- **GateGuard (harness hook) denies the first Write of each new file path.** State importers/callers, the API and data shapes, and the user's instruction, then retry; the retry passes.
+- **A `|` in a jest `-t` or `--testNamePattern` regex breaks under cmd.** Run jest through PowerShell or use one pattern per run.
+- **Expo Go shows `Cannot find native module 'ExpoApplication'` once at start** (expo-notifications). Dismiss it; not an app bug.

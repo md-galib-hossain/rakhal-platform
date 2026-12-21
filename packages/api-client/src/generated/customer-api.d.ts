@@ -4682,7 +4682,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["PayableController_payments"];
         put?: never;
         post: operations["PayableController_pay"];
         delete?: never;
@@ -21054,6 +21054,7 @@ export interface operations {
                 from?: string;
                 limit: components["schemas"]["Object"];
                 paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+                search?: string;
                 sortOrder: "asc" | "desc";
                 supplierId?: string;
                 to?: string;
@@ -21075,7 +21076,10 @@ export interface operations {
     ExpenseController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -21108,7 +21112,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": Record<string, never>;
+                };
             };
         };
     };
@@ -21176,10 +21182,32 @@ export interface operations {
             };
         };
     };
-    PayableController_pay: {
+    PayableController_payments: {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayableController_pay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -21229,6 +21257,7 @@ export interface operations {
                 from?: string;
                 limit: components["schemas"]["Object"];
                 paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+                search?: string;
                 sortOrder: "asc" | "desc";
                 supplierId?: string;
                 to?: string;
@@ -21250,7 +21279,10 @@ export interface operations {
     PurchaseController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

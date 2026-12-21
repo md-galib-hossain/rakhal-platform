@@ -10,18 +10,23 @@ import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { Can } from "@/lib/auth/permissions";
 import { VoidDocumentDialog } from "@/features/finance/components/void-document-dialog";
-import { usePayables, useExpensesList, useVoidExpense } from "../hooks/use-purchasing";
-import type { Expense, ExpensesListFilters, PayableStatus } from "../types";
+import { useExpensesList, useVoidExpense } from "../hooks/use-purchasing";
+import { canVoidExpense, paymentDisplay, type PaymentDisplay } from "../payment-display";
+import type { ExpenseListRow, ExpensesListFilters } from "../types";
+import { PayPayableDialog } from "./pay-payable-dialog";
 
-const VARIANT_BY_STATUS: Record<PayableStatus, "warning" | "success" | "destructive"> = {
+const VARIANT_BY_STATUS: Record<PaymentDisplay, "warning" | "success" | "destructive"> = {
   UNPAID: "warning",
   PARTIALLY_PAID: "warning",
+  PART_PAID: "warning",
   PAID: "success",
   OVERDUE: "destructive",
 };
 
-/** RAKHAL-391/392 (MILESTONE 22) — Expenses tab, same cursor "load more" + `Payable` cross-reference
- * shape `PurchasesTable` uses. Columns: `Category | Description | Date | Amount | Status | Due Date`
+/** RAKHAL-391/392 (MILESTONE 22) — Expenses tab, same cursor "load more" shape `PurchasesTable` uses. Each row
+ * carries the server-derived payment state (`paymentStatus` / `outstanding` / `paidAmount` / `dueDate` / `payableId`),
+ * so the table never guesses from a page of payables; a row with something outstanding gets **Pay**
+ * (`purchasing.create`), and **Void** is hidden for HEALTH / BREEDING expenses, which other modules post. Columns: `Category | Description | Date | Amount | Status | Due Date`
  * — no `Reference`/`Paid Amount` split, since an `Expense` is either fully paid at creation or raises
  * its full amount as a `Payable` (`RecordExpenseDto`'s own doc comment — no partial-expense field
  * exists server-side, unlike `Purchase`), so a separate "Paid Amount" column would just repeat
@@ -32,17 +37,13 @@ export function ExpensesTable({ filters }: { filters: ExpensesListFilters }) {
   const t = useTranslations("purchasing.expensesTable");
   const tCategory = useTranslations("purchasing.recordExpense.categoryOptions");
   const query = useExpensesList(filters);
-  const { data: payablesPage } = usePayables();
   const voidExpense = useVoidExpense();
-  const [voidTarget, setVoidTarget] = useState<Expense | null>(null);
+  const [voidTarget, setVoidTarget] = useState<ExpenseListRow | null>(null);
+  const [payTarget, setPayTarget] = useState<ExpenseListRow | null>(null);
 
   const rows = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
-  const payableByExpenseId = useMemo(
-    () => new Map((payablesPage?.items ?? []).map((p) => [p.expenseId, p])),
-    [payablesPage],
-  );
 
-  const columns = useMemo<ColumnDef<Expense, unknown>[]>(
+  const columns = useMemo<ColumnDef<ExpenseListRow, unknown>[]>(
     () => [
       {
         id: "category",
@@ -68,14 +69,14 @@ export function ExpensesTable({ filters }: { filters: ExpensesListFilters }) {
         id: "status",
         header: t("status"),
         cell: ({ row }) => {
-          const payable = payableByExpenseId.get(row.original.id);
+          const display = paymentDisplay(row.original);
           return (
             <div className="flex items-center gap-1.5">
-              {!payable ? (
+              {row.original.voidedAt ? null : !row.original.payableId ? (
                 <Badge variant="success">{t("paidInFull")}</Badge>
-              ) : (
-                <Badge variant={VARIANT_BY_STATUS[payable.status]}>{t(`statusOptions.${payable.status}`)}</Badge>
-              )}
+              ) : display ? (
+                <Badge variant={VARIANT_BY_STATUS[display]}>{t(`statusOptions.${display}`)}</Badge>
+              ) : null}
               {row.original.voidedAt ? <Badge variant="destructive">{t("voided")}</Badge> : null}
             </div>
           );
@@ -84,25 +85,34 @@ export function ExpensesTable({ filters }: { filters: ExpensesListFilters }) {
       {
         id: "dueDate",
         header: t("dueDate"),
-        cell: ({ row }) => {
-          const payable = payableByExpenseId.get(row.original.id);
-          return payable?.dueDate ? <DateText date={payable.dueDate} /> : <span className="text-muted-foreground">—</span>;
-        },
+        cell: ({ row }) =>
+          row.original.dueDate ? <DateText date={row.original.dueDate} /> : <span className="text-muted-foreground">—</span>,
       },
       {
         id: "actions",
         header: "",
         cell: ({ row }) =>
           row.original.voidedAt ? null : (
-            <Can I="finance.reverse">
-              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setVoidTarget(row.original)}>
-                {t("void")}
-              </Button>
-            </Can>
+            <div className="flex items-center gap-1">
+              {row.original.payableId && Number(row.original.outstanding) > 0 ? (
+                <Can I="purchasing.create">
+                  <Button size="sm" variant="secondary" onClick={() => setPayTarget(row.original)}>
+                    {t("pay")}
+                  </Button>
+                </Can>
+              ) : null}
+              {canVoidExpense(row.original) ? (
+                <Can I="finance.reverse">
+                  <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setVoidTarget(row.original)}>
+                    {t("void")}
+                  </Button>
+                </Can>
+              ) : null}
+            </div>
           ),
       },
     ],
-    [t, tCategory, payableByExpenseId],
+    [t, tCategory],
   );
 
   return (
@@ -121,6 +131,13 @@ export function ExpensesTable({ filters }: { filters: ExpensesListFilters }) {
           onLoadMore={() => void query.fetchNextPage()}
         />
       </div>
+
+      <PayPayableDialog
+        payableId={payTarget?.payableId ?? null}
+        outstanding={payTarget ? Number(payTarget.outstanding) : 0}
+        open={payTarget !== null}
+        onOpenChange={(open) => !open && setPayTarget(null)}
+      />
 
       <VoidDocumentDialog
         open={voidTarget !== null}

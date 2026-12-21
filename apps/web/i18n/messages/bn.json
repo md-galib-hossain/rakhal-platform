@@ -8127,7 +8127,9 @@
         "UTILITIES": "ইউটিলিটি",
         "BREEDING": "প্রজনন",
         "TRANSFER_FEE": "ট্রান্সফার ফি",
-        "DEPRECIATION": "অবচয়"
+        "DEPRECIATION": "অবচয়",
+        "OTHER": "অন্যান্য",
+        "HEALTH": "স্বাস্থ্য"
       },
       "description": "বিবরণ",
       "amount": "পরিমাণ",
@@ -8195,6 +8197,8 @@
     "filters": {
       "statusLabel": "পরিশোধের অবস্থা",
       "allStatuses": "সব অবস্থা",
+      "searchPlaceholder": "নম্বর বা সরবরাহকারী খুঁজুন…",
+      "searchLabel": "ক্রয় ও খরচ খুঁজুন",
       "statusOptions": {
         "UNPAID": "অপরিশোধিত",
         "PARTIALLY_PAID": "আংশিক পরিশোধিত",
@@ -8223,11 +8227,13 @@
       "statusOptions": {
         "UNPAID": "অপরিশোধিত",
         "PARTIALLY_PAID": "আংশিক পরিশোধিত",
+        "PART_PAID": "আংশিক পরিশোধ",
         "PAID": "পরিশোধিত",
         "OVERDUE": "মেয়াদোত্তীর্ণ"
       },
       "voided": "বাতিল হয়েছে",
       "void": "বাতিল করুন",
+      "pay": "পরিশোধ",
       "errorTitle": "খরচ লোড করা যায়নি",
       "emptyTitle": "এখনো কোনো খরচ লেখা হয়নি",
       "emptyDescription": "একটি খরচ লিখুন, এখানে দেখা যাবে।"
@@ -8248,6 +8254,7 @@
       "statusOptions": {
         "UNPAID": "অপরিশোধিত",
         "PARTIALLY_PAID": "আংশিক পরিশোধিত",
+        "PART_PAID": "আংশিক পরিশোধ",
         "PAID": "পরিশোধিত",
         "OVERDUE": "মেয়াদোত্তীর্ণ"
       },
@@ -8279,6 +8286,22 @@
       "nutrition": "পুষ্টি প্রোফাইল",
       "nutritionRequired": "আবশ্যক",
       "nutritionHint": "শুষ্ক পদার্থ, ক্রুড প্রোটিন ও শক্তি আবশ্যক। নতুন ফিড আইটেম রেসিপি ও রিস্টকের জন্য এই প্রোফাইল ধরে রাখে।"
+    },
+    "payDialog": {
+      "title": "পরিশোধ",
+      "close": "বন্ধ করুন",
+      "description": "বাকি টাকার বিপরীতে পরিশোধ লিখুন।",
+      "owed": "এখনও বাকি",
+      "amount": "পরিমাণ",
+      "method": "পদ্ধতি",
+      "transactionDate": "পরিশোধের তারিখ",
+      "referenceNumber": "রেফারেন্স (ঐচ্ছিক)",
+      "cancel": "বাতিল",
+      "submit": "পরিশোধ করুন",
+      "saving": "পরিশোধ হচ্ছে…",
+      "successToast": "পরিশোধ লেখা হয়েছে।",
+      "genericError": "পরিশোধ লেখা যায়নি। আবার চেষ্টা করুন।",
+      "overpay": "বাকির চেয়ে বেশি।"
     },
     "detailSheet": {
       "title": "ক্রয়",

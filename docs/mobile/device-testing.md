@@ -197,3 +197,9 @@ Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offli
 - Seen on the Pixel 8 emulator (Expo Go, light, then dark at 200% font): More, Feed Formulator; Recipes list (row, Draft badge, kind chips, search); recipe detail (lines, totals, footer Delete + Finalize fixed); New recipe (mixer and TMR, average animal fields, Add feed picker with class chips, amounts, live Balance score and the fit grid with Close / Off target / Not measured badges); Needs (average animal 550 kg, 20 L: DM 17.85, CP 2.13, ME 155.65, calcium 40 g).
 - NOT run on a device: Save, Finalize, Delete (the logged-in farm was a real one, so no write was pressed), Bangla, TalkBack, a worker login, scrolling past one page of recipes. Covered by jest only: `src/formulator/FormulatorScreen.test.tsx`.
 - Expo Go's own floating tools button sits over the right end of the title row and search field; it is not part of the app.
+
+## Purchasing (T-20261221-galib-02), checked on the device 2026-12-21
+
+Pixel 8 AVD, Expo Go SDK 58, Metro on 8082, API from the task worktree on 5015 (owner login, Demo Farm). Verified: More lists Purchasing (owner); the screen opens with KPI tiles, segment chips, search, filter button and "Record purchase"; the Record purchase sheet shows a fixed header, a scrolling body and the pinned footer (Cancel + Record purchase).
+Not covered on device: Pay / Void / expense / supplier flows with real rows (jest covers them against real payload shapes), TalkBack, Bangla, dark theme, 200% font scale (jest only for the last two), iOS, offline state. Expo Go shows a red "Cannot find native module 'ExpoApplication'" screen once at start (expo-notifications in Expo Go); dismiss it, it is not Purchasing.
+Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/suppliers/:id {"deleted_at": ...}` and void purchases/expenses through the API afterwards.
