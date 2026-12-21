@@ -285,6 +285,8 @@ export const qk = {
     supplierPurchasesV2: (supplierId: string) => ["purchasing", "v2", "purchases", "supplier", supplierId] as const,
     /** `GET /purchasing/summary?from&to` (RAKHAL-375) — period-keyed like `finance.profitLossReportV2`. */
     summaryV2: (periodKey: string) => ["purchasing", "v2", "summary", periodKey] as const,
+    /** `GET /purchasing/payables/:id/payments` — one payable's payment history. */
+    payablePaymentsV2: (payableId: string) => ["purchasing", "v2", "payable-payments", payableId] as const,
   },
   /** RAKHAL-388 (MILESTONE 22) — Sales module Overview/Invoices/Dispatches. Own top-level
    * namespace (not nested under `finance`), same reasoning `purchasing`'s own doc comment gives —

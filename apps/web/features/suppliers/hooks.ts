@@ -7,11 +7,11 @@ import { suppliersApi } from "./api";
 
 const STALE_TIME = 60_000;
 
-/** Whether the user may add a supplier: `purchasing.create` (the module that owns the tab) OR
- * `settings.update` (what `POST /settings/suppliers` itself requires). */
+/** Whether the user may add a supplier: only `settings.update`, which is what `POST /settings/suppliers`
+ * requires. `purchasing.create` alone is not enough: offering the button to it ended in a 403. */
 export function useCanAddSupplier(): boolean {
   const can = useCan();
-  return can("purchasing.create") || can("settings.update");
+  return can("settings.update");
 }
 
 export function useSuppliersListV2() {
