@@ -74,6 +74,27 @@ export class FeedDistributionService {
       );
     }
 
+    // W1: a recipe that targets an Animal Group feeds every CURRENT member. The recipe's amounts are per cow, so every
+    // amount in this distribution (planned, actual, refusal, and so the stock it draws) is multiplied by the member count.
+    let memberIds: string[] = [];
+    if (concentration.targetType === 'GROUP') {
+      if (!concentration.animalGroupId) {
+        throw new BadRequestException(
+          'This recipe has no animal group: choose a group first',
+        );
+      }
+      memberIds = await this.feedRequirements.groupMemberIds(
+        farmId,
+        concentration.animalGroupId,
+      );
+      if (memberIds.length === 0) {
+        throw new BadRequestException(
+          'The animal group has no active animals to feed',
+        );
+      }
+    }
+    const headcount = memberIds.length > 0 ? memberIds.length : 1;
+
     // M28: a recipe line is an inventory item or a prepared batch. A distribution line is keyed by that
     // source id (`FeedDistributionItem.sourceId`) and a caller's `items[]` override addresses it by it.
     const keyOf = (i: {
@@ -157,9 +178,9 @@ export class FeedDistributionService {
       const override = overrides.get(keyOf(item));
       return buildLine(
         keyOf(item),
-        item.amountKg,
-        override?.actualKg ?? item.amountKg,
-        override?.refusalKg ?? 0,
+        item.amountKg * headcount,
+        (override?.actualKg ?? item.amountKg) * headcount,
+        (override?.refusalKg ?? 0) * headcount,
         override?.stockId,
       );
     });
@@ -168,8 +189,8 @@ export class FeedDistributionService {
       return buildLine(
         id,
         0,
-        override.actualKg ?? 0,
-        override.refusalKg ?? 0,
+        (override.actualKg ?? 0) * headcount,
+        (override.refusalKg ?? 0) * headcount,
         override.stockId,
       );
     });
@@ -344,6 +365,17 @@ export class FeedDistributionService {
         },
         include: { items: true },
       });
+      // W1: one per-cow breakdown row for every current member of a group recipe (offered = this cow's share).
+      if (memberIds.length > 0) {
+        await tx.feedDistributionCattleItem.createMany({
+          data: memberIds.map((cattleId) => ({
+            distributionId: dist.id,
+            cattleId,
+            offeredKg: round2(totals.actualKg / memberIds.length),
+            refusalKg: round2(totals.refusalKg / memberIds.length),
+          })),
+        });
+      }
       for (const plan of drawPlans.values()) {
         for (const piece of plan.pieces) {
           await this.feedItems.applyFeedDraw(

@@ -105,6 +105,12 @@ export class CreateConcentrationDto {
   @IsString()
   cattleId?: string;
 
+  /** W1: required with `targetType: GROUP`; the live members of the group are the target. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  animalGroupId?: string;
+
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -173,6 +179,12 @@ export class UpdateConcentrationDto {
   @Transform(trimString)
   @IsString()
   cattleId?: string;
+
+  /** W1: required with `targetType: GROUP`; the live members of the group are the target. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  animalGroupId?: string;
 
   @IsOptional()
   @IsNumber()

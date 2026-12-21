@@ -70,6 +70,14 @@ export class ConcentrationLineDto {
   @ApiProperty(NULLABLE_STRING) feed_stock_id!: string | null;
 }
 
+/** W1: the average ration may underfeed the hungriest members of a mixed group (warning only). */
+export class MixedGroupWarningDto {
+  @ApiProperty({ enum: ['dm', 'cp', 'me'] }) nutrient!: 'dm' | 'cp' | 'me';
+  @ApiProperty() max_over_mean_pct!: number;
+  @ApiProperty() underfed_members!: number;
+  @ApiProperty() member_count!: number;
+}
+
 /** A concentration without its lines (GET /feed/concentrations items). */
 export class ConcentrationSummaryDto {
   @ApiProperty() id!: string;
@@ -82,6 +90,12 @@ export class ConcentrationSummaryDto {
   @ApiProperty({ enum: FeedTargetType, enumName: 'FeedTargetType' })
   target_type!: FeedTargetType;
   @ApiProperty(NULLABLE_STRING) cattle_id!: string | null;
+  @ApiProperty(NULLABLE_STRING) animal_group_id!: string | null;
+  @ApiProperty(NULLABLE_STRING) animal_group_name!: string | null;
+  @ApiProperty(NULLABLE_NUMBER) group_member_count!: number | null;
+  @ApiProperty() group_removed!: boolean;
+  @ApiProperty({ nullable: true, type: () => MixedGroupWarningDto })
+  mixed_group_warning!: MixedGroupWarningDto | null;
   @ApiProperty(NULLABLE_NUMBER) duration_days!: number | null;
   @ApiProperty(NULLABLE_NUMBER) target_weight_kg!: number | null;
   @ApiProperty(NULLABLE_NUMBER) target_milk_l!: number | null;
