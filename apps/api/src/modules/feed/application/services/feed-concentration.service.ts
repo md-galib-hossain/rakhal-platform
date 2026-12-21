@@ -12,6 +12,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
+import { getCursorArgs, toCursorPage } from 'src/common/pagination';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { activeHerd } from 'src/modules/cattle/domain/herd-scope';
 import { EffectiveFeed } from '../../domain/effective-feed';
@@ -32,6 +33,7 @@ import { computeRequirements, Requirements } from '../../domain/requirements';
 import { RequirementSettingsService } from './requirement-settings.service';
 import {
   CreateConcentrationDto,
+  ListConcentrationsPageQueryDto,
   NormalizeConcentrationDto,
   UpdateConcentrationDto,
 } from '../../presentation/dto/concentration.dto';
@@ -104,6 +106,37 @@ export class FeedConcentrationService {
       orderBy: { createdAt: 'desc' },
       include: { items: true },
     });
+    return this.enrichRows(farmId, rows);
+  }
+
+  /**
+   * `GET /feed/concentrations/page`: the same rows and shape as {@link list}, cursor-paged and searchable by name.
+   * The plain list returns every recipe of the farm in one response (3,495 on the shared dev farm) and prices and
+   * resolves the requirement of all of them; a phone needs a page of 20 and a search box.
+   */
+  async listPage(farmId: string, query: ListConcentrationsPageQueryDto) {
+    const rows = await this.prisma.feedConcentration.findMany({
+      where: {
+        farmId,
+        ...(query.includeArchived ? {} : { deletedAt: null }),
+        ...(query.kind ? { kind: query.kind } : {}),
+        ...(query.search
+          ? { name: { contains: query.search, mode: 'insensitive' as const } }
+          : {}),
+      },
+      orderBy: [{ createdAt: query.sortOrder }, { id: query.sortOrder }],
+      include: { items: true },
+      ...getCursorArgs(query),
+    });
+    const page = toCursorPage(rows, query);
+    return {
+      items: await this.enrichRows(farmId, page.items),
+      meta: page.meta,
+    };
+  }
+
+  /** Enrich a set of rows the way the list does: one batched requirement resolve and one batched line pricing. */
+  private async enrichRows(farmId: string, rows: ConcentrationWithItems[]) {
     const finalizedIds = await this.finalizedIds(
       farmId,
       rows.map((r) => ({ id: r.id, kind: r.kind })),

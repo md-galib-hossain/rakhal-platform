@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -18,6 +19,7 @@ import {
   PaymentMethod,
 } from '@prisma/client';
 import { toBoolean, trimString } from 'src/common/dto';
+import { CursorPaginationQueryDto } from 'src/common/pagination';
 
 /** Query for `GET /feed/concentrations` (RAKHAL-310 — not cursor-paginated, this list is small and
  * farm-scoped, so it stays a plain array response; only the archived-toggle was missing). */
@@ -30,6 +32,25 @@ export class ListConcentrationsQueryDto {
   @Transform(toBoolean)
   @IsBoolean()
   includeArchived = false;
+}
+
+/** Query for `GET /feed/concentrations/page`: the same list as above, but cursor-paged and searchable by name
+ * (the plain array route returns every row of the farm, which is thousands on a busy one). */
+export class ListConcentrationsPageQueryDto extends CursorPaginationQueryDto {
+  @IsOptional()
+  @IsEnum(FeedConcentrationKind)
+  kind?: FeedConcentrationKind;
+
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  includeArchived = false;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  search?: string;
 }
 
 /** One recipe line: exactly one of `feedItemId` (an inventory feed item, stocked or not) or `feedStockId` (a prepared batch). */
