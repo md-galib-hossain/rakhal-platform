@@ -2,11 +2,19 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
@@ -47,16 +55,30 @@ export class PurchaseController {
   constructor(
     private readonly purchases: PurchaseService,
     private readonly voidDocument: VoidDocumentUseCase,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   @Post()
   @RequirePermission('purchasing.create')
-  create(
+  @ApiIdempotencyKey()
+  async create(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: CreatePurchaseDto,
   ) {
-    return this.purchases.createPurchase(farmId, userId, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'purchasing.createPurchase',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.purchases.createPurchase(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   @Get()
@@ -71,7 +93,7 @@ export class PurchaseController {
   @Get(':id')
   @RequirePermission('purchasing.read')
   findOne(@CurrentFarmId() farmId: string, @Param('id') id: string) {
-    return this.purchases.findOne(farmId, id);
+    return this.purchases.findOneDetailed(farmId, id);
   }
 
   @Post(':id/void')

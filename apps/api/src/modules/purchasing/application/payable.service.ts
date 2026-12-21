@@ -200,6 +200,38 @@ export class PayableService {
   }
 
   /**
+   * Payments applied to one payable, oldest first: the payment history of a purchase or expense.
+   * One query (allocation + its payment), instead of every payment of the farm and one read each.
+   * `amount` is the part of the payment allocated to THIS payable.
+   */
+  async listPayments(farmId: string, payableId: string) {
+    await this.getFigures(farmId, payableId);
+    const rows = await this.prisma.paymentAllocation.findMany({
+      where: { payableId, payment: { farmId } },
+      include: {
+        payment: {
+          select: {
+            id: true,
+            method: true,
+            transactionDate: true,
+            referenceNumber: true,
+            financialAccountId: true,
+          },
+        },
+      },
+      orderBy: [{ payment: { transactionDate: 'asc' } }, { id: 'asc' }],
+    });
+    return rows.map((r) => ({
+      paymentId: r.payment.id,
+      amount: r.amount.toString(),
+      method: r.payment.method,
+      transactionDate: r.payment.transactionDate,
+      referenceNumber: r.payment.referenceNumber,
+      financialAccountId: r.payment.financialAccountId,
+    }));
+  }
+
+  /**
    * Cursor-paginated list (`src/common/pagination` convention). Each item
    * carries its computed `outstanding`/`status`. Mirrors
    * `ReceivableService.listReceivables` exactly.

@@ -239,3 +239,16 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **A promoted concentrate item and its prepared batch are one mix.** The API reports `preparedStockKg` on the item and already folds it into `currentStock`/`stockStatus`; the Feeding picker lists the prepared batch (the row that is fed) and hides the promoted item when a batch exists, so the mix is never listed twice. Never print the raw `feedClass` enum word; use the class label keys.
 - **Adjust-stock uses the item's own unit, not kg** (Crushed maize is in 50 kg bags): `adjustment: 10` added 500 kg. Convert before undoing test data.
 - **`Edit`/Python text writes keep CRLF only if you read and write in text mode**; check `git diff --stat` stays small after touching the message files.
+
+## 2026-12-21, Claude Code session (T-20261221-galib-02, mobile Purchasing)
+
+- **i18n keys must be camelCase segments.** `messages.test.ts` rejects `purchasing.method.CASH`; map enum values to keys through a lookup table (`purchasing.method.cash`, `...bankTransfer`), never build the key from the raw enum.
+- **Purchase payment state is derived from amounts, not from `paymentStatus`.** A purchase part-paid at creation has `paidAmount > 0` and `outstanding > 0` but the server says `UNPAID`; show "Part paid" from the figures (`payDisplay`). The server `PARTIALLY_PAID` filter keeps its meaning (owner call).
+- **Pay through `POST /purchasing/payables/:id/payments`** (atomic, `Idempotency-Key`), never the two-step `/finance/payments` + `/allocations`: a failed second call leaves money out with no payable closed. Generate the key once per sheet open and keep it for retries; guard the tap with a synchronous ref.
+- **`GET /purchasing/summary` needs ISO `from` and `to`** (400 otherwise). Money fields on rows are decimal strings; run them through `num()` once.
+- **`POST /settings/suppliers` needs `settings.update`, not `purchasing.create`.** Offer "New supplier" only with the former.
+- **HEALTH and BREEDING expenses are posted by other modules.** Voiding them from Purchasing voids the document but not the source record; mobile hides Void for them.
+- **Two sessions edit `nav-config.ts` and `messages.ts` at once** (Purchasing and Feed Formulator). Put both in `shared` in the claim and rebase carefully: insert, never reorder.
+- **GateGuard (harness hook) denies the first Write of each new file path.** State importers/callers, the API and data shapes, and the user's instruction, then retry; the retry passes.
+- **A `|` in a jest `-t` or `--testNamePattern` regex breaks under cmd.** Run jest through PowerShell or use one pattern per run.
+- **Expo Go shows `Cannot find native module 'ExpoApplication'` once at start** (expo-notifications). Dismiss it; not an app bug.

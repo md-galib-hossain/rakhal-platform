@@ -5,10 +5,12 @@ import type { CursorPage } from "@/types/api";
 import type {
   CreatePurchasePayload,
   Expense,
+  ExpenseListRow,
   ExpensesListFilters,
+  PayablePayment,
+  PayPayablePayload,
   Purchase,
   PurchaseListRow,
-  PayableWithDerived,
   PurchasingListFilters,
   PurchasingSummary,
   RecordExpensePayload,
@@ -23,18 +25,19 @@ import type {
  * `apiFetchPage` — RAKHAL-359's old plain-array note no longer applies.
  */
 export const purchasingApi = {
-  createExpense(dto: RecordExpensePayload): Promise<Expense> {
-    return apiFetch<Expense>("/purchasing/expenses", { method: "POST", body: dto });
+  /** Every create / pay carries an `Idempotency-Key`, so a double click or a retry after a lost response never posts twice. */
+  createExpense(dto: RecordExpensePayload, idempotencyKey: string): Promise<Expense> {
+    return apiFetch<Expense>("/purchasing/expenses", { method: "POST", body: dto, headers: { "Idempotency-Key": idempotencyKey } });
   },
-  listExpenses(filters: ExpensesListFilters, cursor: string | undefined, limit = 20): Promise<CursorPage<Expense>> {
-    return apiFetchPage<Expense>("/purchasing/expenses", { searchParams: { ...filters, cursor, limit } });
+  listExpenses(filters: ExpensesListFilters, cursor: string | undefined, limit = 20): Promise<CursorPage<ExpenseListRow>> {
+    return apiFetchPage<ExpenseListRow>("/purchasing/expenses", { searchParams: { ...filters, cursor, limit } });
   },
   findExpense(id: string): Promise<Expense> {
     return apiFetch<Expense>(`/purchasing/expenses/${id}`);
   },
 
-  createPurchase(dto: CreatePurchasePayload): Promise<Purchase> {
-    return apiFetch<Purchase>("/purchasing/purchases", { method: "POST", body: dto });
+  createPurchase(dto: CreatePurchasePayload, idempotencyKey: string): Promise<Purchase> {
+    return apiFetch<Purchase>("/purchasing/purchases", { method: "POST", body: dto, headers: { "Idempotency-Key": idempotencyKey } });
   },
   listPurchases(filters: PurchasingListFilters, cursor: string | undefined, limit = 20): Promise<CursorPage<PurchaseListRow>> {
     return apiFetchPage<PurchaseListRow>("/purchasing/purchases", { searchParams: { ...filters, cursor, limit } });
@@ -48,16 +51,18 @@ export const purchasingApi = {
     return apiFetch<PurchasingSummary>("/purchasing/summary", { searchParams: { from, to } });
   },
 
-  /** `GET /purchasing/payables` — cursor-paginated, but `ListPayablesQueryDto` has no
-   * `purchaseId`/`expenseId` filter (only `supplierId`/`dueBefore`/`dueAfter` — confirmed reading
-   * `list-payables-query.dto.ts`; `status` is deliberately not a filter either, since it's derived
-   * not a column). Purchases/Expenses tables cross-reference their own payable by matching
-   * `purchaseId`/`expenseId` client-side against one page of results — acceptable for a farm's
-   * realistic outstanding-payable volume; a dedicated `?purchaseId=`/`?expenseId=` filter would be a
-   * small, worthwhile backend follow-up if this ever needs to page past its first ~100 rows for this
-   * purpose specifically (flagged, not silently worked around further). */
-  listPayables(limit = 100): Promise<CursorPage<PayableWithDerived>> {
-    return apiFetchPage<PayableWithDerived>("/purchasing/payables", { searchParams: { limit } });
+  /** `GET /purchasing/payables/:id/payments` — one payable's payment history, oldest first, in one request. */
+  listPayablePayments(payableId: string): Promise<PayablePayment[]> {
+    return apiFetch<PayablePayment[]>(`/purchasing/payables/${payableId}/payments`);
+  },
+  /** `POST /purchasing/payables/:id/payments` — pays a purchase or expense payable atomically (payment, allocation and
+   * ledger in one transaction; needs `purchasing.create`). Replaces the two-step `/finance/payments` + `/allocations`. */
+  payPayable(payableId: string, dto: PayPayablePayload, idempotencyKey: string): Promise<unknown> {
+    return apiFetch<unknown>(`/purchasing/payables/${payableId}/payments`, {
+      method: "POST",
+      body: dto,
+      headers: { "Idempotency-Key": idempotencyKey },
+    });
   },
 
   /** `POST /purchasing/purchases/:id/void` (RAKHAL-377) — `finance.reverse`. Refuses if the

@@ -1,8 +1,6 @@
 "use client"; // detail query + payment-history fan-out + sheet state
 
-import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ArrowRightToLine, Banknote, Ban } from "lucide-react";
 import { Badge } from "@rakhal/ui/ui/badge";
@@ -12,69 +10,37 @@ import { DateText } from "@/components/shared/date-text";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { Can } from "@/lib/auth/permissions";
-import { inventoryApi } from "@/features/inventory/api";
-import { useFinancialAccounts, usePaymentHistory } from "@/features/finance/hooks/use-finance-v2";
-import { usePurchase } from "../hooks/use-purchasing";
-import type { PayableStatus, PurchaseLine, PurchaseListRow } from "../types";
+import { usePayablePayments, usePurchase } from "../hooks/use-purchasing";
+import { paymentDisplay, type PaymentDisplay } from "../payment-display";
+import type { PurchaseLine, PurchaseListRow } from "../types";
 
-const VARIANT_BY_STATUS: Record<PayableStatus, "warning" | "success" | "destructive"> = {
+const VARIANT_BY_STATUS: Record<PaymentDisplay, "warning" | "success" | "destructive"> = {
   UNPAID: "warning",
   PARTIALLY_PAID: "warning",
+  PART_PAID: "warning",
   PAID: "success",
   OVERDUE: "destructive",
 };
 
-type LineKind = "MEDICINE" | "FEED_ITEM" | "EQUIPMENT";
+const INVENTORY_TAB: Record<NonNullable<PurchaseLine["itemKind"]>, string> = { MEDICINE: "medicine", FEED: "feed", EQUIPMENT: "others" };
 
-function lineTarget(line: PurchaseLine): { kind: LineKind; id: string } | null {
-  if (line.medicineId) return { kind: "MEDICINE", id: line.medicineId };
-  if (line.feedItemId) return { kind: "FEED_ITEM", id: line.feedItemId };
-  if (line.equipmentId) return { kind: "EQUIPMENT", id: line.equipmentId };
-  return null;
-}
-
-const INVENTORY_TAB: Record<LineKind, string> = { MEDICINE: "medicine", FEED_ITEM: "feed", EQUIPMENT: "others" };
-
-/** The line stores only an item id — fetch the item for its name + unit. Cached per id, so reopening a
- * purchase (or two lines of one item) costs nothing. */
-function useLineItem(target: { kind: LineKind; id: string } | null) {
-  return useQuery({
-    queryKey: ["purchasing", "v2", "line-item", target?.kind, target?.id],
-    enabled: target != null,
-    staleTime: 60_000,
-    queryFn: async () => {
-      if (!target) return null;
-      if (target.kind === "MEDICINE") {
-        const m = await inventoryApi.findMedicine(target.id);
-        return { name: m.name, unit: m.unit.symbol };
-      }
-      if (target.kind === "FEED_ITEM") {
-        const f = await inventoryApi.findFeedItem(target.id);
-        return { name: f.name, unit: f.unit.symbol };
-      }
-      const e = await inventoryApi.findEquipment(target.id);
-      return { name: e.name, unit: e.unit?.symbol ?? "" };
-    },
-  });
-}
-
+/** The detail response joins the item name, unit and kind onto each line: no request per line. */
 function LineRow({ line }: { line: PurchaseLine }) {
   const t = useTranslations("purchasing.detailSheet");
-  const target = lineTarget(line);
-  const item = useLineItem(target);
-  const label = item.data?.name ?? (item.isLoading ? t("loadingItem") : t("unknownItem"));
+  const target = line.itemKind ?? null;
+  const label = line.itemName ?? t("unknownItem");
   return (
     <div className="flex items-start justify-between gap-3 p-3">
       <div className="flex min-w-0 flex-col gap-0.5">
         {target ? (
-          <Link href={`/inventory?tab=${INVENTORY_TAB[target.kind]}`} className="truncate text-sm font-medium text-primary hover:underline">
+          <Link href={`/inventory?tab=${INVENTORY_TAB[target]}`} className="truncate text-sm font-medium text-primary hover:underline">
             {label}
           </Link>
         ) : (
           <span className="truncate text-sm font-medium text-foreground">{label}</span>
         )}
         <span className="text-xs text-muted-foreground">
-          {Number(line.quantity)} {item.data?.unit ?? ""} × <MoneyText amount={Number(line.unitCost)} className="inline" />
+          {Number(line.quantity)} {line.itemUnit ?? ""} × <MoneyText amount={Number(line.unitCost)} className="inline" />
         </span>
       </div>
       <MoneyText amount={Number(line.totalAmount)} className="shrink-0 text-sm font-medium" />
@@ -86,7 +52,7 @@ function LineRow({ line }: { line: PurchaseLine }) {
  * Purchase detail — opened by clicking a Purchases row. Shows what was bought (lines, each linking to
  * its Inventory tab), what was paid and when (the payable's payment history, oldest first), the
  * server-derived paid / outstanding / status, and the actions that belong to a document: **Pay**
- * (`finance.create`, while something is owed) and **Void** (`finance.reverse`, refused server-side if a
+ * (`purchasing.create`, while something is owed) and **Void** (`finance.reverse`, refused server-side if a
  * payment is allocated). Cross-links go to Inventory (per line), Finance and the Activity Log.
  */
 export function PurchaseDetailSheet({
@@ -109,13 +75,9 @@ export function PurchaseDetailSheet({
   const tMethods = useTranslations("finance.settlementsV2.methodOptions");
   const detail = usePurchase(open ? purchase?.id : undefined);
   const payableId = detail.data?.payable?.id;
-  // `usePaymentHistory` has no per-document endpoint behind it: it loads every payment, then each one's
-  // allocations (one request each). Run it only when the user asks, never just by opening the sheet.
-  const [historyFor, setHistoryFor] = useState<string | null>(null);
-  const wantHistory = open && purchase != null && historyFor === purchase.id;
-  const history = usePaymentHistory("PAYABLE", wantHistory ? payableId : undefined);
-  const { data: accounts } = useFinancialAccounts();
-  const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+  // One request: `GET /purchasing/payables/:id/payments` lists just this payable's payments, oldest first.
+  const history = usePayablePayments(payableId, open);
+  const display = purchase ? paymentDisplay(purchase) : null;
 
   const voided = purchase?.status === "VOIDED";
   const outstanding = purchase ? Number(purchase.outstanding) : 0;
@@ -139,9 +101,7 @@ export function PurchaseDetailSheet({
         {purchase ? (
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 py-4">
             <div className="flex flex-wrap items-center gap-1.5">
-              {purchase.paymentStatus ? (
-                <Badge variant={VARIANT_BY_STATUS[purchase.paymentStatus]}>{tStatus(`statusOptions.${purchase.paymentStatus}`)}</Badge>
-              ) : null}
+              {display ? <Badge variant={VARIANT_BY_STATUS[display]}>{tStatus(`statusOptions.${display}`)}</Badge> : null}
               {voided ? <Badge variant="destructive">{tStatus("voided")}</Badge> : null}
             </div>
 
@@ -201,26 +161,24 @@ export function PurchaseDetailSheet({
               <h3 className="text-sm font-semibold text-foreground">{t("payments")}</h3>
               {!payableId ? (
                 <p className="text-sm text-muted-foreground">{detail.isLoading ? t("loading") : t("paidAtCreation")}</p>
-              ) : !wantHistory ? (
-                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setHistoryFor(purchase.id)}>
-                  {t("showPayments")}
-                </Button>
+              ) : history.isError ? (
+                <ErrorState description={t("loadError")} onRetry={() => void history.refetch()} />
               ) : history.isLoading ? (
                 <p className="text-sm text-muted-foreground">{t("loading")}</p>
-              ) : history.rows.length === 0 ? (
+              ) : (history.data ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("noPayments")}</p>
               ) : (
                 <div className="flex flex-col divide-y divide-border rounded-xl border border-border">
-                  {history.rows.map((row) => (
-                    <div key={`${row.paymentId}-${row.amount}`} className="flex items-center justify-between gap-3 p-3">
+                  {(history.data ?? []).map((row) => (
+                    <div key={row.paymentId} className="flex items-center justify-between gap-3 p-3">
                       <div className="flex flex-col gap-0.5">
                         <DateText date={row.transactionDate} className="text-sm text-foreground" />
                         <span className="text-xs text-muted-foreground">
-                          {accountName.get(row.financialAccountId) ?? ""} {tMethods(row.method)}
+                          {tMethods(row.method)}
                           {row.referenceNumber ? ` · ${row.referenceNumber}` : ""}
                         </span>
                       </div>
-                      <MoneyText amount={row.amount} className="text-sm font-medium" />
+                      <MoneyText amount={Number(row.amount)} className="text-sm font-medium" />
                     </div>
                   ))}
                 </div>
@@ -249,7 +207,7 @@ export function PurchaseDetailSheet({
                 </Button>
               </Can>
               {outstanding > 0 ? (
-                <Can I="finance.create">
+                <Can I="purchasing.create">
                   <Button type="button" className="h-12 flex-1" onClick={() => onPay(purchase)}>
                     <Banknote className="mr-1.5 size-4" aria-hidden />
                     {t("pay")}

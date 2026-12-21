@@ -143,15 +143,24 @@ export class PaySupplierUseCase {
     // recordPayment`/`allocatePayment` calls above don't log themselves
     // (they were called with `tx`), so this is the only log entry this
     // operation produces — no double-logging.
-    await this.activityLog.record({
-      farmId,
-      module: ActivityLogModule.FINANCE,
-      eventTitle: 'Supplier Payment Recorded',
-      actionDetails: `Paid ৳${dto.amount} against payable ${dto.payableId} via ${dto.method}. Status now ${result.payable.status}.`,
-      actorId: userId,
-      financialImpact: -Number(dto.amount),
-    });
-
+    // The payment is committed: a failed audit write must not turn it into a 500 (the client
+    // would retry and pay twice), same non-fatal handling as `PurchaseService`.
+    try {
+      await this.activityLog.record({
+        farmId,
+        module: ActivityLogModule.FINANCE,
+        eventTitle: 'Supplier Payment Recorded',
+        actionDetails: `Paid ৳${dto.amount} against payable ${dto.payableId} via ${dto.method}. Status now ${result.payable.status}.`,
+        actorId: userId,
+        financialImpact: -Number(dto.amount),
+      });
+    } catch (error) {
+      this.log.error('Supplier payment activity log failed', {
+        farmId,
+        payableId: dto.payableId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     return result;
   }
 }

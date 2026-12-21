@@ -8119,7 +8119,9 @@
         "UTILITIES": "Utilities",
         "BREEDING": "Breeding",
         "TRANSFER_FEE": "Transfer Fee",
-        "DEPRECIATION": "Depreciation"
+        "DEPRECIATION": "Depreciation",
+        "OTHER": "Other",
+        "HEALTH": "Health"
       },
       "description": "Description",
       "amount": "Amount",
@@ -8187,6 +8189,8 @@
     "filters": {
       "statusLabel": "Payment status",
       "allStatuses": "All Statuses",
+      "searchPlaceholder": "Search number or supplier…",
+      "searchLabel": "Search purchases and expenses",
       "statusOptions": {
         "UNPAID": "Unpaid",
         "PARTIALLY_PAID": "Partially Paid",
@@ -8215,11 +8219,13 @@
       "statusOptions": {
         "UNPAID": "Unpaid",
         "PARTIALLY_PAID": "Partially Paid",
+        "PART_PAID": "Part paid",
         "PAID": "Paid",
         "OVERDUE": "Overdue"
       },
       "voided": "Voided",
       "void": "Void",
+      "pay": "Pay",
       "errorTitle": "Couldn't load expenses",
       "emptyTitle": "No expenses recorded yet",
       "emptyDescription": "Record an expense to see it here."
@@ -8240,6 +8246,7 @@
       "statusOptions": {
         "UNPAID": "Unpaid",
         "PARTIALLY_PAID": "Partially Paid",
+        "PART_PAID": "Part paid",
         "PAID": "Paid",
         "OVERDUE": "Overdue"
       },
@@ -8271,6 +8278,22 @@
       "nutrition": "Nutrition profile",
       "nutritionRequired": "Required",
       "nutritionHint": "Dry matter, crude protein and energy are required. The new feed item keeps this profile for recipes and restocks."
+    },
+    "payDialog": {
+      "title": "Pay",
+      "close": "Close",
+      "description": "Record a payment against what is owed.",
+      "owed": "Still owed",
+      "amount": "Amount",
+      "method": "Method",
+      "transactionDate": "Payment date",
+      "referenceNumber": "Reference (optional)",
+      "cancel": "Cancel",
+      "submit": "Pay",
+      "saving": "Paying…",
+      "successToast": "Payment recorded.",
+      "genericError": "Couldn't record the payment. Try again.",
+      "overpay": "More than what is owed."
     },
     "detailSheet": {
       "title": "Purchase",
