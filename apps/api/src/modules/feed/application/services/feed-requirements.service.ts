@@ -831,6 +831,36 @@ export class FeedRequirementsService {
     return out;
   }
 
+  /** API shape of a group target's header fields (shared by `GET /feed/requirements?animalGroupId=` and the recipes). */
+  groupShape(t: GroupTarget | null) {
+    return {
+      animal_group_name: t?.name ?? null,
+      group_member_count: t ? t.memberCount : null,
+      group_removed: t?.removed ?? false,
+      mixed_group_warning: t?.warning
+        ? {
+            nutrient: t.warning.nutrient,
+            max_over_mean_pct: t.warning.maxOverMeanPct,
+            underfed_members: t.warning.underfedMembers,
+            member_count: t.warning.memberCount,
+          }
+        : null,
+    };
+  }
+
+  /** `GET /feed/requirements?animalGroupId=`: the mean per-cow requirement of the group's current members. */
+  async forGroup(farmId: string, groupId: string) {
+    const target = (await this.groupTargets(farmId, [groupId])).get(groupId);
+    return {
+      animal_group_id: groupId,
+      ...this.groupShape(target ?? null),
+      data_source: { weight: 'group_mean', milk_yield: 'group_mean' },
+      requirements: target?.requirements
+        ? this.reqShape(target.requirements)
+        : null,
+    };
+  }
+
   /** The current active member ids of an Animal Group (W1: Feed Today feeds every one of them). */
   async groupMemberIds(farmId: string, groupId: string): Promise<string[]> {
     const rows = await this.prisma.animalGroupMember.findMany({

@@ -100,6 +100,7 @@ import {
 import {
   FeedRequirementCattleCalcDto,
   FeedRequirementHerdCalcDto,
+  FeedRequirementGroupDto,
   FeedRequirementsBatchDto,
 } from 'src/modules/feed/presentation/dto/feed-requirement-calc-response.dto';
 import {
@@ -153,6 +154,7 @@ export class FeedController {
     FeedRequirementCattleCalcDto,
     FeedRequirementHerdCalcDto,
     FeedRequirementsBatchDto,
+    FeedRequirementGroupDto,
   )
   @ApiResponse({
     status: 200,
@@ -166,6 +168,7 @@ export class FeedController {
         data: {
           oneOf: [
             { $ref: getSchemaPath(FeedRequirementsBatchDto) },
+            { $ref: getSchemaPath(FeedRequirementGroupDto) },
             { $ref: getSchemaPath(FeedRequirementCattleCalcDto) },
             { $ref: getSchemaPath(FeedRequirementHerdCalcDto) },
           ],
@@ -180,6 +183,9 @@ export class FeedController {
     // RAKHAL-454: `?cattleIds=a,b,c` is the batched per-cow mode (requirement + data-quality flags).
     if (query.cattleIds?.length)
       return this.requirements.forCattle(farmId, query.cattleIds, query.date);
+    // W1: `?animalGroupId=` is the mean requirement of a group's current members.
+    if (query.animalGroupId)
+      return this.requirements.forGroup(farmId, query.animalGroupId);
     return this.requirements.calc(farmId, query);
   }
 

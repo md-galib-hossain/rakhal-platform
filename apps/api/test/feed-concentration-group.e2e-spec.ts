@@ -153,6 +153,17 @@ describe('Feed Formulator — group target for TMR recipes (e2e)', () => {
     expect(r.requirements.dm_kg).toBeCloseTo((dm[0] + dm[1]) / 2, 1);
     expect(r.balance_score).not.toBeNull();
 
+    // The same mean is readable without a recipe (the builder's live preview).
+    const preview = await request(server())
+      .get(api(`/feed/requirements?animalGroupId=${groupId}`))
+      .set(...auth(owner))
+      .expect(200);
+    expect(preview.body.data.group_member_count).toBe(2);
+    expect(preview.body.data.requirements.dm_kg).toBeCloseTo(
+      r.requirements.dm_kg,
+      2,
+    );
+
     // Live membership: a third cow joins, the next read counts her and moves the mean.
     const c = await createCow('C', 300);
     await request(server())

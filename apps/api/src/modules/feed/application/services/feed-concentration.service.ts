@@ -1055,18 +1055,8 @@ export class FeedConcentrationService {
       target_type: row.targetType,
       cattle_id: row.cattleId,
       animal_group_id: row.animalGroupId,
-      animal_group_name: groupTarget?.name ?? null,
-      group_member_count: groupTarget ? groupTarget.memberCount : null,
-      /** The group was deleted: no requirement until a new group is chosen. */
-      group_removed: groupTarget?.removed ?? false,
-      mixed_group_warning: groupTarget?.warning
-        ? {
-            nutrient: groupTarget.warning.nutrient,
-            max_over_mean_pct: groupTarget.warning.maxOverMeanPct,
-            underfed_members: groupTarget.warning.underfedMembers,
-            member_count: groupTarget.warning.memberCount,
-          }
-        : null,
+      // group_removed: the group was deleted, so no requirement until a new group is chosen.
+      ...this.feedRequirements.groupShape(groupTarget),
       duration_days: row.durationDays,
       target_weight_kg: row.targetWeightKg,
       target_milk_l: row.targetMilkL,
