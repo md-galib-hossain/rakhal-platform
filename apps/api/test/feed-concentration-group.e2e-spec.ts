@@ -12,7 +12,7 @@ import {
 import { concentrateDerivedFeedItemId, createFeedItem } from './utils/feed';
 
 /**
- * W1 (T-20261221-galib-09): a TMR recipe can target an Animal Group (live membership). The requirement is the mean of
+ * W1 (T-20261221-galib-05): a TMR recipe can target an Animal Group (live membership). The requirement is the mean of
  * the current members' per-cow requirements, computed on read; Feed Today feeds every current member.
  *
  * Requires the dev stack up + `pnpm seed`.
