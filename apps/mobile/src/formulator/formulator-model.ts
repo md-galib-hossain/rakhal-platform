@@ -396,3 +396,12 @@ export function parseInventoryCheck(data: unknown): InventoryCheck | null {
 export function producedKg(detail: RecipeDetail): number {
   return Math.round(detail.lines.reduce((a, l) => a + l.amountKg, 0) * 100) / 100;
 }
+
+/** A fresh `Idempotency-Key` for one finalize attempt; a retry of the same attempt reuses it (ADR-006). */
+export function newIdempotencyKey(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
