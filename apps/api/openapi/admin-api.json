@@ -11198,6 +11198,56 @@
         ],
         "type": "object"
       },
+      "FeedRequirementGroupDto": {
+        "properties": {
+          "animal_group_id": {
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "data_source": {
+            "$ref": "#/components/schemas/RequirementCalcDataSourceDto"
+          },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "requirements": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequirementProfileDto"
+              }
+            ],
+            "description": "Null when the group was deleted or has no active animals.",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
+          "data_source",
+          "requirements"
+        ],
+        "type": "object"
+      },
       "FeedRequirementHerdCalcDto": {
         "properties": {
           "data_source": {

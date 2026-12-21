@@ -8887,6 +8887,16 @@ export interface components {
             requirements: components["schemas"]["RequirementProfileDto"];
             source: components["schemas"]["RequirementSource"];
         };
+        FeedRequirementGroupDto: {
+            animal_group_id: string;
+            animal_group_name: string | null;
+            data_source: components["schemas"]["RequirementCalcDataSourceDto"];
+            group_member_count: number | null;
+            group_removed: boolean;
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
+            /** @description Null when the group was deleted or has no active animals. */
+            requirements: components["schemas"]["RequirementProfileDto"] | null;
+        };
         FeedRequirementHerdCalcDto: {
             data_source: components["schemas"]["RequirementCalcDataSourceDto"];
             inputs: components["schemas"]["RequirementCalcInputsDto"];
@@ -16143,6 +16153,7 @@ export interface operations {
     FeedController_getRequirements: {
         parameters: {
             query?: {
+                animalGroupId?: string;
                 animalType?: "COW" | "HEIFER" | "DRY";
                 bcs?: number;
                 cattleId?: string;
@@ -16168,7 +16179,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["FeedRequirementsBatchDto"] | components["schemas"]["FeedRequirementCattleCalcDto"] | components["schemas"]["FeedRequirementHerdCalcDto"];
+                        data: components["schemas"]["FeedRequirementsBatchDto"] | components["schemas"]["FeedRequirementGroupDto"] | components["schemas"]["FeedRequirementCattleCalcDto"] | components["schemas"]["FeedRequirementHerdCalcDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
