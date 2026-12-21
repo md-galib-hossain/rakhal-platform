@@ -115,14 +115,20 @@ export function FitGrid({ rows, ids, testID = 'fit-grid' }: FitGridProps) {
               <StatusBadge tone={STATE_TONE[row.state]} label={stateText} singleLine testID={`${testID}-${row.id}-badge`} />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: tokens.spacing.xs }}>
-              <AnimatedNumber
-                value={row.supply}
-                digits={decimals}
-                format={(n) => format.numberSafe(n, { fractionDigits: decimals })}
-                role="body"
-                color="foreground"
-                style={{ fontWeight: '700' }}
-              />
+              {row.state === 'unknown' ? (
+                <Text role="body" color="mutedForeground" style={{ fontWeight: '700' }}>
+                  {'\u2013'}
+                </Text>
+              ) : (
+                <AnimatedNumber
+                  value={row.supply}
+                  digits={decimals}
+                  format={(n) => format.numberSafe(n, { fractionDigits: decimals })}
+                  role="body"
+                  color="foreground"
+                  style={{ fontWeight: '700' }}
+                />
+              )}
               <Text role="caption" color="mutedForeground">
                 {needText !== null ? `/ ${needText} ${unitText}` : unitText}
               </Text>

@@ -65,8 +65,8 @@ Web bugs / UX (mobile does not copy these):
 
 API gaps:
 
-11. **A1 No paging or search on concentrations** (W5).
-12. **A2 No idempotency on finalize** (W7).
+11. **A1 No paging or search on concentrations** (W5). **Fixed in this PR:** `GET /feed/concentrations/page`.
+12. **A2 No idempotency on finalize** (W7). **Fixed in this PR:** `Idempotency-Key` on `POST /feed/concentrations/:id/finalize`.
 13. `POST /feed/plans/preview-fit` takes `cattleId` or `manual`, not `weightKg` at the top level (400 "property weightKg should not
     exist"); fine, just undocumented in the web types.
 14. Finalize of a Concentrate Mixer promotes the item and produces the stock in two separate transactions; if the second fails

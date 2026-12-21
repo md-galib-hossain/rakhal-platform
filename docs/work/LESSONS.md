@@ -239,3 +239,13 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **A promoted concentrate item and its prepared batch are one mix.** The API reports `preparedStockKg` on the item and already folds it into `currentStock`/`stockStatus`; the Feeding picker lists the prepared batch (the row that is fed) and hides the promoted item when a batch exists, so the mix is never listed twice. Never print the raw `feedClass` enum word; use the class label keys.
 - **Adjust-stock uses the item's own unit, not kg** (Crushed maize is in 50 kg bags): `adjustment: 10` added 500 kg. Convert before undoing test data.
 - **`Edit`/Python text writes keep CRLF only if you read and write in text mode**; check `git diff --stat` stays small after touching the message files.
+
+## 2026-12-21, Claude Code session (T-20261221-galib-01, mobile Feed Formulator)
+
+- **The dev API on the usual port may run another checkout's code.** A new route returned 404 "not found" (it was matched as `/:id` by the old controller). Before an emulator check of a new route, build and start the API from your own worktree (`pnpm build`, then `PORT=<free> node dist/main`, `.env` copied in and deleted afterwards) and point Metro at it with `EXPO_PUBLIC_API_PORT`. Other sessions' Metro often holds 8081 and 8082: pick another port.
+- **Run each e2e spec in its own jest process on Windows.** A `--testRegex a|b` is cut at the `|` by cmd.exe. In a worktree under `.claude/` API jest also needs `--testMatch "**/src/modules/feed/**/*.spec.ts"`.
+- **`POST /auth/refresh` takes `refreshToken` and `farmId` in the JSON body.** Using the cookie jar fails with "invalid csrf token". The access token lives minutes: refresh before each scripted call, never log in per call (throttle).
+- **`POST /feed/plans/preview-fit` wants `manual: { weightKg, milkTargetL }`** (not top-level `weightKg`), or `cattleId`; extra properties give 400.
+- **Do not show 0 for a nutrient that is not measured.** The fit grid shows a dash and the "Not measured" badge; the web showed 0 (finding W6).
+- **An emulator can vanish between sessions** (not killed by you). Cold boot: `emulator -avd Pixel_8 -no-snapshot-load`; if `adb shell` hangs for minutes, kill only the qemu you started, `adb kill-server`, boot again.
+- **GateGuard denies the first Write of every new file.** State importers, API and the instruction in one line, then repeat the identical Write; the whole content is sent twice, so keep new files few and write each once.

@@ -9,7 +9,7 @@
  * Online only (the formulator reads live stock and prices). ADR-007: no shadows.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -18,6 +18,7 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -69,6 +70,8 @@ function RecipesList() {
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
   const canCreate = can(permissions, 'feed.create');
+  const { fontScale } = useWindowDimensions();
+  const stackHeader = shouldStack(fontScale);
 
   const [kind, setKind] = useState<KindFilter>('ALL');
   const [localSearch, setLocalSearch] = useState('');
@@ -108,8 +111,15 @@ function RecipesList() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="formulator-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="title" color="foreground" style={{ flex: 1, fontWeight: '700' }} accessibilityRole="header">
+        <View
+          style={{
+            flexDirection: stackHeader ? 'column' : 'row',
+            alignItems: stackHeader ? 'stretch' : 'center',
+            justifyContent: 'space-between',
+            gap: tokens.spacing.sm,
+          }}
+        >
+          <Text role="title" color="foreground" style={stackHeader ? { fontWeight: '700' } : { flex: 1, fontWeight: '700' }} accessibilityRole="header">
             {t('formulator.list.title')}
           </Text>
           {canCreate ? (
@@ -118,7 +128,7 @@ function RecipesList() {
               leadingIcon="plus"
               variant="primary"
               size="md"
-              fullWidth={false}
+              fullWidth={stackHeader}
               onPress={() => setBuilderOpen(true)}
               testID="formulator-new"
             />
