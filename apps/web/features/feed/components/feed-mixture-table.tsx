@@ -55,11 +55,16 @@ const numberFmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2)
  * (its fixed DM%/CP%/Fat%/NDF% or ME MJ/kg-DM) as a small annotation underneath — user request
  * 2026-07-17: "how much % DM does Napier grass have, and how much kg does that turn into at the
  * amount added". The computed value already answers the kg question; `rate` answers the %/rate one. */
-function NutrientCell({ value, rate, toneClass }: { value: number; rate: string | null; toneClass: string }) {
+/** Minerals are tiny in kg (0.0056), so they show in grams (W9). */
+const MINERAL_KEYS = new Set<string>(["calciumKg", "phosphorusKg"]);
+const gramsFmt = (kg: number) => `${(Math.round(kg * 10000) / 10).toString()} g`;
+
+/** `value === null` = the nutrient is not measured for this item: a dash, never a fake 0 (W6). */
+function NutrientCell({ value, rate, toneClass, asGrams = false }: { value: number | null; rate: string | null; toneClass: string; asGrams?: boolean }) {
   return (
     <TableCell className={cn("text-center", toneClass)}>
       <div className="flex flex-col items-center leading-tight">
-        <span>{numberFmt(value)}</span>
+        <span>{value == null ? "—" : asGrams ? gramsFmt(value) : numberFmt(value)}</span>
         {rate != null ? <span className="text-xs text-muted-foreground">{rate}</span> : null}
       </div>
     </TableCell>
@@ -189,6 +194,17 @@ export function FeedMixtureTable({
     if (col.unit !== "%") return dmKg > 0 ? `${numberFmt(nutrientTotal / dmKg)} ${col.unit}` : null;
     return `${numberFmt(dmKg > 0 ? (nutrientTotal / dmKg) * 100 : 0)}%`;
   }
+
+  /** Nutrients no used line measures: the totals show a dash, not a 0 that looks like a real result (W6). */
+  const unmeasured = useMemo(() => {
+    const out = new Set<string>();
+    const used = items.filter((i) => i.amountKg > 0).map((i) => effectiveById.get(formLineKey(i)));
+    if (used.length === 0 || used.some((e) => e == null)) return out;
+    for (const col of NUTRIENT_COLUMNS) {
+      if (used.every((e) => e![col.rateKey] == null)) out.add(col.key);
+    }
+    return out;
+  }, [items, effectiveById]);
 
   const dailyTotals = useMemo(() => {
     const divisor = cowCount > 0 ? cowCount : 1;
@@ -409,7 +425,8 @@ export function FeedMixtureTable({
                       return (
                         <NutrientCell
                           key={col.key}
-                          value={c?.[col.key] ?? 0}
+                          value={eff && rate == null ? null : (c?.[col.key] ?? 0)}
+                          asGrams={MINERAL_KEYS.has(col.key)}
                           rate={rate != null ? `${numberFmt(rate)}${col.unit === "%" ? "%" : ` ${col.unit}`}` : null}
                           toneClass={GROUP_STYLES[col.group].text}
                         />
@@ -460,8 +477,9 @@ export function FeedMixtureTable({
                 {NUTRIENT_COLUMNS.map((col) => (
                   <NutrientCell
                     key={col.key}
-                    value={dailyTotals[col.key]}
-                    rate={totalsRate(col, dailyTotals[col.key], dailyTotals.dmKg)}
+                    value={unmeasured.has(col.key) ? null : dailyTotals[col.key]}
+                    asGrams={MINERAL_KEYS.has(col.key)}
+                    rate={unmeasured.has(col.key) ? null : totalsRate(col, dailyTotals[col.key], dailyTotals.dmKg)}
                     toneClass={GROUP_STYLES[col.group].text}
                   />
                 ))}
@@ -524,8 +542,9 @@ export function FeedMixtureTable({
                   {NUTRIENT_COLUMNS.map((col) => (
                     <NutrientCell
                       key={col.key}
-                      value={totals[col.key] * effectiveDays}
-                      rate={totalsRate(col, totals[col.key], totals.dmKg)}
+                      value={unmeasured.has(col.key) ? null : totals[col.key] * effectiveDays}
+                      asGrams={MINERAL_KEYS.has(col.key)}
+                      rate={unmeasured.has(col.key) ? null : totalsRate(col, totals[col.key], totals.dmKg)}
                       toneClass={cn(GROUP_STYLES[col.group].text, "font-bold")}
                     />
                   ))}

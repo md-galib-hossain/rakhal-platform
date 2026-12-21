@@ -9,14 +9,34 @@
 import type { MessageKey } from '../i18n/messages.ts';
 import { can, type Permission } from '../permissions/can.ts';
 
-export type TabKey = 'home' | 'cattle' | 'milk' | 'events' | 'inventory' | 'purchasing' | 'feed' | 'tasks' | 'more';
+export type TabKey =
+  | 'home'
+  | 'cattle'
+  | 'milk'
+  | 'events'
+  | 'inventory'
+  | 'purchasing'
+  | 'feed'
+  | 'tasks'
+  | 'formulator'
+  | 'more';
 
 export interface TabConfig {
   key: TabKey;
   /** expo-router route name inside `app/(tabs)` (`index` is Home). */
   routeName: string;
   /** Absolute path used for navigation and for restoring the last tab. */
-  href: '/' | '/cattle' | '/milk' | '/events' | '/inventory' | '/purchasing' | '/feed' | '/tasks' | '/more';
+  href:
+    | '/'
+    | '/cattle'
+    | '/milk'
+    | '/events'
+    | '/inventory'
+    | '/purchasing'
+    | '/feed'
+    | '/tasks'
+    | '/formulator'
+    | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -42,6 +62,7 @@ export const TABS: readonly TabConfig[] = [
     permission: 'purchasing.read',
   },
   { key: 'tasks', routeName: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
+  { key: 'formulator', routeName: 'formulator', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
   { key: 'more', routeName: 'more', href: '/more', labelKey: 'nav.more', permission: null },
 ];
 
@@ -57,12 +78,12 @@ export function tabByHref(href: string): TabConfig | undefined {
 /** Tabs drawn in the bottom bar itself. Every other tab, plus the extra screens, lives in the More sheet. */
 export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'feed'];
 
-export type MoreItemKey = 'inventory' | 'purchasing' | 'tasks' | 'events' | 'settings';
+export type MoreItemKey = 'inventory' | 'purchasing' | 'tasks' | 'events' | 'formulator' | 'settings';
 
 export interface MoreItem {
   key: MoreItemKey;
-  /** Where the item goes. Inventory, Purchasing, Tasks, Events and Settings are hidden tabs (the bottom bar stays). */
-  href: '/inventory' | '/purchasing' | '/tasks' | '/events' | '/more';
+  /** Where the item goes. Inventory, Purchasing, Tasks, Events, Formulator and Settings are hidden tabs (the bottom bar stays). */
+  href: '/inventory' | '/purchasing' | '/tasks' | '/events' | '/formulator' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -73,6 +94,7 @@ export const MORE_ITEMS: readonly MoreItem[] = [
   { key: 'purchasing', href: '/purchasing', labelKey: 'nav.purchasing', permission: 'purchasing.read' },
   { key: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'events', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
+  { key: 'formulator', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
   { key: 'settings', href: '/more', labelKey: 'nav.settings', permission: null },
 ];
 

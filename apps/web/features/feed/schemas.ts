@@ -53,7 +53,7 @@ export const createFeedConcentrationItemSchema = z.object({
 export const createFeedFormSchema = z
   .object({
     kind: z.enum(feedConcentrationKinds),
-    name: z.string().trim().min(1),
+    name: z.string().trim().min(1, { message: "errNameRequired" }),
     durationDays: z.number().int().min(1).optional(),
     targetType: z.enum(feedTargetTypes),
     cattleId: z.string().optional(),
@@ -63,11 +63,11 @@ export const createFeedFormSchema = z
     items: z.array(createFeedConcentrationItemSchema),
   })
   .refine((v) => v.kind !== "FEED_MIXTURE" || v.targetType !== "INDIVIDUAL" || Boolean(v.cattleId), {
-    message: "An animal must be selected",
+    message: "errCattleRequired",
     path: ["cattleId"],
   })
   .refine((v) => v.kind !== "FEED_MIXTURE" || v.targetType !== "GROUP" || Boolean(v.groupId), {
-    message: "A group must be selected",
+    message: "errGroupRequired",
     path: ["groupId"],
   });
 

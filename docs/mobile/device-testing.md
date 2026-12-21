@@ -191,6 +191,12 @@ Pixel 8 AVD, Expo Go SDK 58, Metro on 8082 (8081 was taken), API built from the 
 Verified: Create feed item sheet from Inventory (validation errors, pinned footer, zero-stock default, reference price); detail sheet shows reference price and nutrition; Edit nutrition sheet opens prefilled; feeding picker shows the Create button and the Out of stock badge on zero-stock rows; Create from the picker with an opening stock (50 kg, cost 15, date) selects the new item and shows "50 kg in stock".
 Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offline state of the Create button (jest only). Test rows are named `ZZ-TEST-M-*`; delete them through the API afterwards.
 
+## Feed Formulator (T-20261221-galib-01), checked on the device 2026-12-21 (read-only)
+
+- Needs the NEW routes (`GET /feed/concentrations/page`, idempotent finalize): run the API from the branch (`node dist/main` after `pnpm build`, with `PORT` set), not a dev API started from another checkout. The dev API on 5005 was the main checkout's older code and answers `/feed/concentrations/page` as an id lookup (404).
+- Seen on the Pixel 8 emulator (Expo Go, light, then dark at 200% font): More, Feed Formulator; Recipes list (row, Draft badge, kind chips, search); recipe detail (lines, totals, footer Delete + Finalize fixed); New recipe (mixer and TMR, average animal fields, Add feed picker with class chips, amounts, live Balance score and the fit grid with Close / Off target / Not measured badges); Needs (average animal 550 kg, 20 L: DM 17.85, CP 2.13, ME 155.65, calcium 40 g).
+- NOT run on a device: Save, Finalize, Delete (the logged-in farm was a real one, so no write was pressed), Bangla, TalkBack, a worker login, scrolling past one page of recipes. Covered by jest only: `src/formulator/FormulatorScreen.test.tsx`.
+- Expo Go's own floating tools button sits over the right end of the title row and search field; it is not part of the app.
 
 ## Purchasing (T-20261221-galib-02), checked on the device 2026-12-21
 

@@ -64,6 +64,7 @@ function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocu
     case 'tasks':
       return <TasksIcon size={size} color={color} focused={isFocused} />;
     case 'feed':
+    case 'formulator':
       return <FeedIcon size={size} color={color} focused={isFocused} />;
     case 'health':
       return <HealthIcon size={size} color={color} focused={isFocused} />;

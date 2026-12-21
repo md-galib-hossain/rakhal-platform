@@ -3,14 +3,22 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
   Put,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
 import { SessionGuard } from 'src/modules/auth/presentation/guards/session.guard';
 import { FarmContextGuard } from 'src/modules/tenant-access/presentation/guards/farm-context.guard';
@@ -30,6 +38,7 @@ import {
   BulkDeleteConcentrationDto,
   CreateConcentrationDto,
   FinalizeConcentrationDto,
+  ListConcentrationsPageQueryDto,
   ListConcentrationsQueryDto,
   NormalizeConcentrationDto,
   UpdateConcentrationDto,
@@ -129,6 +138,7 @@ export class FeedController {
     private readonly requirements: FeedRequirementsService,
     private readonly requirementSettings: RequirementSettingsService,
     private readonly concentrations: FeedConcentrationService,
+    private readonly idempotency: IdempotencyService,
     private readonly distributions: FeedDistributionService,
     private readonly stock: FeedStockService,
     private readonly rationResolver: FeedRationResolverService,
@@ -236,6 +246,18 @@ export class FeedController {
     return this.concentrations.list(farmId, query.kind, query.includeArchived);
   }
 
+  /** Cursor-paged, searchable version of the list above (`search`, `kind`, `limit`, `cursor`). Declared before
+   * `concentrations/:id` so `page` is never read as an id. */
+  @Get('concentrations/page')
+  @RequirePermission('feed.read')
+  @ApiPaginatedResponse(ConcentrationSummaryDto)
+  listConcentrationsPage(
+    @CurrentFarmId() farmId: string,
+    @Query() query: ListConcentrationsPageQueryDto,
+  ) {
+    return this.concentrations.listPage(farmId, query);
+  }
+
   @Post('concentrations')
   @RequirePermission('feed.create')
   @ApiEnvelopeResponse(ConcentrationDetailDto, { status: 201 })
@@ -324,18 +346,29 @@ export class FeedController {
   @Post('concentrations/:id/finalize')
   @RequirePermission('feed.update')
   @ApiEnvelopeResponse(ConcentrationFinalizeResponseDto, { status: 201 })
-  finalizeConcentration(
+  @ApiIdempotencyKey()
+  async finalizeConcentration(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Body() dto: FinalizeConcentrationDto,
   ) {
-    return this.concentrations.finalize(
-      farmId,
-      userId,
-      id,
-      dto.batchQuantityKg,
+    // Every finalize deducts stock and creates a batch, so a double tap or a retry after a timeout used to feed
+    // twice. With an Idempotency-Key a repeat returns the first answer instead (ADR-006); without one it behaves as before.
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: `feed.finalizeConcentration:${id}`,
+        key: idempotencyKey,
+        body: dto,
+      },
+      () =>
+        this.concentrations.finalize(farmId, userId, id, dto.batchQuantityKg),
     );
+    return unwrapIdempotent(res, outcome);
   }
 
   /** Which lines of this recipe are backed by inventory the farm owns, and which must be added
@@ -426,12 +459,27 @@ export class FeedController {
   @Post('distributions')
   @RequirePermission('feed.distribution-log')
   @ApiEnvelopeResponse(FeedDistributionResponseDto, { status: 201 })
-  logDistribution(
+  @ApiIdempotencyKey()
+  async logDistribution(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: LogDistributionDto,
   ) {
-    return this.distributions.create(farmId, userId, dto);
+    // Feed Today deducts stock on every call; with an Idempotency-Key a double tap or a retry returns the first
+    // answer instead of logging (and deducting) twice. Without a key it behaves as before.
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'feed.logDistribution',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.distributions.create(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   // ---- Feeding Grid (2026-08-15, replaces Quick Feed) ---------------------

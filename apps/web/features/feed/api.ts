@@ -73,6 +73,17 @@ export const feedApi = {
       searchParams: kind ? { kind } : undefined,
     });
   },
+  /** `GET /feed/concentrations/page` — newest first, cursor-paged, server search + kind (W5: the plain list is one
+   * unpaged array and was 3,495 rows on the dev farm). */
+  listConcentrationsPage(
+    params: { kind?: FeedConcentrationKind; search?: string },
+    cursor?: string,
+    limit = 20,
+  ): Promise<CursorPage<FeedConcentrationSummary>> {
+    return apiFetchPage<FeedConcentrationSummary>("/feed/concentrations/page", {
+      searchParams: { kind: params.kind, search: params.search || undefined, cursor, limit },
+    });
+  },
   getConcentration(id: string): Promise<FeedConcentrationDetail> {
     return apiFetch<FeedConcentrationDetail>(`/feed/concentrations/${id}`);
   },
@@ -92,8 +103,16 @@ export const feedApi = {
   getConcentrationInventoryCheck(id: string): Promise<ConcentrationInventoryCheck> {
     return apiFetch<ConcentrationInventoryCheck>(`/feed/concentrations/${id}/inventory-check`);
   },
-  finalizeConcentration(id: string, dto?: FinalizeConcentrationPayload): Promise<FinalizeConcentrationResult> {
-    return apiFetch<FinalizeConcentrationResult>(`/feed/concentrations/${id}/finalize`, { method: "POST", body: dto });
+  finalizeConcentration(
+    id: string,
+    dto?: FinalizeConcentrationPayload,
+    idempotencyKey?: string,
+  ): Promise<FinalizeConcentrationResult> {
+    return apiFetch<FinalizeConcentrationResult>(`/feed/concentrations/${id}/finalize`, {
+      method: "POST",
+      body: dto,
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
+    });
   },
   normalize(dto: NormalizeConcentrationPayload): Promise<NormalizeConcentrationResult> {
     return apiFetch<NormalizeConcentrationResult>("/feed/concentrations/normalize", { method: "POST", body: dto });
@@ -136,8 +155,12 @@ export const feedApi = {
   },
   /** "Feed Today" — the target (one cow vs the herd) is derived server-side from `concentrationId`,
    * never supplied here directly (see `LogDistributionPayload`'s doc comment). */
-  logDistribution(dto: LogDistributionPayload): Promise<FeedDistribution> {
-    return apiFetch<FeedDistribution>("/feed/distributions", { method: "POST", body: dto });
+  logDistribution(dto: LogDistributionPayload, idempotencyKey?: string): Promise<FeedDistribution> {
+    return apiFetch<FeedDistribution>("/feed/distributions", {
+      method: "POST",
+      body: dto,
+      ...(idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : {}),
+    });
   },
   listDistributions(params: {
     cattleId?: string;

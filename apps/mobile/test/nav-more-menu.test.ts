@@ -10,14 +10,14 @@ test('bar shows exactly Home, Animal, Milk, Feeding', () => {
 });
 
 test('owner sees every More item in order', () => {
-  assert.deepEqual(keys(['*']), ['inventory', 'purchasing', 'tasks', 'events', 'settings']);
+  assert.deepEqual(keys(['*']), ['inventory', 'purchasing', 'tasks', 'events', 'formulator', 'settings']);
 });
 
 test('More items follow permissions; Settings is always there', () => {
   assert.deepEqual(keys(['task.read']), ['tasks', 'settings']);
   assert.deepEqual(keys(['purchasing.read']), ['purchasing', 'settings']);
   assert.deepEqual(keys(['inventory.*', 'cattle.read']), ['inventory', 'events', 'settings']);
-  assert.deepEqual(keys(['feed.read']), ['settings']); // Feeding is a bar tab now, not a More item
+  assert.deepEqual(keys(['feed.read']), ['formulator', 'settings']); // Feeding is a bar tab; the Formulator is a More item
   assert.deepEqual(keys(null), ['settings']);
 });
 

@@ -6129,6 +6129,8 @@
   },
   "feed": {
     "concentrationTemplate": "Concentrate Mixer",
+    "noRecipesFound": "No recipes match this search.",
+    "searchRecipes": "Search recipes by name",
     "createNewTemplate": "Create New Concentrate Mixer",
     "feedMixture": "Total Mixed Ration (TMR)",
     "createNewFeed": "Create New TMR",
@@ -6366,7 +6368,13 @@
         "assumed_zero": "no data — assumed 0"
       },
       "feedDurationPlaceholder": "e.g. 7",
-      "tmrNeedsConcentrate": "A Total Mixed Ration needs at least one finalized Concentrate Mixer. Finalize a Concentrate Mixer first, then add its \"concentrate mix\" item here."
+      "tmrNeedsConcentrate": "A Total Mixed Ration needs at least one finalized Concentrate Mixer. Finalize a Concentrate Mixer first, then add its \"concentrate mix\" item here.",
+      "groupFirstCowNote": "Needs are taken from the first animal in the group.",
+      "normalizeNeedsTarget": "Normalize needs a target: pick an animal or enter a weight and milk first.",
+      "perAverageCow": "Amounts and totals are per animal. A whole-herd target is for an average cow.",
+      "errNameRequired": "Enter a name.",
+      "errCattleRequired": "Select an animal.",
+      "errGroupRequired": "Select a group."
     },
     "detail": {
       "title": "Feed Details",

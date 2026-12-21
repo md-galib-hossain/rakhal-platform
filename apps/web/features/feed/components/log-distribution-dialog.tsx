@@ -1,7 +1,7 @@
 "use client"; // per-line actual-kg inputs + a real mutation on submit
 
 import { todayLocalIso } from "@/lib/local-date";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowRightToLine } from "lucide-react";
@@ -13,6 +13,7 @@ import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { AnimalLink } from "@/components/shared/animal-link";
 import { useCattleDetail } from "@/features/cattle/hooks/use-cattle";
+import { newIdempotencyKey } from "../lib/idempotency";
 import { useConcentrationDetail, useLogDistribution } from "../hooks/use-feed";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
 import { Label } from "@rakhal/ui/ui/label";
@@ -72,6 +73,9 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
   const [notes, setNotes] = useState("");
   const [distributedAt, setDistributedAt] = useState(todayStr());
   const [submitting, setSubmitting] = useState(false);
+  // One key per Feed Today attempt (kept until it succeeds, so a retry replays) + a sync guard against a double click.
+  const attemptKey = useRef(newIdempotencyKey());
+  const busy = useRef(false);
 
   const actualBySource = Object.fromEntries(
     (detail.data?.lines ?? []).map((line) => [
@@ -98,10 +102,11 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
   }
 
   async function handleConfirm() {
-    if (!detail.data) return;
+    if (!detail.data || busy.current) return;
+    busy.current = true;
     setSubmitting(true);
     try {
-      await logDistribution.mutateAsync({
+      await logDistribution.mutateAsync({ idempotencyKey: attemptKey.current, dto: {
         concentrationId: id,
         distributedAt: distributedAt || undefined,
         notes: notes.trim() || undefined,
@@ -117,12 +122,14 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
             refusalKg: l.refusalKg,
           })),
         ],
-      });
+      }});
+      attemptKey.current = newIdempotencyKey();
       toast.success(t("loggedToast"));
       onOpenChange(false);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("genericError"));
     } finally {
+      busy.current = false;
       setSubmitting(false);
     }
   }
