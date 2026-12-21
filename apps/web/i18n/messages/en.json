@@ -6280,6 +6280,17 @@
       }
     },
     "table": {
+      "fitTitle": "Against the requirement",
+      "fit": {"dm": "Dry matter",
+      "cp": "Protein",
+      "me": "Energy",
+      "ndf": "Fibre (NDF)",
+      "fat": "Fat"},
+      "fitState": {"ok": "on target",
+      "warn": "a bit off",
+      "bad": "far off",
+      "unknown": "not measured"},
+      "fitNote": "+ is over the requirement, - is under. The score above caps each nutrient at 100%, so it can hide an excess.",
       "amount": "Amount",
       "dmKg": "DM (kg)",
       "protein": "Protein",

@@ -150,7 +150,8 @@ describe('Purchasing — Purchase + PurchaseLine + Payable (e2e, RAKHAL-348)', (
     const payableBody = payableRes.body as {
       data: { status: PayableStatus; outstanding: string };
     };
-    expect(payableBody.data.status).toBe(PayableStatus.UNPAID);
+    // 20,000 of 30,000 was paid up front, so the payable is part paid (owner option A).
+    expect(payableBody.data.status).toBe(PayableStatus.PARTIALLY_PAID);
     expect(Number(payableBody.data.outstanding)).toBe(10000);
 
     // The journal always balances — sum of debits equals sum of credits for

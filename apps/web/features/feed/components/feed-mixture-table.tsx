@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, Package, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Minus, Package, Sparkles, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rakhal/ui/ui/table";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
@@ -20,6 +20,8 @@ import type { CreateFeedFormItem } from "../schemas";
 import { formLineKey, itemStockKg, kgPerUnit } from "../lib/recipe-line";
 import { Chip } from "@rakhal/ui/ui/chip";
 import { useFeedStock } from "../hooks/use-feed";
+import { useRequirementSettings } from "../hooks/use-requirement-settings";
+import { bandsFromSettings, nutrientFitRows, type FitNutrientId, type FitState } from "../lib/nutrient-fit";
 import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
 import { FeedItemStockBadge } from "./feed-item-stock-badge";
 
@@ -55,6 +57,27 @@ const numberFmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2)
  * (its fixed DM%/CP%/Fat%/NDF% or ME MJ/kg-DM) as a small annotation underneath — user request
  * 2026-07-17: "how much % DM does Napier grass have, and how much kg does that turn into at the
  * amount added". The computed value already answers the kg question; `rate` answers the %/rate one. */
+const FIT_STYLE: Record<FitState, { tone: string; Icon: typeof CheckCircle2 }> = {
+  ok: { tone: "border-success bg-success-tint text-success", Icon: CheckCircle2 },
+  warn: { tone: "border-warning bg-warning-tint text-warning", Icon: AlertTriangle },
+  bad: { tone: "border-destructive bg-destructive-tint text-destructive", Icon: XCircle },
+  unknown: { tone: "border-border bg-muted text-muted-foreground", Icon: Minus },
+};
+
+/** One nutrient: name, signed percent (or a dash when unmeasured), status text and icon. Colour is never the only signal. */
+function FitChip({ label, deltaPct, state, stateLabel }: { label: string; deltaPct: number | null; state: FitState; stateLabel: string }) {
+  const { tone, Icon } = FIT_STYLE[state];
+  const value = deltaPct == null ? "—" : `${deltaPct > 0 ? "+" : ""}${deltaPct}%`;
+  return (
+    <li className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm", tone)}>
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className="font-medium">{label}</span>
+      <span className="font-semibold">{value}</span>
+      <span className="text-xs">{stateLabel}</span>
+    </li>
+  );
+}
+
 /** Minerals are tiny in kg (0.0056), so they show in grams (W9). */
 const MINERAL_KEYS = new Set<string>(["calciumKg", "phosphorusKg"]);
 const gramsFmt = (kg: number) => `${(Math.round(kg * 10000) / 10).toString()} g`;
@@ -238,6 +261,17 @@ export function FeedMixtureTable({
   }, [itemById, feedStockQuery.data]);
 
   const score = requirements ? balanceScore(totals, requirements) : null;
+  const settings = useRequirementSettings();
+  /** Over/under per nutrient next to the score (the score caps each nutrient at 100%, so it hides an excess). */
+  const fitRows = useMemo(() => {
+    if (!requirements) return [];
+    const missing = new Set<FitNutrientId>();
+    // No per-line profile (a saved recipe read from the server) cannot say "unmeasured", so a total of exactly 0
+    // for NDF or fat with feed in the mix is shown as not measured too, never as "100% short".
+    if (unmeasured.has("ndfKg") || totals.ndfKg === 0) missing.add("ndf");
+    if (unmeasured.has("fatKg") || totals.fatKg === 0) missing.add("fat");
+    return nutrientFitRows(totals, requirements, missing, bandsFromSettings(settings.data?.effective));
+  }, [requirements, totals, unmeasured, settings.data]);
   const band = score != null ? balanceScoreBand(score) : null;
 
   function cellTone(actual: number, required: number | undefined) {
@@ -599,6 +633,24 @@ export function FeedMixtureTable({
           >
             {t("percentCompleted", { score })}
           </p>
+        </div>
+      ) : null}
+
+      {score != null && fitRows.length > 0 ? (
+        <div className="flex flex-col gap-2" data-testid="nutrient-fit">
+          <p className="text-sm font-medium text-foreground">{t("fitTitle")}</p>
+          <ul className="flex flex-wrap gap-2">
+            {fitRows.map((row) => (
+              <FitChip
+                key={row.id}
+                label={t(`fit.${row.id}`)}
+                deltaPct={row.deltaPct}
+                state={row.state}
+                stateLabel={t(`fitState.${row.state}`)}
+              />
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">{t("fitNote")}</p>
         </div>
       ) : null}
     </div>

@@ -534,7 +534,7 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
       paidAmount: '1000.00',
     });
     expect(rows.get(part.id)).toMatchObject({
-      paymentStatus: 'UNPAID',
+      paymentStatus: 'PARTIALLY_PAID', // the up-front part counts as paid (owner option A)
       outstanding: '600.00',
       paidAmount: '400.00',
     });

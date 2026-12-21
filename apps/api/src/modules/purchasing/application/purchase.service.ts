@@ -48,6 +48,7 @@ import { PayableService } from './payable.service';
  */
 function buildPurchasePaymentStatusWhere(
   status: PayableStatus,
+  upFrontPaidIds: string[],
 ): Prisma.PurchaseWhereInput {
   const now = new Date();
   const notOverdue: Prisma.PurchaseWhereInput = {
@@ -68,6 +69,8 @@ function buildPurchasePaymentStatusWhere(
           { payable: { isNot: null } },
           { payable: { closedAt: null } },
           { payable: { allocations: { none: {} } } },
+          // Part-paid at creation counts as paid: it is PARTIALLY_PAID, never UNPAID.
+          { id: { notIn: upFrontPaidIds } },
           notOverdue,
         ],
       };
@@ -76,7 +79,12 @@ function buildPurchasePaymentStatusWhere(
         AND: [
           { payable: { isNot: null } },
           { payable: { closedAt: null } },
-          { payable: { allocations: { some: {} } } },
+          {
+            OR: [
+              { payable: { allocations: { some: {} } } },
+              { id: { in: upFrontPaidIds } },
+            ],
+          },
           notOverdue,
         ],
       };
@@ -616,6 +624,17 @@ export class PurchaseService {
     }
   }
 
+  /** Ids of this farm's purchases that were part-paid when recorded: their `Payable` holds less than the total. */
+  private async findUpFrontPaidIds(farmId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT p.id
+      FROM "Purchase" p
+      JOIN "Payable" pay ON pay."purchaseId" = p.id
+      WHERE p."farmId" = ${farmId}
+        AND p."totalAmount" > pay."totalAmount"`;
+    return rows.map((r) => r.id);
+  }
+
   async findOne(farmId: string, id: string): Promise<PurchaseWithLines> {
     return this.getOrThrow(this.prisma, farmId, id);
   }
@@ -631,6 +650,13 @@ export class PurchaseService {
     farmId: string,
     query: ListPurchasesQueryDto,
   ): Promise<CursorPage<PurchaseListRow>> {
+    // Prisma cannot compare `purchase.totalAmount` with `payable.totalAmount` in a `where`, so the purchases that
+    // were part-paid at creation are looked up once (only for the two statuses that depend on it).
+    const upFrontPaidIds =
+      query.paymentStatus === PayableStatus.UNPAID ||
+      query.paymentStatus === PayableStatus.PARTIALLY_PAID
+        ? await this.findUpFrontPaidIds(farmId)
+        : [];
     const where: Prisma.PurchaseWhereInput = {
       farmId,
       ...(query.search
@@ -659,7 +685,10 @@ export class PurchaseService {
       // A voided purchase is neither paid nor owed, so it never matches a payment-status filter.
       ...(query.paymentStatus
         ? {
-            ...buildPurchasePaymentStatusWhere(query.paymentStatus),
+            ...buildPurchasePaymentStatusWhere(
+              query.paymentStatus,
+              upFrontPaidIds,
+            ),
             status: { not: PurchaseStatus.VOIDED },
           }
         : {}),

@@ -267,3 +267,8 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 - **Do not run `prisma format` on the multi-file schema:** it rewrites unrelated files. Hand-edit and `prisma validate`.
 - **Count group members through `AnimalGroupMember` joined to the active herd, and filter the group's own `deletedAt`.** A member row survives its soft-deleted group, so without the filter a removed group still fed its old cows.
 - **A group recipe scales stock by headcount.** Per-cow amounts times current members for stock draws and cost; the breakdown table gets one row per member. Read membership at feed time, never store it.
+
+
+### 2026-12-21 purchase payment status (T-20261221-galib-04)
+- A `Payable` holds only the unpaid remainder, so what was paid at the counter is `purchase.totalAmount - payable.totalAmount`; it is not stored. Status code that looks only at allocations calls a part-paid purchase UNPAID. Prisma cannot compare two columns in a `where`, so the `?paymentStatus=` filter looks the up-front-paid ids up with one raw query. When you change status semantics, grep the e2e specs for the old status too: three older specs asserted `UNPAID` for a part-paid purchase.
+- `pnpm exec jest --config ./test/jest-e2e.json` inside a `.claude` worktree: pass `--testRegex`, not `--testMatch` (they cannot be combined), or name the spec files as positional patterns.

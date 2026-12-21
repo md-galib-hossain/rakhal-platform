@@ -134,12 +134,9 @@ export class PayableService {
     payableId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<PayableStatus> {
-    const { payable, allocated, outstanding } = await this.getFigures(
-      farmId,
-      payableId,
-      tx,
-    );
-    return this.deriveStatus(payable, allocated, outstanding);
+    const { payable, allocated, outstanding, upFrontPaid } =
+      await this.getFigures(farmId, payableId, tx);
+    return this.deriveStatus(payable, allocated, outstanding, upFrontPaid);
   }
 
   /**
@@ -191,11 +188,14 @@ export class PayableService {
     farmId: string,
     payableId: string,
   ): Promise<PayableWithDerived> {
-    const { payable, allocated, outstanding } = await this.getFigures(
-      farmId,
-      payableId,
+    const { payable, allocated, outstanding, upFrontPaid } =
+      await this.getFigures(farmId, payableId);
+    const status = this.deriveStatus(
+      payable,
+      allocated,
+      outstanding,
+      upFrontPaid,
     );
-    const status = this.deriveStatus(payable, allocated, outstanding);
     return { ...payable, outstanding: outstanding.toString(), status };
   }
 
@@ -264,10 +264,20 @@ export class PayableService {
       };
     }
 
-    const rows = await this.prisma.payable.findMany({
+    const found = await this.prisma.payable.findMany({
       where,
       orderBy: [{ createdAt: query.sortOrder }, { id: query.sortOrder }],
       ...getCursorArgs(query),
+      include: { purchase: { select: { totalAmount: true } } },
+    });
+    // The purchase total is only needed to work out the up-front part; it is not part of the response.
+    const purchaseTotalByPayable = new Map(
+      found.map((p) => [p.id, p.purchase]),
+    );
+    const rows: Payable[] = found.map((p) => {
+      const row: Payable & { purchase?: unknown } = { ...p };
+      delete row.purchase;
+      return row;
     });
 
     const page = toCursorPage(rows, query);
@@ -287,7 +297,16 @@ export class PayableService {
     const items = page.items.map((payable) => {
       const allocated = allocatedById.get(payable.id) ?? 0;
       const outstanding = this.computeOutstanding(payable, allocated);
-      const status = this.deriveStatus(payable, allocated, outstanding);
+      const upFrontPaid = this.upFrontPaid(
+        payable,
+        purchaseTotalByPayable.get(payable.id) ?? null,
+      );
+      const status = this.deriveStatus(
+        payable,
+        allocated,
+        outstanding,
+        upFrontPaid,
+      );
       return { ...payable, outstanding: outstanding.toString(), status };
     });
 
@@ -302,14 +321,18 @@ export class PayableService {
     payable: Payable;
     allocated: Prisma.Decimal;
     outstanding: Prisma.Decimal;
+    upFrontPaid: Prisma.Decimal;
   }> {
     const client: PrismaClientLike = tx ?? this.prisma;
-    const payable = await client.payable.findFirst({
+    const found = await client.payable.findFirst({
       where: { id: payableId, farmId },
+      include: { purchase: { select: { totalAmount: true } } },
     });
-    if (!payable) {
+    if (!found) {
       throw new NotFoundException('Payable not found');
     }
+    const { purchase, ...payable } = found;
+    const upFrontPaid = this.upFrontPaid(payable, purchase);
 
     const agg = await client.paymentAllocation.aggregate({
       where: { payableId: payable.id },
@@ -318,7 +341,12 @@ export class PayableService {
     const allocated = agg._sum.amount ?? 0;
     const outstanding = this.computeOutstanding(payable, allocated);
 
-    return { payable, allocated: toStorage(allocated), outstanding };
+    return {
+      payable,
+      allocated: toStorage(allocated),
+      outstanding,
+      upFrontPaid,
+    };
   }
 
   private computeOutstanding(
@@ -333,13 +361,28 @@ export class PayableService {
     return raw.isNegative() ? toStorage(0) : toStorage(raw);
   }
 
+  /**
+   * What was paid when the purchase was recorded: `purchase.totalAmount - payable.totalAmount` (the payable holds
+   * only the unpaid remainder). Zero for an expense, which is paid in full or not at all.
+   */
+  private upFrontPaid(
+    payable: Payable,
+    purchase: { totalAmount: Prisma.Decimal.Value } | null,
+  ): Prisma.Decimal {
+    if (!purchase) return toStorage(0);
+    const raw = subtract(purchase.totalAmount, payable.totalAmount);
+    return raw.isNegative() ? toStorage(0) : toStorage(raw);
+  }
+
+  /** Owner decision (option A): status follows what was paid in total, up front included. */
   private deriveStatus(
     payable: Payable,
     allocated: Prisma.Decimal.Value,
     outstanding: Prisma.Decimal.Value,
+    upFrontPaid: Prisma.Decimal.Value = 0,
   ): PayableStatus {
     let status: PayableStatus;
-    if (isZero(allocated)) {
+    if (isZero(allocated) && isZero(upFrontPaid)) {
       status = PayableStatus.UNPAID;
     } else if (gte(allocated, payable.totalAmount)) {
       status = PayableStatus.PAID;
