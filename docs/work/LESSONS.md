@@ -272,3 +272,14 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 ### 2026-12-21 purchase payment status (T-20261221-galib-04)
 - A `Payable` holds only the unpaid remainder, so what was paid at the counter is `purchase.totalAmount - payable.totalAmount`; it is not stored. Status code that looks only at allocations calls a part-paid purchase UNPAID. Prisma cannot compare two columns in a `where`, so the `?paymentStatus=` filter looks the up-front-paid ids up with one raw query. When you change status semantics, grep the e2e specs for the old status too: three older specs asserted `UNPAID` for a part-paid purchase.
 - `pnpm exec jest --config ./test/jest-e2e.json` inside a `.claude` worktree: pass `--testRegex`, not `--testMatch` (they cannot be combined), or name the spec files as positional patterns.
+
+## 2026-12-21, Claude Code session (T-20261221-galib-06, first real deploy of sha-d93e6e8)
+
+Full routine: `docs/operations/deployment-dev-phase.md`.
+
+- **A `dc` command without `IMAGE_TAG` runs the `latest` image already on the server, not the release you just deployed.** `deploy.sh` exports `IMAGE_TAG` only inside its own process. Running the backfill by hand with a bare `dc run ... migrate ...` used the old `latest` migrator image, which has no `backfill-starter-feed-items.ts`, and failed with `Cannot find module './backfill-starter-feed-items.ts'`. Fix: prefix `IMAGE_TAG=sha-<7>` on every manual `dc` command that uses an app image.
+- **`dc` is not a program.** It is a shorthand for `docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml`, and an alias is lost at the next login. Create `~/bin/dc` once, run it from `~/rakhal`.
+- **`backup list` printing `== daily ==` and nothing else means the bucket has no daily backups.** It was empty on 2026-12-21, so `deploy.sh`'s pre-deploy backup could not be trusted. Before a release with a destructive migration, either fix the R2 backup or take a local `pg_dump -Fc` to the server disk and verify it with `pg_restore --list`.
+- **Check what the deploy changes against the live version, not against `main`.** The live tag (`.deploy/current`) can be weeks behind `main`: diff migrations, `.env.*.example`, compose, Docker and deploy scripts from the live sha to the new one before deploying.
+- **A migration that drops tables cannot be rolled back by `rollback.sh`.** Prefer two releases (add, then drop). If it ships in one, a verified dump is the only way back.
+- **A data backfill that existing rows need is not part of `deploy.sh`.** It must be named in the PR description and run by hand with the pinned tag (idempotent, safe to run twice).
