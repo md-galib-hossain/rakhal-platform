@@ -94,6 +94,8 @@ export function fromApiRequirements(r: {
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
+/** Minerals are a few grams a day: kg at 2 dp is noise, 4 dp keeps the gram (mirrors the backend). */
+const round4 = (v: number) => Math.round(v * 10000) / 10000;
 
 export function computeTotals(
   lines: FormulaLine[],
@@ -134,25 +136,27 @@ export function computeTotals(
       rupKg: round(cpKg * ((eff.rupPct ?? 0) / 100)),
       starchKg: round(dm * ((eff.starchPct ?? 0) / 100)),
       adfKg: round(dm * ((eff.adfPct ?? 0) / 100)),
-      calciumKg: round(dm * ((eff.calciumPct ?? 0) / 100)),
-      phosphorusKg: round(dm * ((eff.phosphorusPct ?? 0) / 100)),
+      calciumKg: round4(dm * ((eff.calciumPct ?? 0) / 100)),
+      phosphorusKg: round4(dm * ((eff.phosphorusPct ?? 0) / 100)),
       tdnKg: round(dm * ((eff.tdnPct ?? 0) / 100)),
       costTk: round(line.amountKg * eff.pricePerKg),
     };
     items.push(item);
-    totals.dmKg += item.dmKg;
-    totals.cpKg += item.cpKg;
-    totals.meMj += item.meMj;
-    totals.fatKg += item.fatKg;
-    totals.ndfKg += item.ndfKg;
-    totals.rdpKg += item.rdpKg;
-    totals.rupKg += item.rupKg;
-    totals.starchKg += item.starchKg;
-    totals.adfKg += item.adfKg;
-    totals.calciumKg += item.calciumKg;
-    totals.phosphorusKg += item.phosphorusKg;
-    totals.tdnKg += item.tdnKg;
-    totals.totalCostTk += item.costTk;
+    // Totals come from the UNROUNDED values and are rounded once at the end (same as the backend), so the
+    // preview matches the saved recipe and the plan fit.
+    totals.dmKg += dm;
+    totals.cpKg += cpKg;
+    totals.meMj += dm * eff.meMjPerKgDm;
+    totals.fatKg += dm * ((eff.fatPct ?? 0) / 100);
+    totals.ndfKg += dm * ((eff.ndfPct ?? 0) / 100);
+    totals.rdpKg += cpKg * ((eff.rdpPct ?? 0) / 100);
+    totals.rupKg += cpKg * ((eff.rupPct ?? 0) / 100);
+    totals.starchKg += dm * ((eff.starchPct ?? 0) / 100);
+    totals.adfKg += dm * ((eff.adfPct ?? 0) / 100);
+    totals.calciumKg += dm * ((eff.calciumPct ?? 0) / 100);
+    totals.phosphorusKg += dm * ((eff.phosphorusPct ?? 0) / 100);
+    totals.tdnKg += dm * ((eff.tdnPct ?? 0) / 100);
+    totals.totalCostTk += line.amountKg * eff.pricePerKg;
   }
 
   return {
@@ -167,8 +171,8 @@ export function computeTotals(
       rupKg: round(totals.rupKg),
       starchKg: round(totals.starchKg),
       adfKg: round(totals.adfKg),
-      calciumKg: round(totals.calciumKg),
-      phosphorusKg: round(totals.phosphorusKg),
+      calciumKg: round4(totals.calciumKg),
+      phosphorusKg: round4(totals.phosphorusKg),
       tdnKg: round(totals.tdnKg),
       totalCostTk: round(totals.totalCostTk),
     },

@@ -56,6 +56,27 @@ describe('formula-math', () => {
   ]);
 
   describe('computeTotals', () => {
+    it('rounds the totals once at the end, from unrounded line values (W8), and keeps minerals to the gram (W9)', () => {
+      const m = new Map<string, EffectiveFeed>([
+        [
+          'x',
+          eff('x', { dmPct: 90, cpPct: 9, calciumPct: 0.4, pricePerKg: 7 }),
+        ],
+      ]);
+      // 3 lines of 0.37 kg: each line's CP is 0.02997 -> 0.03, so the sum of rounded lines is 0.09;
+      // the true total is 0.08991 -> 0.09, but with 0.31 kg lines the rounded-line sum drifts.
+      const lines = [0.31, 0.31, 0.31, 0.31, 0.31].map((amountKg) => ({
+        lineKey: 'x',
+        amountKg,
+      }));
+      const { items, totals } = computeTotals(lines, m);
+      const roundedSum = items.reduce((a, i) => a + i.cp_kg, 0);
+      expect(totals.cp_kg).toBe(Math.round(0.31 * 5 * 0.9 * 0.09 * 100) / 100);
+      expect(roundedSum).not.toBe(totals.cp_kg);
+      // Ca: 5 * 0.31 * 0.9 * 0.4% = 0.00558 kg = 5.58 g, not 0.01
+      expect(totals.calcium_kg).toBeCloseTo(0.0056, 4);
+    });
+
     it('computes DM off as-fed and CP/ME off DM, plus cost', () => {
       const { items, totals } = computeTotals(
         [{ lineKey: 'a', amountKg: 10 }],
