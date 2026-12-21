@@ -493,35 +493,28 @@ export class FeedConcentrationService {
       ReturnType<typeof this.feedStock.produceFromConcentration>
     > | null = null;
     if (row.kind === 'CONCENTRATE_TEMPLATE') {
-      const item = await this.prisma.$transaction((tx) =>
-        this.upsertPromotedItem(tx, farmId, userId, row, totals, totalAsFedKg, {
-          createIfMissing: true,
-        }),
-      );
-      if (item) {
-        this.log.info(
-          'Feed concentration promoted/refreshed into a zero-stock feed item',
-          {
-            farmId,
-            concentrationId: row.id,
-            feedItemId: item.id,
-            userId,
-          },
-        );
-        promotedItem = this.mapPromotedItem(item.feedItem);
-      }
-
       // RAKHAL-421: every finalize also produces a fresh FeedStock batch — a distinct physical
-      // lot, not an upsert like the item promotion above.
+      // lot, not an upsert like the item promotion. Promotion + batch deductions + stock run in ONE
+      // transaction (W-atomic): a failure in the stock step can no longer leave a promoted item
+      // behind with no batch.
       const qtyKg = batchQuantityKg ?? totalAsFedKg;
       if (qtyKg <= 0) {
         throw new BadRequestException(
           'batchQuantityKg must be greater than zero',
         );
       }
-      stock = await this.prisma.$transaction(async (tx) => {
+      const done = await this.prisma.$transaction(async (tx) => {
+        const item = await this.upsertPromotedItem(
+          tx,
+          farmId,
+          userId,
+          row,
+          totals,
+          totalAsFedKg,
+          { createIfMissing: true },
+        );
         await this.applyBatchDeductions(farmId, userId, tx, deductions);
-        return this.feedStock.produceFromConcentration(
+        const produced = await this.feedStock.produceFromConcentration(
           farmId,
           userId,
           {
@@ -534,7 +527,21 @@ export class FeedConcentrationService {
           },
           tx,
         );
+        return { item, produced };
       });
+      stock = done.produced;
+      if (done.item) {
+        this.log.info(
+          'Feed concentration promoted/refreshed into a zero-stock feed item',
+          {
+            farmId,
+            concentrationId: row.id,
+            feedItemId: done.item.id,
+            userId,
+          },
+        );
+        promotedItem = this.mapPromotedItem(done.item.feedItem);
+      }
       this.log.info('Concentrate Mixer finalize produced a FeedStock batch', {
         farmId,
         concentrationId: row.id,
