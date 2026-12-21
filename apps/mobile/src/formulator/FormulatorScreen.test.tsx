@@ -57,7 +57,7 @@ interface Seen {
   posts: { url: string; body: unknown }[];
 }
 
-function makeHandler(opts: { permissions?: string[]; enough?: boolean; pages?: unknown[][] } = {}) {
+function makeHandler(opts: { permissions?: string[]; enough?: boolean; pages?: unknown[][]; detail?: unknown } = {}) {
   const seen: Seen = { urls: [], posts: [] };
   const perms = opts.permissions ?? ['*'];
   const handler: Handler = (url, body, method) => {
@@ -81,7 +81,18 @@ function makeHandler(opts: { permissions?: string[]; enough?: boolean; pages?: u
           : { can_finalize: true, lines: [], missing: [], shortfalls: [] },
       );
     }
-    if (method === 'GET' && /\/feed\/concentrations\/r1$/.test(url)) return ok(DETAIL);
+    if (method === 'GET' && /\/feed\/concentrations\/r1$/.test(url)) return ok(opts.detail ?? DETAIL);
+    if (method === 'GET' && /\/animal-groups/.test(url)) return ok({ items: [{ id: 'g1', name: 'High yielders', memberCount: 4 }] });
+    if (method === 'GET' && /\/feed\/requirements\?animalGroupId=g1/.test(url)) {
+      return ok({
+        animal_group_id: 'g1',
+        animal_group_name: 'High yielders',
+        group_member_count: 4,
+        group_removed: false,
+        mixed_group_warning: { nutrient: 'me', max_over_mean_pct: 31, underfed_members: 2, member_count: 4 },
+        requirements: { dm_kg: 18, cp_kg: 3, me_mj: 200, ndf_kg: 6, fat_kg: 0.8 },
+      });
+    }
     if (method === 'POST' && /\/finalize$/.test(url)) {
       seen.posts.push({ url, body });
       return ok({ ok: true });
@@ -158,6 +169,49 @@ describe('FormulatorScreen', () => {
     fireEvent.press(screen.getByTestId('formulator-finalize-confirm'));
     await waitFor(() => expect(seen.posts.length).toBe(1));
     expect(seen.posts[0]!.url).toMatch(/\/feed\/concentrations\/r1\/finalize$/);
+  });
+
+  it('detail: a group recipe says "average of N animals" and shows the mixed-group warning as text (en)', async () => {
+    const detail = {
+      ...DETAIL,
+      target_type: 'GROUP',
+      animal_group_id: 'g1',
+      animal_group_name: 'High yielders',
+      group_member_count: 4,
+      group_removed: false,
+      mixed_group_warning: { nutrient: 'me', max_over_mean_pct: 31, underfed_members: 2, member_count: 4 },
+    };
+    await open({ detail });
+    await waitFor(() => expect(screen.getByTestId('formulator-row-r1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('formulator-row-r1'));
+    await waitFor(() => expect(screen.getByTestId('formulator-detail-target')).toBeTruthy());
+    expect(screen.getByTestId('formulator-detail-target').props.children).toContain('High yielders');
+    expect(screen.getByTestId('formulator-detail-group-average')).toBeTruthy();
+    expect(JSON.stringify(screen.getByTestId('formulator-detail-group-mixed').props.children)).toContain('31');
+  });
+
+  it('detail: a recipe whose group was removed says so (bn)', async () => {
+    const detail = { ...DETAIL, target_type: 'GROUP', animal_group_id: null, group_removed: true, requirements: null, balance_score: null };
+    await open({ detail }, 'bn');
+    await waitFor(() => expect(screen.getByTestId('formulator-row-r1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('formulator-row-r1'));
+    await waitFor(() => expect(screen.getByTestId('formulator-detail-group-removed')).toBeTruthy());
+    expect(screen.queryByTestId('formulator-detail-group-average')).toBeNull();
+  });
+
+  it('builder: picking a group reads its mean requirement and shows the average and the mixed-group warning', async () => {
+    const { seen } = await open();
+    await waitFor(() => expect(screen.getByTestId('formulator-new')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('formulator-new'));
+    await waitFor(() => expect(screen.getByTestId('formulator-builder-save')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('formulator-builder-kind-FEED_MIXTURE'));
+    await waitFor(() => expect(screen.getByTestId('formulator-builder-target-group')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('formulator-builder-target-group'));
+    await waitFor(() => expect(screen.getByTestId('formulator-builder-group-g1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('formulator-builder-group-g1'));
+    await waitFor(() => expect(seen.urls.some((u) => /animalGroupId=g1/.test(u))).toBe(true));
+    await waitFor(() => expect(screen.getByTestId('formulator-builder-group-note-average')).toBeTruthy());
+    expect(screen.getByTestId('formulator-builder-group-note-mixed')).toBeTruthy();
   });
 
   it('detail: a stock shortfall is listed and finalize stays disabled', async () => {

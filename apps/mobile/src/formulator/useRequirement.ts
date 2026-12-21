@@ -10,38 +10,61 @@ import { DEFAULT_BANDS, type FitBands } from './fit.ts';
 import {
   buildRequirementBody,
   parseBands,
+  parseGroupRequirement,
   parseRequirement,
   type AnimalInput,
+  type GroupRequirement,
   type Requirement,
 } from './formulator-model.ts';
 
-export type RequirementTarget = { cattleId: string } | { animal: AnimalInput } | null;
+export type RequirementTarget = { cattleId: string } | { groupId: string } | { animal: AnimalInput } | null;
 export type RequirementStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export function useRequirement(target: RequirementTarget, enabled = true): {
   status: RequirementStatus;
   requirement: Requirement | null;
+  /** W1: who is in the group and the mixed-group warning; null for a cow or an average animal. */
+  group: GroupRequirement | null;
   retry: () => void;
 } {
   const { client } = useAuth();
   const [status, setStatus] = useState<RequirementStatus>('idle');
   const [requirement, setRequirement] = useState<Requirement | null>(null);
+  const [group, setGroup] = useState<GroupRequirement | null>(null);
   const [attempt, setAttempt] = useState(0);
   const seq = useRef(0);
 
   // A stable key: the effect re-runs when the target means something else, not on every new object.
-  const key = target === null ? '' : 'cattleId' in target ? `c:${target.cattleId}` : `a:${target.animal.weightKg}:${target.animal.milkLitres}`;
+  const key = target === null ? '' : 'cattleId' in target ? `c:${target.cattleId}` : 'groupId' in target ? `g:${target.groupId}` : `a:${target.animal.weightKg}:${target.animal.milkLitres}`;
 
   useEffect(() => {
     if (!enabled || target === null) {
       setStatus('idle');
       setRequirement(null);
+      setGroup(null);
       return;
     }
     const run = (seq.current += 1);
     setStatus('loading');
     // Wait a beat so typing a weight does not fire a request per keystroke.
     const timer = setTimeout(() => {
+      if ('groupId' in target) {
+        client
+          .get<unknown>('/feed/requirements', { query: { animalGroupId: target.groupId } })
+          .then((res) => {
+            if (run !== seq.current) return;
+            const parsed = parseGroupRequirement(res.data);
+            setGroup(parsed);
+            setRequirement(parsed?.requirement ?? null);
+            setStatus(parsed ? 'ready' : 'error');
+          })
+          .catch(() => {
+            if (run !== seq.current) return;
+            setStatus('error');
+          });
+        return;
+      }
+      setGroup(null);
       client
         .post<unknown>('/feed/plans/preview-fit', buildRequirementBody(target))
         .then((res) => {
@@ -59,7 +82,7 @@ export function useRequirement(target: RequirementTarget, enabled = true): {
   }, [client, key, enabled, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, requirement, retry };
+  return { status, requirement, group, retry };
 }
 
 /** The farm's fit bands; the server defaults until (or unless) they load. */

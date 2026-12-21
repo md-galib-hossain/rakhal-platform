@@ -4591,6 +4591,14 @@
       },
       "ConcentrationDetailDto": {
         "properties": {
+          "animal_group_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
           "balance_score": {
             "nullable": true,
             "type": "number"
@@ -4606,6 +4614,13 @@
           "duration_days": {
             "nullable": true,
             "type": "number"
+          },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -4625,6 +4640,15 @@
               "$ref": "#/components/schemas/ConcentrationLineDto"
             },
             "type": "array"
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -4663,6 +4687,11 @@
           "name",
           "target_type",
           "cattle_id",
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
           "duration_days",
           "target_weight_kg",
           "target_milk_l",
@@ -5079,6 +5108,14 @@
       },
       "ConcentrationSummaryDto": {
         "properties": {
+          "animal_group_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
           "balance_score": {
             "nullable": true,
             "type": "number"
@@ -5095,6 +5132,13 @@
             "nullable": true,
             "type": "number"
           },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -5107,6 +5151,15 @@
                 "$ref": "#/components/schemas/FeedConcentrationKind"
               }
             ]
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -5145,6 +5198,11 @@
           "name",
           "target_type",
           "cattle_id",
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
           "duration_days",
           "target_weight_kg",
           "target_milk_l",
@@ -5682,6 +5740,9 @@
       },
       "CreateConcentrationDto": {
         "properties": {
+          "animalGroupId": {
+            "type": "string"
+          },
           "cattleId": {
             "type": "string"
           },
@@ -5713,7 +5774,8 @@
           "targetType": {
             "enum": [
               "INDIVIDUAL",
-              "HERD"
+              "HERD",
+              "GROUP"
             ],
             "type": "string"
           },
@@ -11136,6 +11198,56 @@
         ],
         "type": "object"
       },
+      "FeedRequirementGroupDto": {
+        "properties": {
+          "animal_group_id": {
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "data_source": {
+            "$ref": "#/components/schemas/RequirementCalcDataSourceDto"
+          },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "requirements": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequirementProfileDto"
+              }
+            ],
+            "description": "Null when the group was deleted or has no active animals.",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
+          "data_source",
+          "requirements"
+        ],
+        "type": "object"
+      },
       "FeedRequirementHerdCalcDto": {
         "properties": {
           "data_source": {
@@ -11531,7 +11643,8 @@
       "FeedTargetType": {
         "enum": [
           "INDIVIDUAL",
-          "HERD"
+          "HERD",
+          "GROUP"
         ],
         "type": "string"
       },
@@ -17686,6 +17799,34 @@
         ],
         "type": "string"
       },
+      "MixedGroupWarningDto": {
+        "properties": {
+          "max_over_mean_pct": {
+            "type": "number"
+          },
+          "member_count": {
+            "type": "number"
+          },
+          "nutrient": {
+            "enum": [
+              "dm",
+              "cp",
+              "me"
+            ],
+            "type": "string"
+          },
+          "underfed_members": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "nutrient",
+          "max_over_mean_pct",
+          "underfed_members",
+          "member_count"
+        ],
+        "type": "object"
+      },
       "ModulesCattleDto": {
         "properties": {
           "avg_daily_milk_target_range": {
@@ -23108,6 +23249,9 @@
       },
       "UpdateConcentrationDto": {
         "properties": {
+          "animalGroupId": {
+            "type": "string"
+          },
           "cattleId": {
             "type": "string"
           },
@@ -23131,7 +23275,8 @@
           "targetType": {
             "enum": [
               "INDIVIDUAL",
-              "HERD"
+              "HERD",
+              "GROUP"
             ],
             "type": "string"
           },

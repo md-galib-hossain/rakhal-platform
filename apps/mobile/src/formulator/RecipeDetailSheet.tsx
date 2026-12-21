@@ -28,6 +28,7 @@ import { FitGrid } from './FitGrid.tsx';
 import { fitRows } from './fit.ts';
 import { RECIPE_KIND_LABEL, newIdempotencyKey, parseInventoryCheck, toRecipeDetail, type InventoryCheck, type RecipeDetail, type RecipeRow } from './formulator-model.ts';
 import { useFitBands } from './useRequirement.ts';
+import { GroupTargetNote } from './GroupTargetNote.tsx';
 
 export interface RecipeDetailSheetProps {
   recipe: RecipeRow | null;
@@ -151,11 +152,21 @@ export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formul
                   <Text role="caption" color="mutedForeground" testID={`${testID}-target`}>
                     {detail.targetType === 'INDIVIDUAL'
                       ? t('formulator.detail.target.cow')
-                      : t('formulator.detail.target.herd', {
+                      : detail.targetType === 'GROUP'
+                        ? t('formulator.detail.target.group', { name: detail.groupName ?? '—' })
+                        : t('formulator.detail.target.herd', {
                           weight: format.numberSafe(detail.targetWeightKg ?? 0),
                           milk: format.numberSafe(detail.targetMilkL ?? 0, { fractionDigits: 1 }),
                         })}
                   </Text>
+                ) : null}
+                {detail.kind === 'FEED_MIXTURE' && detail.targetType === 'GROUP' ? (
+                  <GroupTargetNote
+                    memberCount={detail.groupMemberCount}
+                    removed={detail.groupRemoved}
+                    warning={detail.mixedWarning}
+                    testID={`${testID}-group`}
+                  />
                 ) : null}
 
                 <View style={{ gap: tokens.spacing.sm }}>

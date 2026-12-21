@@ -203,3 +203,8 @@ Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offli
 Pixel 8 AVD, Expo Go SDK 58, Metro on 8082, API from the task worktree on 5015 (owner login, Demo Farm). Verified: More lists Purchasing (owner); the screen opens with KPI tiles, segment chips, search, filter button and "Record purchase"; the Record purchase sheet shows a fixed header, a scrolling body and the pinned footer (Cancel + Record purchase).
 Not covered on device: Pay / Void / expense / supplier flows with real rows (jest covers them against real payload shapes), TalkBack, Bangla, dark theme, 200% font scale (jest only for the last two), iOS, offline state. Expo Go shows a red "Cannot find native module 'ExpoApplication'" screen once at start (expo-notifications in Expo Go); dismiss it, it is not Purchasing.
 Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/suppliers/:id {"deleted_at": ...}` and void purchases/expenses through the API afterwards.
+
+## Feed Formulator group target (T-20261221-galib-05)
+
+- Check by hand: New recipe, TMR, "A group", pick a group; the "average of N animals" line and, for a mixed group, the warning text appear; Save posts `GROUP` + `animalGroupId`; the detail sheet shows "Made for the group". Delete the group in Animals and reopen the recipe: "This group was removed".
+- Covered by jest only (`FormulatorScreen.test.tsx`, node `formulator-model.test.ts`); not run on a device. TalkBack not run (a new control and label were added: the group picker buttons and the group note).

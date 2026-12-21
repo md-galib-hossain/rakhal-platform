@@ -49,13 +49,39 @@ export interface RecipeTotals {
   costTk: number;
 }
 
+/** Warning only: the average ration may underfeed the hungriest members of a mixed group. */
+export interface MixedGroupWarning {
+  nutrient: 'dm' | 'cp' | 'me';
+  maxOverMeanPct: number;
+  underfedMembers: number;
+  memberCount: number;
+}
+
+export function parseMixedWarning(raw: unknown): MixedGroupWarning | null {
+  const w = rec(raw);
+  if (!w) return null;
+  const nutrient = w.nutrient === 'dm' || w.nutrient === 'cp' || w.nutrient === 'me' ? w.nutrient : null;
+  const pct = num(w.max_over_mean_pct);
+  const under = num(w.underfed_members);
+  const count = num(w.member_count);
+  if (!nutrient || pct === null || under === null || count === null) return null;
+  return { nutrient, maxOverMeanPct: pct, underfedMembers: under, memberCount: count };
+}
+
 export interface RecipeRow {
   id: string;
   kind: RecipeKind;
   name: string;
-  /** 'INDIVIDUAL' (one cow) or 'HERD' (an average animal); null for a Concentrate Mixer. */
+  /** 'INDIVIDUAL' (one cow), 'GROUP' (an Animal Group) or 'HERD' (an average animal); null for a Concentrate Mixer. */
   targetType: string | null;
   cattleId: string | null;
+  /** W1: set for a GROUP recipe. The requirement is the mean of the group's current members, read live. */
+  animalGroupId: string | null;
+  groupName: string | null;
+  groupMemberCount: number | null;
+  /** The group was deleted: the recipe has no requirement until a new group is chosen. */
+  groupRemoved: boolean;
+  mixedWarning: MixedGroupWarning | null;
   targetWeightKg: number | null;
   targetMilkL: number | null;
   totals: RecipeTotals;
@@ -98,6 +124,11 @@ export function toRecipeRow(raw: Record<string, unknown>): RecipeRow | null {
     name,
     targetType: text(raw.target_type),
     cattleId: text(raw.cattle_id),
+    animalGroupId: text(raw.animal_group_id),
+    groupName: text(raw.animal_group_name),
+    groupMemberCount: num(raw.group_member_count),
+    groupRemoved: raw.group_removed === true,
+    mixedWarning: parseMixedWarning(raw.mixed_group_warning),
     targetWeightKg: num(raw.target_weight_kg),
     targetMilkL: num(raw.target_milk_l),
     totals: {
@@ -237,6 +268,31 @@ export function parseRequirement(data: unknown): Requirement | null {
 }
 
 /** Body of `POST /feed/plans/preview-fit` for an empty ration: a cow, or an average animal typed by hand. */
+/** `GET /feed/requirements?animalGroupId=`: the group's mean requirement plus who is in it. */
+export interface GroupRequirement {
+  requirement: Requirement | null;
+  name: string | null;
+  memberCount: number | null;
+  removed: boolean;
+  warning: MixedGroupWarning | null;
+}
+
+export function parseGroupRequirement(data: unknown): GroupRequirement | null {
+  const d = rec(data);
+  if (!d) return null;
+  const removed = d.group_removed === true;
+  const requirement = parseRequirement({ requirement_full: d.requirements, inputs: null, flags: [] });
+  // A live group must carry a requirement; a removed one legitimately has none.
+  if (!removed && !requirement) return null;
+  return {
+    requirement,
+    name: text(d.animal_group_name),
+    memberCount: num(d.group_member_count),
+    removed,
+    warning: parseMixedWarning(d.mixed_group_warning),
+  };
+}
+
 export function buildRequirementBody(target: { cattleId: string } | { animal: AnimalInput }): Record<string, unknown> {
   if ('cattleId' in target) return { lines: [], cattleId: target.cattleId };
   return { lines: [], manual: { weightKg: target.animal.weightKg, milkTargetL: target.animal.milkLitres } };
@@ -282,6 +338,7 @@ export interface DraftLine {
 
 export type DraftTarget =
   | { mode: 'cow'; cattleId: string; label: string }
+  | { mode: 'group'; groupId: string; label: string }
   | { mode: 'average'; weightKg: number | null; milkLitres: number | null }
   | { mode: 'none' };
 
@@ -328,6 +385,7 @@ export function draftError(draft: Draft): DraftError | null {
   if (draft.kind === 'FEED_MIXTURE') {
     const t = draft.target;
     if (t.mode === 'cow' && !t.cattleId) return 'target';
+    if (t.mode === 'group' && !t.groupId) return 'target';
     if (t.mode === 'average' && validAnimal(t.weightKg, t.milkLitres) === null) return 'target';
     if (t.mode === 'none') return 'target';
   }
@@ -348,6 +406,10 @@ export function buildCreateBody(draft: Draft): Record<string, unknown> {
     if (t.mode === 'cow') {
       body.targetType = 'INDIVIDUAL';
       body.cattleId = t.cattleId;
+    } else if (t.mode === 'group') {
+      // No cow and no weight: the server scores it against the mean of the group's current members.
+      body.targetType = 'GROUP';
+      body.animalGroupId = t.groupId;
     } else if (t.mode === 'average') {
       body.targetType = 'HERD';
       body.targetWeightKg = t.weightKg;

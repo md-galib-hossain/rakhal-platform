@@ -77,7 +77,12 @@ export function ConcentrationCard({
   const t = useTranslations("feed.card");
   const can = useCan();
   const isTemplate = concentration.kind === "CONCENTRATE_TEMPLATE";
-  const cowCount = concentration.target_type === "INDIVIDUAL" ? 1 : "—";
+  const cowCount =
+    concentration.target_type === "INDIVIDUAL"
+      ? 1
+      : concentration.target_type === "GROUP" && !concentration.group_removed
+        ? (concentration.group_member_count ?? "—")
+        : "—";
   const band = concentration.balance_score != null ? balanceScoreBand(concentration.balance_score) : null;
   const canUpdate = can("feed.update");
   const canDelete = can("feed.delete");

@@ -13,6 +13,7 @@ import {
   draftError,
   emptyDraft,
   parseBands,
+  parseGroupRequirement,
   parseInventoryCheck,
   parseRequirement,
   removeItem,
@@ -193,6 +194,49 @@ test('create body: mixer has no target, TMR for a cow is INDIVIDUAL, average ani
   assert.equal(herd.targetWeightKg, 550);
   assert.equal(herd.targetMilkL, 20);
   assert.ok(!('farmId' in herd));
+});
+
+test('create body: a group recipe is GROUP + animalGroupId, with no cow, no weight and no farmId', () => {
+  const base = { ...withKind({ ...emptyDraft(), name: 'Group TMR', lines: setAmount(addItem([], maize), 'f1', 5) }, 'FEED_MIXTURE') };
+  const body = buildCreateBody({ ...base, target: { mode: 'group', groupId: 'g1', label: 'High yielders' } });
+  assert.equal(body.targetType, 'GROUP');
+  assert.equal(body.animalGroupId, 'g1');
+  for (const k of ['cattleId', 'targetWeightKg', 'targetMilkL', 'farmId']) assert.ok(!(k in body), k);
+  assert.equal(draftError({ ...base, target: { mode: 'group', groupId: '', label: '' } }), 'target');
+  assert.equal(draftError({ ...base, target: { mode: 'group', groupId: 'g1', label: 'x' } }), null);
+});
+
+test('recipe row carries the group fields; a removed group has no requirement', () => {
+  const row = toRecipeRow({
+    ...LIST_ROW,
+    target_type: 'GROUP',
+    animal_group_id: 'g1',
+    animal_group_name: 'High yielders',
+    group_member_count: 4,
+    group_removed: false,
+    mixed_group_warning: { nutrient: 'me', max_over_mean_pct: 31, underfed_members: 2, member_count: 4 },
+  })!;
+  assert.equal(row.animalGroupId, 'g1');
+  assert.equal(row.groupMemberCount, 4);
+  assert.deepEqual(row.mixedWarning, { nutrient: 'me', maxOverMeanPct: 31, underfedMembers: 2, memberCount: 4 });
+  const gone = toRecipeRow({ ...LIST_ROW, target_type: 'GROUP', animal_group_id: null, group_removed: true, requirements: null })!;
+  assert.equal(gone.groupRemoved, true);
+  assert.equal(gone.requirement, null);
+});
+
+test('parseGroupRequirement reads the mean requirement and refuses a live group without one', () => {
+  const ok = parseGroupRequirement({
+    animal_group_id: 'g1',
+    animal_group_name: 'High yielders',
+    group_member_count: 3,
+    group_removed: false,
+    mixed_group_warning: null,
+    requirements: { dm_kg: 18, cp_kg: 3, me_mj: 200, ndf_kg: 6, fat_kg: 0.8 },
+  })!;
+  assert.equal(ok.requirement!.needs.dm!.need, 18);
+  assert.equal(ok.memberCount, 3);
+  assert.equal(parseGroupRequirement({ group_removed: false, requirements: null }), null);
+  assert.equal(parseGroupRequirement({ group_removed: true, requirements: null })!.requirement, null);
 });
 
 test('parseInventoryCheck reads shortfalls and refuses a body without can_finalize', () => {

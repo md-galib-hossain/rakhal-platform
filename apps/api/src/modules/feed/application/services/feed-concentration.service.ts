@@ -38,7 +38,10 @@ import {
   UpdateConcentrationDto,
 } from '../../presentation/dto/concentration.dto';
 import { FeedStockService, StockNutritionSnapshot } from './feed-stock.service';
-import { FeedRequirementsService } from './feed-requirements.service';
+import {
+  FeedRequirementsService,
+  type GroupTarget,
+} from './feed-requirements.service';
 import { FeedLotResolver } from './feed-lot-resolver.service';
 import { FeedDistributionService } from './feed-distribution.service';
 import {
@@ -148,8 +151,19 @@ export class FeedConcentrationService {
     // `effectiveMap()` itself, which is two queries, so listing N rations cost 2N round-trips
     // just to resolve prices — measured at 2691 for ~1345 rations, growing by exactly 2 per
     // ration added. The map is keyed by feed item id, so one shared map serves every row.
+    // W1: every GROUP recipe on the page resolves its group in one batch (members + their requirements).
+    const groupTargets = await this.feedRequirements.groupTargets(
+      farmId,
+      rows.flatMap((r) =>
+        r.targetType === 'GROUP' && r.animalGroupId ? [r.animalGroupId] : [],
+      ),
+    );
     const [requirements, effById] = await Promise.all([
-      this.feedRequirements.resolveForConcentrations(farmId, rows),
+      this.feedRequirements.resolveForConcentrations(
+        farmId,
+        rows,
+        groupTargets,
+      ),
       this.effectiveLineMap(
         farmId,
         rows.flatMap((r) => r.items),
@@ -164,6 +178,7 @@ export class FeedConcentrationService {
           finalizedIds,
           requirements.get(r.id) ?? null,
           effById,
+          r.animalGroupId ? (groupTargets.get(r.animalGroupId) ?? null) : null,
         ),
       ),
     );
@@ -223,7 +238,10 @@ export class FeedConcentrationService {
     // Feed Mixture the way every concentration did before `kind` existed, user request 2026-07-18).
     const isTemplate = dto.kind === 'CONCENTRATE_TEMPLATE';
     const targetType = isTemplate ? undefined : dto.targetType;
-    const cattleId = isTemplate ? undefined : dto.cattleId;
+    const isGroup = !isTemplate && targetType === 'GROUP';
+    // W1: a GROUP recipe carries the group, never a cow.
+    const cattleId = isTemplate || isGroup ? undefined : dto.cattleId;
+    const animalGroupId = isGroup ? dto.animalGroupId : undefined;
     let targetWeightKg = isTemplate ? undefined : dto.targetWeightKg;
     let targetMilkL = isTemplate ? undefined : dto.targetMilkL;
 
@@ -232,7 +250,14 @@ export class FeedConcentrationService {
     // able to resolve them too instead of hard-rejecting whenever they're omitted. Reuses the exact
     // same cattle derivation `GET /feed/requirements` already exposes to the wizard's live
     // preview, so the stored value matches what the farmer actually saw on screen.
-    if (!isTemplate && (targetWeightKg == null || targetMilkL == null)) {
+    if (isGroup) {
+      await this.validateGroupTarget(farmId, animalGroupId);
+    }
+    if (
+      !isTemplate &&
+      !isGroup &&
+      (targetWeightKg == null || targetMilkL == null)
+    ) {
       if (cattleId) {
         const resolved = await this.feedRequirements.calc(farmId, {
           cattleId,
@@ -264,6 +289,7 @@ export class FeedConcentrationService {
         durationDays: dto.durationDays,
         targetType,
         cattleId,
+        animalGroupId,
         targetWeightKg,
         targetMilkL,
         createdBy: userId,
@@ -304,9 +330,29 @@ export class FeedConcentrationService {
     const existing = await this.getOrThrow(farmId, id);
     const isTemplate = existing.kind === 'CONCENTRATE_TEMPLATE';
     const targetType = isTemplate ? undefined : dto.targetType;
-    const cattleId = isTemplate ? undefined : dto.cattleId;
     const targetWeightKg = isTemplate ? undefined : dto.targetWeightKg;
     const targetMilkL = isTemplate ? undefined : dto.targetMilkL;
+    // W1: switching to GROUP sets the group and clears the cow; switching to anything else clears the group (the DB
+    // CHECK `FeedConcentration_group_matches_type` would reject a stale one). Re-sending only `animalGroupId` on a
+    // GROUP recipe changes its group.
+    const switchingToGroup = !isTemplate && targetType === 'GROUP';
+    const staysGroup =
+      !isTemplate &&
+      targetType === undefined &&
+      existing.targetType === 'GROUP' &&
+      dto.animalGroupId !== undefined;
+    const cattleId =
+      isTemplate || switchingToGroup || staysGroup ? undefined : dto.cattleId;
+    const clearCattle = switchingToGroup;
+    const animalGroupId =
+      switchingToGroup || staysGroup
+        ? dto.animalGroupId
+        : !isTemplate && targetType !== undefined
+          ? null
+          : undefined;
+    if (switchingToGroup || staysGroup) {
+      await this.validateGroupTarget(farmId, dto.animalGroupId);
+    }
 
     await this.validateTargets(farmId, cattleId);
     if (dto.items) {
@@ -338,7 +384,8 @@ export class FeedConcentrationService {
           name: dto.name,
           durationDays: dto.durationDays,
           targetType,
-          cattleId,
+          cattleId: clearCattle ? null : cattleId,
+          animalGroupId,
           targetWeightKg,
           targetMilkL,
         },
@@ -963,7 +1010,19 @@ export class FeedConcentrationService {
      * page's lines once instead of queries per row. Keyed by line key, so one shared map serves
      * every row; single-row callers still resolve their own. */
     effByIdForBatch?: Map<string, EffectiveFeed>,
+    /** W1: pre-resolved group target (the list path batches them); omit and a GROUP row resolves its own. */
+    groupTargetForBatch?: GroupTarget | null,
   ) {
+    const groupTarget: GroupTarget | null =
+      row.targetType === 'GROUP' && row.animalGroupId
+        ? (groupTargetForBatch ??
+          (
+            await this.feedRequirements.groupTargets(farmId, [
+              row.animalGroupId,
+            ])
+          ).get(row.animalGroupId) ??
+          null)
+        : null;
     const effById =
       effByIdForBatch ?? (await this.effectiveLineMap(farmId, row.items));
     const lines = this.formulaLines(row.items);
@@ -979,7 +1038,13 @@ export class FeedConcentrationService {
       requirement !== undefined
         ? requirement
         : ((
-            await this.feedRequirements.resolveForConcentrations(farmId, [row])
+            await this.feedRequirements.resolveForConcentrations(
+              farmId,
+              [row],
+              groupTarget
+                ? new Map([[groupTarget.groupId, groupTarget]])
+                : undefined,
+            )
           ).get(row.id) ?? null);
     const balance = req ? balanceScore(comp.totals, req) : null;
 
@@ -989,6 +1054,9 @@ export class FeedConcentrationService {
       name: row.name,
       target_type: row.targetType,
       cattle_id: row.cattleId,
+      animal_group_id: row.animalGroupId,
+      // group_removed: the group was deleted, so no requirement until a new group is chosen.
+      ...this.feedRequirements.groupShape(groupTarget),
       duration_days: row.durationDays,
       target_weight_kg: row.targetWeightKg,
       target_milk_l: row.targetMilkL,
@@ -1570,6 +1638,26 @@ export class FeedConcentrationService {
       });
       if (!cattle)
         throw new BadRequestException('Cattle must belong to the farm');
+    }
+  }
+
+  /** W1: the group must be this farm's, not deleted, and have at least one active member. */
+  private async validateGroupTarget(farmId: string, groupId?: string) {
+    if (!groupId) {
+      throw new BadRequestException('A group target requires animalGroupId');
+    }
+    const group = await this.prisma.animalGroup.findFirst({
+      where: { id: groupId, farmId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!group) {
+      throw new BadRequestException('Animal group must belong to the farm');
+    }
+    const members = await this.feedRequirements.groupMemberIds(farmId, groupId);
+    if (members.length === 0) {
+      throw new BadRequestException(
+        'The animal group has no active animals to feed',
+      );
     }
   }
 

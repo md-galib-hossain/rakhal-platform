@@ -26,6 +26,7 @@ import type {
   FeedCattleHistoryResult,
   FeedGridResult,
   RequirementSettingsResult,
+  FeedGroupRequirementResult,
   FeedRequirementsResult,
   FeedStock,
   FeedStockDetail,
@@ -67,6 +68,10 @@ export const feedApi = {
     cattleId?: string;
   }): Promise<FeedRequirementsResult> {
     return apiFetch<FeedRequirementsResult>("/feed/requirements", { searchParams: params });
+  },
+  /** W1: the mean requirement of an Animal Group's current members (server-side, all members). */
+  groupRequirements(animalGroupId: string): Promise<FeedGroupRequirementResult> {
+    return apiFetch<FeedGroupRequirementResult>("/feed/requirements", { searchParams: { animalGroupId } });
   },
   listConcentrations(kind?: FeedConcentrationKind): Promise<FeedConcentrationSummary[]> {
     return apiFetch<FeedConcentrationSummary[]>("/feed/concentrations", {

@@ -7284,15 +7284,20 @@ export interface components {
             reason: string;
         };
         ConcentrationDetailDto: {
+            animal_group_id: string | null;
+            animal_group_name: string | null;
             balance_score: number | null;
             cattle_id: string | null;
             /** Format: date-time */
             created_at: string;
             duration_days: number | null;
+            group_member_count: number | null;
+            group_removed: boolean;
             id: string;
             is_finalized: boolean;
             kind: components["schemas"]["FeedConcentrationKind"];
             lines: components["schemas"]["ConcentrationLineDto"][];
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
             name: string;
             requirements: components["schemas"]["ConcentrationRequirementsDto"] | null;
             target_milk_l: number | null;
@@ -7396,14 +7401,19 @@ export interface components {
             needed_kg: number;
         };
         ConcentrationSummaryDto: {
+            animal_group_id: string | null;
+            animal_group_name: string | null;
             balance_score: number | null;
             cattle_id: string | null;
             /** Format: date-time */
             created_at: string;
             duration_days: number | null;
+            group_member_count: number | null;
+            group_removed: boolean;
             id: string;
             is_finalized: boolean;
             kind: components["schemas"]["FeedConcentrationKind"];
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
             name: string;
             requirements: components["schemas"]["ConcentrationRequirementsDto"] | null;
             target_milk_l: number | null;
@@ -7542,6 +7552,7 @@ export interface components {
             weightKg?: number;
         };
         CreateConcentrationDto: {
+            animalGroupId?: string;
             cattleId?: string;
             durationDays?: number;
             items: components["schemas"]["ConcentrationItemDto"][];
@@ -7550,7 +7561,7 @@ export interface components {
             name: string;
             targetMilkL?: number;
             /** @enum {string} */
-            targetType?: "INDIVIDUAL" | "HERD";
+            targetType?: "INDIVIDUAL" | "HERD" | "GROUP";
             targetWeightKg?: number;
         };
         CreateCustomTypeDto: Record<string, never>;
@@ -8876,6 +8887,16 @@ export interface components {
             requirements: components["schemas"]["RequirementProfileDto"];
             source: components["schemas"]["RequirementSource"];
         };
+        FeedRequirementGroupDto: {
+            animal_group_id: string;
+            animal_group_name: string | null;
+            data_source: components["schemas"]["RequirementCalcDataSourceDto"];
+            group_member_count: number | null;
+            group_removed: boolean;
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
+            /** @description Null when the group was deleted or has no active animals. */
+            requirements: components["schemas"]["RequirementProfileDto"] | null;
+        };
         FeedRequirementHerdCalcDto: {
             data_source: components["schemas"]["RequirementCalcDataSourceDto"];
             inputs: components["schemas"]["RequirementCalcInputsDto"];
@@ -8965,7 +8986,7 @@ export interface components {
             me_mj: number;
         };
         /** @enum {string} */
-        FeedTargetType: "INDIVIDUAL" | "HERD";
+        FeedTargetType: "INDIVIDUAL" | "HERD" | "GROUP";
         FinalizeConcentrationDto: {
             batchQuantityKg?: number;
             financialAccountId?: string;
@@ -10492,6 +10513,13 @@ export interface components {
         };
         /** @enum {string} */
         MilkTrendRange: "7d" | "30d" | "3m" | "6m" | "1y" | "lifetime";
+        MixedGroupWarningDto: {
+            max_over_mean_pct: number;
+            member_count: number;
+            /** @enum {string} */
+            nutrient: "dm" | "cp" | "me";
+            underfed_members: number;
+        };
         ModulesCattleDto: {
             avg_daily_milk_target_range: string | null;
             id_format: string;
@@ -11856,13 +11884,14 @@ export interface components {
             weightKg?: number;
         };
         UpdateConcentrationDto: {
+            animalGroupId?: string;
             cattleId?: string;
             durationDays?: number;
             items?: components["schemas"]["ConcentrationItemDto"][];
             name?: string;
             targetMilkL?: number;
             /** @enum {string} */
-            targetType?: "INDIVIDUAL" | "HERD";
+            targetType?: "INDIVIDUAL" | "HERD" | "GROUP";
             targetWeightKg?: number;
         };
         UpdateCustomTypeDto: Record<string, never>;
@@ -16124,6 +16153,7 @@ export interface operations {
     FeedController_getRequirements: {
         parameters: {
             query?: {
+                animalGroupId?: string;
                 animalType?: "COW" | "HEIFER" | "DRY";
                 bcs?: number;
                 cattleId?: string;
@@ -16149,7 +16179,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["FeedRequirementsBatchDto"] | components["schemas"]["FeedRequirementCattleCalcDto"] | components["schemas"]["FeedRequirementHerdCalcDto"];
+                        data: components["schemas"]["FeedRequirementsBatchDto"] | components["schemas"]["FeedRequirementGroupDto"] | components["schemas"]["FeedRequirementCattleCalcDto"] | components["schemas"]["FeedRequirementHerdCalcDto"];
                         /** @enum {boolean} */
                         success: true;
                     };

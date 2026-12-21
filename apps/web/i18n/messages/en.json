@@ -6128,6 +6128,13 @@
     }
   },
   "feed": {
+    "group": {
+      "average": "Average of {count} animals in this group, read live from the group.",
+      "removed": "This group was removed. Choose a group before saving or feeding.",
+      "mixed": "Mixed group: the average ration may underfeed some animals. The hungriest needs {pct}% more {nutrient} than the average ({count} of {total} animals are above the farm's tolerance). Consider splitting the group. You can still save and feed.",
+      "label": "Group: {name}",
+      "nutrient": { "dm": "Dry matter", "cp": "protein", "me": "energy" }
+    },
     "concentrationTemplate": "Concentrate Mixer",
     "noRecipesFound": "No recipes match this search.",
     "searchRecipes": "Search recipes by name",
@@ -6411,6 +6418,7 @@
       "loggedToast": "Feeding logged — stock updated",
       "genericError": "Something went wrong. Please try again.",
       "targetHerd": "Herd",
+      "targetGroup": "Group",
       "wholeHerd": "Whole herd",
       "lines": "Feed items",
       "addItem": "Add item"

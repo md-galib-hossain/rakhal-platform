@@ -25,6 +25,8 @@ model FeedConcentration {
   durationDays   Int?
   targetType     FeedTargetType @default(HERD)
   cattleId       String?
+  /// W1: set iff `targetType = GROUP`.
+  animalGroupId  String?
   targetWeightKg Float?
   targetMilkL    Float?
 
@@ -42,6 +44,7 @@ model FeedConcentration {
   updatedAt DateTime  @updatedAt
 
   farm                Farm                       @relation("FarmToFeedConcentration", fields: [farmId], references: [id])
+  animalGroup         AnimalGroup?               @relation(fields: [animalGroupId], references: [id], onDelete: SetNull)
   items               FeedConcentrationItem[]
   /// The zero-stock inventory item this concentrate is promoted into on finalize (kept in sync).
   promotedFeedItem    FeedItem?
@@ -49,6 +52,7 @@ model FeedConcentration {
   versions            FeedConcentrationVersion[]
 
   @@index([farmId])
+  @@index([farmId, animalGroupId])
 }
 
 /// Explicit checkpoint snapshot of a `FEED_MIXTURE` concentration, taken only on
@@ -350,6 +354,8 @@ enum FeedTargetType {
   /// Whole-herd default ration — falls through to this when a cow has no INDIVIDUAL
   /// override. Uses no `cattleId`.
   HERD
+  /// W1: an Animal Group (live membership); the requirement is the mean of the members' per-cow requirements.
+  GROUP
 }
 
 /// See `FeedDistribution.sourceType`'s doc comment. `QUICK_FEED` is retired going forward (Feeding

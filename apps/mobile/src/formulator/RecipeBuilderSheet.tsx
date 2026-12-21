@@ -27,6 +27,8 @@ import type { MessageKey } from '../i18n/messages.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { KgInput } from '../feed/KgInput.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useAnimalGroups } from '../cattle/useAnimalGroups.ts';
+import { GroupTargetNote } from './GroupTargetNote.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { DecimalField } from './DecimalField.tsx';
 import { FeedItemPickerSheet } from './FeedItemPickerSheet.tsx';
@@ -102,6 +104,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
   const needTarget: RequirementTarget = useMemo(() => {
     if (draft.kind !== 'FEED_MIXTURE') return null;
     if (target.mode === 'cow') return target.cattleId ? { cattleId: target.cattleId } : null;
+    if (target.mode === 'group') return target.groupId ? { groupId: target.groupId } : null;
     if (target.mode === 'average') {
       const animal = validAnimal(target.weightKg, target.milkLitres);
       return animal ? { animal } : null;
@@ -109,6 +112,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
     return null;
   }, [draft.kind, target]);
   const need = useRequirement(needTarget, visible);
+  const groupList = useAnimalGroups();
   const bands = useFitBands(visible);
 
   const math = useMemo(() => computeFormula(toMathLines(draft.lines)), [draft.lines]);
@@ -238,10 +242,17 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
                   options={[
                     { key: 'average', label: t('formulator.builder.target.average'), testID: `${testID}-target-average` },
                     { key: 'cow', label: t('formulator.builder.target.cow'), testID: `${testID}-target-cow` },
+                    { key: 'group', label: t('formulator.builder.target.group'), testID: `${testID}-target-group` },
                   ]}
-                  selected={target.mode === 'cow' ? 'cow' : 'average'}
+                  selected={target.mode === 'cow' ? 'cow' : target.mode === 'group' ? 'group' : 'average'}
                   onSelect={(k) =>
-                    setTarget(k === 'cow' ? { mode: 'cow', cattleId: '', label: '' } : { mode: 'average', weightKg: 550, milkLitres: 20 })
+                    setTarget(
+                      k === 'cow'
+                        ? { mode: 'cow', cattleId: '', label: '' }
+                        : k === 'group'
+                          ? { mode: 'group', groupId: '', label: '' }
+                          : { mode: 'average', weightKg: 550, milkLitres: 20 },
+                    )
                   }
                   accessibilityLabel={t('formulator.builder.target')}
                 />
@@ -271,6 +282,38 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
                         testID={`${testID}-milk`}
                       />
                     </View>
+                  </View>
+                ) : target.mode === 'group' ? (
+                  <View style={{ gap: tokens.spacing.xs }} testID={`${testID}-groups`}>
+                    {groupList.groups.length === 0 && !groupList.loading ? (
+                      <Text role="caption" color="mutedForeground">
+                        {t('formulator.builder.target.noGroups')}
+                      </Text>
+                    ) : (
+                      groupList.groups.map((g) => (
+                        <Button
+                          key={g.id}
+                          label={t('formulator.builder.target.groupCount', { name: g.name, count: g.memberCount ?? 0 })}
+                          variant={target.groupId === g.id ? 'primary' : 'secondary'}
+                          size="md"
+                          onPress={() => setTarget({ mode: 'group', groupId: g.id, label: g.name })}
+                          testID={`${testID}-group-${g.id}`}
+                        />
+                      ))
+                    )}
+                    {showErrors && error === 'target' ? (
+                      <Text role="caption" color="destructiveText">
+                        {t(ERROR_KEY.target)}
+                      </Text>
+                    ) : null}
+                    {need.group ? (
+                      <GroupTargetNote
+                        memberCount={need.group.memberCount}
+                        removed={need.group.removed}
+                        warning={need.group.warning}
+                        testID={`${testID}-group-note`}
+                      />
+                    ) : null}
                   </View>
                 ) : target.mode === 'cow' ? (
                   <View style={{ gap: tokens.spacing.xs }}>

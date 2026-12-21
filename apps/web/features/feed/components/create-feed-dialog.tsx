@@ -13,10 +13,12 @@ import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { Button } from "@rakhal/ui/ui/button";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { CattlePicker } from "@/components/shared/cattle-picker";
-import { useAnimalGroups, useCattlePagedList } from "@/features/cattle/hooks/use-cattle";
+import { useAnimalGroups } from "@/features/cattle/hooks/use-cattle";
+import { GroupTargetNote } from "./group-target-note";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import {
   useCattleOrGroupRequirements,
+  useGroupRequirements,
   useConcentrationDetail,
   useCreateConcentration,
   useUpdateConcentration,
@@ -147,6 +149,7 @@ function CreateFeedDialogBody({
       durationDays: d.duration_days ?? undefined,
       targetType: d.target_type,
       cattleId: d.cattle_id ?? undefined,
+      groupId: d.animal_group_id ?? undefined,
       targetWeightKg: d.target_weight_kg ?? undefined,
       targetMilkL: d.target_milk_l ?? undefined,
       items: d.lines.map((i) => ({
@@ -168,12 +171,11 @@ function CreateFeedDialogBody({
   const items = form.watch("items");
 
   const groups = useAnimalGroups();
-  const groupCattleQuery = useCattlePagedList(groupId ? { animalGroupId: groupId } : {});
-  const groupCattle = groupCattleQuery.items;
-  const groupTargetCattleId = groupCattle[0]?.id;
+  // W1: a group is scored against the mean of ALL its current members, computed by the server.
+  const groupRequirementsQuery = useGroupRequirements(targetType === "GROUP" ? groupId : undefined);
+  const groupResult = groupRequirementsQuery.data ?? null;
 
-  const effectiveCattleId =
-    targetType === "INDIVIDUAL" ? cattleId : targetType === "GROUP" ? groupTargetCattleId : undefined;
+  const effectiveCattleId = targetType === "INDIVIDUAL" ? cattleId : undefined;
 
   /** Cow or group-driven: derives requirements from real records */
   const requirementsQuery = useCattleOrGroupRequirements({
@@ -182,9 +184,10 @@ function CreateFeedDialogBody({
     milkTargetL: targetType === "HERD" ? targetMilkL : undefined,
   });
   const requirementsResult = requirementsQuery.data ?? null;
-  const requirementsApi = requirementsResult?.requirements ?? null;
+  const requirementsApi =
+    targetType === "GROUP" ? (groupResult?.requirements ?? null) : (requirementsResult?.requirements ?? null);
   const requirements = requirementsApi ? fromApiRequirements(requirementsApi) : null;
-  const dataSource = requirementsResult?.data_source ?? null;
+  const dataSource = targetType === "GROUP" ? null : (requirementsResult?.data_source ?? null);
 
   /** Per-line nutrition + price for the live totals: the preview captured when the line was added (or
    * recovered from the server's figures on edit) — formulation never reads stock. */
@@ -314,18 +317,9 @@ function CreateFeedDialogBody({
         feedItemBatchId: i.feedItemBatchId,
         feedStockId: i.feedStockId,
       }));
-      const resolvedTargetType: FeedTargetType | undefined = isTemplate
-        ? undefined
-        : values.targetType === "GROUP"
-          ? "INDIVIDUAL"
-          : values.targetType;
-      const resolvedCattleId = !isTemplate
-        ? values.targetType === "INDIVIDUAL"
-          ? values.cattleId
-          : values.targetType === "GROUP"
-            ? groupTargetCattleId
-            : undefined
-        : undefined;
+      const resolvedTargetType: FeedTargetType | undefined = isTemplate ? undefined : values.targetType;
+      const resolvedCattleId = !isTemplate && values.targetType === "INDIVIDUAL" ? values.cattleId : undefined;
+      const resolvedGroupId = !isTemplate && values.targetType === "GROUP" ? values.groupId : undefined;
       const targetWeightKg = isTemplate ? undefined : values.targetWeightKg;
       const targetMilkL = isTemplate ? undefined : values.targetMilkL;
 
@@ -337,6 +331,7 @@ function CreateFeedDialogBody({
           durationDays,
           targetType: resolvedTargetType,
           cattleId: resolvedCattleId,
+          animalGroupId: resolvedGroupId,
           targetWeightKg,
           targetMilkL,
           items,
@@ -350,6 +345,7 @@ function CreateFeedDialogBody({
           durationDays,
           targetType: resolvedTargetType ?? "HERD",
           cattleId: resolvedCattleId,
+          animalGroupId: resolvedGroupId,
           targetWeightKg,
           targetMilkL,
           items,
@@ -486,14 +482,13 @@ function CreateFeedDialogBody({
                               </SelectContent>
                             </Select>
                           </div>
-                          {field.value && (
-                            <p className="text-xs text-muted-foreground">
-                              {groupCattle.length > 0
-                                ? t("cowCount", { count: groupCattle.length })
-                                : t("herdTargetHint")}
-                              {groupCattle.length > 0 ? ` ${t("groupFirstCowNote")}` : ""}
-                            </p>
-                          )}
+                          {field.value && groupResult ? (
+                            <GroupTargetNote
+                              memberCount={groupResult.group_member_count}
+                              removed={groupResult.group_removed}
+                              warning={groupResult.mixed_group_warning}
+                            />
+                          ) : null}
                         </div>
                       )}
                     />
