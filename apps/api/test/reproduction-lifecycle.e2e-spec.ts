@@ -232,11 +232,13 @@ describe('Reproduction — ReproductionState/Alert lifecycle (e2e)', () => {
     const breedingEventId = breedingRes.body.data.id;
 
     // RAKHAL-321: the dashboard's "due" panel is Task-sourced now — push the
-    // Task's own dueAt into the past (not BreedingEvent.expectedPregnancyCheckDate).
+    // Task's own dueAt into the past. T-20261209-galib-01: through the unified
+    // events API (RAKHAL-484) the pregnancy-check task is keyed by the animal
+    // event header id, not the breeding detail row.
     await prisma.task.updateMany({
       where: {
-        sourceEventType: 'BREEDING_EVENT',
-        sourceEventId: breedingEventId,
+        sourceEventType: 'ANIMAL_EVENT',
+        sourceEventId: breedingRes.body.data.animalEventId,
       },
       data: { dueAt: new Date(now - daysMs(2)) },
     });

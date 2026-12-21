@@ -8,8 +8,8 @@ export interface RawFeedData {
     totalActualKg: number;
     totalRefusalKg: number;
     items: {
-      ingredientId: string;
-      ingredientName: string;
+      sourceId: string;
+      feedName: string;
       actualKg: number;
     }[];
   }[];
@@ -121,13 +121,13 @@ export function computePeriodFigures(raw: RawFeedData): PeriodFigures {
   const byItemMap = new Map<string, BreakdownRow>();
   for (const d of distributions) {
     for (const i of d.items) {
-      const cur = byItemMap.get(i.ingredientId) ?? {
-        key: i.ingredientId,
-        label: i.ingredientName,
+      const cur = byItemMap.get(i.sourceId) ?? {
+        key: i.sourceId,
+        label: i.feedName,
         kg: 0,
       };
       cur.kg += i.actualKg;
-      byItemMap.set(i.ingredientId, cur);
+      byItemMap.set(i.sourceId, cur);
     }
   }
 

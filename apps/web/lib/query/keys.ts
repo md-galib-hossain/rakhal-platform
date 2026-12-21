@@ -80,6 +80,7 @@ export const qk = {
   },
   inventory: {
     medicineDetail: (id: string) => ["inventory", "medicine", "detail", id] as const,
+    feedItemFormulation: () => ["inventory", "feed-item", "list", "formulation"] as const,
     feedItemDetail: (id: string) => ["inventory", "feed-item", "detail", id] as const,
     milkTanks: (filters: Record<string, string | undefined>) => ["inventory", "milk-tank", "list", filters] as const,
     milkTankAuditLog: (tankId: string | undefined) => ["inventory", "milk-tank", "audit-log", tankId] as const,
@@ -212,9 +213,6 @@ export const qk = {
     protocolInstance: (id: string | undefined) => ["reproduction", "protocols", "instances", "detail", id] as const,
   },
   feed: {
-    ingredients: () => ["feed", "ingredients"] as const,
-    ingredientsPaged: (filters: Record<string, string | number | undefined>) =>
-      ["feed", "ingredients", "paged", filters] as const,
     concentrations: () => ["feed", "concentrations", "list"] as const,
     requirementSettings: () => ["feed", "requirement-settings"] as const,
     concentrationDetail: (id: string) => ["feed", "concentrations", "detail", id] as const,
@@ -287,6 +285,8 @@ export const qk = {
     supplierPurchasesV2: (supplierId: string) => ["purchasing", "v2", "purchases", "supplier", supplierId] as const,
     /** `GET /purchasing/summary?from&to` (RAKHAL-375) — period-keyed like `finance.profitLossReportV2`. */
     summaryV2: (periodKey: string) => ["purchasing", "v2", "summary", periodKey] as const,
+    /** `GET /purchasing/payables/:id/payments` — one payable's payment history. */
+    payablePaymentsV2: (payableId: string) => ["purchasing", "v2", "payable-payments", payableId] as const,
   },
   /** RAKHAL-388 (MILESTONE 22) — Sales module Overview/Invoices/Dispatches. Own top-level
    * namespace (not nested under `finance`), same reasoning `purchasing`'s own doc comment gives —

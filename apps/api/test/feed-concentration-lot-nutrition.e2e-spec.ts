@@ -9,9 +9,9 @@ import {
 } from './utils/e2e';
 
 /**
- * RAKHAL-447 (MILESTONE 26, ADR-026 D7) — a recipe line that names an inventory product needs no
- * catalogue ingredient and takes its nutrition + price from that product's lot: the FIFO head, or the
- * lot the line pins. Distributing the recipe draws that same lot. Requires the dev stack up +
+ * RAKHAL-447 / M28 — a recipe line that names an inventory item takes its nutrition + price from the
+ * item (its current profile and effective price: the newest lot's cost, else the reference price), or
+ * from the one lot the line pins. Distributing the recipe still draws real lots, FIFO or the pinned lot only. Requires the dev stack up +
  * `pnpm seed` + the RAKHAL-442/444/446/447 migrations.
  */
 describe('Recipe lines backed by feed lots (e2e, RAKHAL-447)', () => {
@@ -35,7 +35,7 @@ describe('Recipe lines backed by feed lots (e2e, RAKHAL-447)', () => {
     await ctx.app.close();
   });
 
-  /** A product with NO catalogue ingredient and two lots: 10 kg @ ৳5 (older), 20 kg @ ৳8. */
+  /** An item with two lots: 10 kg @ ৳5 (older), 20 kg @ ৳8. */
   async function createProduct() {
     const created = await request(server())
       .post(api('/inventory/feed-items'))
@@ -44,7 +44,7 @@ describe('Recipe lines backed by feed lots (e2e, RAKHAL-447)', () => {
         name: `E2E-447 Meal ${Date.now()}-${Math.random()}`,
         feedClass: 'CONCENTRATE',
         unitId: 'unit_kg',
-        currentStock: 10,
+        initialStock: 10,
         costPerUnit: 5,
         purchaseDate: '2026-01-10T00:00:00.000Z',
         batchCode: 'LOT-1',
@@ -88,43 +88,46 @@ describe('Recipe lines backed by feed lots (e2e, RAKHAL-447)', () => {
         items,
       });
 
-  it('a product-only line needs no ingredient and takes the FIFO-head lot nutrition + price', async () => {
+  it("an unpinned line takes the item's current profile + effective (newest lot) price", async () => {
     const p = await createProduct();
     const res = await createRecipe([{ feedItemId: p.id, amountKg: 10 }]).expect(
       201,
     );
     const data = res.body.data as {
       totals: { dm_kg: number; cp_kg: number; total_cost_tk: number };
-      ingredients: {
-        ingredient_id: string | null;
+      lines: {
         feed_item_id: string;
+        feed_item_batch_id: string | null;
+        feed_stock_id: string | null;
         name: string;
       }[];
     };
-    expect(data.ingredients).toHaveLength(1);
-    expect(data.ingredients[0].ingredient_id).toBeNull();
-    expect(data.ingredients[0].feed_item_id).toBe(p.id);
-    expect(data.ingredients[0].name).toBe(p.name);
+    expect(data.lines).toHaveLength(1);
+    expect(data.lines[0].feed_stock_id).toBeNull();
+    expect(data.lines[0].feed_item_id).toBe(p.id);
+    expect(data.lines[0].feed_item_batch_id).toBeNull();
+    expect(data.lines[0].name).toBe(p.name);
+    // The restock typed LOT-2's values, which became the item's current profile: 10 kg x 90% DM x 15% CP
+    // at the newest lot's price, 8 per kg.
+    expect(data.totals.dm_kg).toBe(9);
+    expect(data.totals.cp_kg).toBe(1.35);
+    expect(data.totals.total_cost_tk).toBe(80);
+  });
+
+  it("pinning a lot makes the line use that lot's own profile and cost", async () => {
+    const p = await createProduct();
+    const res = await createRecipe([
+      { feedItemId: p.id, feedItemBatchId: p.lot1, amountKg: 10 },
+    ]).expect(201);
+    const data = res.body.data as {
+      totals: { dm_kg: number; cp_kg: number; total_cost_tk: number };
+      lines: { feed_item_batch_id: string }[];
+    };
+    expect(data.lines[0].feed_item_batch_id).toBe(p.lot1);
     // LOT-1: 10 kg × 88% DM × 9% CP, at ৳5/kg.
     expect(data.totals.dm_kg).toBe(8.8);
     expect(data.totals.cp_kg).toBe(0.79);
     expect(data.totals.total_cost_tk).toBe(50);
-  });
-
-  it('pinning a lot makes the line use that lot, not the FIFO head', async () => {
-    const p = await createProduct();
-    const res = await createRecipe([
-      { feedItemId: p.id, feedItemBatchId: p.lot2, amountKg: 10 },
-    ]).expect(201);
-    const data = res.body.data as {
-      totals: { dm_kg: number; cp_kg: number; total_cost_tk: number };
-      ingredients: { feed_item_batch_id: string }[];
-    };
-    expect(data.ingredients[0].feed_item_batch_id).toBe(p.lot2);
-    // LOT-2: 10 kg × 90% DM × 15% CP, at ৳8/kg.
-    expect(data.totals.dm_kg).toBe(9);
-    expect(data.totals.cp_kg).toBe(1.35);
-    expect(data.totals.total_cost_tk).toBe(80);
   });
 
   it('rejects a line with no identity, a pin without a product, and a pin from another product', async () => {
@@ -159,7 +162,7 @@ describe('Recipe lines backed by feed lots (e2e, RAKHAL-447)', () => {
     const line1 = await prisma.feedDistributionItem.findFirstOrThrow({
       where: { distributionId: (d1.body.data as { id: string }).id },
     });
-    expect(line1.ingredientId).toBe(p.id); // product-only line is keyed by the product
+    expect(line1.sourceId).toBe(p.id); // an item line is keyed by the item
     expect(line1.lineCost).toBe(50);
     expect(line1.feedItemBatchId).toBe(p.lot1);
     expect(line1.cpPct).toBe(9);

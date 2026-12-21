@@ -1,4 +1,4 @@
-import request from 'supertest';
+﻿import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AnimalEventAnchorChecker } from '../src/modules/animal-events/application/anchors/animal-event-anchor.checker';
 import { OccurrenceProcessor } from '../src/modules/notification/application/queue/occurrence.processor';
@@ -182,7 +182,7 @@ describe('Notifications v2 follow-up producer (RAKHAL-495)', () => {
     expect(moved.status).toBe('ACTIVE');
     expect(moved.anchorAt.getTime()).toBeLessThan(first);
 
-    expect((await voidIt(c, eventId)).status).toBe(201);
+    expect((await voidIt(c, eventId)).status).toBe(200) // T-20261209-galib-01: void returns 200, not 201;
     const gone = await prisma.notificationSchedule.findUniqueOrThrow({
       where: { id: manual.id },
       include: { occurrences: true },
@@ -196,7 +196,7 @@ describe('Notifications v2 follow-up producer (RAKHAL-495)', () => {
     const [c] = await cows(1);
     const eventId = await breed(c);
     expect(await active()).toHaveLength(1);
-    expect((await voidIt(c, eventId)).status).toBe(201);
+    expect((await voidIt(c, eventId)).status).toBe(200) // T-20261209-galib-01: void returns 200, not 201;
     expect(await active()).toHaveLength(0);
   });
 

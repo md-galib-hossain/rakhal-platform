@@ -1,10 +1,63 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import {
   DrilldownFilterChips,
   DrilldownFilterPopover,
   type FilterCategoryConfig,
 } from "./drilldown-filter-popover";
+
+/**
+ * The drilldown panels animate through `AnimatePresence mode="wait"` with real-timer
+ * transitions (0.16s). Under CI load the sub-panel mount can land outside RTL's default
+ * waitFor window, so the panel swap is made synchronous here: AnimatePresence renders its
+ * children directly, motion.* components become their plain DOM elements (motion-specific
+ * props stripped) and reduced motion is off. Only this file is mocked.
+ */
+vi.mock("motion/react", async () => {
+  const React = await import("react");
+
+  // Props that motion adds on top of the DOM element; never forward them to the DOM.
+  const motionOnlyProps = new Set([
+    "variants",
+    "initial",
+    "animate",
+    "exit",
+    "transition",
+    "custom",
+    "whileHover",
+    "whileTap",
+    "whileFocus",
+    "whileDrag",
+    "whileInView",
+    "layout",
+    "layoutId",
+    "drag",
+    "dragConstraints",
+    "onAnimationStart",
+    "onAnimationComplete",
+  ]);
+
+  const motionComponent = (tag: string) =>
+    React.forwardRef(function MotionStub(props: Record<string, unknown>, ref) {
+      const domProps: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(props)) {
+        if (!motionOnlyProps.has(key)) domProps[key] = value;
+      }
+      return React.createElement(tag, { ...domProps, ref });
+    });
+
+  const motion = new Proxy(
+    {},
+    { get: (_target, tag: string) => motionComponent(tag) },
+  );
+
+  return {
+    motion,
+    AnimatePresence: ({ children }: { children?: React.ReactNode }) =>
+      children ?? null,
+    useReducedMotion: () => false,
+  };
+});
 
 const mockCategories: FilterCategoryConfig[] = [
   {
@@ -50,7 +103,7 @@ describe("DrilldownFilterPopover", () => {
     expect(screen.getByText("Priority")).toBeTruthy();
   });
 
-  it("drills down to category sub-panel when clicked and allows selecting options", async () => {
+  it("drills down to category sub-panel when clicked and allows selecting options", () => {
     const handleChange = vi.fn();
     render(
       <DrilldownFilterPopover
@@ -66,11 +119,9 @@ describe("DrilldownFilterPopover", () => {
     // Click Condition category
     fireEvent.click(screen.getByText("Condition"));
 
-    // Sub-panel should show back button and options
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Condition/ })).toBeTruthy();
-      expect(screen.getByText("Mastitis")).toBeTruthy();
-    });
+    // Sub-panel shows back button and options synchronously (AnimatePresence is mocked out)
+    expect(screen.getByRole("button", { name: /Condition/ })).toBeTruthy();
+    expect(screen.getByText("Mastitis")).toBeTruthy();
 
     // Select Mastitis
     fireEvent.click(screen.getByText("Mastitis"));

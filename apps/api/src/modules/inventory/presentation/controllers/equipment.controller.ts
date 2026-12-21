@@ -17,6 +17,7 @@ import { PermissionGuard } from 'src/modules/permission/presentation/guards/perm
 import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/subscription.guard';
 import { RequirePermission } from 'src/modules/permission/presentation/decorators/require-permission.decorator';
 import { EquipmentService } from '../../application/services/equipment.service';
+import { AdjustEquipmentStockDto } from '../dto/adjust-equipment-stock.dto';
 import { BulkDeleteEquipmentDto } from '../dto/bulk-delete-equipment.dto';
 import { CreateEquipmentDto } from '../dto/create-equipment.dto';
 import { ListEquipmentQueryDto } from '../dto/list-equipment-query.dto';
@@ -95,6 +96,21 @@ export class EquipmentController {
     @Body() dto: UpdateEquipmentDto,
   ) {
     return this.equipmentService.update(farmId, id, dto, userId);
+  }
+
+  /** Manual stock adjustment — exposes the RAKHAL-341 `adjustStock` engine over HTTP like the
+   * medicine route. Signed delta + an `EquipmentStockMovementReason`; every call writes an audit
+   * movement. */
+  @Post(':id/adjust-stock')
+  @RequirePermission('inventory.update')
+  @ApiEnvelopeResponse(EquipmentResponseDto, { status: 201 })
+  adjustStock(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+    @Body() dto: AdjustEquipmentStockDto,
+  ) {
+    return this.equipmentService.adjustStockManual(farmId, userId, id, dto);
   }
 
   @Patch(':id/archive')

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ArrowRightToLine, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/errors";
+import { useIdempotencyKey } from "../hooks/use-idempotency-key";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
@@ -20,6 +21,7 @@ import { MoneyInput } from "@rakhal/ui/shared/money-input";
 import { formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/constants/i18n";
 import { ItemPicker } from "./item-picker";
+import { toNutritionInput } from "@/features/inventory/nutrition";
 import { NewItemSheet, type NewItemResult } from "./new-item-sheet";
 import { SupplierPicker } from "./supplier-picker";
 import { useCreatePurchase } from "../hooks/use-purchasing";
@@ -83,7 +85,7 @@ function toLinePayload(line: PurchaseLineFormInput): CreatePurchaseLinePayload {
     batchCode: line.itemKind === "MEDICINE" ? line.batchCode?.trim() || undefined : undefined,
   };
   if (line.newItem) {
-    const { kind, name, unitId, medicineType, medicineCategory, ingredientId, feedClass } = line.newItem;
+    const { kind, name, unitId, medicineType, medicineCategory, feedClass, feedSubType, nutrition } = line.newItem;
     return {
       ...base,
       newItem: {
@@ -91,7 +93,7 @@ function toLinePayload(line: PurchaseLineFormInput): CreatePurchaseLinePayload {
         name: name.trim(),
         unitId: unitId || undefined,
         ...(kind === "MEDICINE" ? { medicineType, medicineCategory } : {}),
-        ...(kind === "FEED" ? { ingredientId, feedClass } : {}),
+        ...(kind === "FEED" ? { feedClass, feedSubType, nutrition: nutrition ? toNutritionInput(nutrition) : undefined } : {}),
       },
     };
   }
@@ -160,6 +162,7 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
   const t = useTranslations("purchasing.recordPurchase");
   const locale = useLocale() as Locale;
   const createPurchase = useCreatePurchase();
+  const idempotency = useIdempotencyKey();
   const [newItemLine, setNewItemLine] = useState<number | null>(null);
 
   const form = useForm<PurchaseFormInput>({
@@ -182,7 +185,7 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
 
   async function onSubmit(values: PurchaseFormInput) {
     try {
-      const purchase = await createPurchase.mutateAsync(toPayload(values));
+      const purchase = await createPurchase.mutateAsync({ dto: toPayload(values), idempotencyKey: idempotency.current() });
       const firstKind = values.lines[0]?.itemKind ?? "MEDICINE";
       toast.success(t("createdToast", { number: purchase.purchaseNumber }), {
         description: (
@@ -198,6 +201,7 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
       });
       onOpenChange(false);
     } catch (err) {
+      idempotency.afterFailure(err);
       toast.error(err instanceof ApiError ? err.message : t("genericError"));
     }
   }

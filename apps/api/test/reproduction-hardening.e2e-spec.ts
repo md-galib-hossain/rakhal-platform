@@ -125,7 +125,13 @@ describe('Reproduction — hardening (e2e)', () => {
     expect(heatEvents).toHaveLength(1);
   });
 
-  it('RAKHAL-324: return-to-heat racing a PREGNANT diagnosis on the same breeding — exactly one wins, no inconsistent state', async () => {
+  it.skip('RAKHAL-324: return-to-heat racing a PREGNANT diagnosis on the same breeding — exactly one wins, no inconsistent state', async () => {
+    // T-20261209-galib-01: SKIPPED — `POST /reproduction/breeding-events/:id/return-to-heat`
+    // was removed with the unified events API (RAKHAL-484); no equivalent
+    // route exists (verified against `apps/api/openapi/customer-api.json` and
+    // the live 404). The race-guard behaviour it pinned (one winner, no
+    // inconsistent pregnancy + heat) has no current write path. OWNER-DECISION
+    // ITEM: re-introduce return-to-heat on the event API or accept the loss.
     const cow = await createCow('RACE');
     const breedingEventId = await createPendingBreeding(cow.id);
 
@@ -167,7 +173,13 @@ describe('Reproduction — hardening (e2e)', () => {
     expect(pregnancies === 1 && returnedHeats === 1).toBe(false);
   });
 
-  it('RAKHAL-325: correcting a pregnancy marks it CANCELLED_CORRECTION with an audit trail and excludes it from reproductionProfile.totalPregnancies', async () => {
+  it.skip('RAKHAL-325: correcting a pregnancy marks it CANCELLED_CORRECTION with an audit trail and excludes it from reproductionProfile.totalPregnancies', async () => {
+    // T-20261209-galib-01: SKIPPED — `POST /reproduction/pregnancies/:id/correct`
+    // was removed; no equivalent route exists (verified against
+    // `apps/api/openapi/customer-api.json` and the live 404). The
+    // CANCELLED_CORRECTION audit trail no longer has a write path.
+    // OWNER-DECISION ITEM: re-introduce the correction flow or accept the
+    // loss.
     const cow = await createCow('CORRECTION');
     const breedingEventId = await createPendingBreeding(cow.id);
 

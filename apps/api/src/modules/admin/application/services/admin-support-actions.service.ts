@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { FarmStatus } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
+import { CacheService } from 'src/core/cache/cache.service';
 import { AuthService } from 'src/modules/auth/application/services/auth.service';
 import {
   AdminSendPasswordResetDto,
@@ -23,7 +24,10 @@ import { AdminAuditService } from './admin-audit.service';
  *
  * Enforcement is not re-implemented here: a non-ACTIVE farm is rejected by
  * `TenantAccessService` on every farm route, and a blocked user by `SessionGuard`
- * on every request — both take effect on the very next call.
+ * on every request — both take effect on the very next call. Because
+ * `TenantAccessService` caches the farm context for 5 minutes, a status change
+ * busts that cache (`tenant:farm-context:*`) so suspension/reactivation is
+ * really immediate.
  */
 @Injectable()
 export class AdminSupportActionsService {
@@ -31,6 +35,7 @@ export class AdminSupportActionsService {
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
     private readonly audit: AdminAuditService,
+    private readonly cache: CacheService,
   ) {}
 
   // ---------------------------------------------------------------- farms
@@ -63,6 +68,9 @@ export class AdminSupportActionsService {
       return { id, status: farm.status, changed: false };
 
     await this.prisma.farm.update({ where: { id }, data: { status: target } });
+    // Bust the 5-minute farm-context cache so the new status is enforced on
+    // the very next request (suspend/reactivate must be immediate).
+    await this.cache.deleteByPrefix('tenant:farm-context:');
     await this.audit.record({
       adminId: actorId,
       action: target === 'SUSPENDED' ? 'FARM_SUSPENDED' : 'FARM_REACTIVATED',

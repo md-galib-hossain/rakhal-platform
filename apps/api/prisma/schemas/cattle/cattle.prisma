@@ -215,6 +215,7 @@ model AnimalGroup {
 
   farm    Farm                @relation("FarmToAnimalGroup", fields: [farmId], references: [id])
   members AnimalGroupMember[]
+  feedConcentrations FeedConcentration[]
 
   @@unique([farmId, name])
   @@index([farmId])

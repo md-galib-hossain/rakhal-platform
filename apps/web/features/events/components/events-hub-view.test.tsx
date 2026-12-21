@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { LabelsProvider } from "@rakhal/ui/lib/labels";
@@ -8,6 +9,33 @@ import en from "@/i18n/messages/en.json";
 import bn from "@/i18n/messages/bn.json";
 import type { FarmEventItem } from "../hooks/use-farm-events";
 import { EventsHubView } from "./events-hub-view";
+
+// jsdom has no ResizeObserver; Radix Select measures its content with one.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+// Radix Select scrolls the highlighted option into view; jsdom has no layout.
+Element.prototype.scrollIntoView = vi.fn();
+// jsdom lacks pointer-capture APIs that Radix Select touches on pointerdown.
+Element.prototype.hasPointerCapture = vi.fn(() => false);
+Element.prototype.releasePointerCapture = vi.fn();
+Element.prototype.setPointerCapture = vi.fn();
+// The row detail dialog checks the phone breakpoint (`useMediaQuery`); jsdom has no matchMedia.
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }),
+});
 
 const useFarmEvents = vi.fn();
 vi.mock("../hooks/use-farm-events", () => ({
@@ -150,7 +178,7 @@ describe("EventsHubView", () => {
     expect(screen.getByTestId("multi-picker")).toBeInTheDocument();
   });
 
-  it("updates query filters when group chip or shed changes", () => {
+  it("updates query filters when group chip or shed changes", async () => {
     useFarmEvents.mockReturnValue(state());
     renderHub();
 
@@ -159,7 +187,10 @@ describe("EventsHubView", () => {
       expect.objectContaining({ group: "HEALTH" }),
     );
 
-    fireEvent.change(screen.getByLabelText("Shed"), { target: { value: "s1" } });
+    // The Shed filter is the themed Radix Select (native selects are off-theme on this page).
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Shed"));
+    await user.click(await screen.findByRole("option", { name: "Shed A" }));
     expect(useFarmEvents).toHaveBeenLastCalledWith(
       expect.objectContaining({ group: "HEALTH", shedId: "s1" }),
     );

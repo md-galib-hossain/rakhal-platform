@@ -18,7 +18,7 @@ describe('Nutrition profiles (e2e, service level)', () => {
   let resolver: FeedLotResolver;
 
   const startedAt = new Date();
-  const created = { itemIds: [] as string[], ingredientIds: [] as string[] };
+  const created = { itemIds: [] as string[] };
   const hayValues = () =>
     toNutritionValues({
       dmPct: 88,
@@ -39,7 +39,7 @@ describe('Nutrition profiles (e2e, service level)', () => {
         feedClass: 'FORAGE',
         unitId: 'unit_kg',
         createdBy: userId,
-        defaultNutritionProfileId: profile.id,
+        nutritionProfileId: profile.id,
       },
     });
     created.itemIds.push(item.id);
@@ -89,10 +89,7 @@ describe('Nutrition profiles (e2e, service level)', () => {
     });
     // ...and only ones nothing references any more (parallel suites share this DB).
     await prisma.nutritionProfile.deleteMany({
-      where: { ...mine, batches: { none: {} }, itemDefaults: { none: {} } },
-    });
-    await prisma.feedIngredient.deleteMany({
-      where: { id: { in: created.ingredientIds } },
+      where: { ...mine, batches: { none: {} }, items: { none: {} } },
     });
     await ctx.app.close();
   });
@@ -111,7 +108,7 @@ describe('Nutrition profiles (e2e, service level)', () => {
     ).toBe(before);
   });
 
-  it('editing appends a superseding row, repoints the batch and moves the default', async () => {
+  it('editing appends a superseding row, repoints the batch and moves the item', async () => {
     const { item, batch, profile } = await makeItemWithBatch('E2E Hay');
 
     const { profile: next } = await profiles.reviseBatch(
@@ -138,7 +135,7 @@ describe('Nutrition profiles (e2e, service level)', () => {
     expect(after.nutritionProfileId).toBe(next.id);
     expect(
       (await prisma.feedItem.findUniqueOrThrow({ where: { id: item.id } }))
-        .defaultNutritionProfileId,
+        .nutritionProfileId,
     ).toBe(next.id);
 
     const history = await profiles.history(owner.farmId, next.id);
@@ -191,90 +188,6 @@ describe('Nutrition profiles (e2e, service level)', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('copies a catalogue ingredient once, keeps unmeasured nutrients null, flags drift and re-syncs', async () => {
-    const ingredient = await prisma.feedIngredient.create({
-      data: {
-        nameEn: `E2E Catalogue ${Date.now()}-${Math.random()}`,
-        feedClass: 'CONCENTRATE',
-        dmPct: 90,
-        cpPct: 22,
-        meMjPerKgDm: 12,
-        currentPricePerKg: 30,
-        farmId: owner.farmId,
-      },
-    });
-    created.ingredientIds.push(ingredient.id);
-
-    const copy = await profiles.createFromIngredient(
-      owner.farmId,
-      userId,
-      ingredient.id,
-    );
-    expect(copy.cpPct).toBe(22);
-    expect(copy.fatPct).toBeNull(); // not measured stays null, not 0
-    expect(copy.copiedFromIngredientId).toBe(ingredient.id);
-    expect(await profiles.differsFromCatalogue(owner.farmId, copy)).toEqual([]);
-
-    // A farm override later changes the catalogue value -> the copy now "differs".
-    await prisma.feedIngredientOverride.create({
-      data: {
-        farmId: owner.farmId,
-        ingredientId: ingredient.id,
-        customCpPct: 25,
-        createdBy: userId,
-      },
-    });
-    expect(await profiles.differsFromCatalogue(owner.farmId, copy)).toEqual([
-      'cpPct',
-    ]);
-
-    // Re-sync through a batch appends a new profile that matches again.
-    const item = await prisma.feedItem.create({
-      data: {
-        farmId: owner.farmId,
-        name: `E2E Resync ${Date.now()}-${Math.random()}`,
-        feedClass: 'CONCENTRATE',
-        unitId: 'unit_kg',
-        createdBy: userId,
-        ingredientId: ingredient.id,
-      },
-    });
-    created.itemIds.push(item.id);
-    const batch = await prisma.feedItemBatch.create({
-      data: {
-        feedItemId: item.id,
-        farmId: owner.farmId,
-        costPerUnit: 30,
-        purchaseDate: new Date(),
-        nutritionProfileId: copy.id,
-        createdBy: userId,
-      },
-    });
-    const { profile: synced } = await profiles.resyncBatch(
-      owner.farmId,
-      userId,
-      batch.id,
-    );
-    expect(synced.cpPct).toBe(25);
-    expect(await profiles.differsFromCatalogue(owner.farmId, synced)).toEqual(
-      [],
-    );
-
-    await prisma.feedIngredientOverride.deleteMany({
-      where: { ingredientId: ingredient.id },
-    });
-  });
-
-  it('a hand-typed profile has nothing to compare and cannot be re-synced', async () => {
-    const { batch, profile } = await makeItemWithBatch('E2E Manual');
-    expect(
-      await profiles.differsFromCatalogue(owner.farmId, profile),
-    ).toBeNull();
-    await expect(
-      profiles.resyncBatch(owner.farmId, userId, batch.id),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
   it('is farm-scoped: another farm cannot resolve the profile', async () => {
     const { profile } = await makeItemWithBatch('E2E Scope');
     expect(
@@ -285,29 +198,18 @@ describe('Nutrition profiles (e2e, service level)', () => {
     ).toBe(0);
   });
 
-  it('effectiveIngredients keeps formula-math parity (unmeasured optionals coerce to 0)', async () => {
-    const ingredient = await prisma.feedIngredient.create({
-      data: {
-        nameEn: `E2E Parity ${Date.now()}-${Math.random()}`,
-        feedClass: 'FORAGE',
-        dmPct: 30,
-        cpPct: 8,
-        meMjPerKgDm: 9,
-        currentPricePerKg: 4,
-        farmId: owner.farmId,
-      },
+  it('effectiveLines resolves an item line from its profile and price, unmeasured optionals coerce to 0', async () => {
+    const { item } = await makeItemWithBatch('E2E Parity');
+    await prisma.feedItem.update({
+      where: { id: item.id },
+      data: { defaultCostPerUnit: 4 },
     });
-    created.ingredientIds.push(ingredient.id);
-    const map = await resolver.effectiveIngredients(owner.farmId, [
-      ingredient.id,
-      ingredient.id,
-    ]);
-    const eff = map.get(ingredient.id);
-    expect(eff?.cpPct).toBe(8);
-    expect(eff?.fatPct).toBe(0);
+    const ref = { feedItemId: item.id };
+    const map = await resolver.effectiveLines(owner.farmId, [ref, ref]);
+    const eff = [...map.values()][0];
+    expect(eff.cpPct).toBe(9);
+    expect(eff.fatPct).toBe(0);
     expect(map.size).toBe(1);
-    expect((await resolver.effectiveIngredients(owner.farmId, [])).size).toBe(
-      0,
-    );
+    expect((await resolver.effectiveLines(owner.farmId, [])).size).toBe(0);
   });
 });

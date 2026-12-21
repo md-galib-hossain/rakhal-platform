@@ -24,7 +24,7 @@ Three options were weighed (full reasoning in ADR-004):
 
 `git filter-repo` runs on a *fresh clone in a scratch directory*. The original repo is never modified.
 Commit hashes in the imported history differ from the originals; the mapping is recorded
-(`git filter-repo` writes `commit-map`) and committed to `docs/migration/commit-map-web.txt` so old PR links
+(`git filter-repo` writes `commit-map`) and committed to `docs/archive/migration/commit-map-web.txt` so old PR links
 and issue references can still be resolved.
 
 ## Steps
@@ -33,7 +33,7 @@ and issue references can still be resolved.
 
 1. Run the gates in [05](05-risks-and-gates.md) section "Before M1". In particular: the consumer repo's
    `docs/IN_FLIGHT.md` shows **no active claims**, `git status` is clean, and `main` equals `origin/main`.
-2. Record baselines to `docs/migration/baseline/`: `pnpm build` output sizes and route list, test counts,
+2. Record baselines to `docs/archive/migration/baseline/`: `pnpm build` output sizes and route list, test counts,
    Lighthouse scores for `/` and `/login`, and `pnpm lint`/`typecheck` exit codes. Cutover is judged
    against these numbers.
 3. Tag the original: `git tag pre-monorepo-import` and push it. This is the rollback anchor.
@@ -46,7 +46,7 @@ On a scratch machine path, never inside either repo:
 git clone git@github.com:md-galib-hossain/rakhal-consumer-frontend.git /scratch/web-import
 cd /scratch/web-import
 git filter-repo --to-subdirectory-filter apps/web          # rewrites THIS clone only
-cp .git/filter-repo/commit-map <rakhal-platform>/docs/migration/commit-map-web.txt
+cp .git/filter-repo/commit-map <rakhal-platform>/docs/archive/migration/commit-map-web.txt
 
 cd <rakhal-platform>
 git checkout -b migrate/web

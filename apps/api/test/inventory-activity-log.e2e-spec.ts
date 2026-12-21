@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * Inventory tabs → Activity Log (PRD §19). Every user-driven inventory change writes an
@@ -182,29 +183,13 @@ describe('Inventory → Activity Log (e2e)', () => {
   });
 
   it('logs feed item create and archive', async () => {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E-LOG-FEED-ING-${run}`,
-        pricePerKg: 8,
-        dmPct: 90,
-      })
-      .expect(201);
     const name = `E2E-LOG-FEED-${run}`;
-    const created = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name,
-        feedClass: 'CONCENTRATE',
-        ingredientId: ingredient.body.data.id,
-        unitId: 'unit_kg',
-        currentStock: 50,
-        costPerUnit: 8,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
+    const created = await postFeedItem(ctx, owner, {
+      name,
+      pricePerKg: 8,
+      dmPct: 90,
+      stockKg: 50,
+    });
     await expectEntry('Feed Item Added', name);
 
     await request(server())
@@ -219,7 +204,7 @@ describe('Inventory → Activity Log (e2e)', () => {
     const tank = await request(server())
       .post(api('/inventory/semen/tanks'))
       .set(...auth(owner))
-      .send({ name: tankName, strawCapacity: 200, currentTempC: -196 })
+      .send({ name: tankName, strawCapacity: 200 })
       .expect(201);
     await expectEntry('Semen Tank Added', tankName, '200 straws');
 

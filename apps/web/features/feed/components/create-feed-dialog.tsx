@@ -13,26 +13,24 @@ import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { Button } from "@rakhal/ui/ui/button";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { CattlePicker } from "@/components/shared/cattle-picker";
-import { useAnimalGroups, useCattlePagedList } from "@/features/cattle/hooks/use-cattle";
+import { useAnimalGroups } from "@/features/cattle/hooks/use-cattle";
+import { GroupTargetNote } from "./group-target-note";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import {
   useCattleOrGroupRequirements,
+  useGroupRequirements,
   useConcentrationDetail,
   useCreateConcentration,
-  useFeedIngredients,
-  useFeedStock,
-  useNormalizeConcentration,
   useUpdateConcentration,
 } from "../hooks/use-feed";
 import { createFeedFormSchema, feedTargetTypes, type CreateFeedFormInput } from "../schemas";
-import { FeedMixtureTable, toEffectiveMap } from "./feed-mixture-table";
-import { UnifiedItemPicker } from "./unified-item-picker";
-import type { BatchLink } from "./batch-link-picker";
+import { FeedMixtureTable } from "./feed-mixture-table";
+import { InventoryItemPicker } from "./inventory-item-picker";
 import { RequirementTile } from "./requirement-tile";
-import { fromApiRequirements, type EffectiveIngredientNutrition } from "../lib/formula-math";
-import { effectiveFromFigures, effectiveFromLot, formLineKey, itemStockKg, kgPerUnit } from "../lib/recipe-line";
+import { fromApiRequirements, normalize as normalizeLines, type EffectiveNutrition } from "../lib/formula-math";
+import { effectiveFromFigures, effectiveFromItem, formLineKey, itemStockKg } from "../lib/recipe-line";
 import type { FeedItem } from "@/features/inventory/types";
-import { useFeedItemPagedList } from "@/features/inventory/hooks/use-inventory";
+import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
 import type {
   CreateFeedConcentrationPayload,
   FeedConcentrationKind,
@@ -64,11 +62,10 @@ function StepProgress({ step }: { step: 1 | 2 }) {
  * (TMR) always has one — Concentrate Mixer templates hide this box entirely and never reach here). The same
  * response also drives Step 2's "Daily Total Requirement" row in `feed-mixture-table.tsx` — no
  * separate calculator page needed anymore.
- * Step 2's "Add Concentrate Template" dashed placeholder (`1065:35837`) — pulling an existing
- * template's ingredient lines into a new formula — has no matching backend affordance yet (there is
- * no "duplicate a concentration's items" endpoint) and is left as a disabled placeholder rather than
- * faked; only "Add New Item" (a real ingredient picker) and "Normalize to 100%" (a real `POST
- * /feed/concentrations/normalize` call) are wired.
+ * Step 2 builds the recipe from Inventory only (ADR-026): "Add Items" is the shared
+ * `InventoryItemPicker` (zero-stock items included, a "Create Feed Item" action at its foot) and
+ * "Normalize to 100%" is a real `POST /feed/concentrations/normalize` call. Stock never gates saving a
+ * recipe; a TMR's stock is checked when it is finalized.
  *
  * Also doubles as the **edit** dialog (user request 2026-07-17, no Figma frame for an edit variant —
  * reuses this exact wizard, just prefilled): passing `editId` fetches that concentration's detail
@@ -99,12 +96,12 @@ export function CreateFeedDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      // `modal={false}` (user report 2026-07-18: can't mouse-wheel-scroll the ingredient picker
+      // `modal={false}` (user report 2026-07-18: can't mouse-wheel-scroll the item picker
       // inside this wizard). Root cause, confirmed live via a dispatched `wheel` event on the
       // picker's list (`ev.defaultPrevented === true` with the Sheet modal): Radix's modal Dialog
       // installs a document-level scroll lock (`react-remove-scroll`, surfaces as
       // `body[data-scroll-locked]`) that intercepts wheel events for anything outside its own
-      // allow-list — including this wizard's `IngredientPicker`, whose `Popover` portals to
+      // allow-list — including this wizard's `InventoryItemPicker`, whose `Popover` portals to
       // `document.body` as a *sibling* of the Sheet's own portal, not a registered descendant.
       // Setting `modal={false}` on the `Popover` alone (tried first) did **not** fix it — the lock
       // lives on the Sheet, not the Popover, so only removing it here actually stops the
@@ -128,33 +125,14 @@ function CreateFeedDialogBody({
 }) {
   const t = useTranslations("feed.create");
   const isEdit = Boolean(editId);
+  /** Schema messages are i18n keys (errNameRequired...), never raw zod English in a Bangla UI. */
+  const errText = (key?: string) => (key ? (t.has(key) ? t(key) : key) : undefined);
   const isTemplate = kind === "CONCENTRATE_TEMPLATE";
   const [step, setStep] = useState<1 | 2>(1);
 
-  const ingredients = useFeedIngredients();
-  const feedItemsPaged = useFeedItemPagedList({});
-  const feedStockQuery = useFeedStock();
   const editDetail = useConcentrationDetail(editId);
   const createConcentration = useCreateConcentration();
   const updateConcentration = useUpdateConcentration();
-  const normalizeMutation = useNormalizeConcentration();
-
-  const inventoryStockMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const fi of feedItemsPaged.items ?? []) {
-      map.set(fi.id, itemStockKg(fi));
-      for (const batch of fi.batches ?? []) {
-        if (batch.currentStock != null) {
-          const kg = kgPerUnit(fi);
-          map.set(`${fi.id}:${batch.id}`, kg && kg > 0 ? batch.currentStock * kg : batch.currentStock);
-        }
-      }
-    }
-    for (const s of feedStockQuery.data ?? []) {
-      map.set(s.id, s.current_stock_kg);
-    }
-    return map;
-  }, [feedItemsPaged.items, feedStockQuery.data]);
 
   const form = useForm<CreateFeedFormInput>({
     resolver: zodResolver(createFeedFormSchema),
@@ -171,18 +149,17 @@ function CreateFeedDialogBody({
       durationDays: d.duration_days ?? undefined,
       targetType: d.target_type,
       cattleId: d.cattle_id ?? undefined,
+      groupId: d.animal_group_id ?? undefined,
       targetWeightKg: d.target_weight_kg ?? undefined,
       targetMilkL: d.target_milk_l ?? undefined,
-      items: d.ingredients.map((i) => ({
-        ingredientId: i.ingredient_id ?? undefined,
-        ingredientName: i.name ?? i.ingredient_id ?? "",
+      items: d.lines.map((i) => ({
+        name: i.name ?? i.feed_item_id ?? i.feed_stock_id ?? "",
         amountKg: i.amount_kg,
         feedItemId: i.feed_item_id ?? undefined,
         feedItemBatchId: i.feed_item_batch_id ?? undefined,
         feedStockId: i.feed_stock_id ?? undefined,
-        // A lot-backed line previews from its lot (D7): recover the per-kg rates from the figures the
-        // server already computed for it.
-        lotEffective: i.feed_item_id ? (effectiveFromFigures(i) ?? undefined) : undefined,
+        // Preview from the figures the server already computed for the line (per-kg rates).
+        effective: effectiveFromFigures(i) ?? undefined,
       })),
     });
   }, [editDetail.data, form]);
@@ -194,12 +171,11 @@ function CreateFeedDialogBody({
   const items = form.watch("items");
 
   const groups = useAnimalGroups();
-  const groupCattleQuery = useCattlePagedList(groupId ? { animalGroupId: groupId } : {});
-  const groupCattle = groupCattleQuery.items;
-  const groupTargetCattleId = groupCattle[0]?.id;
+  // W1: a group is scored against the mean of ALL its current members, computed by the server.
+  const groupRequirementsQuery = useGroupRequirements(targetType === "GROUP" ? groupId : undefined);
+  const groupResult = groupRequirementsQuery.data ?? null;
 
-  const effectiveCattleId =
-    targetType === "INDIVIDUAL" ? cattleId : targetType === "GROUP" ? groupTargetCattleId : undefined;
+  const effectiveCattleId = targetType === "INDIVIDUAL" ? cattleId : undefined;
 
   /** Cow or group-driven: derives requirements from real records */
   const requirementsQuery = useCattleOrGroupRequirements({
@@ -208,37 +184,65 @@ function CreateFeedDialogBody({
     milkTargetL: targetType === "HERD" ? targetMilkL : undefined,
   });
   const requirementsResult = requirementsQuery.data ?? null;
-  const requirementsApi = requirementsResult?.requirements ?? null;
+  const requirementsApi =
+    targetType === "GROUP" ? (groupResult?.requirements ?? null) : (requirementsResult?.requirements ?? null);
   const requirements = requirementsApi ? fromApiRequirements(requirementsApi) : null;
-  const dataSource = requirementsResult?.data_source ?? null;
+  const dataSource = targetType === "GROUP" ? null : (requirementsResult?.data_source ?? null);
 
+  /** Per-line nutrition + price for the live totals: the preview captured when the line was added (or
+   * recovered from the server's figures on edit) — formulation never reads stock. */
   const effectiveById = useMemo(() => {
-    const map = toEffectiveMap(ingredients.data ?? []);
-    // A lot-backed line is computed from its lot, not the catalogue (RAKHAL-447, D7).
+    const map = new Map<string, EffectiveNutrition>();
     for (const item of items) {
-      if (item.feedItemId && item.lotEffective) map.set(formLineKey(item), item.lotEffective);
+      if (item.effective) map.set(formLineKey(item), item.effective);
     }
     return map;
-  }, [ingredients.data, items]);
+  }, [items]);
+
+  /** A TMR must build on at least one finalized Concentrate Mixer (a promoted "concentrate mix" item or a
+   * prepared concentrate batch) — the server enforces it; this only explains it before saving. */
+  const lineItemIds = useMemo(() => items.flatMap((i) => (i.feedItemId ? [i.feedItemId] : [])), [items]);
+  const lineItemsById = useFeedItemsByIds(lineItemIds);
+  const hasConcentrateLine = useMemo(
+    () =>
+      items.some(
+        (i) =>
+          Boolean(i.feedStockId) ||
+          Boolean(i.isConcentrateMix) ||
+          Boolean(i.feedItemId && lineItemsById.get(i.feedItemId)?.sourceConcentrationId),
+      ),
+    [items, lineItemsById],
+  );
 
   // Per-cow figures only — a herd-wide ration has no fixed head count here.
   const cowCount = 1;
 
-  function addItem(ingredientId: string, ingredientName: string) {
-    if (items.some((i) => i.ingredientId === ingredientId && !i.feedItemId)) return;
-    form.setValue("items", [...items, { ingredientId, ingredientName, amountKg: 0 }]);
+  /** Add an inventory item as a recipe line. Zero stock is fine — nutrition and price come from the item's
+   * own profile, never from stock on hand. */
+  function addItem(item: FeedItem) {
+    if (items.some((i) => i.feedItemId === item.id && !i.feedItemBatchId)) return;
+    form.setValue("items", [
+      ...items,
+      {
+        name: item.name,
+        feedItemId: item.id,
+        amountKg: 0,
+        availableStockKg: Math.round(itemStockKg(item) * 100) / 100,
+        effective: effectiveFromItem(item),
+        isConcentrateMix: item.sourceConcentrationId != null,
+      },
+    ]);
   }
 
-  /** Removes the catalogue line for this ingredient (the ingredient picker's own "remove"). */
-  function removeItem(ingredientId: string) {
+  /** Removes every line of this inventory item (the picker's own toggle-off). */
+  function removeItem(feedItemId: string) {
     form.setValue(
       "items",
-      items.filter((i) => i.ingredientId !== ingredientId),
+      items.filter((i) => i.feedItemId !== feedItemId),
     );
   }
 
-  /** Table handlers address a line by its `formLineKey` — a lot-linked or product-only line is keyed by
-   * its product, so it can't be found by ingredient id alone. */
+  /** Table handlers address a line by its `formLineKey` — a lot-pinned line is keyed `item:lot`. */
   function removeLine(lineKey: string) {
     form.setValue(
       "items",
@@ -253,65 +257,21 @@ function CreateFeedDialogBody({
     );
   }
 
-  /** RAKHAL-447 (D7) — add a line that names only an inventory product. Its nutrition and price come from
-   * the product's batch, so no catalogue ingredient is needed. */
-  function addProduct(item: FeedItem) {
-    if (items.some((i) => i.feedItemId === item.id && !i.feedItemBatchId)) return;
-    const stockKg = Math.round(itemStockKg(item) * 100) / 100;
-    form.setValue("items", [
-      ...items,
-      {
-        ingredientName: item.name,
-        feedItemId: item.id,
-        amountKg: 0,
-        availableStockKg: stockKg,
-        lotEffective: effectiveFromLot(item) ?? undefined,
-      },
-    ]);
-  }
-
-  /** RAKHAL-422/RFE-112 — `link` is `undefined` to clear (both fields dropped), or names exactly
-   * one of `feedItemId`/`feedStockId` (`BatchLinkPicker` enforces that shape). Spreading `link` onto
-   * the previous item and explicitly nulling the other id keeps `react-hook-form`'s tracked fields
-   * stable rather than deleting/re-adding a key, which is what a naive `{...i, ...link}` without the
-   * explicit `undefined` would do when switching from a `FeedItem` link to a `FeedStock` one. */
-  function updateBatchLink(lineKey: string, link: BatchLink | undefined, lotEffective?: EffectiveIngredientNutrition) {
-    form.setValue(
-      "items",
-      items.map((i) =>
-        formLineKey(i) === lineKey
-          ? {
-              ...i,
-              feedItemId: link?.feedItemId ?? undefined,
-              feedItemBatchId: link?.feedItemBatchId ?? undefined,
-              feedStockId: link?.feedStockId ?? undefined,
-              // Only a purchased-feed link changes how the line is computed; clearing it (or linking a
-              // prepared batch) puts the line back on its catalogue nutrition.
-              lotEffective: link?.feedItemId ? lotEffective : undefined,
-            }
-          : i,
-      ),
+  /** Scales every amount by one factor so total dry matter meets the requirement (same maths as the server's
+   * normalize). It uses the requirement already on screen, so it works for a cow, a group and an average
+   * animal alike (it used to return silently unless the herd weight/milk inputs were filled). */
+  function handleNormalize() {
+    if (!requirements || items.length === 0) return;
+    const scaled = normalizeLines(
+      items.map((i) => ({ lineKey: formLineKey(i), amountKg: i.amountKg })),
+      requirements,
+      effectiveById,
     );
-  }
-
-  async function handleNormalize() {
-    if (!targetWeightKg || targetMilkL == null || items.length === 0) return;
-    const result = await normalizeMutation.mutateAsync({
-      weightKg: targetWeightKg,
-      milkTargetL: targetMilkL,
-      items: items.map((i) => ({
-        ingredientId: i.ingredientId,
-        feedItemId: i.feedItemId,
-        feedItemBatchId: i.feedItemBatchId,
-        amountKg: i.amountKg,
-      })),
-    });
-    // `/feed/concentrations/normalize` only ever rescales amounts and returns lines in the order it was
-    // given — so write the new amounts back onto the same rows. That keeps every link, lot pin and lot
-    // preview (RAKHAL-422/447) a rebuilt array would silently drop.
+    // Write the new amounts back onto the same rows: keeps every lot pin and preview.
     form.setValue(
       "items",
-      items.map((item, index) => ({ ...item, amountKg: result.items[index]?.amount_kg ?? item.amountKg })),
+      items.map((item, index) => ({ ...item, amountKg: scaled[index]?.amountKg ?? item.amountKg })),
+      { shouldDirty: true },
     );
   }
 
@@ -323,7 +283,7 @@ function CreateFeedDialogBody({
     if (valid) setStep(2);
   }
 
-  /** Enter must never save: it moves to the next input (next ingredient's amount on step 2, next
+  /** Enter must never save: it moves to the next input (next item's amount on step 2, next
    * field on step 1). Saving is only via the explicit Save button. */
   // Native listener via ref (not JSX `onKeyDown`) — a handler on a non-interactive `<form>` trips
   // `jsx-a11y/no-noninteractive-element-interactions`.
@@ -348,46 +308,18 @@ function CreateFeedDialogBody({
     if (step !== 2) return;
     try {
       const durationDays = values.durationDays || 1;
-      // Validate inventory items do not exceed available stock for the batch duration
-      for (const item of values.items) {
-        if (item.feedItemId || item.feedStockId) {
-          const stockKey = item.feedItemId
-            ? item.feedItemBatchId
-              ? `${item.feedItemId}:${item.feedItemBatchId}`
-              : item.feedItemId
-            : (item.feedStockId ?? "");
-          const maxStockKg = inventoryStockMap.get(stockKey) ?? item.availableStockKg;
-          const totalNeededKg = item.amountKg * durationDays;
-          if (maxStockKg != null && totalNeededKg > maxStockKg) {
-            toast.error(
-              durationDays > 1
-                ? t("cannotExceedStockBatch", { name: item.ingredientName, stock: maxStockKg, needed: totalNeededKg, days: durationDays })
-                : t("cannotExceedStock", { name: item.ingredientName, stock: maxStockKg }),
-            );
-            return;
-          }
-        }
-      }
 
+      // Stock is deliberately not checked here: a recipe may use zero-stock items (ADR-026). A TMR's
+      // stock is verified at finalize, where the shortfalls are listed.
       const items = values.items.map((i) => ({
-        ingredientId: i.ingredientId,
         amountKg: i.amountKg,
         feedItemId: i.feedItemId,
         feedItemBatchId: i.feedItemBatchId,
         feedStockId: i.feedStockId,
       }));
-      const resolvedTargetType: FeedTargetType | undefined = isTemplate
-        ? undefined
-        : values.targetType === "GROUP"
-          ? "INDIVIDUAL"
-          : values.targetType;
-      const resolvedCattleId = !isTemplate
-        ? values.targetType === "INDIVIDUAL"
-          ? values.cattleId
-          : values.targetType === "GROUP"
-            ? groupTargetCattleId
-            : undefined
-        : undefined;
+      const resolvedTargetType: FeedTargetType | undefined = isTemplate ? undefined : values.targetType;
+      const resolvedCattleId = !isTemplate && values.targetType === "INDIVIDUAL" ? values.cattleId : undefined;
+      const resolvedGroupId = !isTemplate && values.targetType === "GROUP" ? values.groupId : undefined;
       const targetWeightKg = isTemplate ? undefined : values.targetWeightKg;
       const targetMilkL = isTemplate ? undefined : values.targetMilkL;
 
@@ -399,6 +331,7 @@ function CreateFeedDialogBody({
           durationDays,
           targetType: resolvedTargetType,
           cattleId: resolvedCattleId,
+          animalGroupId: resolvedGroupId,
           targetWeightKg,
           targetMilkL,
           items,
@@ -412,6 +345,7 @@ function CreateFeedDialogBody({
           durationDays,
           targetType: resolvedTargetType ?? "HERD",
           cattleId: resolvedCattleId,
+          animalGroupId: resolvedGroupId,
           targetWeightKg,
           targetMilkL,
           items,
@@ -444,7 +378,7 @@ function CreateFeedDialogBody({
       className={cn(
         "inset-y-2.5 right-2.5 flex h-[calc(100vh-20px)] flex-col gap-0 rounded-[20px] border-2 border-border p-5 shadow-2xl transition-[left,max-width] duration-200",
         // Figma sizes Step 1 (`1065:35227`, a short form) as a narrow ~600px panel but Step 2
-        // (`1065:35817`/`1065:35331`, the wide ingredient table) spans almost the full content
+        // (`1065:35817`/`1065:35331`, the wide item table) spans almost the full content
         // width up to the sidebar — confirmed via `1065:35331`'s screenshot, which shows the panel
         // in context next to the real sidebar. Same one `<Sheet>`, width just changes with `step`.
         // `SheetContent`'s own `side="right"` variant sets `sm:max-w-sm` (`sheet.tsx`) — a plain
@@ -492,7 +426,7 @@ function CreateFeedDialogBody({
 
           {step === 1 ? (
             <div className="flex flex-col gap-5">
-              <LabeledInput id="name" label={t("feedName")} placeholder={t("feedNamePlaceholder")} {...form.register("name")} error={form.formState.errors.name?.message} />
+              <LabeledInput id="name" label={t("feedName")} placeholder={t("feedNamePlaceholder")} {...form.register("name")} error={errText(form.formState.errors.name?.message)} />
 
               {!isTemplate ? (
                 <>
@@ -548,13 +482,13 @@ function CreateFeedDialogBody({
                               </SelectContent>
                             </Select>
                           </div>
-                          {field.value && (
-                            <p className="text-xs text-muted-foreground">
-                              {groupCattle.length > 0
-                                ? t("cowCount", { count: groupCattle.length })
-                                : t("herdTargetHint")}
-                            </p>
-                          )}
+                          {field.value && groupResult ? (
+                            <GroupTargetNote
+                              memberCount={groupResult.group_member_count}
+                              removed={groupResult.group_removed}
+                              warning={groupResult.mixed_group_warning}
+                            />
+                          ) : null}
                         </div>
                       )}
                     />
@@ -563,10 +497,10 @@ function CreateFeedDialogBody({
                   )}
 
                   {form.formState.errors.cattleId ? (
-                    <p className="-mt-3 text-sm text-destructive">{form.formState.errors.cattleId.message}</p>
+                    <p className="-mt-3 text-sm text-destructive">{errText(form.formState.errors.cattleId.message)}</p>
                   ) : null}
                   {form.formState.errors.groupId ? (
-                    <p className="-mt-3 text-sm text-destructive">{form.formState.errors.groupId.message}</p>
+                    <p className="-mt-3 text-sm text-destructive">{errText(form.formState.errors.groupId.message)}</p>
                   ) : null}
 
                   {/* Manual inputs shown only for HERD mode where no specific animal or group record exists */}
@@ -627,19 +561,16 @@ function CreateFeedDialogBody({
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">
                 <p className="text-base font-medium text-foreground">{t(isTemplate ? "concentrateMixer" : "totalMixedRation")}</p>
-                <UnifiedItemPicker
-                  items={items}
-                  onSelectCatalogue={(ing) => addItem(ing.id, ing.name_en)}
-                  onSelectInventory={addProduct}
-                  onRemoveCatalogue={removeItem}
-                  onRemoveInventory={(feedItemId) => {
-                    form.setValue(
-                      "items",
-                      items.filter((i) => i.feedItemId !== feedItemId),
-                    );
-                  }}
+                <InventoryItemPicker
+                  selectedIds={items.map((i) => i.feedItemId).filter((id): id is string => Boolean(id))}
+                  onSelect={addItem}
+                  onRemove={removeItem}
                 />
               </div>
+
+              {!isTemplate && items.length > 0 && !hasConcentrateLine ? (
+                <p className="rounded-xl border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">{t("tmrNeedsConcentrate")}</p>
+              ) : null}
 
               {items.length === 0 ? (
                 <div className="flex h-24 items-center justify-center rounded-2xl border border-dashed border-border text-sm text-muted-foreground">
@@ -657,18 +588,25 @@ function CreateFeedDialogBody({
                     showPerCow={!isTemplate}
                     onAmountChange={updateAmount}
                     onRemove={removeLine}
-                    onBatchLinkChange={updateBatchLink}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="self-end rounded-lg"
-                    onClick={handleNormalize}
-                    disabled={normalizeMutation.isPending}
-                  >
-                    {t("normalize")}
-                  </Button>
+                  {!isTemplate ? (
+                    <div className="flex flex-col items-end gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-lg"
+                        onClick={handleNormalize}
+                        disabled={!requirements}
+                      >
+                        {t("normalize")}
+                      </Button>
+                      {!requirements ? <p className="text-xs text-muted-foreground">{t("normalizeNeedsTarget")}</p> : null}
+                    </div>
+                  ) : null}
+                  {!isTemplate && targetType === "HERD" ? (
+                    <p className="text-xs text-muted-foreground">{t("perAverageCow")}</p>
+                  ) : null}
                 </>
               )}
             </div>

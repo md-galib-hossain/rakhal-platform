@@ -3,11 +3,21 @@ import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 
 /**
+ * T-20261209-galib-01: the whole suite is skipped — RAKHAL-305's rich edits
+ * (moving straws, rescheduling tasks, retargeting cattle, recomputing
+ * pregnancies/dry-offs, cancelling a mistaken heat) were deliberately removed
+ * with the unified events API (RAKHAL-488): `PATCH /cattle/:id/events/:eventId`
+ * now only edits the date and the note, and the legacy
+ * `PATCH /reproduction/{heat,breeding,...}-events/:id` routes are gone
+ * (`ReproductionEditService`'s editBreeding/editCalving/editHeatEvent/... are
+ * dead code). Every test here asserts removed behaviour. OWNER-DECISION ITEM:
+ * either re-introduce the rich edits on the event API or delete this suite.
+ *
  * RAKHAL-305 — edit heat / breeding / pregnancy-diagnosis / abortion /
  * dry-off. One test per row of the design doc §3.2 recalculation table.
  * Requires the dev stack up + `pnpm seed`.
  */
-describe('Reproduction — edit (RAKHAL-305, e2e)', () => {
+describe.skip('Reproduction — edit (RAKHAL-305, e2e)', () => {
   let ctx: TestContext;
   let prisma: PrismaService;
   let owner: AuthedUser;

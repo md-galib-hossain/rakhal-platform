@@ -3,7 +3,7 @@
 > **Purpose.** A single, complete reference for the NestJS boilerplate we are building Rakhal on top of.
 > It describes what already exists (architecture, auth, authorization, multi-tenancy, subscriptions,
 > middleware, exceptions, config, Prisma, Redis, email + job queues, observability, health) and — critically —
-> **what is NOT yet wired** so feature work against [`docs/PROJECT_PROGRESS.md`](../../../docs/PROJECT_PROGRESS.md)
+> **what is NOT yet wired** so feature work against the backend can reuse what exists. (The old RFE ticket registry now lives in [`docs/archive/PROJECT_PROGRESS.md`](../../../docs/archive/PROJECT_PROGRESS.md); task coordination is `docs/work/claims/` per the root `AGENTS.md`.)
 > and [`docs/Rakhal_API.md`](../../../docs/Rakhal_API.md) doesn't trip over hidden assumptions.
 >
 > **Read order for a new agent:** this file → [`ARCHITECTURE.md`](ARCHITECTURE.md) → [`AUTH_USAGE.md`](AUTH_USAGE.md) →
@@ -516,7 +516,7 @@ Foundation mismatches with the Rakhal API contract ([`Rakhal_API.md`](../../../d
 5. **Wire module:** register providers, bind interfaces to Prisma impls via tokens, import `LoggerModule` (+ `AuthModule`/`TenantAccessModule` as needed), export services other modules consume.
 6. **Cross-cutting:** emit domain events for decoupled side-effects; queue async work via the BullMQ pattern (§11); write `AuditService.record(...)` for sensitive actions; log with `LoggerService.setContext(...)`.
 7. **Tests:** add `*.spec.ts` next to services/controllers (Jest). Existing examples: `auth.service.spec.ts`, `permission.service.spec.ts`, `subscription-access.service.spec.ts`, `tenant-access.service.spec.ts`.
-8. **Update the tracker:** move the matching `RAKHAL-xxx` ticket in [`PROJECT_PROGRESS.md`](../../../docs/PROJECT_PROGRESS.md) and follow the [Development Rules](../../../docs/PROJECT_PROGRESS.md#development-rules).
+8. **Record the work:** update the matching plan row / claim notes per the root `AGENTS.md` claim protocol (`docs/work/claims/`, plan rows, `docs/mobile/HANDOVER.md`, `docs/work/LESSONS.md`).
 
 ---
 

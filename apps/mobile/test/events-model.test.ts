@@ -7,7 +7,9 @@ import {
   PICKER_STATUS_FILTERS,
   PICKER_STATUS_LABEL_KEYS,
   defaultStatusFilterForEvent,
+  farmEventToTimelineItem,
   filterPickerAnimals,
+  parseFarmEventItem,
   parseFarmEventsPage,
   parsePickerGroups,
   parsePickerSheds,
@@ -159,6 +161,59 @@ test('parseFarmEventsPage parses API paginated response and handles empty/malfor
   assert.deepEqual(empty, { items: [], nextCursor: null, hasMore: false });
 });
 
+test('parseFarmEventsPage parses the REAL flat-array res.data + sibling res.meta (empty-History regression)', () => {
+  // The API client unwraps { success, data, meta } into res.data (an ARRAY) and
+  // res.meta (a sibling). Previously an array was rejected -> empty History.
+  const row = {
+    id: 'ev-t-1',
+    cattleId: 'c1',
+    cattle: { id: 'c1', tagNumber: 'BD-001', name: 'Lokkhi', shedName: 'Main Shed' },
+    type: 'TREATMENT',
+    group: 'HEALTH',
+    eventAt: '2026-12-05T10:00:00.000Z',
+    status: 'ACTIVE',
+    notes: 'pencilin test',
+    batchId: null,
+    createdBy: { id: 'u1', name: 'Rahim' },
+  };
+  const page = parseFarmEventsPage([row], {
+    count: 1,
+    limit: 30,
+    hasNextPage: true,
+    hasPreviousPage: false,
+    startCursor: 'start-1',
+    endCursor: 'cur-next',
+  });
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0]?.type, 'TREATMENT');
+  assert.equal(page.items[0]?.cattleName, 'Lokkhi');
+  assert.equal(page.items[0]?.notes, 'pencilin test');
+  assert.equal(page.nextCursor, 'cur-next');
+  assert.equal(page.hasMore, true);
+});
+
+test('parseFarmEventsPage parses a flat array even with NO meta (the originally empty History)', () => {
+  const row = { id: 'ev-1', cattleId: 'c1', type: 'VACCINATION', eventAt: '2026-12-01T10:00:00.000Z' };
+  const page = parseFarmEventsPage([row]);
+  assert.equal(page.items.length, 1, 'a flat array must NOT be rejected');
+  assert.equal(page.nextCursor, null);
+  assert.equal(page.hasMore, false);
+});
+
+test('parseFarmEventsPage honours hasNextPage=false and prefers real endCursor/hasNextPage over legacy keys', () => {
+  const lastPage = parseFarmEventsPage([], { endCursor: null, hasNextPage: false });
+  assert.deepEqual(lastPage, { items: [], nextCursor: null, hasMore: false });
+
+  const mixed = parseFarmEventsPage([], {
+    endCursor: 'real',
+    nextCursor: 'legacy',
+    hasNextPage: true,
+    hasMore: false,
+  });
+  assert.equal(mixed.nextCursor, 'real', 'real endCursor wins over legacy nextCursor');
+  assert.equal(mixed.hasMore, true, 'real hasNextPage wins over legacy hasMore');
+});
+
 test('toCattleDetailForEvent converts CattleListItem to CattleDetail', () => {
   const detail = toCattleDetailForEvent(makeCow({ id: 'c9', tagNumber: 'BD-009', name: 'Rani' }), 1_700_000_000_000);
   assert.equal(detail.id, 'c9');
@@ -221,4 +276,116 @@ test('filterPickerAnimals filters by statusFilter and status i18n keys exist in 
   assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'OPEN' }).map((c) => c.id), ['open', 'ppw']);
   assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'CALF' }).map((c) => c.id), ['calf']);
   assert.deepEqual(filterPickerAnimals(herd, { statusFilter: 'MALE' }).map((c) => c.id), ['bull']);
+});
+
+function makeRawEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 'ev-9',
+    cattleId: 'c9',
+    cattle: { id: 'c9', tagNumber: 'BD-009', name: 'Rani', shedName: 'Shed B' },
+    type: 'BREEDING',
+    group: 'REPRODUCTION',
+    eventAt: '2026-12-01T09:00:00.000Z',
+    status: 'ACTIVE',
+    notes: 'AI service',
+    batchId: null,
+    createdBy: { id: 'u1', name: 'Dr. Karim' },
+    ...overrides,
+  };
+}
+
+test('parseFarmEventItem keeps payload/detail/customTypeId/voidedAt/provenance and rejects malformed values', () => {
+  const item = parseFarmEventItem(
+    makeRawEvent({
+      payload: { method: 'AI', serviceCost: 500 },
+      detail: { id: 'b-1', sireName: 'Bahadur' },
+      customTypeId: 'ct-1',
+      voidedAt: null,
+      provenance: 'RECORDED',
+    }),
+  );
+  assert.ok(item, 'valid row parses');
+  assert.deepEqual(item.payload, { method: 'AI', serviceCost: 500 });
+  assert.deepEqual(item.detail, { id: 'b-1', sireName: 'Bahadur' });
+  assert.equal(item.customTypeId, 'ct-1');
+  assert.equal(item.voidedAt, null);
+  assert.equal(item.provenance, 'RECORDED');
+
+  // Arrays are not plain objects -> null
+  const arrays = parseFarmEventItem(makeRawEvent({ payload: [1, 2], detail: ['x'] }));
+  assert.ok(arrays);
+  assert.equal(arrays.payload, null);
+  assert.equal(arrays.detail, null);
+
+  // Scalars are not plain objects -> null; unknown provenance defaults to RECORDED
+  const scalars = parseFarmEventItem(
+    makeRawEvent({ payload: 'nope', detail: 42, provenance: 'WEIRD' }),
+  );
+  assert.ok(scalars);
+  assert.equal(scalars.payload, null);
+  assert.equal(scalars.detail, null);
+  assert.equal(scalars.provenance, 'RECORDED');
+
+  // Missing fields -> defaults
+  const bare = parseFarmEventItem(makeRawEvent());
+  assert.ok(bare);
+  assert.equal(bare.payload, null);
+  assert.equal(bare.detail, null);
+  assert.equal(bare.customTypeId, null);
+  assert.equal(bare.voidedAt, null);
+  assert.equal(bare.provenance, 'RECORDED');
+
+  // HISTORICAL is preserved
+  const hist = parseFarmEventItem(
+    makeRawEvent({ provenance: 'HISTORICAL', voidedAt: '2026-12-02T00:00:00.000Z' }),
+  );
+  assert.ok(hist);
+  assert.equal(hist.provenance, 'HISTORICAL');
+  assert.equal(hist.voidedAt, '2026-12-02T00:00:00.000Z');
+});
+
+test('farmEventToTimelineItem maps all TimelineEventItem fields', () => {
+  const item = parseFarmEventItem(
+    makeRawEvent({
+      payload: { method: 'AI' },
+      detail: { sireName: 'Bahadur' },
+      provenance: 'HISTORICAL',
+    }),
+  );
+  assert.ok(item);
+  const tl = farmEventToTimelineItem(item);
+  assert.deepEqual(tl, {
+    id: 'ev-9',
+    type: 'BREEDING',
+    eventAt: '2026-12-01T09:00:00.000Z',
+    title: null,
+    notes: 'AI service',
+    group: 'REPRODUCTION',
+    recordedById: null,
+    recordedByName: 'Dr. Karim',
+    status: 'ACTIVE',
+    payload: { method: 'AI' },
+    detail: { sireName: 'Bahadur' },
+    data: null,
+    provenance: 'HISTORICAL',
+    sourceEventId: null,
+    findings: null,
+    createdAt: null,
+  });
+});
+
+test('farmEventToTimelineItem uses the resolved CUSTOM name as title and ignores blank names', () => {
+  const custom = parseFarmEventItem(
+    makeRawEvent({ type: 'CUSTOM', customTypeId: 'ct-1', notes: null, createdBy: null }),
+  );
+  assert.ok(custom);
+  const named = farmEventToTimelineItem(custom, '  Deworming Drive ');
+  assert.equal(named.title, 'Deworming Drive');
+  assert.equal(named.recordedByName, null);
+
+  const blank = farmEventToTimelineItem(custom, '   ');
+  assert.equal(blank.title, null, 'blank custom name falls back to null (UI humanizes type)');
+
+  const noName = farmEventToTimelineItem(custom);
+  assert.equal(noName.title, null);
 });

@@ -4,13 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/errors";
 import { qk } from "@/lib/query/keys";
 import { useCursorPager } from "@/lib/hooks/use-cursor-pager";
+import { useInfiniteCursorList } from "@/lib/hooks/use-infinite-cursor-list";
 import { feedApi } from "../api";
 import type {
+  FeedConcentrationKind,
   ConfirmFeedGridPayload,
-  CreateCustomIngredientPayload,
-  IngredientListFilters,
-  SetFeedOverridePayload,
-  UpdateCustomIngredientPayload,
   CreateFeedConcentrationPayload,
   FinalizeConcentrationPayload,
   LogDistributionPayload,
@@ -21,40 +19,16 @@ import type {
   VoidFeedCattleItemPayload,
 } from "../types";
 
-/** Invalidates both the plain unpaginated ingredients list (`qk.feed.ingredients()`, used by pickers)
- * and every paged/filtered variant (`["feed", "ingredients", "paged", ...]`, used by the management
- * table) — a plain `invalidateQueries({ queryKey: qk.feed.ingredients() })` only prefix-matches the
- * former, not the paged branch's own key shape. */
-function useInvalidateFeedIngredients() {
+/** A finalized Concentrate Mixer is promoted to (and a deleted one archives) a zero-stock inventory item
+ * — refresh every feed-item list, including the formulation list the pickers read. */
+function useInvalidateFeedItems() {
   const queryClient = useQueryClient();
   return () => {
-    void queryClient.invalidateQueries({ queryKey: qk.feed.ingredients() });
-    void queryClient.invalidateQueries({
-      predicate: (query) => query.queryKey[0] === "feed" && query.queryKey[1] === "ingredients",
-    });
+    void queryClient.invalidateQueries({ queryKey: ["inventory", "feed-item"] });
   };
 }
 
 const STALE_TIME = 60_000;
-
-export function useFeedIngredients() {
-  return useQuery({
-    queryKey: qk.feed.ingredients(),
-    queryFn: () => feedApi.listIngredients(),
-    staleTime: STALE_TIME,
-  });
-}
-
-/** Cursor-paginated + filterable ingredients list for the Ingredients management table
- * (2026-08-14, user request) — mirrors Inventory's `useFeedItemPagedList`. `useFeedIngredients()`
- * above stays the plain unpaginated array pickers/dialogs need for full-catalogue selection. */
-export function useIngredientPagedList(filters: IngredientListFilters) {
-  return useCursorPager(
-    qk.feed.ingredientsPaged({ ...filters, feedClass: filters.feedClass?.join(",") }),
-    (cursor, limit) => feedApi.listIngredientsPaged(filters, cursor, limit),
-    { staleTime: STALE_TIME },
-  );
-}
 
 export function useConcentrations() {
   return useQuery({
@@ -62,6 +36,16 @@ export function useConcentrations() {
     queryFn: () => feedApi.listConcentrations(),
     staleTime: STALE_TIME,
   });
+}
+
+/** Paged + searchable list of one kind (the Formulator page). Key starts with `feed/concentrations`, so every
+ * create/update/finalize/delete invalidation already refreshes it. */
+export function useConcentrationsInfinite(params: { kind: FeedConcentrationKind; search: string }) {
+  return useInfiniteCursorList(
+    ["feed", "concentrations", "page", params.kind, params.search],
+    (cursor, limit) => feedApi.listConcentrationsPage({ kind: params.kind, search: params.search }, cursor, limit),
+    { staleTime: STALE_TIME },
+  );
 }
 
 export function useConcentrationDetail(id: string | undefined) {
@@ -107,6 +91,16 @@ export function useRequirements(params: RequirementParams) {
   });
 }
 
+/** W1: the mean requirement of an Animal Group's current members (`GET /feed/requirements?animalGroupId=`). */
+export function useGroupRequirements(animalGroupId: string | undefined) {
+  return useQuery({
+    queryKey: ["feed", "requirements", "group", animalGroupId ?? ""],
+    queryFn: () => feedApi.groupRequirements(animalGroupId as string),
+    enabled: Boolean(animalGroupId),
+    staleTime: STALE_TIME,
+  });
+}
+
 /** @deprecated Use {@link useRequirements}. Kept so `create-feed-dialog.tsx` (RAKHAL-263's
  * lane) does not have to change in this ticket. */
 export const useCattleOrGroupRequirements = useRequirements;
@@ -142,32 +136,31 @@ export function useUpdateConcentration() {
   });
 }
 
-/** Deleting a concentration can also archive an ingredient promoted from it (`finalize()`'s
- * `sourceConcentrationId`, see `feed-concentration.service.ts#remove`) — invalidate the ingredients
- * list too, or a just-deleted "ghost" ingredient can linger in the picker's cache for up to
- * `STALE_TIME` (user report 2026-07-18). */
+/** Deleting a concentration can also archive the item promoted from it (`sourceConcentrationId`) —
+ * invalidate the feed-item lists too, or a just-deleted "ghost" item can linger in the picker's cache
+ * for up to `STALE_TIME` (user report 2026-07-18). */
 export function useRemoveConcentration() {
   const invalidate = useInvalidateConcentrations();
-  const invalidateIngredients = useInvalidateFeedIngredients();
+  const invalidateFeedItems = useInvalidateFeedItems();
   return useMutation({
     mutationFn: (id: string) => feedApi.removeConcentration(id),
     onSuccess: () => {
       invalidate();
-      invalidateIngredients();
+      invalidateFeedItems();
     },
   });
 }
 
-/** Multi-select delete (user request 2026-07-18). Also invalidates the ingredients list — see
- * `useRemoveConcentration`'s doc comment, same promoted-ingredient-leak fix applies to bulk delete. */
+/** Multi-select delete (user request 2026-07-18). Also invalidates the feed-item lists — see
+ * `useRemoveConcentration`'s doc comment, same promoted-item-leak fix applies to bulk delete. */
 export function useBulkDeleteConcentrations() {
   const invalidate = useInvalidateConcentrations();
-  const invalidateIngredients = useInvalidateFeedIngredients();
+  const invalidateFeedItems = useInvalidateFeedItems();
   return useMutation({
     mutationFn: (ids: string[]) => feedApi.bulkDeleteConcentrations({ ids }),
     onSuccess: () => {
       invalidate();
-      invalidateIngredients();
+      invalidateFeedItems();
     },
   });
 }
@@ -176,19 +169,19 @@ export function useBulkDeleteConcentrations() {
  * used to be purely a virtual recipe/calculator that never touched inventory (2026-07-19 stance,
  * now false); it now *also* produces a `FeedStock` lot exactly like a Total Mixed Ration does,
  * unified onto one table (`kind: 'CONCENTRATE_TEMPLATE' | 'FEED_MIXTURE'`) — see
- * `docs/EPIC_PREPARED_FEED.md`. Both kinds still promote/refresh a reusable `FeedIngredient`
- * (Concentrate only) and both now add a stock lot, so this hook invalidates the concentrations
- * list, the ingredients list, and the stock list on every finalize, not just a TMR's. */
+ * `docs/EPIC_PREPARED_FEED.md`. A Concentrate finalize also promotes/refreshes a zero-stock inventory
+ * item and both kinds add a stock lot, so this hook invalidates the concentrations list, the feed-item
+ * lists, and the stock list on every finalize, not just a TMR's. */
 export function useFinalizeConcentration() {
   const invalidateConcentrations = useInvalidateConcentrations();
-  const invalidateIngredients = useInvalidateFeedIngredients();
+  const invalidateFeedItems = useInvalidateFeedItems();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, dto }: { id: string; dto?: FinalizeConcentrationPayload }) =>
-      feedApi.finalizeConcentration(id, dto),
+    mutationFn: ({ id, dto, idempotencyKey }: { id: string; dto?: FinalizeConcentrationPayload; idempotencyKey?: string }) =>
+      feedApi.finalizeConcentration(id, dto, idempotencyKey),
     onSuccess: () => {
       invalidateConcentrations();
-      invalidateIngredients();
+      invalidateFeedItems();
       void queryClient.invalidateQueries({ queryKey: qk.feed.stock() });
       // Finalize consumes the linked feed items' stock (it never pays — the feed was already bought).
       void queryClient.invalidateQueries({ queryKey: ["inventory"] });
@@ -201,50 +194,6 @@ export function useFinalizeConcentration() {
 export function useNormalizeConcentration() {
   return useMutation({
     mutationFn: (dto: NormalizeConcentrationPayload) => feedApi.normalize(dto),
-  });
-}
-
-/** "Add Custom Ingredient" (user request 2026-07-17, no Figma frame) — a farm's own quick-add
- * ingredient, invalidates the ingredient list so it appears in the picker immediately. */
-export function useCreateCustomIngredient() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (dto: CreateCustomIngredientPayload) => feedApi.createCustomIngredient(dto),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.feed.ingredients() }),
-  });
-}
-
-export function useUpdateCustomIngredient() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, dto }: { id: string; dto: UpdateCustomIngredientPayload }) =>
-      feedApi.updateCustomIngredient(id, dto),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.feed.ingredients() }),
-  });
-}
-
-export function useDeleteCustomIngredient() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => feedApi.deleteCustomIngredient(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.feed.ingredients() }),
-  });
-}
-
-export function useSetIngredientOverride() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, dto }: { id: string; dto: SetFeedOverridePayload }) =>
-      feedApi.setIngredientOverride(id, dto),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.feed.ingredients() }),
-  });
-}
-
-export function useResetIngredientOverride() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => feedApi.resetIngredientOverride(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.feed.ingredients() }),
   });
 }
 
@@ -292,7 +241,8 @@ export function useFeedStockDetail(id: string | undefined) {
 export function useLogDistribution() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: LogDistributionPayload) => feedApi.logDistribution(dto),
+    mutationFn: ({ dto, idempotencyKey }: { dto: LogDistributionPayload; idempotencyKey?: string }) =>
+      feedApi.logDistribution(dto, idempotencyKey),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: qk.feed.stock() });
       void queryClient.invalidateQueries({
@@ -520,11 +470,11 @@ export function useFeedCostSummary(days?: number) {
 }
 
 /**
- * Finalize gate (2026-09-24, user request): a recipe can be *built* from ingredients the farm doesn't
- * stock, but only *finalized* from inventory it already owns — finalize never buys anything and needs
- * no wallet. `GET /feed/concentrations/:id/inventory-check` is the backend's own answer (the same
+ * Finalize gate (2026-09-24, user request; ADR-026): a recipe can be *built* from any inventory item,
+ * zero stock included, but a TMR is only *finalized* from stock the farm owns — finalize never buys
+ * anything and needs no wallet. `GET /feed/concentrations/:id/inventory-check` is the backend's own answer (the same
  * check `finalize` enforces), so this can't drift from what the server will accept: which lines are
- * missing from inventory (with the class/ingredient needed to prefill "Add to inventory"), and any
+ * missing from inventory (with the class needed to prefill "Create Feed Item"), and any
  * line whose stock on hand is short. Shares the `["feed","concentrations",...]` prefix, so every
  * concentration mutation (and the inventory add below, which invalidates it) refreshes it.
  */

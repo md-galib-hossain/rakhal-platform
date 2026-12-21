@@ -8,7 +8,11 @@ import { Equipment, EquipmentType, Prisma, Unit } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { CursorPage, getCursorArgs, toCursorPage } from 'src/common/pagination';
-import { computeStockStatus, StockStatus } from '../../domain/medicine-status';
+import {
+  computeStockStatus,
+  stockStatusCurrentStockFilter,
+  StockStatus,
+} from '../../domain/medicine-status';
 import { CreateEquipmentDto } from '../../presentation/dto/create-equipment.dto';
 import { ListEquipmentQueryDto } from '../../presentation/dto/list-equipment-query.dto';
 import { UpdateEquipmentDto } from '../../presentation/dto/update-equipment.dto';
@@ -123,6 +127,16 @@ export class EquipmentService {
       farmId,
       ...(query.includeArchived ? {} : { deletedAt: null }),
       ...(query.type ? { type: query.type } : {}),
+      // Mirror of computeStockStatus (the same derivation `present()` uses) via
+      // a Prisma field reference — see stockStatusCurrentStockFilter.
+      ...(query.stock
+        ? {
+            currentStock: stockStatusCurrentStockFilter(
+              query.stock,
+              this.prisma.equipment.fields.lowStockThreshold,
+            ),
+          }
+        : {}),
       ...(query.search
         ? {
             OR: [
@@ -247,7 +261,9 @@ export class EquipmentService {
   /**
    * Apply a signed stock delta and record an audit movement, atomically.
    * Rejects adjustments that would drive stock below zero. Mirrors
-   * `MedicineService.adjustStock`.
+   * `MedicineService.adjustStock`. Concurrency-safe: the below-zero guard and
+   * the delta are applied in one guarded `updateMany` inside the transaction,
+   * so two concurrent adjustments can never lose one.
    */
   /**
    * `tx` lets a caller (e.g. a future atomic sale/purchase use case, RAKHAL-341)
@@ -262,20 +278,34 @@ export class EquipmentService {
     dto: AdjustEquipmentStockDto,
     tx?: Prisma.TransactionClient,
   ): Promise<PresentedEquipment> {
-    const existing = await this.getOrThrow(farmId, id, tx ?? this.prisma);
-    const balanceAfter = existing.currentStock + dto.adjustment;
-
-    if (dto.adjustment === 0) {
-      throw new BadRequestException('Adjustment must be non-zero');
-    }
-    if (balanceAfter < 0) {
-      throw new BadRequestException('Stock cannot go below zero');
-    }
-
     const write = async (client: Prisma.TransactionClient) => {
-      const updatedEquipment = await client.equipment.update({
+      // Read + guard + write all INSIDE the transaction: the guarded `updateMany`
+      // applies the delta atomically (`currentStock >= -adjustment` and the
+      // `increment` are one statement), so two concurrent adjustments can never
+      // lose one — the old code read `currentStock` outside the transaction and
+      // wrote the absolute sum back, a classic lost update. A count of 0 means
+      // either the row is gone or the guard tripped; disambiguate with a read in
+      // the same transaction (the guard failure surfaces as the same
+      // "Stock cannot go below zero" a sequential caller would get).
+      const existing = await client.equipment.findFirst({
+        where: { id, farmId },
+        include: { unit: true },
+      });
+      if (!existing) {
+        throw new NotFoundException('Equipment item not found');
+      }
+      if (dto.adjustment === 0) {
+        throw new BadRequestException('Adjustment must be non-zero');
+      }
+      const applied = await client.equipment.updateMany({
+        where: { id, farmId, currentStock: { gte: -dto.adjustment } },
+        data: { currentStock: { increment: dto.adjustment } },
+      });
+      if (applied.count === 0) {
+        throw new BadRequestException('Stock cannot go below zero');
+      }
+      const updatedEquipment = await client.equipment.findUniqueOrThrow({
         where: { id },
-        data: { currentStock: balanceAfter },
         include: { unit: true },
       });
       await client.equipmentStockMovement.create({
@@ -284,7 +314,7 @@ export class EquipmentService {
           farmId,
           reason: dto.reason,
           delta: dto.adjustment,
-          balanceAfter,
+          balanceAfter: updatedEquipment.currentStock,
           notes: dto.notes,
           saleLineId: dto.saleLineId ?? null,
           createdBy: userId,
@@ -301,9 +331,29 @@ export class EquipmentService {
       equipmentId: id,
       farmId,
       delta: dto.adjustment,
-      balanceAfter,
+      balanceAfter: equipment.currentStock,
     });
     return this.present(equipment);
+  }
+
+  /** Manual stock adjustment from the Inventory UI — logged to the Activity Log, mirroring
+   * `MedicineService.adjustStockManual`. Purchasing / sale flows call `adjustStock` directly
+   * and record their own events. */
+  async adjustStockManual(
+    farmId: string,
+    userId: string,
+    id: string,
+    dto: AdjustEquipmentStockDto,
+  ): Promise<PresentedEquipment> {
+    const equipment = await this.adjustStock(farmId, userId, id, dto);
+    const sign = dto.adjustment > 0 ? '+' : '';
+    await this.activity.record(
+      farmId,
+      userId,
+      'Equipment Stock Adjusted',
+      `Equipment "${equipment.name}" stock adjusted ${sign}${dto.adjustment} ${equipment.unit?.symbol ?? ''} (${dto.reason})${dto.notes ? ` — ${dto.notes}` : ''}.`,
+    );
+    return equipment;
   }
 
   /** Multi-select delete (bulk-action dock, 2026-07-21) — one `updateMany`, silently skipping any

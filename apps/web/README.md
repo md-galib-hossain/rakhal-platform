@@ -1,9 +1,10 @@
 # Rakhal Consumer Frontend
 
 Farm-facing web app for **Rakhal** — dairy-farm operations SaaS (Bangladesh, ৳, Bangla-first UI).
-Next.js 16 (App Router) + React 19 + Tailwind v4, consuming `Repos/rakhal-backend` via `/api/v1`.
+Next.js 16 (App Router) + React 19 + Tailwind v4, part of the pnpm/turbo monorepo; consumes the
+NestJS backend in `apps/api` via `/api/v1`.
 
-Start here: [`CLAUDE.md`](CLAUDE.md) → [`docs/IN_FLIGHT.md`](docs/IN_FLIGHT.md) → [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md).
+Start here: root [`AGENTS.md`](../../AGENTS.md) → [`CLAUDE.md`](CLAUDE.md) → [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Quickstart
 
@@ -23,5 +24,5 @@ Demo logins (seeded on the backend): `owner@demo.rakhal.test` / `DemoPass123`,
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — stack, folder rules, contract, perf budgets, Definition of Done
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — tokens, component inventory
-- [`docs/PROJECT_PROGRESS.md`](docs/PROJECT_PROGRESS.md) — ticket board (source of truth)
+- Historical task boards live in [`docs/archive/`](../../docs/archive/README.md) (old repo's IN_FLIGHT / PROJECT_PROGRESS / CURRENT_STATE); task coordination now runs through `docs/work/claims/` — see root `AGENTS.md`.
 - [`D:\Projects\Rakhal\docs\rakhal-ui-analysis.md`](../../docs/rakhal-ui-analysis.md) — full UI screenshot analysis + design spec

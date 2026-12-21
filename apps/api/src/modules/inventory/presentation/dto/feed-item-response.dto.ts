@@ -39,7 +39,6 @@ export class FeedItemNutritionDto {
   @ApiProperty(NULLABLE_STRING) sourceRef!: string | null;
   @ApiProperty(NULLABLE_STRING) note!: string | null;
   @ApiProperty(NULLABLE_STRING) supersedesId!: string | null;
-  @ApiProperty(NULLABLE_STRING) copiedFromIngredientId!: string | null;
   @ApiProperty(DATE_TIME) createdAt!: Date;
 }
 
@@ -67,8 +66,22 @@ export class FeedItemResponseDto {
   feedClass!: FeedClass;
   @ApiProperty({ enum: FeedSubType, enumName: 'FeedSubType', nullable: true })
   feedSubType!: FeedSubType | null;
-  @ApiProperty(NULLABLE_STRING) ingredientId!: string | null;
-  @ApiProperty(NULLABLE_STRING) defaultNutritionProfileId!: string | null;
+  @ApiProperty({
+    description: "The item's current (immutable) nutrition profile.",
+  })
+  nutritionProfileId!: string;
+  @ApiProperty({
+    ...NULLABLE_NUMBER,
+    description:
+      'Reference price in Tk per unit, used when the item has no lot.',
+  })
+  defaultCostPerUnit!: number | null;
+  @ApiProperty({
+    ...NULLABLE_STRING,
+    description:
+      'Set on the zero-stock item promoted from a finalized concentrate.',
+  })
+  sourceConcentrationId!: string | null;
   @ApiProperty() unitId!: string;
   @ApiProperty(NULLABLE_NUMBER) kgPerUnit!: number | null;
   @ApiProperty() lowStockThreshold!: number;
@@ -79,11 +92,34 @@ export class FeedItemResponseDto {
   @ApiProperty(DATE_TIME) createdAt!: Date;
   @ApiProperty(DATE_TIME) updatedAt!: Date;
   @ApiProperty({ type: () => UnitResponseDto }) unit!: UnitResponseDto;
-  @ApiProperty({ description: 'Sum of the batches.' }) currentStock!: number;
-  @ApiProperty({ description: 'Weighted average over the batches.' })
+  @ApiProperty({
+    description:
+      'Sum of the batches (0 for an item with no stock); for a promoted concentrate item also its prepared batches (see preparedStockKg).',
+  })
+  currentStock!: number;
+  @ApiProperty({ description: 'currentStock > 0; never hides the item.' })
+  inStock!: boolean;
+  @ApiProperty({
+    ...NULLABLE_NUMBER,
+    description:
+      'Items promoted from a concentrate only (sourceConcentrationId set): sum of the live prepared batches (FeedStock.currentStockKg) of that concentrate, in kg; null for every other item. Already counted into currentStock / inStock / stockStatus / kgEquivalent.',
+  })
+  preparedStockKg!: number | null;
+  @ApiProperty({
+    description:
+      "Newest lot's cost when any lot exists, else defaultCostPerUnit, else 0.",
+  })
   costPerUnit!: number;
+  @ApiProperty({ description: 'Same as costPerUnit (explicit name).' })
+  effectiveCostPerUnit!: number;
+  @ApiProperty({
+    ...NULLABLE_NUMBER,
+    description:
+      'effectiveCostPerUnit / kg-per-unit; null when the unit has no kg weight.',
+  })
+  effectivePricePerKg!: number | null;
   @ApiProperty(DATE_TIME) purchaseDate!: Date;
-  @ApiProperty(NULLABLE_NUMBER) moisturePct!: number | null;
+  @ApiProperty() moisturePct!: number;
   @ApiProperty({ enum: STOCK_STATUS, enumName: 'StockStatus' })
   stockStatus!: StockStatus;
   @ApiProperty({
@@ -95,39 +131,11 @@ export class FeedItemResponseDto {
   kgEquivalent!: number | null;
   @ApiProperty({
     type: () => FeedItemNutritionDto,
-    nullable: true,
-    description: 'The item default profile.',
+    description: "The item's current nutrition profile.",
   })
-  nutrition!: FeedItemNutritionDto | null;
+  nutrition!: FeedItemNutritionDto;
   @ApiProperty({ type: () => [FeedItemBatchDto] })
   batches!: FeedItemBatchDto[];
-}
-
-/** Item detail: also says which nutrient figures differ from the catalogue ingredient. */
-export class FeedItemDetailResponseDto extends FeedItemResponseDto {
-  @ApiProperty({
-    type: [String],
-    nullable: true,
-    description:
-      'Nutrient keys whose value differs from the linked catalogue ingredient; null when the item is not linked.',
-  })
-  nutritionDiffersFromCatalogue!:
-    | (
-        | 'dmPct'
-        | 'cpPct'
-        | 'meMjPerKgDm'
-        | 'fatPct'
-        | 'ndfPct'
-        | 'adfPct'
-        | 'rdpPct'
-        | 'rupPct'
-        | 'starchPct'
-        | 'sugarsPct'
-        | 'calciumPct'
-        | 'phosphorusPct'
-        | 'tdnPct'
-      )[]
-    | null;
 }
 
 export class FeedItemBatchOwnerDto {
@@ -157,12 +165,12 @@ type Ret<K extends keyof FeedItemService> = FeedItemService[K] extends (
 export type FeedItemShapeGuards = [
   Assert<Same<Ret<'create'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'findAll'>, CursorPage<FeedItemResponseDto>>>,
-  Assert<Same<Ret<'findOne'>, FeedItemDetailResponseDto>>,
+  Assert<Same<Ret<'findOne'>, FeedItemResponseDto>>,
+  Assert<Same<Ret<'listForFormulation'>, CursorPage<FeedItemResponseDto>>>,
   Assert<Same<Ret<'update'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'createBatch'>, FeedItemResponseDto>>,
-  Assert<Same<Ret<'reviseBatchNutrition'>, FeedItemDetailResponseDto>>,
-  Assert<Same<Ret<'revertBatchNutrition'>, FeedItemDetailResponseDto>>,
-  Assert<Same<Ret<'resyncBatchNutrition'>, FeedItemDetailResponseDto>>,
+  Assert<Same<Ret<'reviseBatchNutrition'>, FeedItemResponseDto>>,
+  Assert<Same<Ret<'revertBatchNutrition'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'archive'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'restore'>, FeedItemResponseDto>>,
   Assert<Same<Ret<'remove'>, FeedItemResponseDto>>,

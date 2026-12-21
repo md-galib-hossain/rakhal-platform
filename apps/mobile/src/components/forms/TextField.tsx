@@ -39,6 +39,8 @@ export interface TextFieldTrailingAction {
 
 export interface TextFieldProps {
   label: string;
+  /** Screen-reader name when the visible label alone is ambiguous (e.g. "Quantity" repeated per row). Defaults to `label`. */
+  accessibilityName?: string;
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
@@ -76,6 +78,7 @@ function assignRef<T>(ref: Ref<T> | undefined, node: T | null): void {
 
 export function TextField({
   label,
+  accessibilityName,
   value,
   onChangeText,
   placeholder,
@@ -120,7 +123,8 @@ export function TextField({
       : focused
         ? colors.primary
         : colors.inputBorder;
-  const accessibilityLabel = unit ? t('a11y.fieldWithUnit', { label, unit }) : label;
+  const spokenLabel = accessibilityName ?? label;
+  const accessibilityLabel = unit ? t('a11y.fieldWithUnit', { label: spokenLabel, unit }) : spokenLabel;
 
   return (
     <View style={{ marginHorizontal: 2 }}>

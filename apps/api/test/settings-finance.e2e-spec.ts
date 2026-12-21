@@ -180,10 +180,20 @@ describe('Settings + Finance (e2e)', () => {
       }
     });
 
+    // T-20261209-galib-01: `active_sessions` was split out of `PATCH modules`
+    // into the owner-only `PATCH settings/modules/milk-sessions` (a Manager
+    // holding `settings.update` must not unlock extra milking sessions).
+    const patchMilkSessions = (body: unknown) =>
+      request(server())
+        .patch(api('/settings/modules/milk-sessions'))
+        .set(...auth(owner))
+        .send(body)
+        .expect(200);
+
     it('milk session status reflects the active_sessions setting', async () => {
       const original = (await getModules()).milk.active_sessions as string[];
       try {
-        await patchModules({ milk: { active_sessions: ['morning'] } });
+        await patchMilkSessions({ active_sessions: ['morning'] });
         const overview = (
           await request(server())
             .get(api('/milk/overview'))
@@ -195,7 +205,7 @@ describe('Settings + Finance (e2e)', () => {
           overview.sessionsStatus.morning,
         );
       } finally {
-        await patchModules({ milk: { active_sessions: original } });
+        await patchMilkSessions({ active_sessions: original });
       }
     });
   });

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { FeedRequirementsService } from '../../application/services/feed-requirements.service';
+import { MixedGroupWarningDto } from './feed-concentration-response.dto';
 import type { RequirementOverrideService } from '../../application/services/requirement-override.service';
 import {
   RequirementOverrideRowDto,
@@ -115,6 +116,28 @@ export class FeedRequirementHerdCalcDto {
   data_source!: RequirementCalcDataSourceDto;
   @ApiProperty({ type: () => RequirementProfileDto })
   requirements!: RequirementProfileDto;
+}
+
+/** `GET /feed/requirements?animalGroupId=…`: the mean requirement of the group's current members (W1). */
+export class FeedRequirementGroupDto {
+  @ApiProperty() animal_group_id!: string;
+  @ApiProperty({ nullable: true, type: String }) animal_group_name!:
+    | string
+    | null;
+  @ApiProperty({ nullable: true, type: Number }) group_member_count!:
+    | number
+    | null;
+  @ApiProperty() group_removed!: boolean;
+  @ApiProperty({ nullable: true, type: () => MixedGroupWarningDto })
+  mixed_group_warning!: MixedGroupWarningDto | null;
+  @ApiProperty({ type: () => RequirementCalcDataSourceDto })
+  data_source!: RequirementCalcDataSourceDto;
+  @ApiProperty({
+    type: () => RequirementProfileDto,
+    nullable: true,
+    description: 'Null when the group was deleted or has no active animals.',
+  })
+  requirements!: RequirementProfileDto | null;
 }
 
 /** One cow in the batched `?cattleIds=a,b,c` mode. */

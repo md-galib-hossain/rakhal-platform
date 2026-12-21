@@ -5,6 +5,7 @@ import {
   OFF_TARGET_TASK_EVENT,
 } from '../src/modules/feed/application/services/feed-plan-fit-sweep.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-459b (MILESTONE 27) — the daily plan-fit sweep: it stores one `FeedPlanFitDay` per (plan, cow, day)
@@ -77,26 +78,22 @@ describe('Feed plan fit sweep (e2e)', () => {
       data: { productionStatus: 'DRY', lastBcs: 3 },
     });
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E 459b Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      })
-      .expect(201);
+    await postFeedItem(ctx, owner, {
+      name: `E2E 459b Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     const feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 35, cpPct: 8, meMjPerKgDm: 10 },
           name: `E2E 459b Silage ${stamp}`,
           feedClass: 'FORAGE',
-          ingredientId: ing.body.data.id,
           unitId: 'unit_kg',
-          currentStock: 500,
+          initialStock: 500,
           costPerUnit: 8,
           purchaseDate: new Date().toISOString(),
         })
@@ -153,6 +150,9 @@ describe('Feed plan fit sweep (e2e)', () => {
   });
 
   it('a re-run refreshes the day instead of duplicating it', async () => {
+    // T-20261209-galib-01: sweepFarm judges the WHOLE active herd of the farm
+    // (herd resolve + fit + digest); on the long-lived shared dev DB one call
+    // legitimately exceeds jest's 5s default. Per-test timeout, no global change.
     await sweep.sweepFarm(owner.farmId);
     await sweep.sweepFarm(owner.farmId);
     expect(
@@ -160,9 +160,10 @@ describe('Feed plan fit sweep (e2e)', () => {
         where: { planId, date: asDate(ymd(0)) },
       }),
     ).toBe(1);
-  });
+  }, 30_000);
 
   it('three measured days off target raise exactly one task, and a re-run does not add another', async () => {
+    // Same reason as above: two whole-farm sweeps in one test.
     await seedHistory(false);
     await sweep.sweepFarm(owner.farmId);
     const tasks = await digestTasks();
@@ -176,7 +177,7 @@ describe('Feed plan fit sweep (e2e)', () => {
 
     await sweep.sweepFarm(owner.farmId);
     expect(await digestTasks()).toHaveLength(1);
-  });
+  }, 60_000);
 
   it('an estimated day breaks the streak, so an estimated history raises nothing', async () => {
     await prisma.task.deleteMany({

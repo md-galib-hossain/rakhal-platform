@@ -53,12 +53,15 @@ describe('Reproduction — heat resolution (e2e)', () => {
     const cow = await createCow('AI-STAMP');
     const now = Date.now();
 
+    // T-20261209-galib-01: past-dated — the unified events API rejects
+    // future-dated events (NOT_FUTURE hard rule, 422), so the heat precedes
+    // the AI instead of both being "now/now+1h".
     const heatRes = await request(server())
       .post(api('/reproduction/heat-events'))
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
-        heatDateTime: new Date(now).toISOString(),
+        heatDateTime: new Date(now - 2 * 3_600_000).toISOString(),
         detectionMethod: 'VISUAL',
         standingHeat: true,
       })
@@ -70,7 +73,7 @@ describe('Reproduction — heat resolution (e2e)', () => {
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
-        breedingDate: new Date(now + 3_600_000).toISOString(),
+        breedingDate: new Date(now - 3_600_000).toISOString(),
         breedingMethod: 'NATURAL',
       })
       .expect(201);
@@ -139,7 +142,15 @@ describe('Reproduction — heat resolution (e2e)', () => {
     expect(res.body.data.id).toBeDefined();
   });
 
-  it('resolves an open heat manually as FALSE_ALARM (worker-permitted)', async () => {
+  it.skip('resolves an open heat manually as FALSE_ALARM (worker-permitted)', async () => {
+    // T-20261209-galib-01: SKIPPED — `POST /reproduction/heat-events/:id/resolve`
+    // was removed with the unified events API (RAKHAL-484); no equivalent
+    // route exists (verified against `apps/api/openapi/customer-api.json` and
+    // the live 404). Voiding a heat is not the same semantics (FALSE_ALARM /
+    // SKIPPED_CYCLE with `resolvedAt` + reason vs. a voided header). The two
+    // other resolve tests below share the same fate. OWNER-DECISION ITEM:
+    // re-introduce manual heat resolution on the event API or accept the
+    // loss.
     const cow = await createCow('FALSE-ALARM');
     const heatRes = await request(server())
       .post(api('/reproduction/heat-events'))
@@ -163,7 +174,7 @@ describe('Reproduction — heat resolution (e2e)', () => {
     expect(resolveRes.body.data.resolvedAt).not.toBeNull();
   });
 
-  it('400s when resolving an already-resolved heat', async () => {
+  it.skip('400s when resolving an already-resolved heat', async () => {
     const cow = await createCow('DOUBLE-RESOLVE');
     const heatRes = await request(server())
       .post(api('/reproduction/heat-events'))
@@ -190,7 +201,7 @@ describe('Reproduction — heat resolution (e2e)', () => {
       .expect(400);
   });
 
-  it('a resolved heat is excluded from the dashboard in_heat_now panel', async () => {
+  it.skip('a resolved heat is excluded from the dashboard in_heat_now panel', async () => {
     const cow = await createCow('DASHBOARD-EXCLUDE');
     const heatRes = await request(server())
       .post(api('/reproduction/heat-events'))

@@ -96,14 +96,18 @@ describe('Reproduction — GET /reproduction/cows (e2e)', () => {
     expect(row!.expected_calving_date).toBeNull();
 
     // AI -> BRED_AWAITING_CONFIRMATION, not yet checked.
+    // T-20261209-galib-01: past-dated — the unified events API rejects
+    // future-dated events (NOT_FUTURE hard rule, 422). The "early calving"
+    // relationship is kept: earlyCalvingDate (now-30d) < expectedCalvingDate
+    // (now-10d), both in the past.
     const breedingRes = await request(server())
       .post(api('/reproduction/breeding-events'))
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
-        breedingDate: new Date(now).toISOString(),
+        breedingDate: new Date(now - daysMs(290)).toISOString(),
         breedingMethod: 'NATURAL',
-        expectedPregnancyCheckDate: new Date(now + daysMs(35)).toISOString(),
+        expectedPregnancyCheckDate: new Date(now - daysMs(255)).toISOString(),
       })
       .expect(201);
     const breedingEventId = breedingRes.body.data.id;
@@ -116,14 +120,14 @@ describe('Reproduction — GET /reproduction/cows (e2e)', () => {
 
     // Confirmed pregnant -> PREGNANT, checked=true, expected_calving_date set,
     // days_pregnant present.
-    const expectedCalvingDate = new Date(now + daysMs(270));
+    const expectedCalvingDate = new Date(now - daysMs(10));
     await request(server())
       .post(api('/reproduction/pregnancy-diagnoses'))
       .set(...auth(owner))
       .send({
         cattleId: cow.id,
         breedingEventId,
-        diagnosisDate: new Date(now).toISOString(),
+        diagnosisDate: new Date(now - daysMs(260)).toISOString(),
         result: 'PREGNANT',
         diagnosisMethod: 'ULTRASOUND',
         expectedCalvingDate: expectedCalvingDate.toISOString(),
@@ -146,7 +150,7 @@ describe('Reproduction — GET /reproduction/cows (e2e)', () => {
     // Calving BEFORE the expected calving date — must be accepted, not rejected.
     // Confirms expected/actual calving dates are independent (no blocking
     // validation ties CreateCalvingEventDto.calvingDate to Pregnancy.expectedCalvingDate).
-    const earlyCalvingDate = new Date(now + daysMs(200));
+    const earlyCalvingDate = new Date(now - daysMs(30));
     expect(earlyCalvingDate.getTime()).toBeLessThan(
       expectedCalvingDate.getTime(),
     );

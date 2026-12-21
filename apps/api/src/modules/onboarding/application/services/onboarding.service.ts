@@ -79,15 +79,22 @@ export class OnboardingService {
 
     let sessionsConfigured: string[] | null = null;
     if (dto.active_sessions || dto.milk_unit) {
-      const updated = await this.workspace.updateModules(farmId, {
-        milk: {
-          ...(dto.active_sessions
-            ? { active_sessions: dto.active_sessions }
-            : {}),
-          ...(dto.milk_unit ? { milk_unit: dto.milk_unit } : {}),
-        },
-      });
-      sessionsConfigured = updated.milk.active_sessions;
+      // T-20261209-galib-01: `active_sessions` moved out of the
+      // module-settings payload (update-module-settings.dto.ts) onto its own
+      // owner-only endpoint — but this wizard still passed it to
+      // `updateModules`, which silently dropped it, so configuring sessions
+      // during onboarding was a no-op. Route it through the real write path.
+      if (dto.active_sessions) {
+        const milk = await this.workspace.updateMilkSessions(farmId, {
+          active_sessions: dto.active_sessions,
+        });
+        sessionsConfigured = milk.active_sessions;
+      }
+      if (dto.milk_unit) {
+        await this.workspace.updateModules(farmId, {
+          milk: { milk_unit: dto.milk_unit },
+        });
+      }
     }
 
     this.log.info('Onboarding configured', { farmId, shedsCreated });

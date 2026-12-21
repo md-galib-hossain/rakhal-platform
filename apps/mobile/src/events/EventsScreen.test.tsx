@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
+import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { EventsScreen } from './EventsScreen.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -80,8 +81,29 @@ function makeHandler(opts: { permissions?: string[]; events?: unknown[] } = {}):
     if (method === 'GET' && /\/sheds(\?|$)/.test(url)) return ok(sheds);
     if (method === 'GET' && /\/animal-groups(\?|$)/.test(url)) return ok(animalGroups);
     if (method === 'GET' && /\/cattle(\?|$)/.test(url)) return ok(cows);
-    if (method === 'GET' && url.includes('/animal-events')) {
-      return ok({ data: eventsList, meta: { nextCursor: null, hasMore: false } });
+    if (method === 'GET' && url.includes('/animal-events/custom-types')) {
+      return ok([{ id: 'ct-1', name: 'Deworming Drive' }]);
+    }
+    if (method === 'GET' && /\/animal-events(\?|$)/.test(url)) {
+      // REAL API shape: the envelope's `data` is a FLAT array and `meta` is a
+      // sibling with endCursor / hasNextPage (ResponseEnvelopeInterceptor).
+      // The old mock double-wrapped `data` as { data, meta } which masked the
+      // empty-History bug: parseFarmEventsPage rejected the real flat array.
+      return {
+        status: 200,
+        json: {
+          success: true,
+          data: eventsList,
+          meta: {
+            count: eventsList.length,
+            limit: 30,
+            hasNextPage: false,
+            hasPreviousPage: false,
+            startCursor: null,
+            endCursor: null,
+          },
+        },
+      };
     }
     if (method === 'POST' && url.includes('/animal-events/bulk?dryRun=true')) {
       return ok({
@@ -111,7 +133,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -138,7 +162,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -152,7 +178,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -174,7 +202,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -213,7 +243,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -227,13 +259,49 @@ describe('EventsScreen', () => {
     expect(screen.getByTestId('picker-close-btn')).toBeTruthy();
   });
 
-  it('switches to History tab, loads GET /animal-events, filters, and navigates to /cattle/[id]', async () => {
+  it('shows a success toast after recording an event instead of the removed inline banner', async () => {
+    const { handler } = makeHandler();
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
+      </h.Tree>,
+    );
+
+    // NOTE event: single animal, then a note text is the only required input.
+    await waitFor(() => expect(screen.getByTestId('events-catalogue-NOTE')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-catalogue-NOTE'));
+
+    await waitFor(() => expect(screen.getByTestId('animal-picker-row-c1')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-row-c1'));
+    await waitFor(() => expect(screen.getByTestId('animal-picker-continue')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('animal-picker-continue'));
+
+    await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
+    fireEvent.changeText(screen.getByTestId('input-note-content'), 'Cow looks fine');
+    await waitFor(() => expect(screen.getByTestId('input-note-content').props.value).toBe('Cow looks fine'));
+    fireEvent.press(screen.getByTestId('event-form-save'));
+
+    // The write reached the API (Idempotency-Key flow, like the bulk test above).
+    await waitFor(() => {
+      expect(h.writes().some((c) => c.method === 'POST' && c.url.endsWith('/cattle/c1/events'))).toBe(true);
+    });
+    // The old inline banner is gone; feedback arrives via the standard toast.
+    await waitFor(() => expect(screen.getByTestId('toast')).toBeTruthy());
+    expect(screen.queryByTestId('events-feedback-banner')).toBeNull();
+  });
+
+  it('switches to History tab, loads GET /animal-events, filters, and opens the detail sheet whose View animal pushes /cattle/[id]', async () => {
     const pushSpy = jest.spyOn(router, 'push').mockImplementation(() => {});
     const { handler, calls } = makeHandler();
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -248,9 +316,90 @@ describe('EventsScreen', () => {
       expect(calls.some((c) => c.url.includes('/animal-events') && c.url.includes('group=HEALTH'))).toBe(true);
     });
 
+    // Row press opens the per-event detail sheet (does NOT navigate away)
     fireEvent.press(screen.getByTestId('events-history-row-ev-1'));
+    await waitFor(() => expect(screen.getByTestId('timeline-event-detail-sheet')).toBeTruthy());
+    const sheet = screen.getByTestId('timeline-event-detail-sheet');
+    expect(within(sheet).getByText('Animal')).toBeTruthy();
+    expect(within(sheet).getByText('BD-001 · Rupa · North Shed')).toBeTruthy();
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    // View animal inside the sheet navigates to /cattle/:id
+    fireEvent.press(within(sheet).getByTestId('btn-open-animal-from-event'));
     expect(pushSpy).toHaveBeenCalledWith('/cattle/c1');
     pushSpy.mockRestore();
+  });
+
+  it('resolves a CUSTOM event title from GET /animal-events/custom-types (fetched once) in the detail sheet', async () => {
+    const customRow = {
+      id: 'ev-custom-1',
+      cattleId: 'c2',
+      cattle: { id: 'c2', tagNumber: 'BD-002', name: 'Shona', shedName: 'South Shed' },
+      type: 'CUSTOM',
+      group: 'OTHER',
+      eventAt: '2026-12-02T08:00:00.000Z',
+      status: 'ACTIVE',
+      notes: null,
+      batchId: null,
+      customTypeId: 'ct-1',
+      payload: { dose: 2 },
+      detail: null,
+      createdBy: { id: 'u1', name: 'Rahim' },
+    };
+    const { handler, calls } = makeHandler({ events: [customRow] });
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-tab-history')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-tab-history'));
+
+    await waitFor(() => expect(screen.getByTestId('events-history-row-ev-custom-1')).toBeTruthy());
+    await waitFor(() => {
+      expect(calls.filter((c) => c.url.includes('/animal-events/custom-types')).length).toBe(1);
+    });
+
+    fireEvent.press(screen.getByTestId('events-history-row-ev-custom-1'));
+    await waitFor(() => expect(screen.getByTestId('timeline-event-detail-sheet')).toBeTruthy());
+    const sheet = screen.getByTestId('timeline-event-detail-sheet');
+    expect(within(sheet).getByText('Deworming Drive')).toBeTruthy();
+    expect(within(sheet).getByText('BD-002 · Shona · South Shed')).toBeTruthy();
+  });
+
+  it('shows a recorded TREATMENT in History when the API returns the real flat-array feed', async () => {
+    const treatment = {
+      id: 'ev-treatment-1',
+      cattleId: 'c3',
+      cattle: { id: 'c3', tagNumber: 'BD-010', name: 'Lokkhi', shedName: 'Main Shed' },
+      type: 'TREATMENT',
+      group: 'HEALTH',
+      eventAt: '2026-12-05T09:30:00.000Z',
+      status: 'ACTIVE',
+      notes: 'pencilin test',
+      batchId: null,
+      createdBy: { id: 'u1', name: 'Rahim' },
+    };
+    const { handler } = makeHandler({ events: [treatment] });
+    const h = syncHarness({ handler });
+    await mount(
+      <h.Tree>
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('events-tab-history')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('events-tab-history'));
+    await waitFor(() => expect(screen.getByTestId('events-history-row-ev-treatment-1')).toBeTruthy());
+    expect(screen.getByText('BD-010 · Lokkhi · Main Shed')).toBeTruthy();
+    expect(screen.getByText('Treatment')).toBeTruthy();
+    expect(screen.getByText('pencilin test')).toBeTruthy();
   });
 
   it('auto-filters AnimalPickerModal for single-only CALVING and opens RecordEventModal on 1 tap', async () => {
@@ -258,7 +407,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 
@@ -287,7 +438,9 @@ describe('EventsScreen', () => {
     const h = syncHarness({ handler });
     await mount(
       <h.Tree>
-        <EventsScreen />
+        <ToastProvider>
+          <EventsScreen />
+        </ToastProvider>
       </h.Tree>,
     );
 

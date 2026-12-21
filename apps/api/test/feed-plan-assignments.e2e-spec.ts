@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-456 (MILESTONE 27) — Apply / Remove a feed plan: one active assignment per target, apply
@@ -96,26 +97,22 @@ describe('Feed plan assignments (e2e)', () => {
       ['A', 'B', 'C', 'D'].map(mkCow),
     );
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E PA Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      })
-      .expect(201);
+    await postFeedItem(ctx, owner, {
+      name: `E2E PA Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 35, cpPct: 8, meMjPerKgDm: 10 },
           name: `E2E PA Silage ${stamp}`,
           feedClass: 'FORAGE',
-          ingredientId: ing.body.data.id,
           unitId: 'unit_kg',
-          currentStock: 500,
+          initialStock: 500,
           costPerUnit: 8,
           purchaseDate: new Date().toISOString(),
         })

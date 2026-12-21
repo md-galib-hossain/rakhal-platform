@@ -57,7 +57,7 @@ model RequirementPreset {
 
 /// One farm's changes layered over the active preset. Sparse by construction — only the
 /// fields the farm actually changed are stored, so a later Admin retune still flows
-/// through for everything else. The Json equivalent of `FeedIngredientOverride`'s
+/// through for everything else. The Json equivalent of a per-farm override's
 /// null-means-inherit columns.
 model FarmRequirementSettings {
   id     String @id @default(cuid())

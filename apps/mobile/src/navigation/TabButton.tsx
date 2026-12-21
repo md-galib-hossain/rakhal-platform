@@ -3,38 +3,52 @@
  * Rendered through `TabTrigger asChild`, which hands it `isFocused` and `onPress`.
  * A tab the account may not see renders nothing.
  *
+ * At large system font scale (`shouldStack`) the bar is stacked and taller: icon above a label that wraps by whole word at
+ * full size; buttons size to their label instead of five equal columns. Shrinking (one line, `adjustsFontSizeToFit`)
+ * stays as the normal-scale look and as a last-resort guard when one word is wider than its column.
+ *
  * 56dp minimum height, touch targets >= 48dp, label always visible,
  * selected = brand active pill + primary label + top accent bar + selected state.
  * ADR-007 compliant: no drop shadows, 1px borders and token fills only.
  */
-import type { ReactNode } from 'react';
-import type { PressableProps } from 'react-native';
-import { View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { PressableProps, TextLayoutEvent } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   CattleIcon,
   EventsIcon,
   FeedIcon,
   HealthIcon,
   HomeIcon,
+  InventoryIcon,
   MilkIcon,
   MoreIcon,
   TasksIcon,
 } from '../assets/icons/index.ts';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import type { TabConfig, TabKey } from './nav-config.ts';
+import { splitsWord } from './label-wrap.ts';
+import type { MoreItemKey, TabConfig, TabKey } from './nav-config.ts';
 
 export interface TabButtonProps {
-  tab: TabConfig;
+  /** A bar tab, or a More-menu item (same look and size). */
+  tab: Pick<TabConfig, 'labelKey'> & { key: TabKey | MoreItemKey };
+  /** Overrides the default `tab-<key>` test id. */
+  testID?: string;
+  /** Set on the More button: whether the expansion is open. */
+  expanded?: boolean;
   visible: boolean;
-  /** Injected by `TabTrigger asChild`. */
+  /** Injected by `TabTrigger asChild`. Drives the highlight. */
   isFocused?: boolean;
+  /** Screen-reader `selected` state; defaults to `isFocused`. More passes the route-based value so only one tab is selected while it is open. */
+  selected?: boolean;
   onPress?: PressableProps['onPress'];
 }
 
-function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean): ReactNode {
+function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocused: boolean): ReactNode {
   const size = 22;
   switch (key) {
     case 'home':
@@ -45,9 +59,12 @@ function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean):
       return <MilkIcon size={size} color={color} focused={isFocused} />;
     case 'events':
       return <EventsIcon size={size} color={color} focused={isFocused} />;
+    case 'inventory':
+      return <InventoryIcon size={size} color={color} focused={isFocused} />;
     case 'tasks':
       return <TasksIcon size={size} color={color} focused={isFocused} />;
     case 'feed':
+    case 'formulator':
       return <FeedIcon size={size} color={color} focused={isFocused} />;
     case 'health':
       return <HealthIcon size={size} color={color} focused={isFocused} />;
@@ -57,10 +74,17 @@ function renderTabIcon(key: TabKey | string, color: string, isFocused: boolean):
   }
 }
 
-export function TabButton({ tab, visible, isFocused = false, onPress }: TabButtonProps) {
+export function TabButton({ tab, visible, isFocused = false, selected = isFocused, onPress, testID, expanded }: TabButtonProps) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
+  const { fontScale } = useWindowDimensions();
+  const stacked = shouldStack(fontScale);
+  const label = t(tab.labelKey);
+  // Last-resort guard: set when React Native broke a word across lines; cleared when the label or scale changes.
+  const [splitWord, setSplitWord] = useState(false);
+  useEffect(() => setSplitWord(false), [label, stacked]);
   if (!visible) return null;
+  const shrink = !stacked || splitWord;
 
   const activeColor = colors.primaryText;
   const inactiveColor = colors.mutedForeground;
@@ -70,20 +94,21 @@ export function TabButton({ tab, visible, isFocused = false, onPress }: TabButto
     <PressableSurface
       accessibilityRole="tab"
       accessibilityLabel={t(tab.labelKey)}
-      accessibilityState={{ selected: isFocused }}
+      accessibilityState={expanded === undefined ? { selected } : { selected, expanded }}
       pressedStyle="overlay"
       onPress={onPress}
-      testID={`tab-${tab.key}`}
+      testID={testID ?? `tab-${tab.key}`}
       style={{
-        flex: 1,
+        ...(stacked ? { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' as const } : { flex: 1 }),
         minHeight: tokens.touchTarget.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingVertical: tokens.spacing.xs,
+        paddingVertical: stacked ? tokens.spacing.sm : tokens.spacing.xs,
+        paddingHorizontal: stacked ? tokens.spacing.xs : 0,
       }}
     >
       <View
-        testID={`tab-${tab.key}-bar`}
+        testID={`${testID ?? `tab-${tab.key}`}-bar`}
         style={{
           position: 'absolute',
           top: 0,
@@ -95,7 +120,7 @@ export function TabButton({ tab, visible, isFocused = false, onPress }: TabButto
         }}
       />
       <View
-        testID={`tab-${tab.key}-pill`}
+        testID={`${testID ?? `tab-${tab.key}`}-pill`}
         style={{
           paddingHorizontal: tokens.spacing.md,
           paddingVertical: 2,
@@ -110,9 +135,20 @@ export function TabButton({ tab, visible, isFocused = false, onPress }: TabButto
       <Text
         role="caption"
         color={isFocused ? 'primaryText' : 'mutedForeground'}
-        style={{ textAlign: 'center', marginTop: 2 }}
+        // Stacked: wraps by whole word at full size. Otherwise (or if a word still splits) one line that shrinks to fit.
+        numberOfLines={shrink ? 1 : undefined}
+        adjustsFontSizeToFit={shrink}
+        minimumFontScale={shrink ? 0.6 : undefined}
+        onTextLayout={
+          stacked && !splitWord
+            ? (event: TextLayoutEvent) => {
+                if (splitsWord(label, event.nativeEvent.lines.map((line) => line.text))) setSplitWord(true);
+              }
+            : undefined
+        }
+        style={{ textAlign: 'center', marginTop: 2, alignSelf: 'stretch' }}
       >
-        {t(tab.labelKey)}
+        {label}
       </Text>
     </PressableSurface>
   );

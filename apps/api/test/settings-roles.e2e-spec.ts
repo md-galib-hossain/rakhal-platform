@@ -135,9 +135,11 @@ describe('Settings — roles & permissions (e2e)', () => {
       expect(role.is_system).toBe(false);
       expect(role.editable).toBe(true);
       expect(role.member_count).toBe(0);
-      // Worker's own narrow grants: it can log a feed distribution but not read feed.
+      // Worker's own narrow grants: it can log a feed distribution. RAKHAL-427
+      // moved `feed.read` into the Worker template ("reads are worker-ok by
+      // convention; worker logs feeding, must be able to load the grid").
       expect(role.permission_keys).toContain('feed.distribution-log');
-      expect(role.permission_keys).not.toContain('feed.read');
+      expect(role.permission_keys).toContain('feed.read');
     });
 
     it('inherits the Manager template when asked for it', async () => {

@@ -42,6 +42,10 @@ export interface DatePickerSheetProps {
   title?: string;
   /** Optional entry status information per calendar day (e.g. missing entry red dots) */
   days?: PickerDayEntry[];
+  /** Words for the filled dot (`missing`) and the hollow ring (`partial`): screen-reader text per day and a legend. */
+  statusLabels?: { missing?: string; partial?: string };
+  /** `YYYY-MM` of the month the calendar shows, on open and on every change. */
+  onMonthChange?: (month: string) => void;
   /** Show time selector below calendar in single mode */
   showTime?: boolean;
   /** Initial hour (0-23) when showTime is true */
@@ -199,6 +203,8 @@ export function DatePickerSheet({
   maxDate,
   title,
   days,
+  statusLabels,
+  onMonthChange,
   showTime = false,
   hour: initialHour,
   minute: initialMinute,
@@ -393,6 +399,8 @@ export function DatePickerSheet({
         minDate={minDate}
         maxDate={maxDate}
         days={days}
+        statusLabels={statusLabels}
+        onMonthChange={onMonthChange}
         testID="sheet-calendar-grid"
       />
 

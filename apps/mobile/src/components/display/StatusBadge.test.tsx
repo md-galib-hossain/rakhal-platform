@@ -89,6 +89,13 @@ describe('StatusBadge', () => {
     expect(screen.getAllByText('OK').some((n) => flatStyle(n).fontFamily === fontFamily.latin.medium)).toBe(true);
   });
 
+  it('wraps by default and stays on one line only when singleLine is set', async () => {
+    await mount(<StatusBadge testID="a" tone="success" label="Wraps" />);
+    expect(screen.getByText('Wraps').props.numberOfLines).toBeUndefined();
+    await mount(<StatusBadge testID="b" tone="success" label="One line" singleLine />);
+    expect(screen.getByText('One line').props.numberOfLines).toBe(1);
+  });
+
   it('rejects giving both tone and herdState at the type level', () => {
     // @ts-expect-error a badge has either a tone or a herdState
     const both = <StatusBadge tone="success" herdState="fresh" label="x" />;

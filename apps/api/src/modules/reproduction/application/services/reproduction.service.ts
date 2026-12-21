@@ -1736,7 +1736,12 @@ export class ReproductionService {
         where: {
           farmId,
           category: TaskCategory.BREEDING,
-          sourceEventType: 'BREEDING_EVENT',
+          // RAKHAL-321 + RAKHAL-484: through the unified events API the
+          // follow-up rule keys tasks by the animal-event header
+          // (`ANIMAL_EVENT`); legacy rows point at the breeding detail row.
+          // Both must surface here or the panel silently goes empty for every
+          // breeding recorded through the event API.
+          sourceEventType: { in: ['BREEDING_EVENT', 'ANIMAL_EVENT'] },
           status: { not: TaskStatus.COMPLETED },
           dueAt: { lte: in3d },
           OR: [
@@ -1805,13 +1810,26 @@ export class ReproductionService {
         },
         select: { id: true, name: true, tagNumber: true },
       }),
+      // Legacy tasks carry the breeding detail id; event-API tasks carry the
+      // animal-event header id. One query resolves both (detail id OR the
+      // 1:1 `animalEventId` link).
       this.prisma.breedingEvent.findMany({
-        where: { id: { in: checkBreedingEventIds } },
-        select: { id: true, breedingDate: true },
+        where: {
+          OR: [
+            { id: { in: checkBreedingEventIds } },
+            { animalEventId: { in: checkBreedingEventIds } },
+          ],
+        },
+        select: { id: true, animalEventId: true, breedingDate: true },
       }),
     ]);
     const checkCattleById = new Map(checkCattleRows.map((c) => [c.id, c]));
     const checkBreedingById = new Map(checkBreedingRows.map((b) => [b.id, b]));
+    const checkBreedingByEventId = new Map(
+      checkBreedingRows
+        .filter((b) => b.animalEventId)
+        .map((b) => [b.animalEventId as string, b]),
+    );
     const pregnancyCheckDue = pregnancyCheckTasks
       .filter(
         (t) => t.name.startsWith('Pregnancy check — ') && t.relatedCattleId,
@@ -1819,7 +1837,8 @@ export class ReproductionService {
       .map((t) => {
         const cattle = checkCattleById.get(t.relatedCattleId!);
         const breeding = t.sourceEventId
-          ? checkBreedingById.get(t.sourceEventId)
+          ? (checkBreedingById.get(t.sourceEventId) ??
+            checkBreedingByEventId.get(t.sourceEventId))
           : undefined;
         return cattle
           ? {
@@ -1828,7 +1847,7 @@ export class ReproductionService {
               tag: cattle.tagNumber,
               ai_date: breeding?.breedingDate ?? null,
               check_due_date: t.dueAt,
-              breeding_event_id: t.sourceEventId ?? null,
+              breeding_event_id: breeding?.id ?? null,
             }
           : null;
       })
@@ -1841,7 +1860,8 @@ export class ReproductionService {
       .map((t) => {
         const cattle = checkCattleById.get(t.relatedCattleId!);
         const breeding = t.sourceEventId
-          ? checkBreedingById.get(t.sourceEventId)
+          ? (checkBreedingById.get(t.sourceEventId) ??
+            checkBreedingByEventId.get(t.sourceEventId))
           : undefined;
         return cattle
           ? {
@@ -1850,7 +1870,7 @@ export class ReproductionService {
               tag: cattle.tagNumber,
               ai_date: breeding?.breedingDate ?? null,
               recheck_due_date: t.dueAt,
-              breeding_event_id: t.sourceEventId ?? null,
+              breeding_event_id: breeding?.id ?? null,
             }
           : null;
       })

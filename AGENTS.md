@@ -16,7 +16,7 @@ Rakhal: a dairy-farm SaaS for Bangladesh (Bangla-first, currency BDT). One pnpm 
 | `packages/domain` | pure TS: money, numbers, dates, digits, locale | zero deps |
 | `packages/ui`, `admin-api-client`, `config` | web UI primitives, admin client, shared tsconfig/eslint | |
 
-The root `README.md` describes the admin app only and is out of date. Packages export TypeScript source (no `dist`).
+Packages export TypeScript source (no `dist`).
 
 ## Read before you start
 - `docs/work/README.md` (claims, lifecycle, where knowledge goes) and `docs/work/LESSONS.md` (traps already hit).
@@ -68,11 +68,12 @@ pnpm gen && pnpm test                   # regenerate types after an OpenAPI chan
 ```
 Backend done = `nest build` + `eslint` + `jest` + `pnpm test:e2e` green, plus an e2e spec for each new route (`apps/api/test/utils/e2e.ts`).
 Mobile done = tsc + eslint + node tests + jest green, and a run on the emulator for anything a user sees (CI runs only typecheck, lint, and unit tests; it does not run a device).
+TalkBack is not run on every PR. What the feeding screen reads is pinned by the Jest test `FeedScreen screen-reader labels` (`apps/mobile/src/feed/FeedScreen.test.tsx`; en and bn, light and dark, font scale 1 and 2). Run TalkBack on the emulator only when your PR adds or changes a screen-reader label, role, grouping or focus order, or adds an interactive control, and update the label test in the same PR. A theme, font-scale or language change needs a visual check, not TalkBack. One TalkBack pass is also required before `develop` is merged into `main` (checklist in `docs/mobile/device-testing.md`, "When to run TalkBack").
 
 ## Run it locally (Windows, Pixel 8 emulator)
 Full steps in `docs/mobile/device-testing.md`. Short form:
 1. Docker Desktop up (Postgres + Redis), `pnpm seed` once. Copy `apps/api/.env` (see rule 5), `pnpm start:dev` in `apps/api`, check `http://localhost:<port>/health`.
-2. Demo accounts (seed): `owner@demo.rakhal.test`, `manager@demo.rakhal.test`, `worker@demo.rakhal.test`, password `DemoPass123`. Choose "Demo Farm" (the owner also has many leftover `E2E ...` farms).
+2. Demo accounts (seed, `apps/api/prisma/seed.ts:92-97`): `owner@demo.rakhal.test` / `DemoPass123`, `manager@demo.rakhal.test` / `ManagerPass123`, `worker@demo.rakhal.test` and `worker2@demo.rakhal.test` / `WorkerPass123`. Choose "Demo Farm" (the owner also has many leftover `E2E ...` farms). Repeated wrong passwords lock an account for 15 minutes (`lockedUntil`); use the other worker or wait.
 3. In `apps/mobile`: `EXPO_PUBLIC_API_PORT=<port> pnpm exec expo start --port 8081 --clear`. Open `exp://<your LAN IP>:8081` in Expo Go on the emulator (`adb shell am start -a android.intent.action.VIEW -d exp://<ip>:8081 host.exp.exponent`). The app derives the API address from Metro's host; do **not** use `10.0.2.2` (it hangs on this emulator image).
 4. Expo Go cannot load the bundle with Wi-Fi off. Test offline by keeping the phone connected and stopping the API.
 5. The e2e suite and device tests share one dev database. Use far-future dates, create your own rows, delete them afterwards.

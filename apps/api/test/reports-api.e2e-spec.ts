@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { REPORT_QUEUE } from '../src/modules/reports/application/ports/report-ports';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
+import { TenantAccessService } from '../src/modules/tenant-access/application/services/tenant-access.service';
 import { SubscriptionAccessService } from '../src/modules/subscription/application/services/subscription-access.service';
 import { PasswordService } from '../src/modules/auth/application/services/password.service';
 import { LegalConsentService } from '../src/modules/compliance/application/services/legal-consent.service';
@@ -49,6 +50,7 @@ describe('Reports API (e2e)', () => {
   let noFin: AuthedUser; // reports.read/create/delete, NO finance.read, custom (non-Owner) role
   let withFin: AuthedUser; // reports.read/create + finance.read
   let removed: AuthedUser;
+  let removedUserId: string;
   let demoOwner: AuthedUser;
   let demoManager: AuthedUser;
   let demoWorker: AuthedUser;
@@ -246,8 +248,11 @@ describe('Reports API (e2e)', () => {
         'finance.read',
       ])
     ).auth;
-    removed = (await addMember(tenant.farmId, 'Removed', ['reports.read']))
-      .auth;
+    const removedRow = await addMember(tenant.farmId, 'Removed', [
+      'reports.read',
+    ]);
+    removed = removedRow.auth;
+    removedUserId = removedRow.userId;
 
     demoOwner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
     demoManager = await loginAs(
@@ -861,6 +866,13 @@ describe('Reports API (e2e)', () => {
           role: { name: { startsWith: 'Removed' } },
         },
       });
+      // T-20261209-galib-01: the guard caches the farm-context for 5 minutes;
+      // a direct-DB removal (this test simulates it) must bust the cache just
+      // like `TeamService.removeMember` does, or the very next request still
+      // authorizes on the warm entry.
+      await ctx.app
+        .get(TenantAccessService)
+        .invalidateFarmContext(removedUserId, tenant.farmId);
       for (const path of [
         '/reports',
         `/reports/${row.id}`,

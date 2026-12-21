@@ -354,6 +354,9 @@ const holding = (d) => d.status === "active" || d.status === "review";
  *   labels  PR labels
  *   changed changed files of the PR (repo-relative, "/"), or null if unknown
  *   others  claims of other OPEN pull requests: [{ source: "PR #12", claim }]
+ *   mergedBranches  head branches of MERGED pull requests (best-effort, `gh` when network is
+ *     allowed): an active/review claim whose PR already merged is stale bookkeeping, so it
+ *     warns (bump the status) instead of blocking the next task's overlap check.
  * Returns { errors, warnings }.
  */
 export function checkWork({
@@ -362,10 +365,12 @@ export function checkWork({
   labels = [],
   changed = null,
   others = [],
+  mergedBranches = [],
   now = new Date(),
 }) {
   const errors = [];
   const warnings = [];
+  const merged = new Set(mergedBranches);
 
   // rule a: parse, fields, unique ids, depends_on
   for (const c of claims) errors.push(...c.errors);
@@ -396,6 +401,11 @@ export function checkWork({
     if (d.status === "active" && daysBetween(d.updated, now) > STALE_DAYS) {
       warnings.push(
         `claim ${d.id} is active but was last updated ${daysBetween(d.updated, now)} days ago (${who(d)}). Update it, or set it abandoned with a handover note.`,
+      );
+    }
+    if (holding(d) && merged.has(d.branch)) {
+      warnings.push(
+        `claim ${d.id} was merged via a PR on branch ${d.branch} but is still ${d.status}. Run: node scripts/work.mjs status ${d.id} done`,
       );
     }
     if (holding(d)) {
@@ -462,11 +472,13 @@ export function checkWork({
     }
   }
 
-  // rule d: no overlap with other active/review claims (on disk, and in other open PRs)
+  // rule d: no overlap with other active/review claims (on disk, and in other open PRs).
+  // A claim whose PR already merged is excluded here (it only warns above): squash merges
+  // leave the status behind, and that stale status must not block the next task.
   if (me.status !== "done") {
     const rivals = [
       ...valid
-        .filter((c) => c.data.id !== me.id && holding(c.data))
+        .filter((c) => c.data.id !== me.id && holding(c.data) && !merged.has(c.data.branch))
         .map((c) => ({ d: c.data, where: "on main" })),
       ...others
         .filter((o) => o.claim?.data && o.claim.errors.length === 0 && holding(o.claim.data))
@@ -720,9 +732,10 @@ async function cmdCheck(args, dir) {
     );
   }
   let others = [];
+  let mergedBranches = [];
   if (noNet)
     console.log(
-      "note: --no-network: claims in other open pull requests were NOT compared (rule d is partial).",
+      "note: --no-network: claims in other open pull requests were NOT compared (rule d is partial); merged-PR detection is off.",
     );
   else {
     try {
@@ -733,8 +746,30 @@ async function cmdCheck(args, dir) {
         `could not read other open pull requests through gh (${String(err.message).split("\n")[0]}). In CI this needs GH_TOKEN with pull-requests: read; locally use --no-network.`,
       );
     }
+    // Best-effort: squash-merged PRs leave their claim active/review on develop. Knowing
+    // which branches have a merged PR turns that from an overlap failure into a warning.
+    try {
+      mergedBranches = gh(
+        "pr",
+        "list",
+        "--state",
+        "merged",
+        "--limit",
+        "200",
+        "--json",
+        "headRefName",
+        "--jq",
+        ".[].headRefName",
+      )
+        .split("\n")
+        .filter(Boolean);
+    } catch (err) {
+      console.log(
+        `note: could not list merged pull requests through gh (${String(err.message).split("\n")[0]}); merged-claim detection skipped.`,
+      );
+    }
   }
-  const res = checkWork({ claims, branch, labels, changed, others });
+  const res = checkWork({ claims, branch, labels, changed, others, mergedBranches });
   res.errors.unshift(...errors);
   for (const w of res.warnings) console.log(`warning: ${w}`);
   for (const e of res.errors) console.log(`error: ${e}`);

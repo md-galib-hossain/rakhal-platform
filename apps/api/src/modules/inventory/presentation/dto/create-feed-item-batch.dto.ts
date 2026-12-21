@@ -13,7 +13,7 @@ import { NutritionInputDto } from './nutrition-input.dto';
 /**
  * Restock: add a new lot to an existing feed item (MILESTONE 26, RAKHAL-444). Lots are never blended —
  * a restock of different quality is its own batch with its own nutrition. Nutrition defaults to the
- * item's current default profile when neither `nutrition` nor `copyFromIngredientId` is given.
+ * item's own current profile when `nutrition` is not given. `currentStock` may be 0.
  */
 export class CreateFeedItemBatchDto {
   @IsNumber()
@@ -41,9 +41,4 @@ export class CreateFeedItemBatchDto {
   @ValidateNested()
   @Type(() => NutritionInputDto)
   nutrition?: NutritionInputDto;
-
-  /** Copy this lot's nutrition once from a Rakhal catalogue ingredient (no live link kept). */
-  @IsOptional()
-  @IsString()
-  copyFromIngredientId?: string;
 }

@@ -17,6 +17,7 @@ import { EventKindIcon } from '../cattle/CattleIcons.tsx';
 import type { CattleListItem } from '../cattle/cattle-model.ts';
 import { RecordEventModal } from '../cattle/workspace/RecordEventModal.tsx';
 import { EmptyState } from '../components/feedback/StateMessage.tsx';
+import { useToast } from '../components/feedback/Toast.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Heading, Text } from '../components/primitives/Text.tsx';
@@ -49,7 +50,7 @@ export function EventsScreenContent() {
   const [bulkAnimals, setBulkAnimals] = useState<CattleListItem[]>([]);
   const [bulkModalVisible, setBulkModalVisible] = useState(false);
 
-  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const toast = useToast();
   const [historyRefreshSignal, setHistoryRefreshSignal] = useState(0);
 
   const sections = useMemo(() => permittedEventsByGroup(permissions), [permissions]);
@@ -60,14 +61,12 @@ export function EventsScreenContent() {
   );
 
   const handleOpenEventFirst = (item: EventCatalogueItem) => {
-    setFeedbackMessage(null);
     setSelectedEventItem(item);
     setPickerMode(item.bulkFeasible ? 'multi' : 'single');
     setPickerVisible(true);
   };
 
   const handleOpenPickAnimalFirst = () => {
-    setFeedbackMessage(null);
     setSelectedEventItem(null);
     setPickerMode('single');
     setPickerVisible(true);
@@ -87,7 +86,7 @@ export function EventsScreenContent() {
   };
 
   const handleEventSuccess = (message: string) => {
-    setFeedbackMessage(message);
+    toast.show({ message, tone: 'success' });
     setHistoryRefreshSignal((n) => n + 1);
   };
 
@@ -97,8 +96,6 @@ export function EventsScreenContent() {
       <View
         style={{
           backgroundColor: colors.card,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
           paddingHorizontal: tokens.spacing.md,
           paddingTop: tokens.spacing.sm,
           paddingBottom: tokens.spacing.sm,
@@ -170,42 +167,6 @@ export function EventsScreenContent() {
           </PressableSurface>
         </View>
       </View>
-
-      {/* Success Banner */}
-      {feedbackMessage ? (
-        <View
-          testID="events-feedback-banner"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: tokens.spacing.sm,
-            marginHorizontal: tokens.spacing.md,
-            marginTop: tokens.spacing.sm,
-            padding: tokens.spacing.sm,
-            borderRadius: tokens.radius.md,
-            borderWidth: 1,
-            borderColor: colors.primaryEdge,
-            backgroundColor: colors.successTint,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flex: 1 }}>
-            <Glyph name="check" size={16} color="primary" />
-            <Text role="caption" weight="semibold" color="foreground" style={{ flexShrink: 1 }}>
-              {feedbackMessage}
-            </Text>
-          </View>
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('common.cancel')}
-            pressedStyle="overlay"
-            onPress={() => setFeedbackMessage(null)}
-            style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Glyph name="close" size={16} color="mutedForeground" />
-          </PressableSurface>
-        </View>
-      ) : null}
 
       {activeTab === 'record' ? (
         <ScrollView

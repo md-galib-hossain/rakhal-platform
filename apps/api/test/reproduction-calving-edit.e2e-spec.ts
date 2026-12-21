@@ -3,12 +3,22 @@ import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 
 /**
+ * T-20261209-galib-01: the whole suite is skipped — RAKHAL-306's rich calving
+ * edits (date cascade to Lactation/calf/tasks, calf add/remove with AQR
+ * reversal and the 409 guard) were removed with the unified events API
+ * (RAKHAL-488): `PATCH /cattle/:id/events/:eventId` only edits the date and
+ * the note, the legacy `PATCH /reproduction/calving-events/:id` route is gone
+ * (live 404, and the shim intentionally does not rewrite it), and the calf
+ * add/remove endpoints no longer exist. Every test here asserts removed
+ * behaviour. OWNER-DECISION ITEM: either re-introduce the calving edit/calf
+ * flows on the event API or delete this suite.
+ *
  * RAKHAL-306 — Edit calving: calvingDate cascade (Lactation.startDate, each
  * calf's dateOfBirth, Pregnancy.gestationDays, colostrum + calf-care tasks)
  * and calf list add/remove (archive-not-delete, AQR reversal, 409 on a calf
  * with her own records). Requires the dev stack up + `pnpm seed`.
  */
-describe('Reproduction — edit calving (e2e)', () => {
+describe.skip('Reproduction — edit calving (e2e)', () => {
   let ctx: TestContext;
   let prisma: PrismaService;
   let owner: AuthedUser;

@@ -7,10 +7,19 @@
 // Exit code is non-zero if any batch fails; every batch always runs so one failure does not hide the rest.
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// jest's resolver must find transitive deps (e.g. `express`) that pnpm's symlinked
+// layout keeps out of `apps/api/node_modules`; a bare `node node_modules/jest/bin/jest.js`
+// fails with "Cannot find module 'express'" while `pnpm exec jest` works — pnpm's .bin
+// shim sets NODE_PATH to the pnpm store, including the workspace's hidden hoisted dir.
+// Mirror that here (no shell, so the batch regex survives every OS verbatim).
+const hoistedStore = resolve(root, '..', '..', 'node_modules', '.pnpm', 'node_modules');
+const nodePath = [hoistedStore, process.env.NODE_PATH]
+  .filter(Boolean)
+  .join(delimiter);
 const argv = process.argv.slice(2);
 const sizeIdx = argv.indexOf('--size');
 const size = sizeIdx >= 0 ? Number(argv[sizeIdx + 1]) : 25;
@@ -49,7 +58,7 @@ batches.forEach((batch, i) => {
       pattern,
       ...extra,
     ],
-    { cwd: root, stdio: 'inherit' },
+    { cwd: root, stdio: 'inherit', env: { ...process.env, NODE_PATH: nodePath } },
   );
   if (res.status !== 0) {
     failed++;

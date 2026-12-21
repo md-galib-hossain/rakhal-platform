@@ -140,15 +140,16 @@ export interface MediaUrls {
  * Feed tab, "Purchased" view — mirrors `feed-item.controller.ts`/`feed-item.service.ts` + the
  * `FeedItem` Prisma model directly (`@@map("Forage")` — same table, model renamed at the
  * `feed_taxonomy_unification` migration since feed is the umbrella term, not forage; forage is one
- * `FeedClass` alongside concentrate/mineral/vitamin/additive). `ingredientId` links a purchased
- * stock row to its Feed Formulator nutrition/price catalogue counterpart (`FeedIngredient`) — a
- * real FK, replacing the lowercased-name match the app used to rely on for stock decrement/price
- * sync. **Real difference from Medicine, not an oversight**: no `imageUrl`/photo column at all (no
+ * `FeedClass` alongside concentrate/mineral/vitamin/additive). Inventory is the **only** source of
+ * feed items (ADR-026, M28): the Feed Formulator, Concentrate Mixer and TMR all pick from here; there
+ * is no separate catalogue. **Real difference from Medicine, not an oversight**: no `imageUrl`/photo column at all (no
  * photo route either) — the Figma "Add Forage" mock's photo dropzone and the card/detail images
  * have no backing field, so the frontend renders the same tinted-icon fallback every Medicine row
  * without a photo already uses, never an upload control. Also no `expiryDate`/withdrawal-day
- * fields (feed doesn't spoil like medicine) and no separate audited `adjust-stock` endpoint —
- * `currentStock` is a normal editable field on `PATCH /inventory/feed-items/:id`.
+ * fields (feed doesn't spoil like medicine). Stock has two paths: the ordinary `PATCH
+ * /inventory/feed-items/:id` (restock bookkeeping the owner edits directly) and the audited
+ * `POST /inventory/feed-items/:id/adjust-stock` (`AdjustFeedItemStockPayload`) for tracked
+ * corrections.
  */
 export type FeedClass = "FORAGE" | "CONCENTRATE" | "MINERAL" | "VITAMIN" | "ADDITIVE" | "OTHER";
 export type FeedSubType =
@@ -167,7 +168,7 @@ export type FeedSubType =
 export type FeedItemStockStatus = "out" | "low" | "adequate";
 
 /** Provenance of a nutrition profile (backend `NutritionSource`), most → least trustworthy: LAB,
- * MANUFACTURER (label), FARM_ESTIMATE, REFERENCE (Rakhal catalogue). */
+ * MANUFACTURER (label), FARM_ESTIMATE, REFERENCE (starter-item seed values). */
 export type NutritionSource = "REFERENCE" | "MANUFACTURER" | "LAB" | "FARM_ESTIMATE";
 
 /** Optional nutrients — `null` means "not measured", never zero (ADR-026 D4). Every % is of dry
@@ -198,7 +199,6 @@ export type NutritionProfile = {
   sourceRef: string | null;
   note: string | null;
   supersedesId: string | null;
-  copiedFromIngredientId: string | null;
   createdAt: string;
 } & Record<OptionalNutrientKey, number | null>;
 
@@ -224,11 +224,26 @@ export interface FeedItem {
   name: string;
   feedClass: FeedClass;
   feedSubType: FeedSubType | null;
-  ingredientId: string | null;
   unit: Unit;
   kgPerUnit: number | null;
+  /** Sum of the lots; 0 for an item with no stock. Never hides the item (`inStock` is the flag). */
   currentStock: number;
+  /** `currentStock > 0`. A zero-stock item stays fully selectable in formulation. */
+  inStock: boolean;
+  /** Newest lot's cost, else `defaultCostPerUnit`, else 0 (same value as `effectiveCostPerUnit`). */
   costPerUnit: number;
+  /** Reference price (Tk per unit) used when the item has no lot; `null` = not set. */
+  defaultCostPerUnit: number | null;
+  /** Tk per unit the formulator prices this item at (lot cost, else reference price). */
+  effectiveCostPerUnit: number;
+  /** `effectiveCostPerUnit / kgPerUnit`; `null` when the unit has no kg weight. */
+  effectivePricePerKg: number | null;
+  /** Set on the zero-stock item promoted from a finalized Concentrate Mixer ("concentrate mix"). */
+  sourceConcentrationId: string | null;
+  /** Live kg of the prepared batch(es) of a promoted concentrate-mix item (0 if none made yet); `null` for
+   * a normal item. For a promoted item `currentStock`, `inStock` and `stockStatus` already include it. */
+  preparedStockKg: number | null;
+  nutritionProfileId: string;
   lowStockThreshold: number;
   moisturePct: number | null;
   supplier: string | null;
@@ -238,11 +253,9 @@ export interface FeedItem {
   stockStatus: FeedItemStockStatus;
   /** `currentStock * kgPerUnit`, or `null` when `kgPerUnit` isn't set. Derived, not stored. */
   kgEquivalent: number | null;
-  /** The head lot's profile (the one the next feeding would use); null only for an item with no lot. */
-  nutrition: NutritionProfile | null;
+  /** The item's own nutrition profile — independent of stock, never null. */
+  nutrition: NutritionProfile;
   batches: FeedItemBatch[];
-  /** Detail only: nutrient keys where the head profile differs from the linked catalogue ingredient. */
-  nutritionDiffersFromCatalogue?: string[];
 }
 
 /** Hand-typed nutrition for a lot (`NutritionInputDto`). DM/CP/ME are required. */
@@ -260,29 +273,32 @@ export interface FeedItemListFilters {
   feedClass?: FeedClass;
 }
 
-/** `POST /inventory/feed-items` body (`CreateFeedItemDto`). Supply `nutrition` (typed by hand) or an
- * `ingredientId` to copy it from once — with only the ingredient the backend copies the catalogue
- * values and records the provenance; with `nutrition` the typed values win. */
+/** `POST /inventory/feed-items` body (`CreateFeedItemDto`) — "Create Feed Item". Nutrition (DM/CP/ME
+ * required) is part of the item. Stock is optional: a lot is created only when `initialStock > 0`, so the
+ * default creates a zero-stock item that is fully usable in formulation. */
 export interface CreateFeedItemPayload {
   name: string;
   feedClass: FeedClass;
   feedSubType?: FeedSubType;
-  ingredientId?: string;
-  nutrition?: NutritionInput;
-  batchCode?: string;
   unitId: string;
   kgPerUnit?: number;
-  currentStock: number;
-  costPerUnit: number;
   lowStockThreshold?: number;
   moisturePct?: number;
   supplier?: string;
-  purchaseDate: string;
   notes?: string;
+  nutrition: NutritionInput;
+  /** Reference price, Tk per unit. */
+  defaultCostPerUnit?: number;
+  initialStock?: number;
+  /** Cost of the opening lot (only with `initialStock`). */
+  costPerUnit?: number;
+  purchaseDate?: string;
+  batchCode?: string;
 }
 
 /** `POST /inventory/feed-items/:id/batches` body (`CreateFeedItemBatchDto`) — a restock. Omit `nutrition`
- * to inherit the item's default profile; send it when this delivery's quality differs. */
+ * to inherit the item's profile (the restock form never asks for it); send it only when this delivery's
+ * quality differs, which repoints the item to the new profile. */
 export interface CreateFeedItemBatchPayload {
   currentStock: number;
   costPerUnit: number;
@@ -302,9 +318,42 @@ export interface UpdateBatchNutritionPayload {
   makeDefault?: boolean;
 }
 
-/** `PATCH /inventory/feed-items/:id` body (`UpdateFeedItemDto`) — every field optional, including
- * `currentStock` (no separate adjust-stock endpoint for feed items, unlike medicine). */
-export type UpdateFeedItemPayload = Partial<CreateFeedItemPayload>;
+/** `PATCH /inventory/feed-items/:id` body (`UpdateFeedItemDto`) — every field optional. `nutrition`
+ * appends a new profile to the item; stock changes go through restock / `adjust-stock`. */
+export type UpdateFeedItemPayload = Partial<
+  Pick<
+    CreateFeedItemPayload,
+    | "name"
+    | "feedClass"
+    | "feedSubType"
+    | "unitId"
+    | "kgPerUnit"
+    | "lowStockThreshold"
+    | "moisturePct"
+    | "supplier"
+    | "notes"
+    | "nutrition"
+    | "defaultCostPerUnit"
+    | "costPerUnit"
+    | "purchaseDate"
+  > & {
+    /** Plain bookkeeping edit (the audited alternative is `adjust-stock`). */
+    currentStock: number;
+  }
+>;
+
+/** `POST /inventory/feed-items/:id/adjust-stock` body (`AdjustFeedItemStockDto`) — signed delta
+ * (positive top-up, negative removal; the backend rejects a negative resulting balance) writing an
+ * audited `FeedItemStockMovement` row per call. Mirrors Medicine's `AdjustMedicineStockPayload`
+ * with one narrower reason set: `PURCHASE`/`SALE` are excluded server-side (`@IsIn`) because
+ * bought-in stock arrives through `POST /purchasing/purchases` and sales are written by
+ * `SellInventoryUseCase` (RAKHAL-346) — system flows, not manual adjustments. */
+export type FeedItemAdjustReason = "DISTRIBUTION" | "ADJUSTMENT" | "CORRECTION";
+export interface AdjustFeedItemStockPayload {
+  adjustment: number;
+  reason: FeedItemAdjustReason;
+  notes?: string;
+}
 
 export type InventoryTabKey = "medicine" | "semen" | "milk" | "feed" | "others";
 
@@ -591,5 +640,16 @@ export interface CreateEquipmentPayload {
 }
 
 /** `PATCH /inventory/equipment/:id` body (`UpdateEquipmentDto`) — same shape, all optional, incl.
- * `currentStock` (equipment has no separate audited adjust-stock route, unlike Medicine). */
+ * `currentStock` (a plain bookkeeping edit; the audited alternative is `adjust-stock`, below). */
 export type UpdateEquipmentPayload = Partial<CreateEquipmentPayload>;
+
+/** `POST /inventory/equipment/:id/adjust-stock` body (`AdjustEquipmentStockDto`) — signed delta
+ * writing an audited `EquipmentStockMovement` row per call (same contract as feed's
+ * `AdjustFeedItemStockPayload`). Manual reasons only: `PURCHASE`/`SALE` are system flows excluded
+ * server-side via `@IsIn` (see that type's doc comment). */
+export type EquipmentAdjustReason = "ADJUSTMENT" | "DISPOSED" | "CORRECTION";
+export interface AdjustEquipmentStockPayload {
+  adjustment: number;
+  reason: EquipmentAdjustReason;
+  notes?: string;
+}
