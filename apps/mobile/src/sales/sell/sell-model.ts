@@ -1,5 +1,5 @@
 /**
- * Sell model (T-20261222-galib-14): pure TypeScript, no React, runs under `node --test`. Drafts, validation and request
+ * Sell model (T-20261222-galib-16): pure TypeScript, no React, runs under `node --test`. Drafts, validation and request
  * bodies for the five things Sales can record: milk dispatch (`POST /milk/dispatch`), manure (`POST /sales/manure`),
  * stock item (`POST /sales/inventory`), animal (`POST /sales/animal/:cattleId`), other income (`POST /finance/income`).
  * `financialAccountId` is never sent: the server resolves the farm's account for the payment method. Online only.

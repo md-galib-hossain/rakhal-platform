@@ -560,13 +560,14 @@ export function HomeScreen() {
 
               {/* Total Cattle + Disposed */}
               <View style={{ gap: 2 }}>
-                <Text role="label" style={{ color: colorsLight.foreground }}>
+                {/* On the picture (normal font) the text is always light-theme dark; off it (large font) it follows the theme. */}
+                <Text role="label" style={{ color: isLargeFont ? colors.foreground : colorsLight.foreground }}>
                   {t('home.banner.totalCattle')}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacing.sm }}>
                   <Text
                     role="stat"
-                    style={{ color: colorsLight.foreground, fontVariant: ['tabular-nums'] }}
+                    style={{ color: isLargeFont ? colors.foreground : colorsLight.foreground, fontVariant: ['tabular-nums'] }}
                     testID="home-hero-total-count"
                   >
                     {format.numberSafe(herdCounts.totalActive)}

@@ -1,5 +1,5 @@
 /**
- * Sell sheets (T-20261222-galib-14): a type chooser plus one form sheet per sale type (milk dispatch, manure, stock item,
+ * Sell sheets (T-20261222-galib-16): a type chooser plus one form sheet per sale type (milk dispatch, manure, stock item,
  * animal, other income). Online only (ADR-006 section 2). Each form sends ONE call with an `Idempotency-Key` made when
  * the sheet opens (a failed write releases the key on the server, so a retry reuses it); a synchronous ref guard stops a
  * double tap from posting twice. The pay-now part is optional: empty = the whole amount stays on credit.
