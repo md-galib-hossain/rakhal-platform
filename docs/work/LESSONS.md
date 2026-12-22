@@ -297,3 +297,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **On Android a button label can show only its first words while the string is complete.** `uiautomator dump` (`adb shell uiautomator dump /sdcard/ui.xml`, with `MSYS_NO_PATHCONV=1` in Git Bash) showed the full text in the `TextView`, in a box exactly as wide as the one-line measure. The real layout came out a hair narrower, wrapped the last word, and the one-line box never drew it. Never size a Bangla label box to its measured text: let it take the free width (`flexGrow: 1`, as `Button` does now). `textBreakStrategy="simple"` makes it worse (it cut "বাতিল" mid-word), and a lighter font weight only hides it for some strings.
 - **Expo Go keeps an older bundle after a `git pull` on the Metro checkout.** Force-stop `host.exp.exponent` and reopen the `exp://` link; the app asks you to sign in again.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-09, compact Button regression)
+
+- **`flexGrow` on a Button label expands a content-sized button.** The fix for cut-off Bangla labels (T-20261222-galib-06) grew every label; the `fullWidth={false}` header button on the purchasing screen then filled its row and hid the title. The label now grows only when the button has a definite width (`fullWidth` or `grow`). After a change to a shared primitive, look at its content-sized uses on the emulator, not only the screen you were fixing.
