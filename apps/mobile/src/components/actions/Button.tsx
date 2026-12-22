@@ -102,7 +102,9 @@ export function Button({
       ) : leadingIcon ? (
         <Glyph name={leadingIcon} size={BUTTON_ICON_SIZE} color={look.label} />
       ) : null}
-      <Text role="button" color={look.label} script={script} style={{ flexShrink: 1, textAlign: 'center' }}>
+      {/* flexGrow: the label box takes the button's free inner width instead of being sized exactly to the measured
+          text. An exact-fit box made Android wrap the last Bangla word onto a line the one-line box never draws. */}
+      <Text role="button" color={look.label} script={script} style={{ flexShrink: 1, flexGrow: 1, textAlign: 'center' }}>
         {label}
       </Text>
     </PressableSurface>
