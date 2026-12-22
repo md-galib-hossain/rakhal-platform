@@ -301,3 +301,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-22, Claude Code session (T-20261222-galib-09, compact Button regression)
 
 - **`flexGrow` on a Button label expands a content-sized button.** The fix for cut-off Bangla labels (T-20261222-galib-06) grew every label; the `fullWidth={false}` header button on the purchasing screen then filled its row and hid the title. The label now grows only when the button has a definite width (`fullWidth` or `grow`). After a change to a shared primitive, look at its content-sized uses on the emulator, not only the screen you were fixing.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-10, header title at 200% font)
+
+- **A `flex: 1` title next to a button breaks mid-word at 200% font scale.** `flexShrink: 1` on the title was not enough to make a wrapping row move the button: Yoga shrank the title (to 227px, "Purch / asing") before wrapping. The purchasing header row now uses `flexWrap: 'wrap'` with a title that has `flexShrink: 0, maxWidth: '100%'`, so the button drops to its own line. Check headers with a title and an action at 200% before you ship them; other screens (for example Recipes) use the same pattern and were not changed.
+- **Expo Go can show a stale bundle after a force-stop and relaunch too.** If the screen is pixel-identical after an edit, run `uiautomator dump` for bounds and relaunch once more before concluding the change did nothing.
