@@ -1,8 +1,8 @@
 /**
  * More expansion: the bottom bar's "More" button grows the bar upward. The bar itself stays on screen and untouched;
  * this panel sits directly above it and slides up out of the bar edge. Items are grouped into areas (Farm work, Business,
- * App), each a header plus a grid of square tiles (icon above label): three columns, two at large font scale so a whole
- * word still fits. The panel scrolls when the areas outgrow the screen. A scrim over the content (not
+ * App), each a header plus a compact grid of flat items (icon above label, no boxes): four columns, two at large font scale so a
+ * whole word still fits. The panel scrolls when the areas outgrow the screen. A scrim over the content (not
  * over the bar) closes it on tap, as does Android back. Motion: Animated, native driver, translateY + opacity only; reduce
  * motion makes it instant. Choosing an item closes the panel, then navigates. ADR-007: 1px border and token fills, no shadow.
  */
@@ -33,8 +33,8 @@ import { renderTabIcon } from './TabButton.tsx';
 
 /** The panel never takes more than this share of the window height; beyond it the areas scroll. */
 const MAX_PANEL_FRACTION = 0.7;
-/** Tiles per row: three normally, two when the system font is large (stacked). */
-const COLUMNS = 3;
+/** Items per row: four normally, two when the system font is large (stacked). */
+const COLUMNS = 4;
 const STACKED_COLUMNS = 2;
 
 export interface MoreExpansionProps {
@@ -165,7 +165,7 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
           }}
         />
         <ScrollView
-          contentContainerStyle={{ padding: tokens.spacing.lg, gap: tokens.spacing.xl }}
+          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}
           showsVerticalScrollIndicator={false}
         >
           {groups.map((group) => (
@@ -196,32 +196,17 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
                       style={{
                         width: tileWidth,
                         opacity: tileWidth > 0 ? 1 : 0,
-                        minHeight: tokens.touchTarget.primary * 1.75,
+                        minHeight: tokens.touchTarget.primary,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: tokens.spacing.sm,
-                        paddingVertical: tokens.spacing.md,
-                        paddingHorizontal: tokens.spacing.xs,
-                        borderWidth: 1,
-                        borderColor: active ? colors.primaryEdge : colors.border,
-                        borderRadius: tokens.radius.lg,
-                        backgroundColor: active ? colors.successTint : colors.muted,
+                        gap: 2,
+                        paddingVertical: tokens.spacing.sm,
+                        paddingHorizontal: 2,
+                        borderRadius: tokens.radius.md,
+                        backgroundColor: active ? colors.successTint : 'transparent',
                       }}
                     >
-                      <View
-                        style={{
-                          width: 52,
-                          height: 52,
-                          borderRadius: tokens.radius.lg,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderWidth: 1,
-                          borderColor: active ? colors.primaryEdge : colors.border,
-                          backgroundColor: colors.card,
-                        }}
-                      >
-                        {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active, 28)}
-                      </View>
+                      {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active, 24)}
                       <Text
                         role="caption"
                         color={active ? 'primaryText' : 'foreground'}
