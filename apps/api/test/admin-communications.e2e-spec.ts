@@ -102,7 +102,9 @@ describe('Admin communications (e2e)', () => {
       data?: { totalUsers: number; telegramSubscribers: number };
       totalUsers?: number;
     };
-    const data = body.data ?? body;
+    const data =
+      body.data ??
+      (body as { totalUsers: number; telegramSubscribers: number });
     expect(data).toBeDefined();
     expect(typeof data.totalUsers).toBe('number');
     expect(typeof data.telegramSubscribers).toBe('number');

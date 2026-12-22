@@ -86,7 +86,7 @@ describe('AuthController', () => {
     const response = {
       cookie: jest.fn(),
       clearCookie: jest.fn(),
-    } as never;
+    };
 
     const result = await controller.login(
       {
@@ -100,8 +100,8 @@ describe('AuthController', () => {
           'user-agent': 'jest',
           'x-device-name': 'laptop',
         },
-      },
-      response,
+      } as never,
+      response as never,
     );
 
     expect(response.cookie).toHaveBeenCalledWith(

@@ -362,7 +362,7 @@ describe('reproMetricModule.compute', () => {
   it('adds no clause when the farm has no HISTORICAL events', async () => {
     const db = fakeDb([ev('a', '2026-10-05T00:00:00Z')]);
     await reproMetricModule.compute(ctx(db, { includeFinance: true }));
-    for (const call of db.breedingEvent.findMany.mock.calls as [
+    for (const call of db.breedingEvent.findMany.mock.calls as unknown as [
       { where: Record<string, unknown> },
     ][]) {
       expect(call[0].where).not.toHaveProperty('OR');
