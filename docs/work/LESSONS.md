@@ -306,3 +306,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A `flex: 1` title next to a button breaks mid-word at 200% font scale.** `flexShrink: 1` on the title was not enough to make a wrapping row move the button: Yoga shrank the title (to 227px, "Purch / asing") before wrapping. The purchasing header row now uses `flexWrap: 'wrap'` with a title that has `flexShrink: 0, maxWidth: '100%'`, so the button drops to its own line. Check headers with a title and an action at 200% before you ship them; other screens (for example Recipes) use the same pattern and were not changed.
 - **Expo Go can show a stale bundle after a force-stop and relaunch too.** If the screen is pixel-identical after an edit, run `uiautomator dump` for bounds and relaunch once more before concluding the change did nothing.
+
+## 2026-12-23, Claude Code session (T-20261222-galib-11, Home and Milk at 200% font)
+
+- **Text laid over a fixed-aspect image cannot grow.** The Home hero put the weather chip, "Total Cattle" and the Disposed chip on `home-banner.png` (fixed `aspectRatio`). At 200% the text was taller than the picture and overlapped the subtitle and the card edge. At `fontScale >= 1.35` the text now takes its own height and the picture sits below it (`HeroFrame`). Text over a fixed-size background needs a large-font branch.
+- **Equal-width `flex: 1` chips truncate ("Morni..") at 200%.** The Milk session chips and date card now wrap (two chips per row, date label up to two lines) when `fontScale >= 1.35`. Same threshold as the Home tile grid.
