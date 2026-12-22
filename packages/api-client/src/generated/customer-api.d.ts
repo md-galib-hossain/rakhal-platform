@@ -5363,6 +5363,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SaleController_payments"];
+        put?: never;
+        post: operations["SaleController_receivePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/{id}/refund": {
         parameters: {
             query?: never;
@@ -7217,6 +7233,48 @@ export interface components {
                 };
             };
         };
+        BuyerListItemResponseDto: {
+            bankDetails: string | null;
+            baseFatPct: number;
+            basePricePerLitre: number;
+            buyerType: components["schemas"]["BuyerType"];
+            collectionDays: string[];
+            collectionTime: string | null;
+            contactPerson: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            email: string | null;
+            farmId: string;
+            fatBonusPer01Pct: number;
+            id: string;
+            /** Format: date-time */
+            lastPurchaseAt: string | null;
+            name: string;
+            /** @description Decimal string. */
+            outstanding: string;
+            paymentTermsDays: number;
+            phone: string | null;
+            sccPenaltyPer100k: number;
+            sccThreshold: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE";
+            /** @description Decimal string. */
+            totalPurchased: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BuyersSummaryResponseDto: {
+            activeBuyers: number;
+            totalBuyers: number;
+            /** @description Decimal string. */
+            totalOutstanding: string;
+            /** @description Decimal string. */
+            totalSales: string;
+        };
+        /** @enum {string} */
+        BuyerType: "DAIRY_COMPANY" | "COOPERATIVE" | "LOCAL_TRADER" | "DIRECT_CONSUMER";
         CancelScheduleResponseDto: {
             id: string;
             status: string;
@@ -8029,6 +8087,81 @@ export interface components {
             lastSeenAt: string;
             platform: string;
             provider: string;
+        };
+        DispatchBuyerRefDto: {
+            id: string;
+            name: string;
+        };
+        DispatchesSummaryResponseDto: {
+            cancelled: components["schemas"]["DispatchStatShareDto"];
+            delivered: components["schemas"]["DispatchStatShareDto"];
+            inTransit: components["schemas"]["DispatchStatShareDto"];
+            total: number;
+        };
+        DispatchListRowResponseDto: {
+            basePricePerLitre: number;
+            buyer: components["schemas"]["DispatchBuyerRefDto"];
+            buyerId: string;
+            calculatedAmount: number;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            discrepancyFlagged: boolean;
+            discrepancyL: number | null;
+            /** Format: date-time */
+            dispatchedAt: string;
+            dispatchNumber: string;
+            driverName: string | null;
+            farmId: string;
+            fatBonus: number;
+            fatPct: number | null;
+            id: string;
+            notes: string | null;
+            paidAmount: number;
+            /** Format: date-time */
+            paymentDueDate: string | null;
+            saleId: string | null;
+            scc: number | null;
+            sccPenalty: number;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
+        };
+        DispatchRowResponseDto: {
+            basePricePerLitre: number;
+            buyerId: string;
+            calculatedAmount: number;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            discrepancyFlagged: boolean;
+            discrepancyL: number | null;
+            /** Format: date-time */
+            dispatchedAt: string;
+            dispatchNumber: string;
+            driverName: string | null;
+            farmId: string;
+            fatBonus: number;
+            fatPct: number | null;
+            id: string;
+            notes: string | null;
+            paidAmount: number;
+            /** Format: date-time */
+            paymentDueDate: string | null;
+            saleId: string | null;
+            scc: number | null;
+            sccPenalty: number;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
+        };
+        DispatchStatShareDto: {
+            count: number;
+            pct: number;
         };
         DisposeCattleDto: {
             date: string;
@@ -10827,6 +10960,27 @@ export interface components {
         };
         /** @enum {string} */
         ReceivableStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+        ReceivedPaymentResponseDto: {
+            /** @description Decimal string. */
+            amount: string;
+            financialAccountId: string;
+            id: string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: date-time */
+            transactionDate: string;
+        };
+        ReceiveSalePaymentDto: {
+            amount: number;
+            financialAccountId?: string;
+            /** @enum {string} */
+            method: "MFS" | "CASH" | "BANK_TRANSFER";
+            referenceNumber?: string;
+            transactionDate: string;
+        };
+        ReceiveSalePaymentResponseDto: {
+            payment: components["schemas"]["ReceivedPaymentResponseDto"];
+            receivable: components["schemas"]["SaleReceivableResponseDto"];
+        };
         /** @enum {string} */
         ReconciliationStatus: "OPEN" | "RESOLVED" | "IGNORED";
         /** @enum {string} */
@@ -10863,6 +11017,28 @@ export interface components {
             scc?: number;
             volumeDispatchedL: number;
             volumeReceivedL?: number;
+        };
+        RecordDispatchResponseDto: {
+            amountReceived: number;
+            buyerName: string;
+            calculatedAmount: number;
+            discrepancyFlagged: boolean;
+            discrepancyL: number | null;
+            dispatchNumber: string;
+            driverName: string | null;
+            id: string;
+            /** Format: date-time */
+            paymentDueDate: string | null;
+            /** @description Per-component price breakdown (base, fat bonus, SCC penalty, total). */
+            priceBreakdown: {
+                [key: string]: unknown;
+            };
+            saleId: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            tankUpdated: boolean;
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
         };
         RecordEventDto: {
             customTypeId?: string;
@@ -11365,6 +11541,61 @@ export interface components {
         };
         /** @enum {string} */
         SafetyWithdrawalStatus: "ACTIVE" | "READY_FOR_RELEASE" | "RELEASED" | "CANCELLED";
+        SaleCustomerRefDto: {
+            id: string;
+            name: string;
+        };
+        SaleLineSummaryDto: {
+            description: string | null;
+            quantity: number;
+            type: components["schemas"]["SaleLineType"] | null;
+        };
+        /** @enum {string} */
+        SaleLineType: "MILK" | "ANIMAL" | "INVENTORY" | "MANURE";
+        SaleListRowResponseDto: {
+            customer: components["schemas"]["SaleCustomerRefDto"] | null;
+            /** @description Decimal string. */
+            dueAmount: string;
+            /** Format: date-time */
+            dueDate: string | null;
+            id: string;
+            lineSummary: components["schemas"]["SaleLineSummaryDto"];
+            /** @description Decimal string. */
+            paidAmount: string;
+            paymentStatus: components["schemas"]["ReceivableStatus"];
+            /** Format: date-time */
+            saleDate: string;
+            saleNumber: string;
+            status: components["schemas"]["SaleStatus"];
+            /** @description Decimal string. */
+            totalAmount: string;
+        };
+        SalePaymentResponseDto: {
+            /** @description Decimal string. */
+            amount: string;
+            financialAccountId: string;
+            method: components["schemas"]["PaymentMethod"];
+            paymentId: string;
+            referenceNumber: string | null;
+            /** Format: date-time */
+            transactionDate: string;
+        };
+        SaleReceivableResponseDto: {
+            /** Format: date-time */
+            closedAt: string | null;
+            customerId: string | null;
+            /** Format: date-time */
+            dueDate: string | null;
+            id: string;
+            /** @description Decimal string. */
+            outstanding: string;
+            saleId: string;
+            status: components["schemas"]["ReceivableStatus"];
+            /** @description Decimal string. */
+            totalAmount: string;
+        };
+        /** @enum {string} */
+        SaleStatus: "DRAFT" | "CONFIRMED" | "CANCELLED" | "REFUNDED" | "PARTIALLY_REFUNDED";
         SaveFeedDraftDto: {
             date: string;
             entries: components["schemas"]["FeedDraftEntryDto"][];
@@ -13315,7 +13546,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BuyerListItemResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13462,7 +13700,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchListRowResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13481,14 +13726,23 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchRowResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
     BuyerController_recordReceipt: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -13504,7 +13758,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchRowResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13521,7 +13781,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchesSummaryResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13555,7 +13821,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BuyersSummaryResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -16655,7 +16927,10 @@ export interface operations {
     IncomeController_record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -16797,7 +17072,10 @@ export interface operations {
     PaymentController_record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -16849,7 +17127,10 @@ export interface operations {
     PaymentController_allocate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -16883,6 +17164,7 @@ export interface operations {
                 dueAfter?: string;
                 dueBefore?: string;
                 limit: components["schemas"]["Object"];
+                saleId?: string;
                 sortOrder: "asc" | "desc";
             };
             header?: never;
@@ -19979,7 +20261,10 @@ export interface operations {
     MilkDispatchController_record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -19993,7 +20278,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RecordDispatchResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -22243,14 +22534,24 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SaleListRowResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
     SaleController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22312,6 +22613,63 @@ export interface operations {
             };
         };
     };
+    SaleController_payments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SalePaymentResponseDto"][];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    SaleController_receivePayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveSalePaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ReceiveSalePaymentResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
     SaleController_refund: {
         parameters: {
             query?: never;
@@ -22336,7 +22694,10 @@ export interface operations {
     AnimalSaleController_sell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 cattleId: string;
             };
@@ -22361,7 +22722,10 @@ export interface operations {
     InventorySaleController_sell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22384,7 +22748,10 @@ export interface operations {
     ManureSaleController_sell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
