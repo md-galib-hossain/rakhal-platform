@@ -311,3 +311,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **Text laid over a fixed-aspect image cannot grow.** The Home hero put the weather chip, "Total Cattle" and the Disposed chip on `home-banner.png` (fixed `aspectRatio`). At 200% the text was taller than the picture and overlapped the subtitle and the card edge. At `fontScale >= 1.35` the text now takes its own height and the picture sits below it (`HeroFrame`). Text over a fixed-size background needs a large-font branch.
 - **Equal-width `flex: 1` chips truncate ("Morni..") at 200%.** The Milk session chips and date card now wrap (two chips per row, date label up to two lines) when `fontScale >= 1.35`. Same threshold as the Home tile grid.
+
+## 2026-12-23, Claude Code session (T-20261222-galib-15, Home hero in dark theme at large font)
+
+- **A fix that moves text off a picture changes which colour it needs.** The Home hero text used `colorsLight.foreground` because it sat on a light picture. After #205 stacked it above the picture at large font, "Total Cattle" and the count were dark on the dark page and invisible. I only checked light theme before merging; the emulator check in dark caught it. Text that leaves its background follows the theme (`colors.foreground`); the chips keep their own light fill and light text. Check dark theme whenever a layout change moves text onto a different background.
