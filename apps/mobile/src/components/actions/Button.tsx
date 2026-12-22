@@ -32,6 +32,8 @@ export interface ButtonProps {
   size?: ButtonSize;
   /** Default true (stretches); false = intrinsic width. */
   fullWidth?: boolean;
+  /** Fill the parent's free width AND height (a row of buttons whose labels may wrap differently stays one height). */
+  grow?: boolean;
   leadingIcon?: GlyphName;
   loading?: boolean;
   disabled?: boolean;
@@ -47,6 +49,7 @@ export function Button({
   variant = 'primary',
   size,
   fullWidth = true,
+  grow = false,
   leadingIcon,
   loading = false,
   disabled = false,
@@ -74,7 +77,8 @@ export function Button({
         ...metrics,
         // Square minimum so an intrinsic-width (fullWidth=false) button is never narrower than its own target.
         minWidth: metrics.minHeight,
-        alignSelf: fullWidth ? 'stretch' : 'flex-start',
+        alignSelf: fullWidth || grow ? 'stretch' : 'flex-start',
+        ...(grow ? { flexGrow: 1 } : null),
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',

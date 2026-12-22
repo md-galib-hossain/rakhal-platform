@@ -283,3 +283,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **Check what the deploy changes against the live version, not against `main`.** The live tag (`.deploy/current`) can be weeks behind `main`: diff migrations, `.env.*.example`, compose, Docker and deploy scripts from the live sha to the new one before deploying.
 - **A migration that drops tables cannot be rolled back by `rollback.sh`.** Prefer two releases (add, then drop). If it ships in one, a verified dump is the only way back.
 - **A data backfill that existing rows need is not part of `deploy.sh`.** It must be named in the PR description and run by hand with the pinned tag (idempotent, safe to run twice).
+
+## 2026-12-22, Claude Code session (T-20261222-galib-02, Record Purchase layout)
+
+- **Two buttons in a footer row can end up different heights when one label wraps.** Mobile `Button` sets `minHeight` only, and each sits in its own `flex: 1` wrapper, so a longer Bangla label (the Save button) grows alone. Give the wrapper `flexDirection: 'row'` and pass `grow` to `Button` (`flexGrow: 1` + `alignSelf: 'stretch'`) so both fill the tallest one. On web, give both buttons the same `h-12`, border and `w-full` in a `grid-cols-2`.
+- **A flex column that scrolls squashes a child that has its own scroller.** A horizontal scroll strip inside the web sheet body collapsed to a few pixels until it got `shrink-0`.
