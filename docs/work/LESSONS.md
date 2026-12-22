@@ -302,6 +302,13 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **`flexGrow` on a Button label expands a content-sized button.** The fix for cut-off Bangla labels (T-20261222-galib-06) grew every label; the `fullWidth={false}` header button on the purchasing screen then filled its row and hid the title. The label now grows only when the button has a definite width (`fullWidth` or `grow`). After a change to a shared primitive, look at its content-sized uses on the emulator, not only the screen you were fixing.
 
+## 2026-12-22, Claude Code session (T-20261222-galib-13, sales API for mobile)
+
+- **API unit tests in a `.claude/worktrees/` checkout find nothing by default**, same as mobile jest. Run them with `pnpm exec jest --ci --testMatch "**/src/**/*.spec.ts" "**/test/architecture.spec.ts"` (not `--testRegex`, the config already sets `testMatch`). For e2e, name the spec files as positional patterns (`jest --config ./test/jest-e2e.json --runInBand <name> <name>`), never an alternation with `|` from this shell.
+- **A new worktree has no `node_modules`.** Junction the main checkout's `node_modules` (root, `apps/api`, `packages/*`) and copy `apps/api/.env` only to run locally; delete the `.env` before committing. Use `pnpm.cmd --config.verify-deps-before-run=false exec ...` so pnpm does not try to purge the junction.
+- **`node scripts/work.mjs claim` run from inside a worktree via a relative path (`../../../scripts/...`) used the main checkout's claims dir** and said "no claim file". Run `node scripts/work.mjs ...` from the worktree root, or edit the `status:` line by hand.
+- **Receivable and payment amounts are Prisma `Decimal` columns and reach the client as strings.** The web `ReceivableSummary` type says `number`; the generated mobile client types are the truth.
+
 ## 2026-12-22, Claude Code session (T-20261222-galib-10, header title at 200% font)
 
 - **A `flex: 1` title next to a button breaks mid-word at 200% font scale.** `flexShrink: 1` on the title was not enough to make a wrapping row move the button: Yoga shrank the title (to 227px, "Purch / asing") before wrapping. The purchasing header row now uses `flexWrap: 'wrap'` with a title that has `flexShrink: 0, maxWidth: '100%'`, so the button drops to its own line. Check headers with a title and an action at 200% before you ship them; other screens (for example Recipes) use the same pattern and were not changed.
@@ -315,3 +322,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-23, Claude Code session (T-20261222-galib-15, Home hero in dark theme at large font)
 
 - **A fix that moves text off a picture changes which colour it needs.** The Home hero text used `colorsLight.foreground` because it sat on a light picture. After #205 stacked it above the picture at large font, "Total Cattle" and the count were dark on the dark page and invisible. I only checked light theme before merging; the emulator check in dark caught it. Text that leaves its background follows the theme (`colors.foreground`); the chips keep their own light fill and light text. Check dark theme whenever a layout change moves text onto a different background.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-11, feed plans segment)
+
+- **`work.mjs claim` needs the claim file to exist first, and `check` needs `--base origin/develop` in a worktree.** `claim <id>` only edits an existing file (create it with placeholder agent/harness/branch, commit, then claim). Plain `check --no-network` compared against `main` and printed 17 false errors; `node scripts/work.mjs check --no-network --base origin/develop` is the real result.
+- **RNTL 14.1: `await` every `fireEvent.press` in a test that opens several sheets.** An un-awaited press left the act scope open and later `waitFor`s timed out at `mount()` (`screen.toJSON()` null); awaiting each press and an `await act(async () => {})` in `afterEach` fixed all five failures at once.
+- **A confirm button and the sheet title can share a label ("Archive").** `getByText` then finds two; press the last one (`getAllByText(...).at(-1)`) or give the button a testID.
+- **A plan line can be a prepared recipe with no local nutrition, so plan fit comes from `POST /feed/plans/preview-fit`, not from local maths.** Minerals arrive in kg, the grid shows grams (x1000).

@@ -182,7 +182,9 @@ describe('Notifications v2 task producer (RAKHAL-496)', () => {
     await scheduler.reconcile(h.clock.now());
     // Day before at 08:00 farm-local (02:00Z) + up to 3 min jitter.
     h.clock.set(new Date('2026-11-12T02:10:00Z'));
-    await h.queue.runDue(h.clock.now(), (id) => processor.process(id));
+    await h.queue.runDue(h.clock.now(), async (id) => {
+      await processor.process(id);
+    });
     const sent = await prisma.notification.findMany({
       where: { farmId, eventKey: 'scheduled_upcoming' },
     });
@@ -264,7 +266,9 @@ describe('Notifications v2 task producer (RAKHAL-496)', () => {
     h.clock.set(new Date('2026-11-12T01:00:00Z'));
     await scheduler.reconcile(h.clock.now());
     h.clock.set(new Date('2026-11-13T02:10:00Z'));
-    await h.queue.runDue(h.clock.now(), (id) => processor.process(id));
+    await h.queue.runDue(h.clock.now(), async (id) => {
+      await processor.process(id);
+    });
     const note = await prisma.notification.findFirstOrThrow({
       where: { farmId, eventKey: 'scheduled_due' },
     });
@@ -295,7 +299,9 @@ describe('Notifications v2 task producer (RAKHAL-496)', () => {
     h.clock.set(new Date('2026-11-12T01:00:00Z'));
     await scheduler.reconcile(h.clock.now());
     h.clock.set(new Date('2026-11-13T02:10:00Z'));
-    await h.queue.runDue(h.clock.now(), (id) => processor.process(id));
+    await h.queue.runDue(h.clock.now(), async (id) => {
+      await processor.process(id);
+    });
     expect(
       await prisma.notification.count({
         where: {

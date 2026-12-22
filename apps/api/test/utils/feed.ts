@@ -29,7 +29,7 @@ export async function postFeedItem(
   ctx: TestContext,
   owner: AuthedUser,
   opts: FeedItemOpts = {},
-) {
+): Promise<request.Response> {
   return request(ctx.app.getHttpServer())
     .post(`${ctx.prefix}/inventory/feed-items`)
     .set('Authorization', `Bearer ${owner.token}`)
