@@ -29,6 +29,8 @@ import { FieldHeader, PurchasingSheetFrame } from '../purchasing/PurchasingSheet
 import { parseDay } from '../purchasing/purchasing-model.ts';
 import { DispatchDetailSheet } from './DispatchSheets.tsx';
 import { InvoiceDetailSheet } from './InvoiceSheets.tsx';
+import { SellFlow } from './sell/SellSheets.tsx';
+import { sellKindsFor } from './sell/sell-model.ts';
 import {
   DEFAULT_SALES_FILTERS,
   DISPATCH_FILTERS,
@@ -311,6 +313,8 @@ function SalesContent() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [selInvoice, setSelInvoice] = useState<InvoiceRow | null>(null);
   const [selDispatch, setSelDispatch] = useState<DispatchRow | null>(null);
+  const [sellOpen, setSellOpen] = useState(false);
+  const canSell = sellKindsFor((permission) => can(permissions, permission as Parameters<typeof can>[1])).length > 0;
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(localSearch.trim()), 250);
@@ -368,9 +372,13 @@ function SalesContent() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="sales-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <Text role="title" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-          {t('sales.title')}
-        </Text>
+        {/* flexWrap + a title that never shrinks: at 200% font the button drops to its own line instead of squeezing the title. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: tokens.spacing.sm, rowGap: tokens.spacing.xs }}>
+          <Text role="title" color="foreground" style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }} accessibilityRole="header">
+            {t('sales.title')}
+          </Text>
+          {canSell ? <Button label={t('sales.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setSellOpen(true)} testID="sales-new" /> : null}
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
           {tab === 'invoices' ? (
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -515,6 +523,14 @@ function SalesContent() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshList} tintColor={colors.primary} />}
       />
 
+      <SellFlow
+        visible={sellOpen}
+        onClose={() => setSellOpen(false)}
+        onSaved={() => {
+          setSellOpen(false);
+          reloadAll();
+        }}
+      />
       <FilterSheet visible={filterOpen} tab={tab} filters={filters} onChange={setFilters} onClose={() => setFilterOpen(false)} />
       <InvoiceDetailSheet
         row={selInvoice}
