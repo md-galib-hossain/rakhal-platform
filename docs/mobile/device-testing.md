@@ -198,6 +198,13 @@ Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offli
 - NOT run on a device: Save, Finalize, Delete (the logged-in farm was a real one, so no write was pressed), Bangla, TalkBack, a worker login, scrolling past one page of recipes. Covered by jest only: `src/formulator/FormulatorScreen.test.tsx`.
 - Expo Go's own floating tools button sits over the right end of the title row and search field; it is not part of the app.
 
+## Feed Formulator, Feed plans segment (T-20261222-galib-11), checked on the device 2026-12-22 (partly)
+
+- Run the API and Metro from the branch worktree on free ports (API `PORT=5006`, Metro `--port 8082` with `EXPO_PUBLIC_API_PORT=5006`); the Metro on 8081 may be another checkout. Plans use `GET/POST/PATCH/DELETE /feed/plans`, `POST /feed/plans/preview-fit` and `POST /feed/plans/:id/apply`, all already in `develop`.
+- Seen on the Pixel 8 emulator (Expo Go, light, English, default font, demo owner, real seed data): More, Feed Formulator, chip "Feed plans"; list (status badge, summary, search, Active / With archived chips, New plan); detail (lines, recipe line marked, total, server fit grid for an average animal, Apply fixed above Edit and Archive); Edit sheet (name, notes, lines with kg, Add feed, Add recipe, total, fit reference chips, Cancel and Save pinned).
+- NOT run on a device: Save (create or edit), Apply, Archive and its "in use" second confirmation (the farm holds real-looking data, so no write was pressed), Add feed and Add recipe pickers, the fit grid with measured nutrients (the E2E plans have unmeasured feeds), dark theme, Bangla, 200% font, TalkBack, a worker login. Covered by jest only: `src/formulator/PlansScreen.test.tsx` (labels en and bn, permissions, apply body and done view, apply conflict, archive 409 then removeAssignments, editor validation, paging) and `test/formulator-plans-model.test.ts`.
+- Expo Go on the emulator logs a red "Cannot find native module ExpoApplication" box on first load (from `expo-notifications`, which Expo Go does not ship); dismiss it. It is not part of this change.
+
 ## Purchasing (T-20261221-galib-02), checked on the device 2026-12-21
 
 Pixel 8 AVD, Expo Go SDK 58, Metro on 8082, API from the task worktree on 5015 (owner login, Demo Farm). Verified: More lists Purchasing (owner); the screen opens with KPI tiles, segment chips, search, filter button and "Record purchase"; the Record purchase sheet shows a fixed header, a scrolling body and the pinned footer (Cancel + Record purchase).

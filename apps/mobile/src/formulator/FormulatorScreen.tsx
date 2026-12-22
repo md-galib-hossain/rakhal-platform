@@ -1,6 +1,7 @@
 /**
- * Feed Formulator screen (T-20261221-galib-01), a hidden tab reached from More. Two segments: Recipes (Concentrate Mixers
- * and Feed Mixtures) and Needs (what an animal needs per day).
+ * Feed Formulator screen (T-20261221-galib-01), a hidden tab reached from More. Three segments: Recipes (Concentrate Mixers
+ * and Feed Mixtures), Plans (daily rations applied to cows, groups or the herd, T-20261222-galib-11) and Needs (what an
+ * animal needs per day).
  *
  * Recipes follows the list-page anatomy of Tasks / Animals / Milk (LESSONS): ONE sticky block (title + "New recipe",
  * search, type chips) with a soft fog under it (an SVG gradient, never a shadow), then slim rows, infinite scroll over the
@@ -27,12 +28,13 @@ import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { NeedsPanel } from './NeedsPanel.tsx';
+import { PlansList } from './PlansList.tsx';
 import { RecipeBuilderSheet } from './RecipeBuilderSheet.tsx';
 import { RecipeDetailSheet } from './RecipeDetailSheet.tsx';
 import { RECIPE_KINDS, RECIPE_KIND_LABEL, buildRecipeQuery, toRecipeRow, type RecipeKind, type RecipeRow } from './formulator-model.ts';
 import { usePagedList } from './usePagedList.ts';
 
-type Segment = 'recipes' | 'needs';
+type Segment = 'recipes' | 'plans' | 'needs';
 type KindFilter = RecipeKind | 'ALL';
 
 const FOG_HEIGHT = 16;
@@ -51,6 +53,7 @@ export function FormulatorScreen() {
         <FilterChips
           options={[
             { key: 'recipes', label: t('formulator.tab.recipes'), testID: 'formulator-tab-recipes' },
+            { key: 'plans', label: t('formulator.tab.plans'), testID: 'formulator-tab-plans' },
             { key: 'needs', label: t('formulator.tab.needs'), testID: 'formulator-tab-needs' },
           ]}
           selected={segment}
@@ -59,7 +62,7 @@ export function FormulatorScreen() {
           testID="formulator-tabs"
         />
       </View>
-      {segment === 'recipes' ? <RecipesList /> : <NeedsPanel />}
+      {segment === 'recipes' ? <RecipesList /> : segment === 'plans' ? <PlansList /> : <NeedsPanel />}
     </View>
   );
 }
