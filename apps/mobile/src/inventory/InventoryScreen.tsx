@@ -551,8 +551,23 @@ function InventoryContent() {
       {/* Title + Add row per writable category (T-20261207-galib-05: medicine, feed, equipment),
           only with inventory.create — Animal page's Add Animal feel. */}
       {canCreate && (category === 'medicine' || category === 'feed' || category === 'equipment') ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text role="title" weight="semibold" color="foreground" testID={`inventory-count-${category}`}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: tokens.spacing.sm,
+            rowGap: tokens.spacing.xs,
+          }}
+        >
+          <Text
+            role="title"
+            weight="semibold"
+            color="foreground"
+            style={{ flexShrink: 0, maxWidth: '100%' }}
+            testID={`inventory-count-${category}`}
+          >
             {t('inventory.count', {
               count: format.numberSafe(
                 category === 'medicine'
@@ -563,6 +578,7 @@ function InventoryContent() {
               ),
             })}
           </Text>
+          <View style={{ maxWidth: '100%' }}>
           <Button
             label={t(
               category === 'medicine'
@@ -588,6 +604,7 @@ function InventoryContent() {
                   : 'inventory-add-equipment'
             }
           />
+          </View>
         </View>
       ) : null}
       <View

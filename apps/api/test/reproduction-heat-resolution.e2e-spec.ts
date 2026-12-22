@@ -90,8 +90,12 @@ describe('Reproduction — heat resolution (e2e)', () => {
   it('RAKHAL-320: resolves a same-calendar-day heat even when breedingDate is date-only (midnight)', async () => {
     const cow = await createCow('AI-SAME-DAY');
 
-    // Heat observed mid-morning today.
+    // Heat observed mid-morning, two days ago. A past day keeps the test valid
+    // at any time of day: the API refuses future-dated events (NOT_FUTURE, 422),
+    // and "today" is in the future for a date-only value (UTC midnight) or a
+    // 10:00 heat when the suite runs early in the morning.
     const today = new Date();
+    today.setDate(today.getDate() - 2);
     today.setHours(10, 0, 0, 0);
     const heatRes = await request(server())
       .post(api('/reproduction/heat-events'))
@@ -108,7 +112,10 @@ describe('Reproduction — heat resolution (e2e)', () => {
     // AI recorded later the same day, but with a date-only breedingDate
     // (parses to midnight) — before RAKHAL-320 this failed the openHeat
     // `lte: breedingDate` comparison and left the heat unresolved.
-    const dateOnly = today.toISOString().slice(0, 10);
+    // The service compares against the end of the *local* calendar day, so
+    // build the date-only value from local date parts, not the UTC date.
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dateOnly = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
     await request(server())
       .post(api('/reproduction/breeding-events'))
       .set(...auth(owner))

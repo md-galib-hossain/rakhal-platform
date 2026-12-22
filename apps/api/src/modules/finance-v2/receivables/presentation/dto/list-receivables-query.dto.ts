@@ -16,6 +16,12 @@ export class ListReceivablesQueryDto extends CursorPaginationQueryDto {
   @IsString()
   customerId?: string;
 
+  /** Only the receivable raised by this sale. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  saleId?: string;
+
   /** Only receivables due on/before this date (ISO 8601). */
   @IsOptional()
   @IsDateString()

@@ -272,3 +272,61 @@ ode scripts/work.mjs check --base origin/develop for develop-branch work (matche
 ### 2026-12-21 purchase payment status (T-20261221-galib-04)
 - A `Payable` holds only the unpaid remainder, so what was paid at the counter is `purchase.totalAmount - payable.totalAmount`; it is not stored. Status code that looks only at allocations calls a part-paid purchase UNPAID. Prisma cannot compare two columns in a `where`, so the `?paymentStatus=` filter looks the up-front-paid ids up with one raw query. When you change status semantics, grep the e2e specs for the old status too: three older specs asserted `UNPAID` for a part-paid purchase.
 - `pnpm exec jest --config ./test/jest-e2e.json` inside a `.claude` worktree: pass `--testRegex`, not `--testMatch` (they cannot be combined), or name the spec files as positional patterns.
+
+## 2026-12-21, Claude Code session (T-20261221-galib-06, first real deploy of sha-d93e6e8)
+
+Full routine: `docs/operations/deployment-dev-phase.md`.
+
+- **A `dc` command without `IMAGE_TAG` runs the `latest` image already on the server, not the release you just deployed.** `deploy.sh` exports `IMAGE_TAG` only inside its own process. Running the backfill by hand with a bare `dc run ... migrate ...` used the old `latest` migrator image, which has no `backfill-starter-feed-items.ts`, and failed with `Cannot find module './backfill-starter-feed-items.ts'`. Fix: prefix `IMAGE_TAG=sha-<7>` on every manual `dc` command that uses an app image.
+- **`dc` is not a program.** It is a shorthand for `docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml`, and an alias is lost at the next login. Create `~/bin/dc` once, run it from `~/rakhal`.
+- **`backup list` printing `== daily ==` and nothing else means the bucket has no daily backups.** It was empty on 2026-12-21, so `deploy.sh`'s pre-deploy backup could not be trusted. Before a release with a destructive migration, either fix the R2 backup or take a local `pg_dump -Fc` to the server disk and verify it with `pg_restore --list`.
+- **Check what the deploy changes against the live version, not against `main`.** The live tag (`.deploy/current`) can be weeks behind `main`: diff migrations, `.env.*.example`, compose, Docker and deploy scripts from the live sha to the new one before deploying.
+- **A migration that drops tables cannot be rolled back by `rollback.sh`.** Prefer two releases (add, then drop). If it ships in one, a verified dump is the only way back.
+- **A data backfill that existing rows need is not part of `deploy.sh`.** It must be named in the PR description and run by hand with the pinned tag (idempotent, safe to run twice).
+
+## 2026-12-22, Claude Code session (T-20261222-galib-02, Record Purchase layout)
+
+- **Two buttons in a footer row can end up different heights when one label wraps.** Mobile `Button` sets `minHeight` only, and each sits in its own `flex: 1` wrapper, so a longer Bangla label (the Save button) grows alone. Give the wrapper `flexDirection: 'row'` and pass `grow` to `Button` (`flexGrow: 1` + `alignSelf: 'stretch'`) so both fill the tallest one. On web, give both buttons the same `h-12`, border and `w-full` in a `grid-cols-2`.
+- **A flex column that scrolls squashes a child that has its own scroller.** A horizontal scroll strip inside the web sheet body collapsed to a few pixels until it got `shrink-0`.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-07, focus ring clipped in sheets)
+
+- **A `ScrollView` clips the 4dp focus ring of its edge controls** (2dp gap + 2dp ring, `components/internal/focus-ring.ts`). In `PurchasingSheetFrame` the body scroller now bleeds 4dp past the sheet padding (`marginHorizontal: -4`) and pads its content back (`paddingHorizontal` and `paddingTop` 4). Any new scroller holding inputs or buttons needs the same room.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-06, Bangla button label cut off)
+
+- **On Android a button label can show only its first words while the string is complete.** `uiautomator dump` (`adb shell uiautomator dump /sdcard/ui.xml`, with `MSYS_NO_PATHCONV=1` in Git Bash) showed the full text in the `TextView`, in a box exactly as wide as the one-line measure. The real layout came out a hair narrower, wrapped the last word, and the one-line box never drew it. Never size a Bangla label box to its measured text: let it take the free width (`flexGrow: 1`, as `Button` does now). `textBreakStrategy="simple"` makes it worse (it cut "বাতিল" mid-word), and a lighter font weight only hides it for some strings.
+- **Expo Go keeps an older bundle after a `git pull` on the Metro checkout.** Force-stop `host.exp.exponent` and reopen the `exp://` link; the app asks you to sign in again.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-09, compact Button regression)
+
+- **`flexGrow` on a Button label expands a content-sized button.** The fix for cut-off Bangla labels (T-20261222-galib-06) grew every label; the `fullWidth={false}` header button on the purchasing screen then filled its row and hid the title. The label now grows only when the button has a definite width (`fullWidth` or `grow`). After a change to a shared primitive, look at its content-sized uses on the emulator, not only the screen you were fixing.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-13, sales API for mobile)
+
+- **API unit tests in a `.claude/worktrees/` checkout find nothing by default**, same as mobile jest. Run them with `pnpm exec jest --ci --testMatch "**/src/**/*.spec.ts" "**/test/architecture.spec.ts"` (not `--testRegex`, the config already sets `testMatch`). For e2e, name the spec files as positional patterns (`jest --config ./test/jest-e2e.json --runInBand <name> <name>`), never an alternation with `|` from this shell.
+- **A new worktree has no `node_modules`.** Junction the main checkout's `node_modules` (root, `apps/api`, `packages/*`) and copy `apps/api/.env` only to run locally; delete the `.env` before committing. Use `pnpm.cmd --config.verify-deps-before-run=false exec ...` so pnpm does not try to purge the junction.
+- **`node scripts/work.mjs claim` run from inside a worktree via a relative path (`../../../scripts/...`) used the main checkout's claims dir** and said "no claim file". Run `node scripts/work.mjs ...` from the worktree root, or edit the `status:` line by hand.
+- **Receivable and payment amounts are Prisma `Decimal` columns and reach the client as strings.** The web `ReceivableSummary` type says `number`; the generated mobile client types are the truth.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-10, header title at 200% font)
+
+- **A `flex: 1` title next to a button breaks mid-word at 200% font scale.** `flexShrink: 1` on the title was not enough to make a wrapping row move the button: Yoga shrank the title (to 227px, "Purch / asing") before wrapping. The purchasing header row now uses `flexWrap: 'wrap'` with a title that has `flexShrink: 0, maxWidth: '100%'`, so the button drops to its own line. Check headers with a title and an action at 200% before you ship them; other screens (for example Recipes) use the same pattern and were not changed.
+- **Expo Go can show a stale bundle after a force-stop and relaunch too.** If the screen is pixel-identical after an edit, run `uiautomator dump` for bounds and relaunch once more before concluding the change did nothing.
+
+## 2026-12-23, Claude Code session (T-20261222-galib-14, Home and Milk at 200% font)
+
+- **Text laid over a fixed-aspect image cannot grow.** The Home hero put the weather chip, "Total Cattle" and the Disposed chip on `home-banner.png` (fixed `aspectRatio`). At 200% the text was taller than the picture and overlapped the subtitle and the card edge. At `fontScale >= 1.35` the text now takes its own height and the picture sits below it (`HeroFrame`). Text over a fixed-size background needs a large-font branch.
+- **Equal-width `flex: 1` chips truncate ("Morni..") at 200%.** The Milk session chips and date card now wrap (two chips per row, date label up to two lines) when `fontScale >= 1.35`. Same threshold as the Home tile grid.
+
+## 2026-12-23, Claude Code session (T-20261222-galib-15, Home hero in dark theme at large font)
+
+- **A fix that moves text off a picture changes which colour it needs.** The Home hero text used `colorsLight.foreground` because it sat on a light picture. After #205 stacked it above the picture at large font, "Total Cattle" and the count were dark on the dark page and invisible. I only checked light theme before merging; the emulator check in dark caught it. Text that leaves its background follows the theme (`colors.foreground`); the chips keep their own light fill and light text. Check dark theme whenever a layout change moves text onto a different background.
+
+## 2026-12-22, Claude Code session (T-20261222-galib-11, feed plans segment)
+
+- **`work.mjs claim` needs the claim file to exist first, and `check` needs `--base origin/develop` in a worktree.** `claim <id>` only edits an existing file (create it with placeholder agent/harness/branch, commit, then claim). Plain `check --no-network` compared against `main` and printed 17 false errors; `node scripts/work.mjs check --no-network --base origin/develop` is the real result.
+- **RNTL 14.1: `await` every `fireEvent.press` in a test that opens several sheets.** An un-awaited press left the act scope open and later `waitFor`s timed out at `mount()` (`screen.toJSON()` null); awaiting each press and an `await act(async () => {})` in `afterEach` fixed all five failures at once.
+- **A confirm button and the sheet title can share a label ("Archive").** `getByText` then finds two; press the last one (`getAllByText(...).at(-1)`) or give the button a testID.
+- **A plan line can be a prepared recipe with no local nutrition, so plan fit comes from `POST /feed/plans/preview-fit`, not from local maths.** Minerals arrive in kg, the grid shows grams (x1000).
+- **A `justifyContent: 'space-between'` row of "title + add button" runs the button off the screen at 200% font or in Bangla.** Give the row `flexWrap: 'wrap'` with `columnGap`/`rowGap` so the button drops under the title. Two-per-row tiles (`width: '48%'`) break titles mid-word at large font: use `shouldStack(fontScale)` to make them full width, and let KPI labels take 2 lines there instead of `numberOfLines={1}`. Audit each screen at 200% in en and bn, light and dark, before calling a header done.

@@ -1,4 +1,17 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
@@ -30,15 +43,31 @@ import { SellManureDto } from '../dto/sell-manure.dto';
   SubscriptionGuard,
 )
 export class ManureSaleController {
-  constructor(private readonly recordManureSale: RecordManureSaleUseCase) {}
+  constructor(
+    private readonly recordManureSale: RecordManureSaleUseCase,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Post()
   @RequirePermission('sales.create')
-  sell(
+  @ApiIdempotencyKey()
+  async sell(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: SellManureDto,
   ) {
-    return this.recordManureSale.execute(farmId, userId, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'sales.sellManure',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.recordManureSale.execute(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 }

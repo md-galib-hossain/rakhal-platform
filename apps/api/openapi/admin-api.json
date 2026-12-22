@@ -4313,6 +4313,163 @@
         ],
         "type": "object"
       },
+      "BuyerListItemResponseDto": {
+        "properties": {
+          "bankDetails": {
+            "nullable": true,
+            "type": "string"
+          },
+          "baseFatPct": {
+            "type": "number"
+          },
+          "basePricePerLitre": {
+            "type": "number"
+          },
+          "buyerType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BuyerType"
+              }
+            ]
+          },
+          "collectionDays": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "collectionTime": {
+            "nullable": true,
+            "type": "string"
+          },
+          "contactPerson": {
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "fatBonusPer01Pct": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastPurchaseAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "outstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "paymentTermsDays": {
+            "type": "number"
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "sccPenaltyPer100k": {
+            "type": "number"
+          },
+          "sccThreshold": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "type": "string"
+          },
+          "totalPurchased": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "name",
+          "contactPerson",
+          "phone",
+          "email",
+          "buyerType",
+          "paymentTermsDays",
+          "basePricePerLitre",
+          "baseFatPct",
+          "fatBonusPer01Pct",
+          "sccThreshold",
+          "sccPenaltyPer100k",
+          "collectionDays",
+          "collectionTime",
+          "bankDetails",
+          "deletedAt",
+          "createdAt",
+          "updatedAt",
+          "totalPurchased",
+          "lastPurchaseAt",
+          "outstanding",
+          "status"
+        ],
+        "type": "object"
+      },
+      "BuyerType": {
+        "enum": [
+          "DAIRY_COMPANY",
+          "COOPERATIVE",
+          "LOCAL_TRADER",
+          "DIRECT_CONSUMER"
+        ],
+        "type": "string"
+      },
+      "BuyersSummaryResponseDto": {
+        "properties": {
+          "activeBuyers": {
+            "type": "number"
+          },
+          "totalBuyers": {
+            "type": "number"
+          },
+          "totalOutstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "totalSales": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "totalBuyers",
+          "activeBuyers",
+          "totalSales",
+          "totalOutstanding"
+        ],
+        "type": "object"
+      },
       "CancelScheduleResponseDto": {
         "properties": {
           "id": {
@@ -7624,6 +7781,297 @@
           "provider",
           "createdAt",
           "lastSeenAt"
+        ],
+        "type": "object"
+      },
+      "DispatchBuyerRefDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DispatchListRowResponseDto": {
+        "properties": {
+          "basePricePerLitre": {
+            "type": "number"
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/DispatchBuyerRefDto"
+          },
+          "buyerId": {
+            "type": "string"
+          },
+          "calculatedAmount": {
+            "type": "number"
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "discrepancyFlagged": {
+            "type": "boolean"
+          },
+          "discrepancyL": {
+            "nullable": true,
+            "type": "number"
+          },
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "dispatchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "fatBonus": {
+            "type": "number"
+          },
+          "fatPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "paymentDueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "saleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "scc": {
+            "nullable": true,
+            "type": "number"
+          },
+          "sccPenalty": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "buyerId",
+          "dispatchNumber",
+          "driverName",
+          "cancelledAt",
+          "dispatchedAt",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "fatPct",
+          "scc",
+          "discrepancyL",
+          "discrepancyFlagged",
+          "basePricePerLitre",
+          "fatBonus",
+          "sccPenalty",
+          "calculatedAmount",
+          "paymentDueDate",
+          "paidAmount",
+          "saleId",
+          "notes",
+          "createdAt",
+          "status",
+          "buyer"
+        ],
+        "type": "object"
+      },
+      "DispatchRowResponseDto": {
+        "properties": {
+          "basePricePerLitre": {
+            "type": "number"
+          },
+          "buyerId": {
+            "type": "string"
+          },
+          "calculatedAmount": {
+            "type": "number"
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "discrepancyFlagged": {
+            "type": "boolean"
+          },
+          "discrepancyL": {
+            "nullable": true,
+            "type": "number"
+          },
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "dispatchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "fatBonus": {
+            "type": "number"
+          },
+          "fatPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "paymentDueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "saleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "scc": {
+            "nullable": true,
+            "type": "number"
+          },
+          "sccPenalty": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "buyerId",
+          "dispatchNumber",
+          "driverName",
+          "cancelledAt",
+          "dispatchedAt",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "fatPct",
+          "scc",
+          "discrepancyL",
+          "discrepancyFlagged",
+          "basePricePerLitre",
+          "fatBonus",
+          "sccPenalty",
+          "calculatedAmount",
+          "paymentDueDate",
+          "paidAmount",
+          "saleId",
+          "notes",
+          "createdAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DispatchStatShareDto": {
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "pct": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "pct"
+        ],
+        "type": "object"
+      },
+      "DispatchesSummaryResponseDto": {
+        "properties": {
+          "cancelled": {
+            "$ref": "#/components/schemas/DispatchStatShareDto"
+          },
+          "delivered": {
+            "$ref": "#/components/schemas/DispatchStatShareDto"
+          },
+          "inTransit": {
+            "$ref": "#/components/schemas/DispatchStatShareDto"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "delivered",
+          "inTransit",
+          "cancelled"
         ],
         "type": "object"
       },
@@ -19118,6 +19566,85 @@
         ],
         "type": "string"
       },
+      "ReceiveSalePaymentDto": {
+        "properties": {
+          "amount": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "financialAccountId": {
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "MFS",
+              "CASH",
+              "BANK_TRANSFER"
+            ],
+            "type": "string"
+          },
+          "referenceNumber": {
+            "type": "string"
+          },
+          "transactionDate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method",
+          "transactionDate"
+        ],
+        "type": "object"
+      },
+      "ReceiveSalePaymentResponseDto": {
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/ReceivedPaymentResponseDto"
+          },
+          "receivable": {
+            "$ref": "#/components/schemas/SaleReceivableResponseDto"
+          }
+        },
+        "required": [
+          "payment",
+          "receivable"
+        ],
+        "type": "object"
+      },
+      "ReceivedPaymentResponseDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "financialAccountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "transactionDate": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "method",
+          "transactionDate",
+          "financialAccountId"
+        ],
+        "type": "object"
+      },
       "ReconciliationStatus": {
         "enum": [
           "OPEN",
@@ -19256,6 +19783,86 @@
           "buyerId",
           "dispatchedAt",
           "volumeDispatchedL"
+        ],
+        "type": "object"
+      },
+      "RecordDispatchResponseDto": {
+        "properties": {
+          "amountReceived": {
+            "type": "number"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "calculatedAmount": {
+            "type": "number"
+          },
+          "discrepancyFlagged": {
+            "type": "boolean"
+          },
+          "discrepancyL": {
+            "nullable": true,
+            "type": "number"
+          },
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "paymentDueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "priceBreakdown": {
+            "additionalProperties": true,
+            "description": "Per-component price breakdown (base, fat bonus, SCC penalty, total).",
+            "type": "object"
+          },
+          "saleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "tankUpdated": {
+            "type": "boolean"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "dispatchNumber",
+          "buyerName",
+          "driverName",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "discrepancyL",
+          "discrepancyFlagged",
+          "calculatedAmount",
+          "priceBreakdown",
+          "paymentDueDate",
+          "amountReceived",
+          "tankUpdated",
+          "saleId",
+          "status"
         ],
         "type": "object"
       },
@@ -21172,6 +21779,224 @@
           "READY_FOR_RELEASE",
           "RELEASED",
           "CANCELLED"
+        ],
+        "type": "string"
+      },
+      "SaleCustomerRefDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SaleLineSummaryDto": {
+        "properties": {
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleLineType"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "SaleLineType": {
+        "enum": [
+          "MILK",
+          "ANIMAL",
+          "INVENTORY",
+          "MANURE"
+        ],
+        "type": "string"
+      },
+      "SaleListRowResponseDto": {
+        "properties": {
+          "customer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleCustomerRefDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "dueAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lineSummary": {
+            "$ref": "#/components/schemas/SaleLineSummaryDto"
+          },
+          "paidAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableStatus"
+              }
+            ]
+          },
+          "saleDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "saleNumber": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleStatus"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saleNumber",
+          "saleDate",
+          "status",
+          "customer",
+          "totalAmount",
+          "paidAmount",
+          "dueAmount",
+          "paymentStatus",
+          "dueDate",
+          "lineSummary"
+        ],
+        "type": "object"
+      },
+      "SalePaymentResponseDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "financialAccountId": {
+            "type": "string"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "referenceNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "transactionDate": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentId",
+          "amount",
+          "method",
+          "transactionDate",
+          "referenceNumber",
+          "financialAccountId"
+        ],
+        "type": "object"
+      },
+      "SaleReceivableResponseDto": {
+        "properties": {
+          "closedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "customerId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "outstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "saleId": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableStatus"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saleId",
+          "customerId",
+          "totalAmount",
+          "dueDate",
+          "closedAt",
+          "outstanding",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SaleStatus": {
+        "enum": [
+          "DRAFT",
+          "CONFIRMED",
+          "CANCELLED",
+          "REFUNDED",
+          "PARTIALLY_REFUNDED"
         ],
         "type": "string"
       },

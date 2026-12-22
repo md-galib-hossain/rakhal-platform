@@ -355,8 +355,10 @@ function PurchasingContent() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="purchasing-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="title" color="foreground" style={{ flex: 1, fontWeight: '700' }} accessibilityRole="header">
+        {/* flexWrap + a title that never shrinks (capped at the row width): when the add button does not fit beside the title
+            (200% font scale) it drops to its own line instead of squeezing the title into a mid-word break. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: tokens.spacing.sm, rowGap: tokens.spacing.xs }}>
+          <Text role="title" color="foreground" style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }} accessibilityRole="header">
             {t('purchasing.title')}
           </Text>
           {canAdd ? <Button label={addLabel} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={onAdd} testID="purchasing-add" /> : null}

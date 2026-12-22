@@ -66,7 +66,8 @@ describe('Health step notifications (RAKHAL-497)', () => {
       roundPlanId,
       { cattleIds: cows, startDate },
     );
-    return res.planApplicationId as string;
+    return (res as { planApplicationId: string | null })
+      .planApplicationId as string;
   }
 
   /** Curative case for one cow, step 1 due on `startDate`. */

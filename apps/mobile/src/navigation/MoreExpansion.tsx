@@ -1,9 +1,10 @@
 /**
  * More expansion: the bottom bar's "More" button grows the bar upward. The bar itself stays on screen and untouched;
- * this panel sits directly above it, holds the remaining navigation items in the SAME item size and 5-column grid as
- * the bar (it reuses `TabButton`), and slides up out of the bar edge. A scrim over the content (not over the bar)
- * closes it on tap, as does Android back. Motion: Animated, native driver, translateY + opacity only; reduce motion
- * makes it instant. Choosing an item closes the panel, then navigates. ADR-007: 1px border and token fills, no shadow.
+ * this panel sits directly above it and slides up out of the bar edge. Items are grouped into areas (Farm work, Business,
+ * App), each a header plus a compact grid of flat items (icon above label, no boxes): four columns, two at large font scale so a
+ * whole word still fits. The panel scrolls when the areas outgrow the screen. A scrim over the content (not
+ * over the bar) closes it on tap, as does Android back. Motion: Animated, native driver, translateY + opacity only; reduce
+ * motion makes it instant. Choosing an item closes the panel, then navigates. ADR-007: 1px border and token fills, no shadow.
  */
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,24 +13,29 @@ import {
   BackHandler,
   Easing,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { sheetDurations, SHEET_BACKDROP_OPACITY } from '../components/internal/sheet-motion.ts';
 import { useReduceMotion } from '../components/internal/useReduceMotion.ts';
+import { shouldStack } from '../components/internal/layout-rules.ts';
+import { PressableSurface } from '../components/internal/PressableSurface.tsx';
+import { Text } from '../components/primitives/Text.tsx';
+import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { scrimColor } from '../theme/tokens.ts';
-import { visibleMoreItems, type MoreItem } from './nav-config.ts';
-import { TabButton } from './TabButton.tsx';
+import { visibleMoreGroups, type MoreItem } from './nav-config.ts';
+import { renderTabIcon } from './TabButton.tsx';
 
-/** The bar has five columns; panel items use the same column width so sizes match. */
-const COLUMN_WIDTH = '20%';
-/** Stacked (large font scale): two wide columns, so a whole word like "Inventory" fits at full size. */
-const STACKED_COLUMN_WIDTH = '50%';
+/** The panel never takes more than this share of the window height; beyond it the areas scroll. */
+const MAX_PANEL_FRACTION = 0.7;
+/** Items per row: four normally, two when the system font is large (stacked). */
+const COLUMNS = 4;
+const STACKED_COLUMNS = 2;
 
 export interface MoreExpansionProps {
   open: boolean;
@@ -41,10 +47,13 @@ export interface MoreExpansionProps {
 
 export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpansionProps) {
   const { permissions } = useAuth();
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
+  const { t } = useLocale();
   const reduceMotion = useReduceMotion();
-  const items = visibleMoreItems(permissions);
-  const stacked = shouldStack(useWindowDimensions().fontScale);
+  const groups = visibleMoreGroups(permissions);
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const columns = shouldStack(fontScale) ? STACKED_COLUMNS : COLUMNS;
+  const [gridWidth, setGridWidth] = useState(0);
 
   const [mounted, setMounted] = useState(open);
   const [panelHeight, setPanelHeight] = useState(0);
@@ -135,25 +144,83 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
         testID="more-expansion-panel"
         onLayout={onPanelLayout}
         style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
           backgroundColor: colors.card,
           borderTopWidth: 1,
           borderTopColor: colors.border,
+          maxHeight: windowHeight * MAX_PANEL_FRACTION,
           transform: [{ translateY }],
         }}
       >
-        {items.map((item) => (
-          <View key={item.key} testID={`more-column-${item.key}`} style={{ width: stacked ? STACKED_COLUMN_WIDTH : COLUMN_WIDTH }}>
-            <TabButton
-              tab={{ key: item.key, labelKey: item.labelKey }}
-              testID={`more-menu-${item.key}`}
-              visible
-              isFocused={pathname === item.href || pathname.startsWith(`${item.href}/`)}
-              onPress={() => choose(item)}
-            />
-          </View>
-        ))}
+        <View
+          testID="more-expansion-handle"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={{
+            alignSelf: 'center',
+            width: 36,
+            height: 4,
+            marginTop: tokens.spacing.sm,
+            borderRadius: 2,
+            backgroundColor: colors.border,
+          }}
+        />
+        <ScrollView
+          contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}
+          showsVerticalScrollIndicator={false}
+        >
+          {groups.map((group) => (
+            <View key={group.key} testID={`more-group-${group.key}`} style={{ gap: tokens.spacing.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+                <Text role="caption" color="mutedForeground" accessibilityRole="header">
+                  {t(group.labelKey)}
+                </Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+              </View>
+              <View
+                onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
+                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}
+              >
+                {group.items.map((item) => {
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  // Measured so the tiles fill the row exactly; before the first layout, tiles are hidden to avoid a jump.
+                  const tileWidth = gridWidth > 0 ? Math.floor((gridWidth - tokens.spacing.sm * (columns - 1)) / columns) : 0;
+                  return (
+                    <PressableSurface
+                      key={item.key}
+                      testID={`more-menu-${item.key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(item.labelKey)}
+                      accessibilityState={{ selected: active }}
+                      pressedStyle="overlay"
+                      onPress={() => choose(item)}
+                      style={{
+                        width: tileWidth,
+                        opacity: tileWidth > 0 ? 1 : 0,
+                        minHeight: tokens.touchTarget.primary,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 2,
+                        paddingVertical: tokens.spacing.sm,
+                        paddingHorizontal: 2,
+                        borderRadius: tokens.radius.md,
+                        backgroundColor: active ? colors.successTint : 'transparent',
+                      }}
+                    >
+                      {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active, 24)}
+                      <Text
+                        role="caption"
+                        color={active ? 'primaryText' : 'foreground'}
+                        style={{ textAlign: 'center', alignSelf: 'stretch' }}
+                      >
+                        {t(item.labelKey)}
+                      </Text>
+                    </PressableSurface>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
       </Animated.View>
     </View>
   );

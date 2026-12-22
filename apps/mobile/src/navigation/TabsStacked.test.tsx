@@ -112,21 +112,21 @@ describe('More items by font scale', () => {
     await screen.findByTestId('more-menu-inventory');
   }
 
-  it('1x: five-column grid, unchanged', async () => {
+  it('1x: tiles under their area header, label not clipped', async () => {
     await openMore(1, 'en');
-    expect(style('more-column-inventory').width).toBe('20%');
-    expect(screen.getByText('Inventory').props.numberOfLines).toBe(1);
+    expect(screen.getByTestId('more-group-business')).toBeTruthy();
+    expect(screen.getByText('Business')).toBeTruthy();
+    expect(screen.getByText('Inventory').props.numberOfLines).toBeUndefined();
   });
 
   it.each([
     ['en', 'Inventory'],
     ['bn', 'ইনভেন্টরি'],
-  ] as const)('2x %s: two wide columns, full label wrapping by whole word', async (locale, text) => {
+  ] as const)('2x %s: tiles stay at least 56dp tall, label never clipped', async (locale, text) => {
     await openMore(2, locale);
-    expect(style('more-column-inventory').width).toBe('50%');
     expect(style('more-menu-inventory').minHeight).toBeGreaterThanOrEqual(56);
     const label = screen.getByText(text);
     expect(label.props.numberOfLines).toBeUndefined();
-    expect(label.props.adjustsFontSizeToFit).toBe(false);
+    expect(label.props.adjustsFontSizeToFit).toBeFalsy();
   });
 });

@@ -4,6 +4,7 @@ import {
   BreedingStatus,
   CattleGender,
   HerdStatus,
+  Prisma,
   ReproductionState,
 } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
@@ -160,7 +161,7 @@ describe('Dashboard — herd-status disposedBreakdown, fatteningCount, repeatBre
       ],
     });
 
-    const breedingsData = [];
+    const breedingsData: Prisma.BreedingEventCreateManyInput[] = [];
     for (let i = 1; i <= threshold; i += 1) {
       breedingsData.push({
         cattleId: repeatCow.id,
@@ -174,7 +175,7 @@ describe('Dashboard — herd-status disposedBreakdown, fatteningCount, repeatBre
         breedingDate: new Date(Date.UTC(2026, 1, i)),
         breedingMethod: BreedingMethod.AI,
         breedingNumber: i,
-        status: BreedingStatus.CONFIRMED_PREGNANT,
+        status: BreedingStatus.PREGNANT,
       });
     }
     await prisma.breedingEvent.createMany({ data: breedingsData });

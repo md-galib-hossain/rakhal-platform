@@ -8,7 +8,7 @@
  * stays as the normal-scale look and as a last-resort guard when one word is wider than its column.
  *
  * 56dp minimum height, touch targets >= 48dp, label always visible,
- * selected = brand active pill + primary label + top accent bar + selected state.
+ * selected = brand active pill behind the icon + primary label + selected state (the pill is the single indicator).
  * ADR-007 compliant: no drop shadows, 1px borders and token fills only.
  */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -23,6 +23,9 @@ import {
   InventoryIcon,
   MilkIcon,
   MoreIcon,
+  PurchasingIcon,
+  SalesIcon,
+  SettingsIcon,
   TasksIcon,
 } from '../assets/icons/index.ts';
 import { shouldStack } from '../components/internal/layout-rules.ts';
@@ -48,8 +51,7 @@ export interface TabButtonProps {
   onPress?: PressableProps['onPress'];
 }
 
-function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocused: boolean): ReactNode {
-  const size = 22;
+export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocused: boolean, size = 22): ReactNode {
   switch (key) {
     case 'home':
       return <HomeIcon size={size} color={color} focused={isFocused} />;
@@ -66,6 +68,12 @@ function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocu
     case 'feed':
     case 'formulator':
       return <FeedIcon size={size} color={color} focused={isFocused} />;
+    case 'purchasing':
+      return <PurchasingIcon size={size} color={color} focused={isFocused} />;
+    case 'sales':
+      return <SalesIcon size={size} color={color} focused={isFocused} />;
+    case 'settings':
+      return <SettingsIcon size={size} color={color} focused={isFocused} />;
     case 'health':
       return <HealthIcon size={size} color={color} focused={isFocused} />;
     case 'more':
@@ -108,22 +116,10 @@ export function TabButton({ tab, visible, isFocused = false, selected = isFocuse
       }}
     >
       <View
-        testID={`${testID ?? `tab-${tab.key}`}-bar`}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: tokens.spacing.md,
-          right: tokens.spacing.md,
-          height: 3,
-          borderRadius: 2,
-          backgroundColor: isFocused ? colors.primaryEdge : 'transparent',
-        }}
-      />
-      <View
         testID={`${testID ?? `tab-${tab.key}`}-pill`}
         style={{
-          paddingHorizontal: tokens.spacing.md,
-          paddingVertical: 2,
+          paddingHorizontal: tokens.spacing.lg,
+          paddingVertical: 4,
           borderRadius: tokens.radius.full,
           backgroundColor: isFocused ? colors.successTint : 'transparent',
           alignItems: 'center',
@@ -146,7 +142,7 @@ export function TabButton({ tab, visible, isFocused = false, selected = isFocuse
               }
             : undefined
         }
-        style={{ textAlign: 'center', marginTop: 2, alignSelf: 'stretch' }}
+        style={{ textAlign: 'center', marginTop: 4, alignSelf: 'stretch' }}
       >
         {label}
       </Text>
