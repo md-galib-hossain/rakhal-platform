@@ -6,9 +6,10 @@
  * on credit or part-paid must name its supplier (it creates a debt). Online only (ADR-006 section 2). Pinned footer.
  */
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
+import { IconButton } from '../components/actions/IconButton.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
@@ -70,9 +71,7 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
   const key = useRef('');
   const strip = useRef<ScrollViewInstance>(null);
   const scrollToEnd = useRef(false);
-  const { width: windowWidth } = useWindowDimensions();
-  // One card plus a peek of the next one, so it is obvious the row scrolls sideways.
-  const cardWidth = Math.min(360, Math.max(264, Math.round(windowWidth * 0.8)));
+  const [rowWidth, setRowWidth] = useState(0);
   const cardGap = tokens.spacing.sm;
 
   useEffect(() => {
@@ -87,6 +86,8 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
     key.current = newIdempotencyKey();
   }, [visible, initialSupplier]);
 
+  // One item fills the row; several show one card plus a peek of the next, so it is obvious the row scrolls sideways.
+  const cardWidth = rowWidth === 0 ? 0 : draft.lines.length === 1 ? rowWidth : Math.round(rowWidth * 0.86);
   const today = todayIso();
   const total = purchaseTotal(draft);
   const owed = purchaseOwed(draft);
@@ -180,32 +181,30 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
           testID="purchasing-record-date"
         />
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="label" color="foreground" style={{ fontWeight: '700', flexShrink: 1 }} accessibilityRole="header">
-            {`${t('purchasing.record.items')} (${format.numberSafe(draft.lines.length)})`}
-          </Text>
-          <Button
-            label={t('purchasing.record.addItem')}
-            leadingIcon="plus"
-            variant="secondary"
-            size="md"
-            fullWidth={false}
-            onPress={() => {
-              scrollToEnd.current = true;
-              setDraft((d) => ({ ...d, lines: [...d.lines, emptyLine()] }));
-            }}
-            testID="purchasing-record-add-line"
-          />
-        </View>
+        <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
+          {`${t('purchasing.record.items')} (${format.numberSafe(draft.lines.length)})`}
+        </Text>
+        <Button
+          label={t('purchasing.record.addItem')}
+          leadingIcon="plus"
+          variant="secondary"
+          size="md"
+          onPress={() => {
+            scrollToEnd.current = true;
+            setDraft((d) => ({ ...d, lines: [...d.lines, emptyLine()] }));
+          }}
+          testID="purchasing-record-add-line"
+        />
         {/* One row, fixed height: more items add cards sideways instead of making the sheet taller. */}
         <ScrollView
           ref={strip}
           horizontal
           nestedScrollEnabled
-          snapToInterval={cardWidth + cardGap}
+          snapToInterval={cardWidth > 0 ? cardWidth + cardGap : undefined}
           snapToAlignment="start"
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
+          onLayout={(e) => setRowWidth(Math.round(e.nativeEvent.layout.width))}
           contentContainerStyle={{ gap: cardGap }}
           onContentSizeChange={() => {
             if (scrollToEnd.current) {
@@ -222,7 +221,7 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
                 key={line.key}
                 testID={`purchasing-line-${index}`}
                 style={{
-                  width: cardWidth,
+                  width: cardWidth > 0 ? cardWidth : undefined,
                   gap: tokens.spacing.sm,
                   padding: tokens.spacing.sm,
                   borderRadius: tokens.radius.md,
@@ -236,11 +235,11 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
                     {t('purchasing.record.itemNumber', { number: format.numberSafe(index + 1) })}
                   </Text>
                   {draft.lines.length > 1 ? (
-                    <Button
-                      label={t('purchasing.record.removeItem')}
+                    <IconButton
+                      icon="close"
+                      accessibilityLabel={`${t('purchasing.record.removeItem')} ${index + 1}`}
                       variant="ghost"
                       size="md"
-                      fullWidth={false}
                       onPress={() => setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== line.key) }))}
                       testID={`purchasing-line-${index}-remove`}
                     />
