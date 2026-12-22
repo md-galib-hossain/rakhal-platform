@@ -14,4 +14,5 @@ export { NotificationIcon } from './NotificationIcon.tsx';
 export { AqrGaugeIcon } from './AqrGaugeIcon.tsx';
 export { RakhalLogo, type RakhalLogoProps } from './RakhalLogo.tsx';
 export { PurchasingIcon } from './PurchasingIcon.tsx';
+export { SalesIcon } from './SalesIcon.tsx';
 export { SettingsIcon } from './SettingsIcon.tsx';

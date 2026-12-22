@@ -24,6 +24,7 @@ import {
   MilkIcon,
   MoreIcon,
   PurchasingIcon,
+  SalesIcon,
   SettingsIcon,
   TasksIcon,
 } from '../assets/icons/index.ts';
@@ -69,6 +70,8 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <FeedIcon size={size} color={color} focused={isFocused} />;
     case 'purchasing':
       return <PurchasingIcon size={size} color={color} focused={isFocused} />;
+    case 'sales':
+      return <SalesIcon size={size} color={color} focused={isFocused} />;
     case 'settings':
       return <SettingsIcon size={size} color={color} focused={isFocused} />;
     case 'health':
