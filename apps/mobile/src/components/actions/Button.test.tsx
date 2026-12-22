@@ -210,6 +210,13 @@ describe('Button locales', () => {
     await mount(<Button testID="b" label="ক্রয় সংরক্ষণ" onPress={() => {}} />, { locale: 'bn' });
     expect(flatStyle(screen.getByText('ক্রয় সংরক্ষণ'))).toMatchObject({ flexGrow: 1, flexShrink: 1, textAlign: 'center' });
   });
+
+  // A content-sized button must stay content-sized: a growing label expanded the purchasing header button across its
+  // row and hid the screen title.
+  it('label does not grow inside a content-sized (fullWidth=false) button', async () => {
+    await mount(<Button testID="b" label="Add" fullWidth={false} onPress={() => {}} />);
+    expect(flatStyle(screen.getByText('Add'))).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+  });
 });
 
 describe('Button focus', () => {
