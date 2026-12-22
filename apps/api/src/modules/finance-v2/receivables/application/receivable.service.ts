@@ -202,6 +202,34 @@ export class ReceivableService {
     return { ...receivable, outstanding: outstanding.toString(), status };
   }
 
+  /** Payments allocated to one receivable, oldest first. Backs the sale's payment history. */
+  async listPayments(farmId: string, receivableId: string) {
+    await this.getFigures(farmId, receivableId);
+    const rows = await this.prisma.paymentAllocation.findMany({
+      where: { receivableId, payment: { farmId } },
+      include: {
+        payment: {
+          select: {
+            id: true,
+            method: true,
+            transactionDate: true,
+            referenceNumber: true,
+            financialAccountId: true,
+          },
+        },
+      },
+      orderBy: [{ payment: { transactionDate: 'asc' } }, { id: 'asc' }],
+    });
+    return rows.map((r) => ({
+      paymentId: r.payment.id,
+      amount: r.amount.toString(),
+      method: r.payment.method,
+      transactionDate: r.payment.transactionDate,
+      referenceNumber: r.payment.referenceNumber,
+      financialAccountId: r.payment.financialAccountId,
+    }));
+  }
+
   /**
    * Cursor-paginated list (`src/common/pagination` convention —
    * `CursorPaginationQueryDto`, `getCursorArgs`, `toCursorPage`, `orderBy`
@@ -219,6 +247,9 @@ export class ReceivableService {
     const where: Prisma.ReceivableWhereInput = { farmId };
     if (query.customerId) {
       where.customerId = query.customerId;
+    }
+    if (query.saleId) {
+      where.saleId = query.saleId;
     }
     if (query.dueBefore || query.dueAfter) {
       where.dueDate = {

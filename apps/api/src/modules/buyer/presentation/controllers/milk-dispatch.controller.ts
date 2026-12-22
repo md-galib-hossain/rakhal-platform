@@ -1,4 +1,19 @@
-﻿import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+﻿import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
 import { SessionGuard } from 'src/modules/auth/presentation/guards/session.guard';
@@ -9,6 +24,8 @@ import { RequirePermission } from 'src/modules/permission/presentation/decorator
 import { BuyerService } from '../../application/services/buyer.service';
 import { RecordDispatchDto } from '../dto/record-dispatch.dto';
 import { DispatchQueryDto } from '../dto/dispatch-query.dto';
+import { ApiEnvelopeResponse } from 'src/common/swagger/api-envelope';
+import { RecordDispatchResponseDto } from '../dto/buyer-response.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 /** Milk dispatch (PRD Â§11.2). `/api/v1/milk/dispatch`. Token tenancy + RBAC. */
@@ -23,16 +40,33 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
   SubscriptionGuard,
 )
 export class MilkDispatchController {
-  constructor(private readonly buyerService: BuyerService) {}
+  constructor(
+    private readonly buyerService: BuyerService,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Post()
   @RequirePermission('finance.create')
-  record(
+  @ApiEnvelopeResponse(RecordDispatchResponseDto, { status: 201 })
+  @ApiIdempotencyKey()
+  async record(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: RecordDispatchDto,
   ) {
-    return this.buyerService.recordDispatch(farmId, userId, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'buyers.recordDispatch',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.buyerService.recordDispatch(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   @Get()

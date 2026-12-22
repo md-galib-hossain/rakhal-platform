@@ -3,12 +3,20 @@
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
 import { SessionGuard } from 'src/modules/auth/presentation/guards/session.guard';
@@ -22,6 +30,17 @@ import { UpdateBuyerDto } from '../dto/update-buyer.dto';
 import { ListBuyerQueryDto } from '../dto/list-buyer-query.dto';
 import { DispatchQueryDto, StatementQueryDto } from '../dto/dispatch-query.dto';
 import { RecordReceiptDto } from '../dto/record-receipt.dto';
+import {
+  ApiEnvelopeResponse,
+  ApiPaginatedResponse,
+} from 'src/common/swagger/api-envelope';
+import {
+  BuyerListItemResponseDto,
+  BuyersSummaryResponseDto,
+  DispatchListRowResponseDto,
+  DispatchRowResponseDto,
+  DispatchesSummaryResponseDto,
+} from '../dto/buyer-response.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 /**
@@ -39,10 +58,14 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
   SubscriptionGuard,
 )
 export class BuyerController {
-  constructor(private readonly buyerService: BuyerService) {}
+  constructor(
+    private readonly buyerService: BuyerService,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Get()
   @RequirePermission('finance.read')
+  @ApiPaginatedResponse(BuyerListItemResponseDto)
   list(@CurrentFarmId() farmId: string, @Query() query: ListBuyerQueryDto) {
     return this.buyerService.listBuyers(farmId, query);
   }
@@ -63,6 +86,7 @@ export class BuyerController {
   // first would swallow `/buyers/summary` as `id: 'summary'`.
   @Get('summary')
   @RequirePermission('finance.read')
+  @ApiEnvelopeResponse(BuyersSummaryResponseDto)
   summary(@CurrentFarmId() farmId: string) {
     return this.buyerService.getBuyersSummary(farmId);
   }
@@ -79,6 +103,7 @@ export class BuyerController {
   // before `GET :id` below.
   @Get('dispatches')
   @RequirePermission('finance.read')
+  @ApiPaginatedResponse(DispatchListRowResponseDto)
   listDispatches(
     @CurrentFarmId() farmId: string,
     @Query() query: DispatchQueryDto,
@@ -88,19 +113,34 @@ export class BuyerController {
 
   @Get('dispatches/summary')
   @RequirePermission('finance.read')
+  @ApiEnvelopeResponse(DispatchesSummaryResponseDto)
   dispatchesSummary(@CurrentFarmId() farmId: string) {
     return this.buyerService.getDispatchesSummary(farmId);
   }
 
   @Patch('dispatches/:id/receipt')
   @RequirePermission('finance.update')
-  recordReceipt(
+  @ApiEnvelopeResponse(DispatchRowResponseDto)
+  @ApiIdempotencyKey()
+  async recordReceipt(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
     @Param('id') id: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: RecordReceiptDto,
   ) {
-    return this.buyerService.recordReceipt(farmId, userId, id, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'buyers.recordReceipt',
+        key: idempotencyKey,
+        body: { id, ...dto },
+      },
+      () => this.buyerService.recordReceipt(farmId, userId, id, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   // RAKHAL-377 (MILESTONE 22): the only correction mechanism for a
@@ -109,6 +149,7 @@ export class BuyerController {
   // (owner-only), same tier every other void route in this milestone uses.
   @Post('dispatches/:id/cancel')
   @RequirePermission('finance.reverse')
+  @ApiEnvelopeResponse(DispatchRowResponseDto, { status: 201 })
   cancelDispatch(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,

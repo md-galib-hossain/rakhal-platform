@@ -14,6 +14,7 @@ import { SaleService } from './application/sale.service';
 import { SellMilkUseCase } from './application/use-cases/sell-milk/sell-milk.use-case';
 import { SellInventoryUseCase } from './application/use-cases/sell-inventory/sell-inventory.use-case';
 import { VoidSaleUseCase } from './application/use-cases/void-sale/void-sale.use-case';
+import { ReceiveSalePaymentUseCase } from './application/use-cases/receive-sale-payment/receive-sale-payment.use-case';
 import { SaleNumberAllocator } from './infrastructure/sale-number.allocator';
 import { SaleController } from './presentation/controllers/sale.controller';
 import { InventorySaleController } from './presentation/controllers/inventory-sale.controller';
@@ -69,6 +70,7 @@ import { InventorySaleController } from './presentation/controllers/inventory-sa
     SellMilkUseCase,
     SellInventoryUseCase,
     VoidSaleUseCase,
+    ReceiveSalePaymentUseCase,
   ],
   exports: [
     SaleService,
