@@ -202,6 +202,14 @@ describe('Button locales', () => {
     await mount(<Button testID="b" label={LONG_BN} onPress={() => {}} />, { locale: 'bn' });
     expect(flatStyle(screen.getByText(LONG_BN)).fontFamily).toBe(fontFamily.bengali.semibold);
   });
+
+  // Jest cannot reproduce the Android wrap, so this pins the fix: the label box grows into the button's free inner
+  // width (never an exact fit around the measured text, which wrapped the last Bangla word onto an undrawn line)
+  // and still shrinks so a long label wraps instead of overflowing.
+  it('label box grows and shrinks inside the button, so Bangla labels never sit in an exact-fit box', async () => {
+    await mount(<Button testID="b" label="ক্রয় সংরক্ষণ" onPress={() => {}} />, { locale: 'bn' });
+    expect(flatStyle(screen.getByText('ক্রয় সংরক্ষণ'))).toMatchObject({ flexGrow: 1, flexShrink: 1, textAlign: 'center' });
+  });
 });
 
 describe('Button focus', () => {
