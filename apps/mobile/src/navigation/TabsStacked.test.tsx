@@ -112,7 +112,7 @@ describe('More items by font scale', () => {
     await screen.findByTestId('more-menu-inventory');
   }
 
-  it('1x: rows under their area header, label on one line', async () => {
+  it('1x: tiles under their area header, label not clipped', async () => {
     await openMore(1, 'en');
     expect(screen.getByTestId('more-group-business')).toBeTruthy();
     expect(screen.getByText('Business')).toBeTruthy();
@@ -122,7 +122,7 @@ describe('More items by font scale', () => {
   it.each([
     ['en', 'Inventory'],
     ['bn', 'ইনভেন্টরি'],
-  ] as const)('2x %s: rows stay full width and at least 56dp tall, label never clipped', async (locale, text) => {
+  ] as const)('2x %s: tiles stay at least 56dp tall, label never clipped', async (locale, text) => {
     await openMore(2, locale);
     expect(style('more-menu-inventory').minHeight).toBeGreaterThanOrEqual(56);
     const label = screen.getByText(text);

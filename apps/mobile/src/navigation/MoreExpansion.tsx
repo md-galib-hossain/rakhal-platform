@@ -1,8 +1,8 @@
 /**
  * More expansion: the bottom bar's "More" button grows the bar upward. The bar itself stays on screen and untouched;
  * this panel sits directly above it and slides up out of the bar edge. Items are grouped into areas (Farm work, Business,
- * App), each a header plus a bordered card of full-width rows (icon tile, label, chevron), so long labels and a 200% font
- * scale never wrap in a narrow column. The panel scrolls when the areas outgrow the screen. A scrim over the content (not
+ * App), each a header plus a grid of square tiles (icon above label): three columns, two at large font scale so a whole
+ * word still fits. The panel scrolls when the areas outgrow the screen. A scrim over the content (not
  * over the bar) closes it on tap, as does Android back. Motion: Animated, native driver, translateY + opacity only; reduce
  * motion makes it instant. Choosing an item closes the panel, then navigates. ADR-007: 1px border and token fills, no shadow.
  */
@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { sheetDurations, SHEET_BACKDROP_OPACITY } from '../components/internal/sheet-motion.ts';
 import { useReduceMotion } from '../components/internal/useReduceMotion.ts';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -32,6 +33,9 @@ import { renderTabIcon } from './TabButton.tsx';
 
 /** The panel never takes more than this share of the window height; beyond it the areas scroll. */
 const MAX_PANEL_FRACTION = 0.7;
+/** Tiles per row: three normally, two when the system font is large (stacked). */
+const COLUMNS = 3;
+const STACKED_COLUMNS = 2;
 
 export interface MoreExpansionProps {
   open: boolean;
@@ -47,7 +51,9 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
   const { t } = useLocale();
   const reduceMotion = useReduceMotion();
   const groups = visibleMoreGroups(permissions);
-  const windowHeight = useWindowDimensions().height;
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const columns = shouldStack(fontScale) ? STACKED_COLUMNS : COLUMNS;
+  const [gridWidth, setGridWidth] = useState(0);
 
   const [mounted, setMounted] = useState(open);
   const [panelHeight, setPanelHeight] = useState(0);
@@ -155,16 +161,13 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
                 {t(group.labelKey)}
               </Text>
               <View
-                style={{
-                  backgroundColor: colors.card,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: tokens.radius.lg,
-                  overflow: 'hidden',
-                }}
+                onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
+                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}
               >
-                {group.items.map((item, index) => {
+                {group.items.map((item) => {
                   const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  // Measured so the tiles fill the row exactly; before the first layout, tiles are hidden to avoid a jump.
+                  const tileWidth = gridWidth > 0 ? Math.floor((gridWidth - tokens.spacing.sm * (columns - 1)) / columns) : 0;
                   return (
                     <PressableSurface
                       key={item.key}
@@ -175,21 +178,24 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
                       pressedStyle="overlay"
                       onPress={() => choose(item)}
                       style={{
-                        minHeight: tokens.touchTarget.primary,
-                        flexDirection: 'row',
+                        width: tileWidth,
+                        opacity: tileWidth > 0 ? 1 : 0,
+                        minHeight: tokens.touchTarget.primary * 1.6,
                         alignItems: 'center',
-                        gap: tokens.spacing.md,
-                        paddingVertical: tokens.spacing.sm,
-                        paddingHorizontal: tokens.spacing.md,
-                        borderTopWidth: index === 0 ? 0 : 1,
-                        borderTopColor: colors.border,
-                        backgroundColor: active ? colors.successTint : 'transparent',
+                        justifyContent: 'center',
+                        gap: tokens.spacing.sm,
+                        paddingVertical: tokens.spacing.md,
+                        paddingHorizontal: tokens.spacing.xs,
+                        borderWidth: 1,
+                        borderColor: active ? colors.primaryEdge : colors.border,
+                        borderRadius: tokens.radius.lg,
+                        backgroundColor: active ? colors.successTint : colors.card,
                       }}
                     >
                       <View
                         style={{
-                          width: 36,
-                          height: 36,
+                          width: 44,
+                          height: 44,
                           borderRadius: tokens.radius.md,
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -198,11 +204,12 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
                       >
                         {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active)}
                       </View>
-                      <Text role="body" color={active ? 'primaryText' : 'foreground'} style={{ flex: 1 }}>
+                      <Text
+                        role="caption"
+                        color={active ? 'primaryText' : 'foreground'}
+                        style={{ textAlign: 'center', alignSelf: 'stretch' }}
+                      >
                         {t(item.labelKey)}
-                      </Text>
-                      <Text role="body" color="mutedForeground" accessible={false} importantForAccessibility="no">
-                        ›
                       </Text>
                     </PressableSurface>
                   );
