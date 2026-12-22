@@ -1,5 +1,5 @@
 /**
- * Apply a plan (T-20261222-galib-10): to chosen cows, to one animal group, or to the whole herd. Sheet anatomy per LESSONS
+ * Apply a plan (T-20261222-galib-11): to chosen cows, to one animal group, or to the whole herd. Sheet anatomy per LESSONS
  * 2026-12-16: fixed header, scrolling body, pinned footer (Cancel + Apply). Applying replaces the target's current plan in
  * one server transaction; the answer says which plans it replaced and whether cows left a group plan, shown on a done view
  * instead of a toast that disappears. A group overlap is a 409: the sheet says so plainly and keeps the choice. Needs

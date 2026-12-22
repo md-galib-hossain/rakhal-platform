@@ -1,5 +1,5 @@
 /**
- * Feed plans segment tests (T-20261222-galib-10): the Formulator screen mounted over the real auth + sync harnesses with a
+ * Feed plans segment tests (T-20261222-galib-11): the Formulator screen mounted over the real auth + sync harnesses with a
  * scripted fetch. Pins the spoken label of a plan row (en + bn), the permission gating (a worker reads, never writes), the
  * fit grid of the detail, the apply call and its done view, the create call, the archive flow with its "applied" second
  * confirmation, and that the list is paged by scroll, not by a button.

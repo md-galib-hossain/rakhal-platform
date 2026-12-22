@@ -1,5 +1,5 @@
 /**
- * Live fit of a plan's lines (T-20261222-galib-10). Online only. Asks `POST /feed/plans/preview-fit` (a read: nothing is
+ * Live fit of a plan's lines (T-20261222-galib-11). Online only. Asks `POST /feed/plans/preview-fit` (a read: nothing is
  * created) for the nutrient rows of the lines against one cow or an average animal, a beat after the last keystroke so
  * typing an amount does not fire a request per digit. A slow answer for older lines never overwrites a newer one.
  */

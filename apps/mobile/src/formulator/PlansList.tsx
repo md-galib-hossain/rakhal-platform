@@ -1,5 +1,5 @@
 /**
- * Feed plans list (T-20261222-galib-10): the "Plans" segment of the Feed Formulator. Same list-page anatomy as Recipes /
+ * Feed plans list (T-20261222-galib-11): the "Plans" segment of the Feed Formulator. Same list-page anatomy as Recipes /
  * Tasks / Animals / Milk (LESSONS): ONE sticky block (title + "New plan", search, filter chips) with a soft fog under it (an
  * SVG gradient, never a shadow), then slim rows, infinite scroll over the cursor-paged `GET /feed/plans` (the name search
  * runs on the server), pull-to-refresh, no "Load more" button. A row opens `PlanDetailSheet`. Creating needs `feed.create`;

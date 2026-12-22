@@ -1,5 +1,5 @@
 /**
- * Plan detail (T-20261222-galib-10): what a feed plan feeds, where it is applied, and how it fits an average animal (the
+ * Plan detail (T-20261222-galib-11): what a feed plan feeds, where it is applied, and how it fits an average animal (the
  * server's preview, same grid as the recipe builder). Actions: Apply and Edit (`feed.update`), Archive (`feed.delete`); the
  * server is the real gate, the buttons only follow `can()`. An archived plan is read-only. Archiving a plan that is applied
  * is a 409: the sheet then offers "Remove and archive" (`removeAssignments=true`), so the owner decides, never a silent

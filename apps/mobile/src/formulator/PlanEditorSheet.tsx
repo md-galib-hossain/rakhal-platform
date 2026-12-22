@@ -1,5 +1,5 @@
 /**
- * Plan editor (T-20261222-galib-10): create a feed plan, or edit one (`plan` set). Sheet anatomy per LESSONS 2026-12-16: a
+ * Plan editor (T-20261222-galib-11): create a feed plan, or edit one (`plan` set). Sheet anatomy per LESSONS 2026-12-16: a
  * fixed header (title, close, error line), a scrolling body, a pinned footer (Cancel + Save). A plan is a daily ration per
  * animal: bought feed items (the shared picker) and prepared recipes (the recipe picker), each with kg as fed per head per
  * day. The fit is the server's own preview (`usePlanPreview`) against an average animal typed by hand or one saved cow, a

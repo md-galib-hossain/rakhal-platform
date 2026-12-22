@@ -1,5 +1,5 @@
 /**
- * Recipe picker of the plan editor (T-20261222-galib-10). A plan line can be a prepared recipe (a Concentrate Mixer or a
+ * Recipe picker of the plan editor (T-20261222-galib-11). A plan line can be a prepared recipe (a Concentrate Mixer or a
  * Feed Mixture); this sheet lists them over `GET /feed/concentrations/page` (cursor-paged, searched on the server) so a farm
  * with many recipes never loads them all. A draft recipe is offered too, with its "Draft" badge: the plan line shows but
  * cannot be fed until the recipe is finalized (it has no batch). Tap a recipe to add it or take it out; the pinned footer

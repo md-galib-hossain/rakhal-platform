@@ -1,5 +1,5 @@
 /**
- * Feed plans data model (T-20261222-galib-10). Pure TypeScript, no React Native imports, so `node --test` runs it.
+ * Feed plans data model (T-20261222-galib-11). Pure TypeScript, no React Native imports, so `node --test` runs it.
  *
  * A feed plan is a named daily ration per head (bought feed items and prepared recipes, kg as fed per head per day). It does
  * nothing until it is applied to cows, a group or the whole herd. Parses the real shapes of `GET /feed/plans` (snake_case),
