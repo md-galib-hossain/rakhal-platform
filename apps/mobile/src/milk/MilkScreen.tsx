@@ -28,7 +28,7 @@
  * 6. ADR-007 compliant: strictly zero drop shadows, 1px border and token fills only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, PanResponder, Platform, SectionList, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, PanResponder, Platform, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -70,6 +70,8 @@ export function MilkScreenContent() {
   const { t } = useLocale();
   const format = useFormat();
   const { permissions } = useAuth();
+  const { fontScale } = useWindowDimensions();
+  const isLargeFont = fontScale >= 1.35;
   const canLog = can(permissions, 'milk.log');
   const canManageSessions = can(permissions, 'settings.milk-sessions-manage');
 
@@ -430,7 +432,7 @@ export function MilkScreenContent() {
                   color="foreground"
                   style={{ fontWeight: '700', fontSize: 13 }}
                   testID="milk-current-date"
-                  numberOfLines={1}
+                  numberOfLines={isLargeFont ? 2 : 1}
                 >
                   {formattedDate}
                 </Text>
@@ -465,6 +467,7 @@ export function MilkScreenContent() {
       liveTotals.totalL,
       setActiveTab,
       setDatePickerVisible,
+      isLargeFont,
     ],
   );
 
@@ -505,7 +508,8 @@ export function MilkScreenContent() {
         </View>
 
         {/* 3. Session Selector Pills (Morning ☀️, Noon ⛅, Evening 🌤️, Night 🌙) */}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        {/* Large font: chips wrap onto a second row (two per row) and their labels may wrap instead of truncating. */}
+        <View style={{ flexDirection: 'row', flexWrap: isLargeFont ? 'wrap' : 'nowrap', gap: 6 }}>
           {configuredSessions.map((s) => {
             const isSelected = s === session;
             const hasYield = sessionHasYield[s];
@@ -520,7 +524,9 @@ export function MilkScreenContent() {
                 onPress={() => setSession(s)}
                 testID={`session-chip-${s.toLowerCase()}`}
                 style={{
-                  flex: 1,
+                  flex: isLargeFont ? undefined : 1,
+                  flexGrow: 1,
+                  flexBasis: isLargeFont ? '45%' : 0,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -543,7 +549,7 @@ export function MilkScreenContent() {
                     fontWeight: isSelected ? '700' : '600',
                     color: isSelected ? colors.primaryForeground : colors.foreground,
                   }}
-                  numberOfLines={1}
+                  numberOfLines={isLargeFont ? 2 : 1}
                 >
                   {sLabel}
                 </Text>
@@ -685,6 +691,7 @@ export function MilkScreenContent() {
       hasActiveFilters,
       renderSessionIcon,
       canManageSessions,
+      isLargeFont,
     ],
   );
 

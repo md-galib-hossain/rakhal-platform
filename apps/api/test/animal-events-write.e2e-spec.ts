@@ -76,10 +76,10 @@ describe('POST /cattle/:id/events (e2e)', () => {
     const p = await prisma.pregnancy.findFirstOrThrow({
       where: { cattleId: c.id },
     });
-    expect(p.conceptionDate.getTime()).not.toBe(new Date(checkAt).getTime());
+    expect(p.conceptionDate!.getTime()).not.toBe(new Date(checkAt).getTime());
     expect(
       Math.round(
-        (new Date(checkAt).getTime() - p.conceptionDate.getTime()) / 86400000,
+        (new Date(checkAt).getTime() - p.conceptionDate!.getTime()) / 86400000,
       ),
     ).toBe(90);
     expect(

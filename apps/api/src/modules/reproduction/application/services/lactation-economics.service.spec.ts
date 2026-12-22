@@ -14,6 +14,7 @@ describe('LactationEconomicsService', () => {
     milkDispatch: { findFirst: jest.Mock };
     milkBuyer: { findMany: jest.Mock };
     feedDistribution: { findMany: jest.Mock };
+    feedDistributionCattleItem: { findMany: jest.Mock };
     cattle: { count: jest.Mock };
     expense: { findMany: jest.Mock };
     animalSaleLine: { findMany: jest.Mock };

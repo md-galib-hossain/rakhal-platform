@@ -118,7 +118,7 @@ describe('Notifications v2 follow-up producer (RAKHAL-495)', () => {
     await prisma.task.deleteMany({ where: { farmId } });
     await prisma.animalEvent.deleteMany({ where: { farmId } });
     await prisma.breedingEvent
-      .deleteMany({ where: { farmId } })
+      .deleteMany({ where: { cattle: { farmId } } })
       .catch(() => undefined);
     await prisma.reproductionProfile
       .deleteMany({ where: { cattle: { farmId } } })
@@ -182,7 +182,7 @@ describe('Notifications v2 follow-up producer (RAKHAL-495)', () => {
     expect(moved.status).toBe('ACTIVE');
     expect(moved.anchorAt.getTime()).toBeLessThan(first);
 
-    expect((await voidIt(c, eventId)).status).toBe(200) // T-20261209-galib-01: void returns 200, not 201;
+    expect((await voidIt(c, eventId)).status).toBe(200); // T-20261209-galib-01: void returns 200, not 201;
     const gone = await prisma.notificationSchedule.findUniqueOrThrow({
       where: { id: manual.id },
       include: { occurrences: true },
@@ -196,7 +196,7 @@ describe('Notifications v2 follow-up producer (RAKHAL-495)', () => {
     const [c] = await cows(1);
     const eventId = await breed(c);
     expect(await active()).toHaveLength(1);
-    expect((await voidIt(c, eventId)).status).toBe(200) // T-20261209-galib-01: void returns 200, not 201;
+    expect((await voidIt(c, eventId)).status).toBe(200); // T-20261209-galib-01: void returns 200, not 201;
     expect(await active()).toHaveLength(0);
   });
 
@@ -225,7 +225,9 @@ describe('Notifications v2 follow-up producer (RAKHAL-495)', () => {
     const due = schedules[0].occurrences.find((o) => o.leadMinutes === 1440)!;
     h.clock.set(new Date(due.fireAt.getTime() + 60_000));
     await scheduler.reconcile(h.clock.now());
-    await h.queue.runDue(h.clock.now(), (id) => processor.process(id));
+    await h.queue.runDue(h.clock.now(), async (id) => {
+      await processor.process(id);
+    });
     const sent = await prisma.notification.findMany({ where: { farmId } });
     // A single-user farm: one notice for the whole group, not one per animal.
     expect(sent).toHaveLength(1);
