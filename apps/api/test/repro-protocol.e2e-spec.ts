@@ -147,9 +147,9 @@ describe('Reproductive Protocols (e2e)', () => {
     const ov = (protos.body.data as Array<{ code: string; metrics: any }>).find(
       (p) => p.code === 'OVSYNCH',
     );
-    expect(ov.metrics.completed).toBeGreaterThanOrEqual(1);
-    expect(ov.metrics.pregnant).toBeGreaterThanOrEqual(1);
-    expect(typeof ov.metrics.conception_rate).toBe('number');
+    expect(ov!.metrics.completed).toBeGreaterThanOrEqual(1);
+    expect(ov!.metrics.pregnant).toBeGreaterThanOrEqual(1);
+    expect(typeof ov!.metrics.conception_rate).toBe('number');
   });
 
   it('serves herd reproductive KPIs', async () => {

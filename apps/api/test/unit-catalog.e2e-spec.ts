@@ -45,6 +45,7 @@ describe('Unit catalog (e2e)', () => {
         symbol: string;
         dimension: string;
         isSystemDefault: boolean;
+        farmId?: string | null;
       }>;
       expect(units.length).toBeGreaterThanOrEqual(12);
       expect(units.some((u) => u.id === 'unit_kg')).toBe(true);
