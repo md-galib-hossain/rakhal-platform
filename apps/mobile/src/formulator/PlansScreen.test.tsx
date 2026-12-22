@@ -44,9 +44,21 @@ function plan(patch: Record<string, unknown>) {
   };
 }
 
+const PARTIAL = plan({
+  id: 'p3',
+  name: 'Partial ration',
+  applied_to: { cattle_ids: [], group_ids: [], herd: false },
+  lines: [
+    { id: 'l1', line_type: 'FEED_ITEM', feed_item_id: 'f1', concentration_id: null, name: 'Green maize', recipe_kind: null, kg_per_day: 12, sort_order: 0 },
+    { id: 'l9', line_type: 'FEED_ITEM', feed_item_id: null, concentration_id: null, name: 'Gone feed', recipe_kind: null, kg_per_day: 3, sort_order: 1 },
+  ],
+  total_kg_per_day: 15,
+});
+
 const PLANS = [
   plan({}),
   plan({ id: 'p2', name: 'Dry cow ration', notes: null, applied_to: { cattle_ids: [], group_ids: [], herd: false }, total_kg_per_day: 8, lines: [] }),
+  PARTIAL,
 ];
 
 const PREVIEW = {
@@ -115,6 +127,7 @@ function makeHandler(opts: { permissions?: string[]; pages?: unknown[][]; archiv
       if (opts.archiveNeedsRemoval && !/removeAssignments=true/.test(url)) return fail(409, 'Plan is applied');
       return ok({ id: 'p1', archived: true, removed_assignments: 0 });
     }
+    if (method === 'GET' && /\/inventory\/feed-items\/formulation/.test(url)) return page([{ id: 'fi1', name: 'Silage', currentStock: 50 }]);
     if (method === 'GET' && /\/animal-groups/.test(url)) return ok({ items: [{ id: 'g1', name: 'High yielders', memberCount: 4 }] });
     if (method === 'GET') return ok([]);
     return ok({ ok: true });
@@ -199,12 +212,31 @@ describe('Feed plans segment', () => {
     await waitFor(() => expect(screen.getByTestId('plan-apply-mode-herd')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('plan-apply-mode-herd'));
     await fireEvent.press(screen.getByTestId('plan-apply-confirm'));
+    // Whole herd asks first: nothing is sent until the owner confirms.
+    await waitFor(() => expect(screen.getByText('Apply to the whole herd?')).toBeTruthy());
+    expect(seen.calls.some((c) => /\/apply$/.test(c.url))).toBe(false);
+    await fireEvent.press(screen.getByTestId('confirm-sheet-confirm'));
     await waitFor(() => expect(screen.getByTestId('plan-apply-done')).toBeTruthy());
     const call = seen.calls.find((c) => /\/p1\/apply$/.test(c.url));
     expect(call?.body).toEqual({ targetType: 'HERD' });
     expect(JSON.stringify(screen.getByTestId('plan-apply-replaced').props.children)).toContain('Old ration');
     await fireEvent.press(screen.getByTestId('plan-apply-done-close'));
     await waitFor(() => expect(screen.queryByTestId('plan-detail-apply')).toBeNull());
+  });
+
+  it('detail: a plan with no usable lines says there is no fit instead of loading forever', async () => {
+    await open();
+    await fireEvent.press(screen.getByTestId('plans-row-p2'));
+    await waitFor(() => expect(screen.getByTestId('plan-detail-fit-none')).toBeTruthy());
+    expect(screen.queryByTestId('plan-detail-fit-loading')).toBeNull();
+  });
+
+  it('detail: a line whose feed was removed is flagged, the fit covers the rest', async () => {
+    const { seen } = await open();
+    await fireEvent.press(screen.getByTestId('plans-row-p3'));
+    await waitFor(() => expect(screen.getByTestId('plan-detail-fit-partial')).toBeTruthy());
+    const ask = seen.calls.find((c) => /preview-fit$/.test(c.url));
+    expect((ask?.body as { lines: unknown[] }).lines).toHaveLength(1);
   });
 
   it('apply with no cow chosen says so and sends nothing', async () => {
@@ -254,5 +286,25 @@ describe('Feed plans segment', () => {
     await fireEvent.press(screen.getByTestId('plan-editor-save'));
     await waitFor(() => expect(screen.getByTestId('plan-editor-error')).toBeTruthy());
     expect(seen.calls.some((c) => c.method === 'POST' && /\/feed\/plans$/.test(c.url))).toBe(false);
+  });
+
+  it('the editor saves a new plan: name, a picked feed and an amount go out in one POST, then the list reloads', async () => {
+    const { seen } = await open();
+    const listLoads = () => seen.urls.filter((u) => /\/feed\/plans\?/.test(u)).length;
+    const before = listLoads();
+    await fireEvent.press(screen.getByTestId('plans-new'));
+    await waitFor(() => expect(screen.getByTestId('plan-editor-name')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('plan-editor-name'), '  Dry ration  ');
+    await fireEvent.press(screen.getByTestId('plan-editor-add-feed'));
+    await waitFor(() => expect(screen.getByTestId('formulator-picker-item-fi1')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('formulator-picker-item-fi1'));
+    await fireEvent.press(screen.getByTestId('formulator-picker-close'));
+    await waitFor(() => expect(screen.getByTestId('plan-editor-amount-fi1')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('plan-editor-amount-fi1'), '4');
+    await fireEvent.press(screen.getByTestId('plan-editor-save'));
+    await waitFor(() => expect(seen.calls.some((c) => c.method === 'POST' && /\/feed\/plans$/.test(c.url))).toBe(true));
+    const post = seen.calls.find((c) => c.method === 'POST' && /\/feed\/plans$/.test(c.url));
+    expect(post?.body).toEqual({ name: 'Dry ration', lines: [{ lineType: 'FEED_ITEM', feedItemId: 'fi1', kgPerDay: 4 }] });
+    await waitFor(() => expect(listLoads()).toBeGreaterThan(before));
   });
 });

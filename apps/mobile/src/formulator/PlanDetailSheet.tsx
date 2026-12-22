@@ -52,6 +52,8 @@ export function PlanDetailSheet({ plan, onClose, onChanged, testID = 'plan-detai
   const canUpdate = can(permissions, 'feed.update');
   const canDelete = can(permissions, 'feed.delete');
   const lines = useMemo(() => (plan ? draftFromPlan(plan).lines : []), [plan]);
+  // Lines whose feed or recipe no longer exists are left out of the fit: say so instead of looking complete.
+  const droppedLines = plan ? plan.lines.length - lines.length : 0;
   const preview = usePlanPreview(lines, DEFAULT_REFERENCE, plan !== null);
 
   const archive = async (removeAssignments: boolean) => {
@@ -190,11 +192,20 @@ export function PlanDetailSheet({ plan, onClose, onChanged, testID = 'plan-detai
                         </Text>
                       ) : null}
                     </>
+                  ) : preview.status === 'idle' ? (
+                    <Text role="caption" color="mutedForeground" testID={`${testID}-fit-none`}>
+                      {t('formulator.plans.detail.fitNone')}
+                    </Text>
                   ) : (
                     <Text role="caption" color="mutedForeground" testID={`${testID}-fit-loading`}>
                       {t('formulator.plans.detail.fitLoading')}
                     </Text>
                   )}
+                  {droppedLines > 0 && preview.fit ? (
+                    <Text role="caption" color="mutedForeground" testID={`${testID}-fit-partial`}>
+                      {t('formulator.plans.detail.fitPartial')}
+                    </Text>
+                  ) : null}
                 </View>
               </>
             ) : null}

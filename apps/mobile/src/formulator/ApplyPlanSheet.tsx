@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { useAnimalGroups } from '../cattle/useAnimalGroups.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
+import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -49,6 +50,7 @@ export function ApplyPlanSheet({ plan, onClose, onApplied, testID = 'plan-apply'
   const [cattleIds, setCattleIds] = useState<string[]>([]);
   const [groupId, setGroupId] = useState('');
   const [cowsOpen, setCowsOpen] = useState(false);
+  const [herdConfirmOpen, setHerdConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ApplyResult | null>(null);
@@ -63,6 +65,7 @@ export function ApplyPlanSheet({ plan, onClose, onApplied, testID = 'plan-apply'
       setGroupId('');
       setError(null);
       setResult(null);
+      setHerdConfirmOpen(false);
       setSubmitting(false);
       busy.current = false;
     }
@@ -192,7 +195,7 @@ export function ApplyPlanSheet({ plan, onClose, onApplied, testID = 'plan-apply'
                   <Button label={t('common.cancel')} variant="secondary" size="lg" grow disabled={submitting} onPress={onClose} testID={`${testID}-cancel`} />
                 </View>
                 <View style={{ flex: 1, flexDirection: 'row' }}>
-                  <Button label={t('formulator.plans.apply.confirm')} variant="primary" size="lg" grow loading={submitting} onPress={() => void submit()} testID={`${testID}-confirm`} />
+                  <Button label={t('formulator.plans.apply.confirm')} variant="primary" size="lg" grow loading={submitting} onPress={() => (mode === 'herd' ? setHerdConfirmOpen(true) : void submit())} testID={`${testID}-confirm`} />
                 </View>
               </View>
             </>
@@ -200,6 +203,19 @@ export function ApplyPlanSheet({ plan, onClose, onApplied, testID = 'plan-apply'
         </View>
       </SheetModal>
 
+      <ConfirmSheet
+        visible={herdConfirmOpen}
+        title={t('formulator.plans.apply.herdConfirm.title')}
+        message={t('formulator.plans.apply.herdConfirm.message', { name: plan?.name ?? '' })}
+        confirmLabel={t('formulator.plans.apply.confirm')}
+        tone="destructive"
+        loading={submitting}
+        onConfirm={() => {
+          setHerdConfirmOpen(false);
+          void submit();
+        }}
+        onCancel={() => setHerdConfirmOpen(false)}
+      />
       <AnimalPickerModal
         visible={visible && cowsOpen}
         mode="multi"
