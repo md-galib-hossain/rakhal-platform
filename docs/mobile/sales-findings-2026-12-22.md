@@ -1,6 +1,6 @@
 # Sales on mobile: phase 1 findings (2026-12-22)
 
-Claim `T-20261222-galib-11`. Code read: `apps/web/features/sales/**`, `apps/api/src/modules/{sales,buyer,finance-v2}/**`, `apps/api/openapi/customer-api.json`. Web not run live in this phase.
+Claim `T-20261222-galib-13`. Code read: `apps/web/features/sales/**`, `apps/api/src/modules/{sales,buyer,finance-v2}/**`, `apps/api/openapi/customer-api.json`. Web not run live in this phase.
 
 ## 1. What the web page does
 
