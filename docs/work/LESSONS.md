@@ -302,7 +302,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **`flexGrow` on a Button label expands a content-sized button.** The fix for cut-off Bangla labels (T-20261222-galib-06) grew every label; the `fullWidth={false}` header button on the purchasing screen then filled its row and hid the title. The label now grows only when the button has a definite width (`fullWidth` or `grow`). After a change to a shared primitive, look at its content-sized uses on the emulator, not only the screen you were fixing.
 
-## 2026-12-22, Claude Code session (T-20261222-galib-11, sales API for mobile)
+## 2026-12-22, Claude Code session (T-20261222-galib-13, sales API for mobile)
 
 - **API unit tests in a `.claude/worktrees/` checkout find nothing by default**, same as mobile jest. Run them with `pnpm exec jest --ci --testMatch "**/src/**/*.spec.ts" "**/test/architecture.spec.ts"` (not `--testRegex`, the config already sets `testMatch`). For e2e, name the spec files as positional patterns (`jest --config ./test/jest-e2e.json --runInBand <name> <name>`), never an alternation with `|` from this shell.
 - **A new worktree has no `node_modules`.** Junction the main checkout's `node_modules` (root, `apps/api`, `packages/*`) and copy `apps/api/.env` only to run locally; delete the `.env` before committing. Use `pnpm.cmd --config.verify-deps-before-run=false exec ...` so pnpm does not try to purge the junction.
