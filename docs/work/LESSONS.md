@@ -289,6 +289,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **Two buttons in a footer row can end up different heights when one label wraps.** Mobile `Button` sets `minHeight` only, and each sits in its own `flex: 1` wrapper, so a longer Bangla label (the Save button) grows alone. Give the wrapper `flexDirection: 'row'` and pass `grow` to `Button` (`flexGrow: 1` + `alignSelf: 'stretch'`) so both fill the tallest one. On web, give both buttons the same `h-12`, border and `w-full` in a `grid-cols-2`.
 - **A flex column that scrolls squashes a child that has its own scroller.** A horizontal scroll strip inside the web sheet body collapsed to a few pixels until it got `shrink-0`.
 
+## 2026-12-22, Claude Code session (T-20261222-galib-07, focus ring clipped in sheets)
+
+- **A `ScrollView` clips the 4dp focus ring of its edge controls** (2dp gap + 2dp ring, `components/internal/focus-ring.ts`). In `PurchasingSheetFrame` the body scroller now bleeds 4dp past the sheet padding (`marginHorizontal: -4`) and pads its content back (`paddingHorizontal` and `paddingTop` 4). Any new scroller holding inputs or buttons needs the same room.
+
 ## 2026-12-22, Claude Code session (T-20261222-galib-06, Bangla button label cut off)
 
 - **On Android a button label can show only its first words while the string is complete.** `uiautomator dump` (`adb shell uiautomator dump /sdcard/ui.xml`, with `MSYS_NO_PATHCONV=1` in Git Bash) showed the full text in the `TextView`, in a box exactly as wide as the one-line measure. The real layout came out a hair narrower, wrapped the last word, and the one-line box never drew it. Never size a Bangla label box to its measured text: let it take the free width (`flexGrow: 1`, as `Button` does now). `textBreakStrategy="simple"` makes it worse (it cut "বাতিল" mid-word), and a lighter font weight only hides it for some strings.
