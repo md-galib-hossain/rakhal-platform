@@ -50,8 +50,7 @@ export interface TabButtonProps {
   onPress?: PressableProps['onPress'];
 }
 
-export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocused: boolean): ReactNode {
-  const size = 22;
+export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string, isFocused: boolean, size = 22): ReactNode {
   switch (key) {
     case 'home':
       return <HomeIcon size={size} color={color} focused={isFocused} />;
