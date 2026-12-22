@@ -80,26 +80,54 @@ export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'feed'
 
 export type MoreItemKey = 'inventory' | 'purchasing' | 'tasks' | 'events' | 'formulator' | 'settings';
 
+/** An area of the More sheet: related items shown together under one header. */
+export type MoreGroupKey = 'farm' | 'business' | 'app';
+
 export interface MoreItem {
   key: MoreItemKey;
+  group: MoreGroupKey;
   /** Where the item goes. Inventory, Purchasing, Tasks, Events, Formulator and Settings are hidden tabs (the bottom bar stays). */
   href: '/inventory' | '/purchasing' | '/tasks' | '/events' | '/formulator' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
 
-/** Items in the More sheet, in display order. Same permission keys as the screens behind them. */
+export interface MoreGroup {
+  key: MoreGroupKey;
+  labelKey: MessageKey;
+}
+
+/** Areas in display order. Business holds the money side (Purchasing, Inventory; Sales joins it once the screen exists). */
+export const MORE_GROUPS: readonly MoreGroup[] = [
+  { key: 'farm', labelKey: 'nav.group.farm' },
+  { key: 'business', labelKey: 'nav.group.business' },
+  { key: 'app', labelKey: 'nav.group.app' },
+];
+
+/** Items in the More sheet, in display order (grouped by area). Same permission keys as the screens behind them. */
 export const MORE_ITEMS: readonly MoreItem[] = [
-  { key: 'inventory', href: '/inventory', labelKey: 'nav.inventory', permission: 'inventory.read' },
-  { key: 'purchasing', href: '/purchasing', labelKey: 'nav.purchasing', permission: 'purchasing.read' },
-  { key: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
-  { key: 'events', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
-  { key: 'formulator', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
-  { key: 'settings', href: '/more', labelKey: 'nav.settings', permission: null },
+  { key: 'events', group: 'farm', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
+  { key: 'tasks', group: 'farm', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
+  { key: 'formulator', group: 'farm', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
+  { key: 'purchasing', group: 'business', href: '/purchasing', labelKey: 'nav.purchasing', permission: 'purchasing.read' },
+  { key: 'inventory', group: 'business', href: '/inventory', labelKey: 'nav.inventory', permission: 'inventory.read' },
+  { key: 'settings', group: 'app', href: '/more', labelKey: 'nav.settings', permission: null },
 ];
 
 export function visibleMoreItems(granted: readonly Permission[] | null | undefined): MoreItem[] {
   return MORE_ITEMS.filter((item) => can(granted, item.permission));
+}
+
+export interface VisibleMoreGroup extends MoreGroup {
+  items: MoreItem[];
+}
+
+/** Areas that still have at least one item the account may see; an empty area is never drawn. */
+export function visibleMoreGroups(granted: readonly Permission[] | null | undefined): VisibleMoreGroup[] {
+  const items = visibleMoreItems(granted);
+  return MORE_GROUPS.map((group) => ({ ...group, items: items.filter((item) => item.group === group.key) })).filter(
+    (group) => group.items.length > 0,
+  );
 }
 
 /** True while the current path is one of the screens reached through More (so the More button shows as active). */

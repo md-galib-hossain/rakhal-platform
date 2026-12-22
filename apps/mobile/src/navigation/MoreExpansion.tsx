@@ -1,9 +1,10 @@
 /**
  * More expansion: the bottom bar's "More" button grows the bar upward. The bar itself stays on screen and untouched;
- * this panel sits directly above it, holds the remaining navigation items in the SAME item size and 5-column grid as
- * the bar (it reuses `TabButton`), and slides up out of the bar edge. A scrim over the content (not over the bar)
- * closes it on tap, as does Android back. Motion: Animated, native driver, translateY + opacity only; reduce motion
- * makes it instant. Choosing an item closes the panel, then navigates. ADR-007: 1px border and token fills, no shadow.
+ * this panel sits directly above it and slides up out of the bar edge. Items are grouped into areas (Farm work, Business,
+ * App), each a header plus a bordered card of full-width rows (icon tile, label, chevron), so long labels and a 200% font
+ * scale never wrap in a narrow column. The panel scrolls when the areas outgrow the screen. A scrim over the content (not
+ * over the bar) closes it on tap, as does Android back. Motion: Animated, native driver, translateY + opacity only; reduce
+ * motion makes it instant. Choosing an item closes the panel, then navigates. ADR-007: 1px border and token fills, no shadow.
  */
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,24 +13,25 @@ import {
   BackHandler,
   Easing,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { sheetDurations, SHEET_BACKDROP_OPACITY } from '../components/internal/sheet-motion.ts';
 import { useReduceMotion } from '../components/internal/useReduceMotion.ts';
+import { PressableSurface } from '../components/internal/PressableSurface.tsx';
+import { Text } from '../components/primitives/Text.tsx';
+import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { scrimColor } from '../theme/tokens.ts';
-import { visibleMoreItems, type MoreItem } from './nav-config.ts';
-import { TabButton } from './TabButton.tsx';
+import { visibleMoreGroups, type MoreItem } from './nav-config.ts';
+import { renderTabIcon } from './TabButton.tsx';
 
-/** The bar has five columns; panel items use the same column width so sizes match. */
-const COLUMN_WIDTH = '20%';
-/** Stacked (large font scale): two wide columns, so a whole word like "Inventory" fits at full size. */
-const STACKED_COLUMN_WIDTH = '50%';
+/** The panel never takes more than this share of the window height; beyond it the areas scroll. */
+const MAX_PANEL_FRACTION = 0.7;
 
 export interface MoreExpansionProps {
   open: boolean;
@@ -41,10 +43,11 @@ export interface MoreExpansionProps {
 
 export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpansionProps) {
   const { permissions } = useAuth();
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
+  const { t } = useLocale();
   const reduceMotion = useReduceMotion();
-  const items = visibleMoreItems(permissions);
-  const stacked = shouldStack(useWindowDimensions().fontScale);
+  const groups = visibleMoreGroups(permissions);
+  const windowHeight = useWindowDimensions().height;
 
   const [mounted, setMounted] = useState(open);
   const [panelHeight, setPanelHeight] = useState(0);
@@ -135,25 +138,79 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
         testID="more-expansion-panel"
         onLayout={onPanelLayout}
         style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          backgroundColor: colors.card,
+          backgroundColor: colors.background,
           borderTopWidth: 1,
           borderTopColor: colors.border,
+          maxHeight: windowHeight * MAX_PANEL_FRACTION,
           transform: [{ translateY }],
         }}
       >
-        {items.map((item) => (
-          <View key={item.key} testID={`more-column-${item.key}`} style={{ width: stacked ? STACKED_COLUMN_WIDTH : COLUMN_WIDTH }}>
-            <TabButton
-              tab={{ key: item.key, labelKey: item.labelKey }}
-              testID={`more-menu-${item.key}`}
-              visible
-              isFocused={pathname === item.href || pathname.startsWith(`${item.href}/`)}
-              onPress={() => choose(item)}
-            />
-          </View>
-        ))}
+        <ScrollView
+          contentContainerStyle={{ padding: tokens.spacing.lg, gap: tokens.spacing.lg }}
+          showsVerticalScrollIndicator={false}
+        >
+          {groups.map((group) => (
+            <View key={group.key} testID={`more-group-${group.key}`} style={{ gap: tokens.spacing.sm }}>
+              <Text role="caption" color="mutedForeground" accessibilityRole="header" style={{ paddingHorizontal: tokens.spacing.xs }}>
+                {t(group.labelKey)}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: tokens.radius.lg,
+                  overflow: 'hidden',
+                }}
+              >
+                {group.items.map((item, index) => {
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  return (
+                    <PressableSurface
+                      key={item.key}
+                      testID={`more-menu-${item.key}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(item.labelKey)}
+                      accessibilityState={{ selected: active }}
+                      pressedStyle="overlay"
+                      onPress={() => choose(item)}
+                      style={{
+                        minHeight: tokens.touchTarget.primary,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: tokens.spacing.md,
+                        paddingVertical: tokens.spacing.sm,
+                        paddingHorizontal: tokens.spacing.md,
+                        borderTopWidth: index === 0 ? 0 : 1,
+                        borderTopColor: colors.border,
+                        backgroundColor: active ? colors.successTint : 'transparent',
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: tokens.radius.md,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: active ? colors.card : colors.muted,
+                        }}
+                      >
+                        {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active)}
+                      </View>
+                      <Text role="body" color={active ? 'primaryText' : 'foreground'} style={{ flex: 1 }}>
+                        {t(item.labelKey)}
+                      </Text>
+                      <Text role="body" color="mutedForeground" accessible={false} importantForAccessibility="no">
+                        ›
+                      </Text>
+                    </PressableSurface>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
       </Animated.View>
     </View>
   );
