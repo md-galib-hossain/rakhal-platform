@@ -152,6 +152,8 @@ function makeHandler(opts: Opts = {}): { handler: Handler; urls: string[]; sent:
     }
     if (/\/sales\/s\d+\/payments$/.test(url)) return ok([]);
     if (/\/sales(\?|$)/.test(url)) return listReply(SALES);
+    if (/\/buyers(\?|$)/.test(url)) return listReply([{ id: 'b1', name: 'Milk Vita', phone: '01711000111' }]);
+    if (/\/finance\/income\/categories/.test(url)) return ok([{ id: 'k1', name: 'Subsidy', isSystem: false, farmId: 'farm-1' }]);
     if (/\/buyers\/dispatches\/summary/.test(url)) return ok(DISPATCH_SUMMARY);
     if (/\/buyers\/dispatches(\?|$)/.test(url)) return listReply(DISPATCHES);
     return ok([]);
@@ -396,5 +398,78 @@ describe('SalesScreen', () => {
     expect(label).toContain('SAL-000101');
     expect(label).not.toMatch(/sales\./);
     expect(within(screen.getByTestId('sales-invoice-s1')).getByText('আংশিক পরিশোধ')).toBeTruthy();
+  });
+  it('New sale is offered only to roles that can record a sale', async () => {
+    await open({ permissions: ['sales.read'] });
+    await waitFor(() => expect(screen.getByTestId('sales-tab-invoices')).toBeTruthy());
+    expect(screen.queryByTestId('sales-new')).toBeNull();
+  });
+
+  it('a sales.create role sees manure, stock and animal but not milk or other income', async () => {
+    await open({ permissions: ['sales.read', 'sales.create'] });
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-new')),
+      () => expect(screen.getByTestId('sales-sell-manure')).toBeTruthy(),
+    );
+    expect(screen.getByTestId('sales-sell-stock')).toBeTruthy();
+    expect(screen.getByTestId('sales-sell-animal')).toBeTruthy();
+    expect(screen.queryByTestId('sales-sell-milk')).toBeNull();
+    expect(screen.queryByTestId('sales-sell-income')).toBeNull();
+  });
+
+  it('Manure sale: an empty form posts nothing; a valid one posts ONE call with an Idempotency-Key', async () => {
+    const { h, sent } = await open();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-new')),
+      () => expect(screen.getByTestId('sales-sell-manure')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-sell-manure')),
+      () => expect(screen.getByTestId('sales-manure-save')).toBeTruthy(),
+    );
+    expect(hasScrollAncestor(screen.getByTestId('sales-manure-save'))).toBe(false);
+    fireEvent.press(screen.getByTestId('sales-manure-save'));
+    await waitFor(() => expect(screen.getAllByText('Enter an amount above zero.').length).toBeGreaterThan(0));
+    expect(sent).toHaveLength(0);
+    fireEvent.changeText(screen.getByTestId('sales-manure-total'), '800');
+    await waitFor(() => expect(screen.getByTestId('sales-manure-total').props.value).toBe('800'));
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-manure-save')),
+      () => expect(sent.length).toBeGreaterThan(0),
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.url).toMatch(/\/sales\/manure$/);
+    expect(sent[0]!.body).toMatchObject({ totalAmount: 800 });
+    expect(sent[0]!.body).not.toHaveProperty('amountReceived');
+    const req = h.api.requests.find((r) => r.method === 'POST' && /\/sales\/manure/.test(r.url))!;
+    expect(req.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('Other income: pick a category, enter an amount, post to /finance/income', async () => {
+    const { sent } = await open();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-new')),
+      () => expect(screen.getByTestId('sales-sell-income')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-sell-income')),
+      () => expect(screen.getByTestId('sales-income-category')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-income-category')),
+      () => expect(screen.getByText('Subsidy')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByText('Subsidy')),
+      () => expect(screen.getAllByText('Subsidy').length).toBeGreaterThan(0),
+    );
+    fireEvent.changeText(screen.getByTestId('sales-income-amount'), '5000');
+    await waitFor(() => expect(screen.getByTestId('sales-income-amount').props.value).toBe('5000'));
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-income-save')),
+      () => expect(sent.length).toBeGreaterThan(0),
+    );
+    expect(sent[0]!.url).toMatch(/\/finance\/income$/);
+    expect(sent[0]!.body).toMatchObject({ categoryId: 'k1', amount: 5000 });
   });
 });
