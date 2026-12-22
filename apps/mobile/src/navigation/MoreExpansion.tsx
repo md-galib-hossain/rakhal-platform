@@ -144,22 +144,38 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
         testID="more-expansion-panel"
         onLayout={onPanelLayout}
         style={{
-          backgroundColor: colors.background,
+          backgroundColor: colors.card,
           borderTopWidth: 1,
           borderTopColor: colors.border,
           maxHeight: windowHeight * MAX_PANEL_FRACTION,
           transform: [{ translateY }],
         }}
       >
+        <View
+          testID="more-expansion-handle"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={{
+            alignSelf: 'center',
+            width: 36,
+            height: 4,
+            marginTop: tokens.spacing.sm,
+            borderRadius: 2,
+            backgroundColor: colors.border,
+          }}
+        />
         <ScrollView
-          contentContainerStyle={{ padding: tokens.spacing.lg, gap: tokens.spacing.lg }}
+          contentContainerStyle={{ padding: tokens.spacing.lg, gap: tokens.spacing.xl }}
           showsVerticalScrollIndicator={false}
         >
           {groups.map((group) => (
             <View key={group.key} testID={`more-group-${group.key}`} style={{ gap: tokens.spacing.sm }}>
-              <Text role="caption" color="mutedForeground" accessibilityRole="header" style={{ paddingHorizontal: tokens.spacing.xs }}>
-                {t(group.labelKey)}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+                <Text role="caption" color="mutedForeground" accessibilityRole="header">
+                  {t(group.labelKey)}
+                </Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+              </View>
               <View
                 onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
                 style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}
@@ -180,7 +196,7 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
                       style={{
                         width: tileWidth,
                         opacity: tileWidth > 0 ? 1 : 0,
-                        minHeight: tokens.touchTarget.primary * 1.6,
+                        minHeight: tokens.touchTarget.primary * 1.75,
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: tokens.spacing.sm,
@@ -189,20 +205,22 @@ export function MoreExpansion({ open, barHeight, pathname, onClose }: MoreExpans
                         borderWidth: 1,
                         borderColor: active ? colors.primaryEdge : colors.border,
                         borderRadius: tokens.radius.lg,
-                        backgroundColor: active ? colors.successTint : colors.card,
+                        backgroundColor: active ? colors.successTint : colors.muted,
                       }}
                     >
                       <View
                         style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: tokens.radius.md,
+                          width: 52,
+                          height: 52,
+                          borderRadius: tokens.radius.lg,
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: active ? colors.card : colors.muted,
+                          borderWidth: 1,
+                          borderColor: active ? colors.primaryEdge : colors.border,
+                          backgroundColor: colors.card,
                         }}
                       >
-                        {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active)}
+                        {renderTabIcon(item.key, active ? colors.primaryText : colors.mutedForeground, active, 28)}
                       </View>
                       <Text
                         role="caption"
