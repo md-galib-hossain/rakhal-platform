@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -139,6 +140,8 @@ export const CattleHighlightsBar = memo(function CattleHighlightsBar({
   showCategoryChips = true,
 }: CattleHighlightsBarProps) {
   const { colors, tokens } = useTheme();
+  // KPI labels get a second line at large font instead of truncating ("Total Anima..").
+  const labelLines = shouldStack(useWindowDimensions().fontScale) ? 2 : 1;
   const { t } = useLocale();
   const format = useFormat();
 
@@ -180,7 +183,7 @@ export const CattleHighlightsBar = memo(function CattleHighlightsBar({
               >
                 <CattleIcon size={18} color={colors.accentIndigo} />
               </View>
-              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={labelLines}>
                 {t('cattle.highlights.total')}
               </Text>
             </View>
@@ -224,7 +227,7 @@ export const CattleHighlightsBar = memo(function CattleHighlightsBar({
               >
                 <AqrGaugeIcon size={18} color={colors.info} />
               </View>
-              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={labelLines}>
                 {t('cattle.highlights.avgAqr')}
               </Text>
             </View>
@@ -271,7 +274,7 @@ export const CattleHighlightsBar = memo(function CattleHighlightsBar({
               >
                 <BreedingPedigreeIcon size={18} color={colors.accentPurple} />
               </View>
-              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={labelLines}>
                 {t('cattle.highlights.breedingReady')}
               </Text>
             </View>
@@ -315,7 +318,7 @@ export const CattleHighlightsBar = memo(function CattleHighlightsBar({
               >
                 <MilkIcon size={18} color={colors.primaryText} />
               </View>
-              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
+              <Text role="caption" color="mutedForeground" style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }} numberOfLines={labelLines}>
                 {t('cattle.highlights.milking')}
               </Text>
             </View>
