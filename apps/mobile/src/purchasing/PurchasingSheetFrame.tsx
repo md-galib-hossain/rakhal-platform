@@ -121,11 +121,12 @@ export function PurchasingSheetFrame({
             }}
           >
             {noCancel ? null : (
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, flexDirection: 'row' }}>
                 <Button
                   label={t('common.cancel')}
                   variant="secondary"
                   size="lg"
+                  grow
                   disabled={busy}
                   onPress={onClose}
                   testID={`${testID}-cancel`}
@@ -133,11 +134,12 @@ export function PurchasingSheetFrame({
               </View>
             )}
             {actions.map((a) => (
-              <View key={a.testID} style={{ flex: 1 }}>
+              <View key={a.testID} style={{ flex: 1, flexDirection: 'row' }}>
                 <Button
                   label={a.label}
                   variant={a.variant ?? 'primary'}
                   size="lg"
+                  grow
                   loading={a.loading}
                   disabled={a.disabled}
                   onPress={a.onPress}

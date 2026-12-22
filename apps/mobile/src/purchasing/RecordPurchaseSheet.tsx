@@ -6,7 +6,7 @@
  * on credit or part-paid must name its supplier (it creates a debt). Online only (ADR-006 section 2). Pinned footer.
  */
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
@@ -68,6 +68,12 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
   const [itemLine, setItemLine] = useState<string | null>(null);
   const guard = useRef(false);
   const key = useRef('');
+  const strip = useRef<ScrollViewInstance>(null);
+  const scrollToEnd = useRef(false);
+  const { width: windowWidth } = useWindowDimensions();
+  // One card plus a peek of the next one, so it is obvious the row scrolls sideways.
+  const cardWidth = Math.min(360, Math.max(264, Math.round(windowWidth * 0.8)));
+  const cardGap = tokens.spacing.sm;
 
   useEffect(() => {
     if (!visible) return;
@@ -107,6 +113,9 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
     setErrors(found);
     if (hasErrors(found)) {
       setFormError(found.form ? t(found.form) : t('purchasing.fixErrors'));
+      // A card with a problem can be off-screen in the sideways row: bring the first one into view.
+      const firstBad = draft.lines.findIndex((l) => found.lines[l.key]);
+      if (firstBad >= 0) strip.current?.scrollTo({ x: firstBad * (cardWidth + cardGap), animated: true });
       return;
     }
     guard.current = true;
@@ -171,103 +180,141 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
           testID="purchasing-record-date"
         />
 
-        <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-          {t('purchasing.record.items')}
-        </Text>
-        {draft.lines.map((line, index) => {
-          const le = errors.lines[line.key] ?? {};
-          return (
-            <View
-              key={line.key}
-              testID={`purchasing-line-${index}`}
-              style={{
-                gap: tokens.spacing.sm,
-                padding: tokens.spacing.sm,
-                borderRadius: tokens.radius.md,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-              }}
-            >
-              <ChipGroup accessibilityLabel={t('purchasing.record.kind')}>
-                {ITEM_KINDS.map((k) => (
-                  <Chip
-                    key={k}
-                    label={t(ITEM_KIND_KEY[k])}
-                    selected={line.kind === k}
-                    onPress={() => changeKind(line.key, k)}
-                    testID={`purchasing-line-${index}-kind-${k}`}
-                  />
-                ))}
-              </ChipGroup>
-              <SelectRow
-                label={`${t('purchasing.record.item')} *`}
-                value={line.itemName || null}
-                placeholder={t('purchasing.item.pick')}
-                error={le.item ? t(le.item) : undefined}
-                onPress={() => setItemLine(line.key)}
-                testID={`purchasing-line-${index}-item`}
-              />
-              <NumberField
-                label={`${t('purchasing.record.qty')} *`}
-                value={line.qty}
-                onChange={(v) => setLine(line.key, { qty: v })}
-                decimals={3}
-                unit={line.unit || undefined}
-                error={le.qty ? t(le.qty) : undefined}
-                testID={`purchasing-line-${index}-qty`}
-              />
-              <NumberField
-                label={`${t('purchasing.record.unitCost')} *`}
-                value={line.unitCost}
-                onChange={(v) => setLine(line.key, { unitCost: v })}
-                decimals={2}
-                error={le.cost ? t(le.cost) : undefined}
-                testID={`purchasing-line-${index}-cost`}
-              />
-              {line.kind === 'MEDICINE' ? (
-                <>
-                  <DateField
-                    label={t('purchasing.record.expiry')}
-                    required
-                    value={line.expiryDate}
-                    onChange={(v) => setLine(line.key, { expiryDate: v })}
-                    quick={[]}
-                    minDate={draft.date}
-                    error={le.expiry ? t(le.expiry) : undefined}
-                    testID={`purchasing-line-${index}-expiry`}
-                  />
-                  <TextField
-                    label={t('purchasing.record.batch')}
-                    value={line.batchCode}
-                    onChangeText={(v) => setLine(line.key, { batchCode: v })}
-                    optional
-                    testID={`purchasing-line-${index}-batch`}
-                  />
-                </>
-              ) : null}
-              <InfoLine label={t('purchasing.record.lineTotal')} value={format.moneySafe(lineTotal(line))} strong />
-              {draft.lines.length > 1 ? (
-                <Button
-                  label={t('purchasing.record.removeItem')}
-                  variant="ghost"
-                  size="md"
-                  fullWidth={false}
-                  onPress={() => setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== line.key) }))}
-                  testID={`purchasing-line-${index}-remove`}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+          <Text role="label" color="foreground" style={{ fontWeight: '700', flexShrink: 1 }} accessibilityRole="header">
+            {`${t('purchasing.record.items')} (${format.numberSafe(draft.lines.length)})`}
+          </Text>
+          <Button
+            label={t('purchasing.record.addItem')}
+            leadingIcon="plus"
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => {
+              scrollToEnd.current = true;
+              setDraft((d) => ({ ...d, lines: [...d.lines, emptyLine()] }));
+            }}
+            testID="purchasing-record-add-line"
+          />
+        </View>
+        {/* One row, fixed height: more items add cards sideways instead of making the sheet taller. */}
+        <ScrollView
+          ref={strip}
+          horizontal
+          nestedScrollEnabled
+          snapToInterval={cardWidth + cardGap}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: cardGap }}
+          onContentSizeChange={() => {
+            if (scrollToEnd.current) {
+              scrollToEnd.current = false;
+              strip.current?.scrollToEnd({ animated: true });
+            }
+          }}
+          testID="purchasing-record-lines"
+        >
+          {draft.lines.map((line, index) => {
+            const le = errors.lines[line.key] ?? {};
+            return (
+              <View
+                key={line.key}
+                testID={`purchasing-line-${index}`}
+                style={{
+                  width: cardWidth,
+                  gap: tokens.spacing.sm,
+                  padding: tokens.spacing.sm,
+                  borderRadius: tokens.radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
+                  <Text role="label" color="primaryText" style={{ fontWeight: '800' }}>
+                    {t('purchasing.record.itemNumber', { number: format.numberSafe(index + 1) })}
+                  </Text>
+                  {draft.lines.length > 1 ? (
+                    <Button
+                      label={t('purchasing.record.removeItem')}
+                      variant="ghost"
+                      size="md"
+                      fullWidth={false}
+                      onPress={() => setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== line.key) }))}
+                      testID={`purchasing-line-${index}-remove`}
+                    />
+                  ) : null}
+                </View>
+                <ChipGroup accessibilityLabel={t('purchasing.record.kind')}>
+                  {ITEM_KINDS.map((k) => (
+                    <Chip
+                      key={k}
+                      label={t(ITEM_KIND_KEY[k])}
+                      selected={line.kind === k}
+                      onPress={() => changeKind(line.key, k)}
+                      testID={`purchasing-line-${index}-kind-${k}`}
+                    />
+                  ))}
+                </ChipGroup>
+                <SelectRow
+                  label={`${t('purchasing.record.item')} *`}
+                  value={line.itemName || null}
+                  placeholder={t('purchasing.item.pick')}
+                  error={le.item ? t(le.item) : undefined}
+                  onPress={() => setItemLine(line.key)}
+                  testID={`purchasing-line-${index}-item`}
                 />
-              ) : null}
-            </View>
-          );
-        })}
-        <Button
-          label={t('purchasing.record.addItem')}
-          leadingIcon="plus"
-          variant="secondary"
-          size="md"
-          onPress={() => setDraft((d) => ({ ...d, lines: [...d.lines, emptyLine()] }))}
-          testID="purchasing-record-add-line"
-        />
+                <NumberField
+                  label={`${t('purchasing.record.qty')} *`}
+                  value={line.qty}
+                  onChange={(v) => setLine(line.key, { qty: v })}
+                  decimals={3}
+                  unit={line.unit || undefined}
+                  error={le.qty ? t(le.qty) : undefined}
+                  testID={`purchasing-line-${index}-qty`}
+                />
+                <NumberField
+                  label={`${t('purchasing.record.unitCost')} *`}
+                  value={line.unitCost}
+                  onChange={(v) => setLine(line.key, { unitCost: v })}
+                  decimals={2}
+                  error={le.cost ? t(le.cost) : undefined}
+                  testID={`purchasing-line-${index}-cost`}
+                />
+                {line.kind === 'MEDICINE' ? (
+                  <>
+                    <DateField
+                      label={t('purchasing.record.expiry')}
+                      required
+                      value={line.expiryDate}
+                      onChange={(v) => setLine(line.key, { expiryDate: v })}
+                      quick={[]}
+                      minDate={draft.date}
+                      error={le.expiry ? t(le.expiry) : undefined}
+                      testID={`purchasing-line-${index}-expiry`}
+                    />
+                    <TextField
+                      label={t('purchasing.record.batch')}
+                      value={line.batchCode}
+                      onChangeText={(v) => setLine(line.key, { batchCode: v })}
+                      optional
+                      testID={`purchasing-line-${index}-batch`}
+                    />
+                  </>
+                ) : null}
+                <View style={{ marginTop: 'auto' }}>
+                  <InfoLine label={t('purchasing.record.lineTotal')} value={format.moneySafe(lineTotal(line))} strong />
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+        {draft.lines.length > 1 ? (
+          <Text role="caption" color="mutedForeground">
+            {t('purchasing.record.swipeHint')}
+          </Text>
+        ) : null}
 
         <View style={{ gap: 6 }}>
           <FieldHeader label={t('purchasing.record.payment')} required />
