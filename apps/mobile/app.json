@@ -29,7 +29,14 @@
         }
       ],
       "expo-font",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "color": "#055640",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "experiments": {},
     "extra": {

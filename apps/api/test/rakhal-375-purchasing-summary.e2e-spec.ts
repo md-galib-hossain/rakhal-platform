@@ -255,7 +255,7 @@ describe('Purchasing summary + list filters (e2e, RAKHAL-375)', () => {
         paidAmount: string;
       }[]
     ).find((p) => p.id === purchase.id);
-    expect(row?.paymentStatus).toBe('UNPAID');
+    expect(row?.paymentStatus).toBe('PARTIALLY_PAID'); // up-front part counts as paid
     expect(row?.outstanding).toBe('600.00');
     expect(row?.paidAmount).toBe('400.00');
   });

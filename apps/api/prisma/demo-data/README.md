@@ -43,7 +43,7 @@ etc. stay true no matter when you reseed.
   chained — must go through `ActivityLogService`, never raw-inserted),
   PlatformAdminAuditLog, ReconciliationException, EmailLog,
   NotificationRoutingRule, InvoiceCounter/Permission/Role/RolePermission/
-  Feature/SubscriptionFeature/SubscriptionPlan/FeedIngredient/ReproProtocol(Step)/
+  Feature/SubscriptionFeature/SubscriptionPlan/ReproProtocol(Step)/
   LegalDocument/PlatformAdmin (base `prisma/seed.ts` owns these catalogues).
 
 Task refs are `TSK-001..` and case codes `HC-00001..` so the app’s

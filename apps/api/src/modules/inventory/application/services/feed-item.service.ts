@@ -22,10 +22,12 @@ import {
   toNutritionValues,
 } from 'src/modules/feed/domain/nutrition-profile';
 import { computeStockStatus, StockStatus } from '../../domain/medicine-status';
+import { effectiveCostPerUnit } from '../../domain/feed-item-price';
 import { resolveKgPerUnit } from './unit.service';
 import { CreateFeedItemDto } from '../../presentation/dto/create-feed-item.dto';
 import { CreateFeedItemBatchDto } from '../../presentation/dto/create-feed-item-batch.dto';
 import { ListFeedItemQueryDto } from '../../presentation/dto/list-feed-item-query.dto';
+import { ListFormulationQueryDto } from '../../presentation/dto/list-formulation-query.dto';
 import { UpdateFeedItemDto } from '../../presentation/dto/update-feed-item.dto';
 import { UpdateFeedBatchNutritionDto } from '../../presentation/dto/update-feed-batch-nutrition.dto';
 import { AdjustFeedItemStockDto } from '../../presentation/dto/adjust-feed-item-stock.dto';
@@ -34,8 +36,12 @@ import { InventoryActivityService } from './inventory-activity.service';
 
 type BatchWithProfile = FeedItemBatch & { nutritionProfile: NutritionProfile };
 
-/** A feed item with its unit and its live (non-archived) lots in FIFO order. */
-type FeedItemFull = FeedItem & { unit: Unit; batches: BatchWithProfile[] };
+/** A feed item with its unit, its current nutrition profile and its live (non-archived) lots in FIFO order. */
+type FeedItemFull = FeedItem & {
+  unit: Unit;
+  nutritionProfile: NutritionProfile;
+  batches: BatchWithProfile[];
+};
 
 /** FIFO order: oldest purchase first, ties broken by creation time (MILESTONE 26 D6). */
 const FIFO_ORDER: Prisma.FeedItemBatchOrderByWithRelationInput[] = [
@@ -45,6 +51,7 @@ const FIFO_ORDER: Prisma.FeedItemBatchOrderByWithRelationInput[] = [
 
 const ITEM_INCLUDE = {
   unit: true,
+  nutritionProfile: true,
   batches: {
     where: { deletedAt: null },
     orderBy: FIFO_ORDER,
@@ -100,29 +107,21 @@ export class FeedItemService {
     this.log = logger.setContext(FeedItemService.name);
   }
 
+  /**
+   * Creates the item definition (name, class, unit, full nutrition profile, reference price) and, only
+   * when `initialStock` > 0, a first lot. An item with no stock is a normal item: it can be used in a
+   * concentrate / TMR immediately (formulation never reads stock).
+   */
   async create(farmId: string, userId: string, dto: CreateFeedItemDto) {
-    if (!dto.nutrition && !dto.ingredientId) {
-      throw new BadRequestException(
-        'Provide a nutrition profile or link a catalogue ingredient to copy it from',
-      );
-    }
-    if (dto.ingredientId) await this.assertIngredientExists(dto.ingredientId);
-
+    const initialStock = dto.initialStock ?? 0;
     try {
       const created = await this.prisma.$transaction(async (tx) => {
-        const profile = dto.nutrition
-          ? await this.profiles.create(
-              farmId,
-              userId,
-              this.profileInput(dto.nutrition),
-              tx,
-            )
-          : await this.profiles.createFromIngredient(
-              farmId,
-              userId,
-              dto.ingredientId!,
-              tx,
-            );
+        const profile = await this.profiles.create(
+          farmId,
+          userId,
+          this.profileInput(dto.nutrition),
+          tx,
+        );
 
         const item = await tx.feedItem.create({
           data: {
@@ -130,8 +129,8 @@ export class FeedItemService {
             name: dto.name,
             feedClass: dto.feedClass,
             feedSubType: dto.feedSubType,
-            ingredientId: dto.ingredientId,
-            defaultNutritionProfileId: profile.id,
+            nutritionProfileId: profile.id,
+            defaultCostPerUnit: dto.defaultCostPerUnit ?? dto.costPerUnit,
             unitId: dto.unitId,
             kgPerUnit: dto.kgPerUnit,
             lowStockThreshold: dto.lowStockThreshold ?? 0,
@@ -140,31 +139,34 @@ export class FeedItemService {
             createdBy: userId,
           },
         });
-        await tx.feedItemBatch.create({
-          data: {
-            feedItemId: item.id,
-            farmId,
-            batchCode: dto.batchCode,
-            currentStock: dto.currentStock,
-            costPerUnit: dto.costPerUnit,
-            purchaseDate: new Date(dto.purchaseDate),
-            nutritionProfileId: profile.id,
-            createdBy: userId,
-          },
-        });
+        if (initialStock > 0) {
+          await tx.feedItemBatch.create({
+            data: {
+              feedItemId: item.id,
+              farmId,
+              batchCode: dto.batchCode,
+              currentStock: initialStock,
+              costPerUnit: dto.costPerUnit ?? dto.defaultCostPerUnit ?? 0,
+              purchaseDate: dto.purchaseDate
+                ? new Date(dto.purchaseDate)
+                : new Date(),
+              nutritionProfileId: profile.id,
+              createdBy: userId,
+            },
+          });
+        }
         return tx.feedItem.findUniqueOrThrow({
           where: { id: item.id },
           include: ITEM_INCLUDE,
         });
       });
 
-      await this.syncIngredientPrice(farmId, userId, created);
       this.log.info('Feed item created', { feedItemId: created.id, farmId });
       await this.activity.record(
         farmId,
         userId,
         'Feed Item Added',
-        `Feed item "${created.name}" (${created.feedClass}) added — stock ${dto.currentStock} ${created.unit.symbol}.`,
+        `Feed item "${created.name}" (${created.feedClass}) added — stock ${initialStock} ${created.unit.symbol}.`,
       );
       return this.present(created);
     } catch (error) {
@@ -176,11 +178,10 @@ export class FeedItemService {
   }
 
   /**
-   * Product row + its default nutrition profile, **no lot and zero stock** — for a caller that owns the
+   * Product row + its nutrition profile, **no lot and zero stock** — for a caller that owns the
    * transaction and adds the first lot itself via `createBatchInTx` (`PurchaseService`'s inline
    * `newItem`). Stock arrives only through the purchase's own lot, so it is always posted to the ledger.
-   * Same nutrition rule as `create` (typed profile or a catalogue ingredient to copy from). No Activity
-   * Log entry: the purchase owns the audit trail.
+   * No Activity Log entry: the purchase owns the audit trail.
    */
   async createCatalogRowInTx(
     farmId: string,
@@ -189,8 +190,8 @@ export class FeedItemService {
       name: string;
       feedClass: CreateFeedItemDto['feedClass'];
       feedSubType?: CreateFeedItemDto['feedSubType'];
-      ingredientId?: string;
-      nutrition?: NutritionInputDto;
+      nutrition: NutritionInputDto;
+      defaultCostPerUnit?: number;
       unitId: string;
       kgPerUnit?: number;
       lowStockThreshold?: number;
@@ -199,39 +200,20 @@ export class FeedItemService {
     },
     tx: Prisma.TransactionClient,
   ): Promise<{ id: string }> {
-    if (!input.nutrition && !input.ingredientId) {
-      throw new BadRequestException(
-        'A new feed item needs a nutrition profile or a catalogue ingredient to copy it from',
-      );
-    }
-    if (input.ingredientId) {
-      const found = await tx.feedIngredient.findUnique({
-        where: { id: input.ingredientId },
-        select: { id: true },
-      });
-      if (!found) throw new BadRequestException('Linked ingredient not found');
-    }
-    const profile = input.nutrition
-      ? await this.profiles.create(
-          farmId,
-          userId,
-          this.profileInput(input.nutrition),
-          tx,
-        )
-      : await this.profiles.createFromIngredient(
-          farmId,
-          userId,
-          input.ingredientId!,
-          tx,
-        );
+    const profile = await this.profiles.create(
+      farmId,
+      userId,
+      this.profileInput(input.nutrition),
+      tx,
+    );
     return tx.feedItem.create({
       data: {
         farmId,
         name: input.name,
         feedClass: input.feedClass,
         feedSubType: input.feedSubType,
-        ingredientId: input.ingredientId,
-        defaultNutritionProfileId: profile.id,
+        nutritionProfileId: profile.id,
+        defaultCostPerUnit: input.defaultCostPerUnit,
         unitId: input.unitId,
         kgPerUnit: input.kgPerUnit,
         lowStockThreshold: input.lowStockThreshold ?? 0,
@@ -251,6 +233,9 @@ export class FeedItemService {
       farmId,
       ...(query.includeArchived ? {} : { deletedAt: null }),
       ...(query.feedClass ? { feedClass: query.feedClass } : {}),
+      ...(query.includePromoted === false
+        ? { sourceConcentrationId: null }
+        : {}),
       // The presented `currentStock` is the SUM of the item's live lots
       // (RAKHAL-450), not a FeedItem column, so the bucket filter must come from
       // the lots: one parameterized `$queryRaw` resolves exactly the ids whose
@@ -289,19 +274,49 @@ export class FeedItemService {
 
     const page = toCursorPage(rows, query);
     return {
-      items: page.items.map((feedItem) => this.present(feedItem)),
+      items: await this.presentMany(farmId, page.items),
       meta: page.meta,
     };
   }
 
-  /** Detail: the list shape plus whether the head lot's copied nutrition has drifted from the catalogue. */
+  /**
+   * Live items (zero stock included) with profile + effective price, for formulation pickers.
+   * Ordered feed class, then name, then id; keyset-paginated (default page 500, max 500) with optional
+   * `search` (name contains, case-insensitive) and `feedClass`, so a client can reach every item of a
+   * large farm. `meta.hasNextPage` / `meta.endCursor` signal a truncated page.
+   */
+  async listForFormulation(
+    farmId: string,
+    query: ListFormulationQueryDto = new ListFormulationQueryDto(),
+  ): Promise<CursorPage<ReturnType<FeedItemService['present']>>> {
+    const paging = {
+      limit: query.limit ?? 500,
+      cursor: query.cursor,
+      sortOrder: 'asc' as const,
+    };
+    const rows = await this.prisma.feedItem.findMany({
+      where: {
+        farmId,
+        deletedAt: null,
+        ...(query.feedClass ? { feedClass: query.feedClass } : {}),
+        ...(query.search
+          ? { name: { contains: query.search, mode: 'insensitive' } }
+          : {}),
+      },
+      orderBy: [{ feedClass: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+      include: ITEM_INCLUDE,
+      ...getCursorArgs(paging),
+    });
+    const page = toCursorPage(rows, paging);
+    return {
+      items: await this.presentMany(farmId, page.items),
+      meta: page.meta,
+    };
+  }
+
+  /** Detail: the list shape (item + current profile + lots). */
   async findOne(farmId: string, id: string) {
-    const item = await this.getOrThrow(farmId, id);
-    const head = this.headBatch(item.batches);
-    const differs = head
-      ? await this.profiles.differsFromCatalogue(farmId, head.nutritionProfile)
-      : null;
-    return { ...this.present(item), nutritionDiffersFromCatalogue: differs };
+    return this.presentOne(await this.getOrThrow(farmId, id));
   }
 
   async update(
@@ -310,18 +325,31 @@ export class FeedItemService {
     id: string,
     dto: UpdateFeedItemDto,
   ) {
-    await this.getOrThrow(farmId, id);
-    if (dto.ingredientId) await this.assertIngredientExists(dto.ingredientId);
+    const current = await this.getOrThrow(farmId, id);
 
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        // Editing an item's nutrition appends a new immutable profile (history kept) and repoints the
+        // item; lots keep the profile they were bought with.
+        const newProfile = dto.nutrition
+          ? await this.profiles.create(
+              farmId,
+              userId,
+              {
+                ...this.profileInput(dto.nutrition),
+                supersedesId: current.nutritionProfileId,
+              },
+              tx,
+            )
+          : null;
         await tx.feedItem.update({
           where: { id },
           data: {
             name: dto.name,
             feedClass: dto.feedClass,
             feedSubType: dto.feedSubType,
-            ingredientId: dto.ingredientId,
+            ...(newProfile ? { nutritionProfileId: newProfile.id } : {}),
+            defaultCostPerUnit: dto.defaultCostPerUnit,
             unitId: dto.unitId,
             kgPerUnit: dto.kgPerUnit,
             lowStockThreshold: dto.lowStockThreshold,
@@ -337,6 +365,13 @@ export class FeedItemService {
             where: { feedItemId: id, deletedAt: null },
             orderBy: [{ purchaseDate: 'desc' }, { createdAt: 'desc' }],
           });
+          if (!newest && dto.costPerUnit != null) {
+            // No lot yet: the figure is the item's reference price.
+            await tx.feedItem.update({
+              where: { id },
+              data: { defaultCostPerUnit: dto.costPerUnit },
+            });
+          }
           if (newest) {
             await tx.feedItemBatch.update({
               where: { id: newest.id },
@@ -368,9 +403,6 @@ export class FeedItemService {
         });
       });
 
-      if (dto.costPerUnit != null || dto.kgPerUnit != null) {
-        await this.syncIngredientPrice(farmId, userId, updated);
-      }
       this.log.info('Feed item updated', { feedItemId: id, farmId });
       await this.activity.record(
         farmId,
@@ -378,7 +410,7 @@ export class FeedItemService {
         'Feed Item Updated',
         `Feed item "${updated.name}" updated.`,
       );
-      return this.present(updated);
+      return this.presentOne(updated);
     } catch (error) {
       if (this.isUniqueError(error)) {
         throw new ConflictException('Feed item already exists');
@@ -401,7 +433,7 @@ export class FeedItemService {
       'Feed Item Archived',
       `Feed item "${feedItem.name}" archived.`,
     );
-    return this.present(feedItem);
+    return this.presentOne(feedItem);
   }
 
   async restore(farmId: string, id: string, userId?: string) {
@@ -418,7 +450,7 @@ export class FeedItemService {
       'Feed Item Restored',
       `Feed item "${feedItem.name}" restored.`,
     );
-    return this.present(feedItem);
+    return this.presentOne(feedItem);
   }
 
   async remove(farmId: string, id: string, userId?: string) {
@@ -426,9 +458,9 @@ export class FeedItemService {
   }
 
   /**
-   * Restock: add a new lot to an existing product (MILESTONE 26 D2). Nutrition comes from, in order,
-   * `nutrition` (typed), `copyFromIngredientId` (copied once), else the item's default profile. Typing
-   * or copying new nutrition also becomes the item's default for the *next* restock.
+   * Restock: add a new lot to an existing product (MILESTONE 26 D2). Nutrition comes from `nutrition`
+   * (typed) else the item's own current profile. Typing new nutrition also becomes the item's profile
+   * (appended, history kept). Stock may be 0: a restock never changes the item's nutrition by itself.
    */
   async createBatch(
     farmId: string,
@@ -440,7 +472,6 @@ export class FeedItemService {
       this.createLotIn(tx, farmId, userId, itemId, dto),
     );
 
-    await this.syncIngredientPrice(farmId, userId, updated);
     this.log.info('Feed item batch added', {
       feedItemId: itemId,
       farmId,
@@ -452,7 +483,7 @@ export class FeedItemService {
       'Feed Item Restocked',
       `Feed item "${updated.name}" restocked with ${dto.currentStock} ${updated.unit.symbol}${dto.batchCode ? ` (lot ${dto.batchCode})` : ''}.`,
     );
-    return this.present(updated);
+    return this.presentOne(updated);
   }
 
   /**
@@ -468,14 +499,7 @@ export class FeedItemService {
     dto: CreateFeedItemBatchDto,
     tx: Prisma.TransactionClient,
   ): Promise<{ batchId: string }> {
-    const { batchId, item } = await this.createLotIn(
-      tx,
-      farmId,
-      userId,
-      itemId,
-      dto,
-    );
-    await this.syncIngredientPrice(farmId, userId, item, tx);
+    const { batchId } = await this.createLotIn(tx, farmId, userId, itemId, dto);
     return { batchId };
   }
 
@@ -494,48 +518,23 @@ export class FeedItemService {
     if (item.deletedAt) {
       throw new BadRequestException('Cannot restock an archived feed item');
     }
-    if (dto.copyFromIngredientId) {
-      const found = await tx.feedIngredient.findUnique({
-        where: { id: dto.copyFromIngredientId },
-        select: { id: true },
-      });
-      if (!found) throw new BadRequestException('Linked ingredient not found');
-    }
-
     {
-      let profileId: string | null = null;
+      let profileId: string;
       let makeDefault = false;
       if (dto.nutrition) {
         const p = await this.profiles.create(
           farmId,
           userId,
-          this.profileInput(dto.nutrition),
-          tx,
-        );
-        profileId = p.id;
-        makeDefault = true;
-      } else if (dto.copyFromIngredientId) {
-        const p = await this.profiles.createFromIngredient(
-          farmId,
-          userId,
-          dto.copyFromIngredientId,
+          {
+            ...this.profileInput(dto.nutrition),
+            supersedesId: item.nutritionProfileId,
+          },
           tx,
         );
         profileId = p.id;
         makeDefault = true;
       } else {
-        const newest = await tx.feedItemBatch.findFirst({
-          where: { feedItemId: itemId, deletedAt: null },
-          orderBy: [{ purchaseDate: 'desc' }, { createdAt: 'desc' }],
-          select: { nutritionProfileId: true },
-        });
-        profileId =
-          item.defaultNutritionProfileId ?? newest?.nutritionProfileId ?? null;
-      }
-      if (!profileId) {
-        throw new BadRequestException(
-          'This item has no nutrition profile yet — provide one for the new batch',
-        );
+        profileId = item.nutritionProfileId;
       }
 
       const batch = await tx.feedItemBatch.create({
@@ -569,7 +568,7 @@ export class FeedItemService {
       if (makeDefault) {
         await tx.feedItem.update({
           where: { id: itemId },
-          data: { defaultNutritionProfileId: profileId },
+          data: { nutritionProfileId: profileId },
         });
       }
       return {
@@ -865,17 +864,6 @@ export class FeedItemService {
     return this.findOne(farmId, itemId);
   }
 
-  async resyncBatchNutrition(
-    farmId: string,
-    userId: string,
-    itemId: string,
-    batchId: string,
-  ) {
-    await this.assertBatchBelongs(farmId, itemId, batchId);
-    await this.profiles.resyncBatch(farmId, userId, batchId);
-    return this.findOne(farmId, itemId);
-  }
-
   /**
    * Apply a signed stock delta and record audit movement(s), atomically. A negative delta draws FIFO
    * across lots (one movement per lot touched); a positive one credits the newest lot; `dto.batchId`
@@ -1155,21 +1143,6 @@ export class FeedItemService {
     if (!batch) throw new NotFoundException('Feed batch not found');
   }
 
-  private async assertIngredientExists(ingredientId: string): Promise<void> {
-    const found = await this.prisma.feedIngredient.findUnique({
-      where: { id: ingredientId },
-      select: { id: true },
-    });
-    if (!found) throw new BadRequestException('Linked ingredient not found');
-  }
-
-  /** The lot a UI/plan should treat as "current": oldest with stock (what FIFO would feed next), else newest. */
-  private headBatch(batches: BatchWithProfile[]): BatchWithProfile | undefined {
-    return (
-      batches.find((b) => b.currentStock > 0) ?? batches[batches.length - 1]
-    );
-  }
-
   private profileInput(input: NutritionInputDto) {
     const values: NutritionValues = toNutritionValues(input);
     return {
@@ -1178,46 +1151,6 @@ export class FeedItemService {
       sourceRef: input.sourceRef ?? null,
       note: input.note ?? null,
     };
-  }
-
-  /**
-   * PRD §15.3 — "updating forage stock price refreshes Feed Formulator costs".
-   * A feed item's purchased price is a farm-specific override on its linked
-   * `FeedIngredient`, so a price/unit-conversion change here is expressed as
-   * `FeedIngredientOverride.customPricePerKg` — writes the Prisma row directly
-   * (importing `FeedModule` here would create a module cycle via `MilkModule`).
-   * MILESTONE 26 D8: the price is the **newest lot's** cost, and it
-   * only runs when an ingredient is linked. Only `customPricePerKg` is touched — never wipes a farm's
-   * existing nutrition override. Best-effort: an un-computable per-kg price is skipped, not thrown.
-   */
-  private async syncIngredientPrice(
-    farmId: string,
-    userId: string,
-    feedItem: FeedItemFull,
-    client: Prisma.TransactionClient | PrismaService = this.prisma,
-  ): Promise<void> {
-    if (!feedItem.ingredientId) return;
-    const kgPerUnit = resolveKgPerUnit(feedItem.unit, feedItem.kgPerUnit);
-    if (!kgPerUnit || kgPerUnit <= 0) return;
-
-    const newest = feedItem.batches[feedItem.batches.length - 1];
-    if (!newest) return;
-    const pricePerKg = newest.costPerUnit / kgPerUnit;
-    const ingredientId = feedItem.ingredientId;
-    await client.feedIngredientOverride.upsert({
-      where: { farmId_ingredientId: { farmId, ingredientId } },
-      update: { customPricePerKg: pricePerKg },
-      create: {
-        farmId,
-        ingredientId,
-        createdBy: userId,
-        customPricePerKg: pricePerKg,
-      },
-    });
-    this.log.info('Feed ingredient price synced from feed item', {
-      farmId,
-      ingredientId,
-    });
   }
 
   private presentProfile(profile: NutritionProfile) {
@@ -1241,7 +1174,6 @@ export class FeedItemService {
       sourceRef: profile.sourceRef,
       note: profile.note,
       supersedesId: profile.supersedesId,
-      copiedFromIngredientId: profile.copiedFromIngredientId,
       createdAt: profile.createdAt,
     };
   }
@@ -1261,24 +1193,92 @@ export class FeedItemService {
     };
   }
 
-  private present(feedItem: FeedItemFull) {
+  /**
+   * Live prepared-batch kg per concentrate (`FeedStock.currentStockKg`, not deleted), one grouped query
+   * for any number of promoted items (no N+1).
+   */
+  private async preparedKgByConcentration(
+    farmId: string,
+    concentrationIds: string[],
+  ): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (!concentrationIds.length) return out;
+    const groups = await this.prisma.feedStock.groupBy({
+      by: ['sourceConcentrationId'],
+      where: {
+        farmId,
+        deletedAt: null,
+        currentStockKg: { gt: 0 },
+        sourceConcentrationId: { in: [...new Set(concentrationIds)] },
+      },
+      _sum: { currentStockKg: true },
+    });
+    for (const g of groups) {
+      out.set(g.sourceConcentrationId, r6(g._sum.currentStockKg ?? 0));
+    }
+    return out;
+  }
+
+  private async presentMany(farmId: string, rows: FeedItemFull[]) {
+    const prepared = await this.preparedKgByConcentration(
+      farmId,
+      rows
+        .map((r) => r.sourceConcentrationId)
+        .filter((v): v is string => v != null),
+    );
+    return rows.map((r) =>
+      this.present(
+        r,
+        r.sourceConcentrationId
+          ? (prepared.get(r.sourceConcentrationId) ?? 0)
+          : null,
+      ),
+    );
+  }
+
+  private async presentOne(row: FeedItemFull) {
+    return (await this.presentMany(row.farmId, [row]))[0];
+  }
+
+  /**
+   * `preparedKg` is non-null only for an item promoted from a Concentrate Mixer: its physical stock is
+   * the concentrate's prepared batches, which then count into `currentStock` / `inStock` /
+   * `stockStatus` / `kgEquivalent` (converted by the item's kg-per-unit) next to any purchased lots.
+   */
+  private present(feedItem: FeedItemFull, preparedKg: number | null = null) {
     const kgPerUnit = resolveKgPerUnit(feedItem.unit, feedItem.kgPerUnit);
-    const head = this.headBatch(feedItem.batches);
-    const { batches, ...rest } = feedItem;
+    const { batches, nutritionProfile, ...rest } = feedItem;
     // Product-level summaries derived from the lots (RAKHAL-450: the product stores none of these):
     // total stock, and the newest lot's cost and purchase date.
-    const currentStock = r6(batches.reduce((s, b) => s + b.currentStock, 0));
+    const preparedUnits =
+      preparedKg != null && kgPerUnit != null && kgPerUnit > 0
+        ? preparedKg / kgPerUnit
+        : 0;
+    const currentStock = r6(
+      batches.reduce((s, b) => s + b.currentStock, 0) + preparedUnits,
+    );
     const newest = batches[batches.length - 1];
+    // M28: the effective price never depends on stock — newest lot's cost when any lot exists, else the
+    // item's own reference price.
+    const effectiveCost = effectiveCostPerUnit(
+      newest?.costPerUnit,
+      feedItem.defaultCostPerUnit,
+    );
     return {
       ...rest,
       currentStock,
-      costPerUnit: newest?.costPerUnit ?? 0,
+      inStock: currentStock > 0,
+      preparedStockKg: preparedKg,
+      costPerUnit: effectiveCost,
+      effectiveCostPerUnit: effectiveCost,
+      effectivePricePerKg:
+        kgPerUnit != null && kgPerUnit > 0 ? effectiveCost / kgPerUnit : null,
       purchaseDate: newest?.purchaseDate ?? feedItem.createdAt,
-      // Moisture is derived from the head lot's dry matter (D5), never stored.
-      moisturePct: head ? moisturePctFromDm(head.nutritionProfile.dmPct) : null,
+      // Moisture is derived from the item's dry matter (D5), never stored.
+      moisturePct: moisturePctFromDm(nutritionProfile.dmPct),
       stockStatus: computeStockStatus(currentStock, feedItem.lowStockThreshold),
       kgEquivalent: kgPerUnit != null ? currentStock * kgPerUnit : null,
-      nutrition: head ? this.presentProfile(head.nutritionProfile) : null,
+      nutrition: this.presentProfile(nutritionProfile),
       batches: batches.map((b) => this.presentBatch(b)),
     };
   }

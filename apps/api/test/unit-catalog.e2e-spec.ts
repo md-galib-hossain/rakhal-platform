@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-326 — Inventory Unit catalog. Replaces the old free-text `unit` string on
@@ -44,6 +45,7 @@ describe('Unit catalog (e2e)', () => {
         symbol: string;
         dimension: string;
         isSystemDefault: boolean;
+        farmId?: string | null;
       }>;
       expect(units.length).toBeGreaterThanOrEqual(12);
       expect(units.some((u) => u.id === 'unit_kg')).toBe(true);
@@ -162,23 +164,19 @@ describe('Unit catalog (e2e)', () => {
 
   describe('FeedItem now requires a real unitId', () => {
     it('400s a create with no unitId', async () => {
-      const ingredient = await request(server())
-        .post(api('/feed/ingredients/custom'))
-        .set(...auth(owner))
-        .send({
-          name: `E2E No-Unit Ingredient ${Date.now()}`,
-          pricePerKg: 5,
-        })
-        .expect(201);
+      await postFeedItem(ctx, owner, {
+        name: `E2E No-Unit Ingredient ${Date.now()}`,
+        pricePerKg: 5,
+      });
 
       await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 90, cpPct: 12, meMjPerKgDm: 10 },
           name: `E2E No-Unit Feed ${Date.now()}`,
           feedClass: 'CONCENTRATE',
-          ingredientId: ingredient.body.data.id,
-          currentStock: 10,
+          initialStock: 10,
           costPerUnit: 5,
           purchaseDate: new Date().toISOString(),
         })
@@ -186,25 +184,21 @@ describe('Unit catalog (e2e)', () => {
     });
 
     it('creates with a valid unitId and returns the nested unit relation', async () => {
-      const ingredient = await request(server())
-        .post(api('/feed/ingredients/custom'))
-        .set(...auth(owner))
-        .send({
-          name: `E2E Unit Feed Ingredient ${Date.now()}`,
-          pricePerKg: 5,
-        })
-        .expect(201);
+      await postFeedItem(ctx, owner, {
+        name: `E2E Unit Feed Ingredient ${Date.now()}`,
+        pricePerKg: 5,
+      });
 
       const res = await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 90, cpPct: 12, meMjPerKgDm: 10 },
           name: `E2E Unit Feed ${Date.now()}`,
           feedClass: 'CONCENTRATE',
-          ingredientId: ingredient.body.data.id,
           unitId: 'unit_bag',
           kgPerUnit: 25,
-          currentStock: 10,
+          initialStock: 10,
           costPerUnit: 5,
           purchaseDate: new Date().toISOString(),
         })

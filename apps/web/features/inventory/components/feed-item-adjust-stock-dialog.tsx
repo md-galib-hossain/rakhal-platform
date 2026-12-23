@@ -13,6 +13,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { useAdjustFeedItemStock } from "../hooks/use-inventory";
 import { feedItemAdjustStockFormSchema, type FeedItemAdjustStockFormInput } from "../schemas";
 import type { FeedItem, FeedItemAdjustReason } from "../types";
+import { formatQuantity } from "@/lib/format";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 const REASONS: FeedItemAdjustReason[] = ["DISTRIBUTION", "ADJUSTMENT", "CORRECTION"];
@@ -62,7 +63,7 @@ function FeedItemAdjustStockDialogBody({
   async function onSubmit(values: FeedItemAdjustStockFormInput) {
     const adjustment = Math.round((values.newStock - feedItem.currentStock) * 100) / 100;
     if (adjustment === 0) {
-      toast.error(t("noChangeError", { value: feedItem.currentStock, unit }));
+      toast.error(t("noChangeError", { value: formatQuantity(feedItem.currentStock), unit }));
       return;
     }
     try {
@@ -87,7 +88,7 @@ function FeedItemAdjustStockDialogBody({
         <SheetDescription>{t("description", { name: feedItem.name })}</SheetDescription>
       </SheetHeader>
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">{t("currentStock", { value: feedItem.currentStock, unit })}</p>
+        <p className="text-sm text-muted-foreground">{t("currentStock", { value: formatQuantity(feedItem.currentStock), unit })}</p>
         <LabeledInput
           id="feed-adjust-new-stock"
           type="number"

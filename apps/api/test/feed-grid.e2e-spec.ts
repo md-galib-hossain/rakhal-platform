@@ -1,6 +1,7 @@
 ﻿import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * Feeding Grid (2026-08-15) e2e — replaces the old Quick Feed route. Covers: (1) save a draft then
@@ -22,7 +23,6 @@ describe('Feeding Grid (e2e)', () => {
   let worker: AuthedUser;
 
   let feedItemId: string;
-  let ingredientId: string;
   let cowA: string;
   let cowB: string;
 
@@ -56,27 +56,22 @@ describe('Feeding Grid (e2e)', () => {
       .expect(201);
     cowB = cattleB.body.data.id as string;
 
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Grid Ingredient ${Date.now()}`,
-        pricePerKg: 10,
-        dmPct: 90,
-        cpPct: 16,
-      })
-      .expect(201);
-    ingredientId = ingredient.body.data.id as string;
+    await postFeedItem(ctx, owner, {
+      name: `E2E Grid Ingredient ${Date.now()}`,
+      pricePerKg: 10,
+      dmPct: 90,
+      cpPct: 16,
+    });
 
     const feedItem = await request(server())
       .post(api('/inventory/feed-items'))
       .set(...auth(owner))
       .send({
+        nutrition: { dmPct: 90, cpPct: 16, meMjPerKgDm: 10 },
         name: `E2E Grid Feed Item ${Date.now()}`,
         feedClass: 'CONCENTRATE',
-        ingredientId,
         unitId: 'unit_kg',
-        currentStock: 1000,
+        initialStock: 1000,
         costPerUnit: 10,
         purchaseDate: new Date().toISOString(),
       })
@@ -185,9 +180,9 @@ describe('Feeding Grid (e2e)', () => {
 
     // Editing the ingredient's nutrition AFTER confirming must not change the already-frozen line.
     await request(server())
-      .patch(api(`/feed/ingredients/custom/${ingredientId}`))
+      .patch(api(`/inventory/feed-items/${feedItemId}`))
       .set(...auth(owner))
-      .send({ cpPct: 30 })
+      .send({ nutrition: { dmPct: 90, cpPct: 30, meMjPerKgDm: 10 } })
       .expect(200);
 
     const afterEdit = await prisma.feedDistributionItem.findUnique({

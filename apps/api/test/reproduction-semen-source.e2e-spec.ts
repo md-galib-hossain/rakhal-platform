@@ -101,7 +101,6 @@ describe('Reproduction — AI semen source (e2e)', () => {
         semenBatchId: batch.id,
         paymentMethod: 'CASH',
         financialAccountId,
-        financialAccountId,
       })
       .expect(201);
     expect(res.body.data.semenSource).toBe('FARM_INVENTORY');

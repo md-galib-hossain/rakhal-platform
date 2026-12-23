@@ -1,12 +1,15 @@
 "use client"; // list state + create/edit/detail dialog + delete-confirm open state
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { Wheat } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { Button } from "@rakhal/ui/ui/button";
+import { Input } from "@rakhal/ui/ui/input";
+import { InfiniteScrollFooter } from "@rakhal/ui/shared/infinite-scroll-footer";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
@@ -17,12 +20,11 @@ import { Can } from "@/lib/auth/permissions";
 import { useGridBulkSelection } from "@/lib/hooks/use-bulk-selection";
 import {
   useBulkDeleteConcentrations,
-  useConcentrations,
+  useConcentrationsInfinite,
   useRemoveConcentration,
 } from "../hooks/use-feed";
 import { ConcentrationCard } from "./concentration-card";
 import { RequirementsTab } from "./requirements-tab";
-import { IngredientManagementTable } from "./ingredient-management-table";
 import { CreateFeedDialog } from "./create-feed-dialog";
 import { ConcentrationDetailSheet } from "./concentration-detail-sheet";
 import { LogDistributionDialog } from "./log-distribution-dialog";
@@ -47,6 +49,7 @@ function ConcentrationSection({
   onFeedToday,
   onApply,
   selection,
+  footer,
 }: {
   title: string;
   createLabel: string;
@@ -63,13 +66,15 @@ function ConcentrationSection({
   onFeedToday?: (concentration: FeedConcentrationSummary) => void;
   onApply?: (concentration: FeedConcentrationSummary) => void;
   selection: { isSelected: (id: string) => boolean; toggle: (id: string) => void };
+  footer?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-2xl bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between">
-        <p className="text-xl font-medium text-foreground">{title}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 text-xl font-medium text-foreground">{title}</p>
         <Can I="feed.create">
-          <Button onClick={onCreate}>
+          {/* Wraps its label on a narrow phone instead of pushing the whole page (and every dialog) wider. */}
+          <Button onClick={onCreate} className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-start">
             <Plus className="size-4" aria-hidden />
             {createLabel}
           </Button>
@@ -104,6 +109,7 @@ function ConcentrationSection({
           ))}
         </div>
       )}
+      {footer}
     </div>
   );
 }
@@ -122,8 +128,8 @@ function ConcentrationSection({
  * fetch resolves; delete calls the already-existing `DELETE /feed/concentrations/:id` (soft-delete)
  * behind a `ConfirmDialog`, same pattern as `EquipmentView`'s archive flow. Finalize (user request
  * 2026-07-17/18) is offered on both sections as of Phase 12.2 (2026-07-18) — a Concentrate Mixer
- * promotes into a reusable ingredient *and* produces stock; a TMR produces stock only (never an
- * ingredient, it's the final ration). Both sections share one `FinalizeTmrDialog` instance (RFE-114,
+ * promotes into a zero-stock Inventory item *and* produces stock; a TMR produces stock only (never an
+ * item, it's the final ration). Both sections share one `FinalizeTmrDialog` instance (RFE-114,
  * 2026-09-15) — its shortfall/cost-split preview and payment requirement are kind-agnostic since
  * RAKHAL-428 made a Concentrate Mixer's unlinked cost pay the same way a TMR's does (closes RD-090);
  * only the dialog's copy strings are kind-conditional.
@@ -143,7 +149,10 @@ function ConcentrationSection({
  */
 export function FeedView() {
   const t = useTranslations("feed");
-  const concentrations = useConcentrations();
+  const [searchText, setSearchText] = useState("");
+  const search = useDebouncedValue(searchText.trim(), 300);
+  const templateList = useConcentrationsInfinite({ kind: "CONCENTRATE_TEMPLATE", search });
+  const mixtureList = useConcentrationsInfinite({ kind: "FEED_MIXTURE", search });
   const removeConcentration = useRemoveConcentration();
   const [createOpen, setCreateOpen] = useState(false);
   const [createKind, setCreateKind] = useState<FeedConcentrationKind>("CONCENTRATE_TEMPLATE");
@@ -156,14 +165,18 @@ export function FeedView() {
   const bulkDeleteConcentrations = useBulkDeleteConcentrations();
   const tBulk = useTranslations("feed.bulk");
 
-  const templates = useMemo(
-    () => (concentrations.data ?? []).filter((c) => c.kind === "CONCENTRATE_TEMPLATE"),
-    [concentrations.data],
-  );
-  const mixtures = useMemo(
-    () => (concentrations.data ?? []).filter((c) => c.kind === "FEED_MIXTURE"),
-    [concentrations.data],
-  );
+  const templates = templateList.items;
+  const mixtures = mixtureList.items;
+  const listFooter = (list: typeof templateList) =>
+    !list.isLoading && !list.isError && list.items.length > 0 ? (
+      <InfiniteScrollFooter
+        hasNextPage={list.hasNextPage}
+        isFetchingNextPage={list.isFetchingNextPage}
+        isError={list.isNextPageError}
+        onLoadMore={list.fetchNextPage}
+        loadedCount={list.items.length}
+      />
+    ) : null;
 
   const templateSelection = useGridBulkSelection(templates.map((c) => c.id));
   const mixtureSelection = useGridBulkSelection(mixtures.map((c) => c.id));
@@ -223,11 +236,8 @@ export function FeedView() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <Tabs defaultValue="ingredients" className="flex flex-1 flex-col">
+      <Tabs defaultValue="templates" className="flex flex-1 flex-col">
         <TabsList className="h-auto flex-wrap sm:h-11 w-full sm:w-fit">
-          <TabsTrigger value="ingredients" className="flex-1 sm:flex-none">
-            {t("ingredientsManager.title")}
-          </TabsTrigger>
           <TabsTrigger value="templates" className="flex-1 sm:flex-none">
             {t("concentrationTemplate")}
           </TabsTrigger>
@@ -249,18 +259,24 @@ export function FeedView() {
         <TabsContent value="requirements" className="flex flex-1 flex-col mt-4">
           <RequirementsTab />
         </TabsContent>
-        <TabsContent value="ingredients" className="flex flex-1 flex-col mt-4">
-          <IngredientManagementTable />
-        </TabsContent>
         <TabsContent value="templates" className="flex flex-1 flex-col mt-4">
+          <Input
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder={t("searchRecipes")}
+            aria-label={t("searchRecipes")}
+            maxLength={80}
+            className="mb-3 max-w-md"
+          />
           <ConcentrationSection
             title={t("concentrationTemplate")}
             createLabel={t("createNewTemplate")}
             items={templates}
-            isLoading={concentrations.isLoading}
-            isError={concentrations.isError}
-            onRetry={() => concentrations.refetch()}
-            emptyDescription={t("noTemplates")}
+            isLoading={templateList.isLoading}
+            isError={templateList.isError}
+            onRetry={() => templateList.refetch()}
+            emptyDescription={search ? t("noRecipesFound") : t("noTemplates")}
+            footer={listFooter(templateList)}
             onSeeDetails={setDetailId}
             onCreate={() => openCreate("CONCENTRATE_TEMPLATE")}
             onEdit={openEdit}
@@ -271,14 +287,23 @@ export function FeedView() {
           />
         </TabsContent>
         <TabsContent value="mixtures" className="flex flex-1 flex-col mt-4">
+          <Input
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder={t("searchRecipes")}
+            aria-label={t("searchRecipes")}
+            maxLength={80}
+            className="mb-3 max-w-md"
+          />
           <ConcentrationSection
             title={t("feedMixture")}
             createLabel={t("createNewFeed")}
             items={mixtures}
-            isLoading={concentrations.isLoading}
-            isError={concentrations.isError}
-            onRetry={() => concentrations.refetch()}
-            emptyDescription={t("noFeeds")}
+            isLoading={mixtureList.isLoading}
+            isError={mixtureList.isError}
+            onRetry={() => mixtureList.refetch()}
+            emptyDescription={search ? t("noRecipesFound") : t("noFeeds")}
+            footer={listFooter(mixtureList)}
             onSeeDetails={setDetailId}
             onCreate={() => openCreate("FEED_MIXTURE")}
             onEdit={openEdit}

@@ -4,7 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { qk } from "@/lib/query/keys";
 import { toPeriodKey, type PeriodRange } from "@/lib/period/presets";
 import { purchasingApi } from "../api";
-import type { CreatePurchasePayload, ExpensesListFilters, PurchasingListFilters, RecordExpensePayload } from "../types";
+import type { CreatePurchasePayload, ExpensesListFilters, PayPayablePayload, PurchasingListFilters, RecordExpensePayload } from "../types";
 
 const STALE_TIME = 30_000;
 
@@ -61,13 +61,12 @@ export function usePurchasingSummary(range: PeriodRange) {
   });
 }
 
-/** Backs the payable-status/due-date cells on each expense/purchase row — see `api.ts#listPayables`'s
- * doc comment on why this is a client-side cross-reference by `purchaseId`/`expenseId` rather than a
- * server-side filter. Shared cache entry so both tables invalidate together. */
-export function usePayables() {
+/** A payable's payment history (one request). Disabled while `payableId` is undefined or `enabled` is false. */
+export function usePayablePayments(payableId: string | undefined, enabled = true) {
   return useQuery({
-    queryKey: qk.purchasing.payables(),
-    queryFn: () => purchasingApi.listPayables(),
+    queryKey: qk.purchasing.payablePaymentsV2(payableId ?? ""),
+    queryFn: () => purchasingApi.listPayablePayments(payableId!),
+    enabled: enabled && payableId != null,
     staleTime: STALE_TIME,
   });
 }
@@ -79,7 +78,8 @@ function invalidatePurchasingLists(queryClient: ReturnType<typeof useQueryClient
 export function useCreateExpense() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: RecordExpensePayload) => purchasingApi.createExpense(dto),
+    mutationFn: ({ dto, idempotencyKey }: { dto: RecordExpensePayload; idempotencyKey: string }) =>
+      purchasingApi.createExpense(dto, idempotencyKey),
     onSuccess: () => invalidatePurchasingLists(queryClient),
   });
 }
@@ -87,7 +87,8 @@ export function useCreateExpense() {
 export function useCreatePurchase() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (dto: CreatePurchasePayload) => purchasingApi.createPurchase(dto),
+    mutationFn: ({ dto, idempotencyKey }: { dto: CreatePurchasePayload; idempotencyKey: string }) =>
+      purchasingApi.createPurchase(dto, idempotencyKey),
     onSuccess: () => {
       invalidatePurchasingLists(queryClient);
       // A purchase increments real Medicine/FeedItem/Equipment stock (`PurchaseService`'s atomic
@@ -117,5 +118,19 @@ export function useVoidExpense() {
   return useMutation({
     mutationFn: (id: string) => purchasingApi.voidExpense(id),
     onSuccess: () => invalidatePurchasingLists(queryClient),
+  });
+}
+
+/** `POST /purchasing/payables/:id/payments` — pay a purchase or expense. Refreshes every purchasing list (paid /
+ * outstanding / status) and the payment history; Finance reads the same ledger. */
+export function usePayPayable() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payableId, dto, idempotencyKey }: { payableId: string; dto: PayPayablePayload; idempotencyKey: string }) =>
+      purchasingApi.payPayable(payableId, dto, idempotencyKey),
+    onSuccess: () => {
+      invalidatePurchasingLists(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["finance"] });
+    },
   });
 }

@@ -50,7 +50,7 @@ describe('Feed lots in feeding (e2e, RAKHAL-446)', () => {
   });
 
   /** Item with two lots: 10 kg @ ৳5 (older) then 20 kg @ ৳8 — FIFO drains the first lot first. */
-  async function createTwoLotItem(ingredientId?: string) {
+  async function createTwoLotItem() {
     const created = await request(server())
       .post(api('/inventory/feed-items'))
       .set(...bearer(owner))
@@ -58,8 +58,7 @@ describe('Feed lots in feeding (e2e, RAKHAL-446)', () => {
         name: `E2E-446 Hay ${Date.now()}-${Math.random()}`,
         feedClass: 'FORAGE',
         unitId: 'unit_kg',
-        ...(ingredientId ? { ingredientId } : {}),
-        currentStock: 10,
+        initialStock: 10,
         costPerUnit: 5,
         purchaseDate: '2026-01-10T00:00:00.000Z',
         batchCode: 'LOT-1',
@@ -200,19 +199,8 @@ describe('Feed lots in feeding (e2e, RAKHAL-446)', () => {
   });
 
   it('a concentration distribution prices and profiles its linked line from the lots drawn', async () => {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...bearer(owner))
-      .send({
-        name: `E2E-446 Ingredient ${Date.now()}-${Math.random()}`,
-        pricePerKg: 1,
-        dmPct: 50,
-        cpPct: 5,
-        meMjPerKgDm: 5,
-      })
-      .expect(201);
-    const ingredientId = (ingredient.body.data as { id: string }).id;
-    const itemId = await createTwoLotItem(ingredientId);
+    const itemId = await createTwoLotItem();
+    const ingredientId = itemId;
 
     const conc = await request(server())
       .post(api('/feed/concentrations'))
@@ -220,7 +208,7 @@ describe('Feed lots in feeding (e2e, RAKHAL-446)', () => {
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E-446 Formula ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 14 }],
+        items: [{ feedItemId: ingredientId, amountKg: 14 }],
       })
       .expect(201);
     const concentrationId = (conc.body.data as { id: string }).id;
@@ -231,9 +219,9 @@ describe('Feed lots in feeding (e2e, RAKHAL-446)', () => {
       .send({ concentrationId })
       .expect(201);
 
-    // 10 kg from LOT-1 (৳5) + 4 kg from LOT-2 (৳8) = ৳82, not 14 × the catalogue price.
+    // 10 kg from LOT-1 (৳5) + 4 kg from LOT-2 (৳8) = ৳82, not 14 × the reference price.
     const line = await prisma.feedDistributionItem.findFirstOrThrow({
-      where: { distributionId: dist.body.data.id as string, ingredientId },
+      where: { distributionId: dist.body.data.id as string, sourceId: itemId },
     });
     expect(line.lineCost).toBe(82);
     expect(line.pricePerKg).toBe(5.86);

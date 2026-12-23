@@ -2,11 +2,28 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
+import {
+  ApiEnvelopeResponse,
+  ApiPaginatedResponse,
+} from 'src/common/swagger/api-envelope';
+import {
+  ReceiveSalePaymentResponseDto,
+  SaleListRowResponseDto,
+  SalePaymentResponseDto,
+} from '../dto/sale-response.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
@@ -17,6 +34,8 @@ import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/
 import { RequirePermission } from 'src/modules/permission/presentation/decorators/require-permission.decorator';
 import { SaleService } from '../../application/sale.service';
 import { VoidSaleUseCase } from '../../application/use-cases/void-sale/void-sale.use-case';
+import { ReceiveSalePaymentUseCase } from '../../application/use-cases/receive-sale-payment/receive-sale-payment.use-case';
+import { ReceiveSalePaymentDto } from '../dto/receive-sale-payment.dto';
 import { CreateSaleDto } from '../dto/create-sale.dto';
 import { ListSalesQueryDto } from '../dto/list-sales-query.dto';
 
@@ -48,20 +67,36 @@ export class SaleController {
   constructor(
     private readonly sales: SaleService,
     private readonly voidSale: VoidSaleUseCase,
+    private readonly receiveSalePayment: ReceiveSalePaymentUseCase,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   @Post()
   @RequirePermission('sales.create')
-  create(
+  @ApiIdempotencyKey()
+  async create(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: CreateSaleDto,
   ) {
-    return this.sales.createSale(farmId, userId, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'sales.create',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.sales.createSale(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   @Get()
   @RequirePermission('sales.read')
+  @ApiPaginatedResponse(SaleListRowResponseDto)
   findAll(@CurrentFarmId() farmId: string, @Query() query: ListSalesQueryDto) {
     return this.sales.findAll(farmId, query);
   }
@@ -70,6 +105,44 @@ export class SaleController {
   @RequirePermission('sales.read')
   findOne(@CurrentFarmId() farmId: string, @Param('id') id: string) {
     return this.sales.findOne(farmId, id);
+  }
+
+  /** Payment history of one sale, oldest first (empty when the sale was paid in full at the till). */
+  @Get(':id/payments')
+  @RequirePermission('sales.read')
+  @ApiEnvelopeResponse(SalePaymentResponseDto, { isArray: true })
+  payments(@CurrentFarmId() farmId: string, @Param('id') id: string) {
+    return this.receiveSalePayment.history(farmId, id);
+  }
+
+  /** Receive a payment against a sale's balance: payment + allocation in one transaction. */
+  @Post(':id/payments')
+  @RequirePermission('sales.create')
+  @ApiEnvelopeResponse(ReceiveSalePaymentResponseDto, { status: 201 })
+  @ApiIdempotencyKey()
+  async receivePayment(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+    @Param('id') id: string,
+    @Body() dto: ReceiveSalePaymentDto,
+  ) {
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'sales.receivePayment',
+        key: idempotencyKey,
+        body: { id, ...dto },
+      },
+      () =>
+        this.receiveSalePayment.execute(farmId, userId, {
+          ...dto,
+          saleId: id,
+        }),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   @Post(':id/cancel')

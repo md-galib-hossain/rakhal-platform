@@ -25,7 +25,7 @@ export interface PlanProportionBarProps {
 const MAX_VISIBLE_LEGEND = 3;
 
 /**
- * Multi-segment horizontal stacked progress bar representing ingredient ration composition.
+ * Multi-segment horizontal stacked progress bar representing ration composition.
  * Calculates percentage (line.kg_per_day / totalKg) * 100 with semantic Rakhal design tokens.
  */
 export function PlanProportionBar({
@@ -114,7 +114,7 @@ export function PlanProportionBar({
 
           {hiddenCount > 0 && (
             <p className="text-[11px] font-medium text-muted-foreground">
-              {t("moreIngredients", { count: hiddenCount })}
+              {t("moreItems", { count: hiddenCount })}
             </p>
           )}
         </div>

@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Check,
   ChevronsUpDown,
-  ClipboardList,
   History,
   Layers,
   Plus,
@@ -52,6 +51,8 @@ import {
   liveSupply,
   type Density,
   enforceStockCaps,
+  mergePlanLines,
+  upsertSourceLine,
   hasOverStock,
   initialRefusal,
   isFedToday,
@@ -59,7 +60,6 @@ import {
   orderCows,
   parseKg,
   remainingRequirement,
-  requirementProgress,
   sourceKey,
   todayLocalIso,
   toEntry,
@@ -69,12 +69,9 @@ import {
   type RowSource,
 } from "../grid-model";
 import { useSourceStock } from "../hooks/use-source-stock";
-import { ApplyPlanDialog, type ApplyTarget } from "../../feed/components/plans/apply-plan-dialog";
-import { ProgramPicker } from "./program-picker";
 import { FeedLineCell } from "./feed-line-cell";
 import { FeedSourcePicker, type PreparedOption } from "./feed-source-picker";
 import { FeedingCowHistorySheet } from "./feeding-cow-history-sheet";
-import { RequirementProgress } from "./requirement-progress";
 import { FitPill } from "./fit-pill";
 
 // Row virtualization: below `md` each cow is a card in a flex column with `gap-3` (12px); the
@@ -96,8 +93,8 @@ const subscribeMobile =(onChange: () => void) => {
   mql.addEventListener("change", onChange);
   return () => mql.removeEventListener("change", onChange);
 };
-/** checkbox · animal (+ program) · feed (+ total) · refusal · fit · status · history */
-const COLUMN_COUNT = 7;
+/** checkbox · animal (+ plan) · feed (+ total) · leftover · fit · history */
+const COLUMN_COUNT = 6;
 
 const todayIso = todayLocalIso;
 
@@ -195,7 +192,6 @@ function UnifiedGrid({
 
   const ordered = useMemo(() => orderCows(cows, sections), [cows, sections]);
   const sectionById = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
-  const cowById = useMemo(() => new Map(ordered.map((c) => [c.cattle_id, c])), [ordered]);
 
   const [lines, setLines] = useState<Record<string, RowLine[]>>(() =>
     Object.fromEntries(
@@ -223,10 +219,6 @@ function UnifiedGrid({
       );
     },
   );
-  // Apply a plan / TMR / concentrate to one cow (her row) or to every ticked cow (toolbar).
-  const [applyTarget, setApplyTarget] = useState<ApplyTarget | null>(null);
-  const [applyCows, setApplyCows] = useState<{ id: string; label: string }[]>([]);
-  const appliedRef = useRef(false);
   const [bulkSources, setBulkSources] = useState<RowSource[]>([]);
   const [sharedKg, setSharedKg] = useState("");
   const [search, setSearch] = useState("");
@@ -377,11 +369,8 @@ function UnifiedGrid({
   }
 
   const applyPlanToCow = (cowId: string, plan: FeedPlan) => {
-    const newLines = planToRowLines(plan);
-    setLines((p) => ({
-      ...p,
-      [cowId]: newLines,
-    }));
+    const planLines = planToRowLines(plan);
+    setLines((p) => ({ ...p, [cowId]: mergePlanLines(p[cowId] ?? [], planLines) }));
     ensureSelected(cowId);
   };
 
@@ -393,72 +382,31 @@ function UnifiedGrid({
     const template = planToRowLines(plan);
     const next = { ...lines };
     for (const id of selectedIds) {
-      next[id] = template.map((l) => ({ ...l, key: newLineKey() }));
+      next[id] = mergePlanLines(
+        lines[id] ?? [],
+        template.map((l) => ({ ...l, key: newLineKey() })),
+      );
     }
     const capped = enforceStockCaps(next, selectedIds, stock);
     setLines(capped.lines);
     toast.success(tu("appliedToast", { count: selectedIds.length }));
   };
 
-  const cowLabel = (id: string) => {
-    const c = cowById.get(id);
-    return c ? (c.name ? `${c.name} (${c.tag_number})` : c.tag_number) : id;
-  };
-  function openApply(target: ApplyTarget, ids: string[]) {
-    setApplyCows(ids.map((id) => ({ id, label: cowLabel(id) })));
-    setApplyTarget(target);
-  }
-
   // ---- bulk apply ----------------------------------------------------------------------------------------------
   const kgNumber = sharedKg.trim() === "" ? null : Number(sharedKg);
   const hasKg = kgNumber != null && Number.isFinite(kgNumber) && kgNumber >= 0;
 
   function handleApply() {
-    if (selectedIds.length === 0 || (bulkSources.length === 0 && !hasKg)) return;
+    if (selectedIds.length === 0 || bulkSources.length === 0) return;
     const next = { ...lines };
-    let skipped = 0;
     for (const id of selectedIds) {
-      const cow = cowById.get(id);
-      const cur = next[id] ? [...next[id]] : [];
-      if (bulkSources.length > 0) {
-        if (!cow?.program_section_id && cur.length === 0) {
-          next[id] = bulkSources.map((bs) => ({
-            key: newLineKey(),
-            source: bs,
-            kg: hasKg ? String(kgNumber) : "",
-          }));
-        } else {
-          const updated = [...cur];
-          for (const bs of bulkSources) {
-            const key = sourceKey(bs);
-            const same = (l: RowLine) => l.source != null && sourceKey(l.source) === key;
-            const idx = updated.findIndex(same);
-            if (idx >= 0) {
-              if (hasKg) updated[idx] = { ...updated[idx], kg: String(kgNumber) };
-            } else {
-              updated.push({
-                key: newLineKey(),
-                source: bs,
-                kg: hasKg ? String(kgNumber) : "",
-              });
-            }
-          }
-          next[id] = updated;
-        }
-      } else if (hasKg) {
-        // kg only: unambiguous for a one-line cow; a multi-line cow needs her lines edited individually.
-        const feedable = cur.filter((l) => l.source);
-        if (feedable.length === 1) {
-          next[id] = cur.map((l) => (l.source ? { ...l, kg: String(kgNumber) } : l));
-        } else {
-          skipped += 1;
-        }
-      }
+      let cur = next[id] ?? [];
+      for (const bs of bulkSources) cur = upsertSourceLine(cur, bs, hasKg ? String(kgNumber) : null);
+      next[id] = cur;
     }
     const capped = enforceStockCaps(next, selectedIds, stock);
     setLines(capped.lines);
-    toast.success(tu("appliedToast", { count: selectedIds.length - skipped }));
-    if (skipped > 0) toast.info(tu("skippedMultiLine", { count: skipped }));
+    toast.success(tu("appliedToast", { count: selectedIds.length }));
     if (capped.reduced > 0) toast.warning(tu("stockLimited", { count: capped.reduced }));
   }
 
@@ -656,25 +604,12 @@ function UnifiedGrid({
         <Button
           variant="primary"
           className="h-11 w-full gap-2 px-5 font-semibold shadow-2xs sm:w-auto"
-          disabled={selectedIds.length === 0 || (bulkSources.length === 0 && !hasKg)}
+          disabled={selectedIds.length === 0 || bulkSources.length === 0}
           onClick={handleApply}
         >
           <ArrowRight className="size-4" />
           {t("bulkToolbar.applyUnified", { count: selectedIds.length })}
         </Button>
-
-        <Can I="feed.update">
-          <ProgramPicker onPick={(target) => openApply(target, selectedIds)}>
-            <Button
-              variant="outline"
-              disabled={selectedIds.length === 0}
-              className="h-11 w-full gap-2 bg-card font-medium shadow-2xs sm:w-auto"
-            >
-              <ClipboardList className="size-4" />
-              {tu("applyProgram", { count: selectedIds.length })}
-            </Button>
-          </ProgramPicker>
-        </Can>
 
         <div className="relative w-full sm:ml-auto sm:w-56">
           <Search
@@ -738,7 +673,6 @@ function UnifiedGrid({
                 <TableHead className="min-w-[360px]">{tu("columns.feed")}</TableHead>
                 <TableHead className="w-[130px]">{t("columns.refusal")}</TableHead>
                 <TableHead className="min-w-[140px]">{tp("fit.title")}</TableHead>
-                <TableHead className="w-[150px]">{t("columns.requirement")}</TableHead>
                 <TableHead className="w-12 text-center">{t("cowHistory.columnLabel")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -790,6 +724,11 @@ function UnifiedGrid({
                           {fed ? (
                             <span className="mt-0.5 text-xs font-medium text-success">
                               {tu("fedToday", { kg: cow.confirmed_offered_kg ?? 0 })}
+                            </span>
+                          ) : null}
+                          {cow.program_section_id && sectionById.get(cow.program_section_id) ? (
+                            <span className="mt-0.5 w-fit max-w-full truncate rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                              {tu("onPlan", { plan: sectionById.get(cow.program_section_id)?.plan_name ?? "" })}
                             </span>
                           ) : null}
                           {cow.program_conflict ? (
@@ -880,13 +819,6 @@ function UnifiedGrid({
                         })()}
                       </TableCell>
 
-                      <TableCell className="pt-3.5 max-md:col-span-full max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:whitespace-normal max-md:p-0">
-                        <span className="shrink-0 text-xs font-semibold text-muted-foreground md:hidden">{t("columns.requirement")}</span>
-                        <RequirementProgress
-                          progress={requirementProgress(cow.confirmed_supply ?? { dm_kg: 0, cp_kg: 0, me_mj: 0 }, cow.requirement)}
-                        />
-                      </TableCell>
-
                       <TableCell className="pt-2.5 text-center max-md:col-start-3 max-md:row-start-1 max-md:p-0">
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -966,25 +898,9 @@ function UnifiedGrid({
         title={t("confirmDialog.title")}
         description={t("confirmDialog.description", { count: selectedIds.length, kg: Math.round(totalKg * 10) / 10 })}
         confirmLabel={t("confirmDialog.confirm")}
+        cancelLabel={t("confirmDialog.cancel")}
         variant="primary"
         onConfirm={() => run("confirm")}
-      />
-
-      <ApplyPlanDialog
-        target={applyTarget}
-        presetCows={applyCows}
-        onOpenChange={(open) => {
-          if (open) return;
-          setApplyTarget(null);
-          // Reload only after the dialog's "done" summary was seen — remounting the grid earlier would close it.
-          if (appliedRef.current) {
-            appliedRef.current = false;
-            void onPersisted();
-          }
-        }}
-        onApplied={() => {
-          appliedRef.current = true;
-        }}
       />
 
       <FeedItemFormDialog

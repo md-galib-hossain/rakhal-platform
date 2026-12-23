@@ -72,12 +72,12 @@ async function open(h: Handler, locale: 'en' | 'bn' = 'en') {
 }
 
 const tabIds = () =>
-  ['home', 'cattle', 'milk', 'events', 'inventory', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
+  ['home', 'cattle', 'milk', 'feed', 'events', 'inventory', 'more'].filter((k) => screen.queryByTestId(`tab-${k}`) !== null);
 
 describe('tabs shell', () => {
-  it('owner (*) sees all six tabs in PRD order, Home selected', async () => {
+  it('owner (*) sees Home, Animal, Milk, Feeding and More only (no Events or Inventory in the bar), Home selected', async () => {
     await open(handler(['*']));
-    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'events', 'inventory', 'more']));
+    await waitFor(() => expect(tabIds()).toEqual(['home', 'cattle', 'milk', 'feed', 'more']));
     expect(screen.getByTestId('tab-home').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('tab-milk').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId('tab-list').props.accessibilityLabel).toBe('Main menu');
@@ -107,11 +107,89 @@ describe('tabs shell', () => {
     expect(screen.getByLabelText('দুধ')).toBeTruthy();
   });
 
+  it('labels are one line that shrinks to fit, so they never clip at large font scale', async () => {
+    await open(handler(['*']));
+    const label = await screen.findByText('Animal');
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+  });
+
   it('every tab is at least 56dp high', async () => {
     await open(handler(['*']));
     const tab = await screen.findByTestId('tab-home');
     const style = Object.assign({}, ...[tab.props.style].flat(5).filter(Boolean)) as { minHeight?: number };
     expect(style.minHeight).toBeGreaterThanOrEqual(56);
+  });
+});
+
+describe('more menu', () => {
+  it('More opens a sheet with the remaining items, permission-filtered, and navigates on choice', async () => {
+    await open(handler(['*']));
+    expect(screen.queryByTestId('more-menu-inventory')).toBeNull();
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('tab-more'));
+    });
+    expect(await screen.findByTestId('more-menu-inventory')).toBeTruthy();
+    // It expands the bar: the bar and its tabs stay on screen, and More reports expanded.
+    expect(screen.getByTestId('tab-home')).toBeTruthy();
+    expect(screen.getByTestId('tab-milk')).toBeTruthy();
+    expect(screen.getByTestId('tab-more').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId('more-menu-tasks')).toBeTruthy();
+    expect(screen.getByTestId('more-menu-events')).toBeTruthy();
+    expect(screen.queryByTestId('more-menu-feed')).toBeNull(); // Feeding has a bar tab
+    expect(screen.getByTestId('more-menu-settings')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('more-menu-inventory'));
+    });
+    expect(mockPush).toHaveBeenCalledWith('/inventory');
+  });
+
+  it('items are as tall as bar tabs; pressing More again, or the scrim, collapses it', async () => {
+    await open(handler(['*']));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('tab-more'));
+    });
+    const item = await screen.findByTestId('more-menu-inventory');
+    const style = Object.assign({}, ...[item.props.style].flat(5).filter(Boolean)) as { minHeight?: number };
+    expect(style.minHeight).toBeGreaterThanOrEqual(56);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('more-menu-inventory')).toBeNull());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('more-expansion-scrim'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('more-menu-inventory')).toBeNull());
+  });
+
+  it('hides the header and screen from screen readers only while More is open', async () => {
+    await open(handler(['milk.read', 'task.read', 'inventory.read']));
+    const content = () => screen.getByTestId('tabs-content', { includeHiddenElements: true });
+    await screen.findByTestId('tabs-content', { includeHiddenElements: true });
+    expect(content().props.importantForAccessibility).toBe('auto');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await screen.findByTestId('more-menu-inventory');
+    expect(content().props.importantForAccessibility).toBe('no-hide-descendants');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('tab-more'));
+    });
+    await waitFor(() => expect(content().props.importantForAccessibility).toBe('auto'));
+  });
+
+  it('a worker without inventory or cattle permission sees only Tasks and Settings in the menu', async () => {
+    await open(handler(['milk.read', 'task.read']));
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId('tab-more'));
+    });
+    expect(await screen.findByTestId('more-menu-tasks')).toBeTruthy();
+    expect(screen.getByTestId('more-menu-settings')).toBeTruthy();
+    expect(screen.queryByTestId('more-menu-inventory')).toBeNull();
+    expect(screen.queryByTestId('more-menu-events')).toBeNull();
   });
 });
 
@@ -157,10 +235,10 @@ describe('last tab', () => {
   });
 
   it('does not redirect when the app was opened on another tab (deep link)', async () => {
-    mockPathname = '/events';
+    mockPathname = '/feed';
     await AsyncStorage.setItem(LAST_TAB_KEY, '/milk');
     await open(handler(['*']));
-    await waitFor(() => expect(tabIds()).toContain('events'));
+    await waitFor(() => expect(tabIds()).toContain('feed'));
     await act(async () => {
       await Promise.resolve();
     });
@@ -168,8 +246,8 @@ describe('last tab', () => {
   });
 
   it('saves the visited tab after the restore decision', async () => {
-    mockPathname = '/events';
+    mockPathname = '/feed';
     await open(handler(['*']));
-    await waitFor(async () => expect(await AsyncStorage.getItem(LAST_TAB_KEY)).toBe('/events'));
+    await waitFor(async () => expect(await AsyncStorage.getItem(LAST_TAB_KEY)).toBe('/feed'));
   });
 });

@@ -39,7 +39,6 @@ import { AdminBillingController } from './presentation/controllers/admin-billing
 import { AdminReconciliationController } from './presentation/controllers/admin-reconciliation.controller';
 import { AdminAuditController } from './presentation/controllers/admin-audit.controller';
 import { AdminHealthController } from './presentation/controllers/admin-health.controller';
-import { AdminFeedIngredientController } from './presentation/controllers/admin-feed-ingredient.controller';
 import { AdminRequirementPresetController } from './presentation/controllers/admin-requirement-preset.controller';
 import { AdminSystemController } from './presentation/controllers/admin-system.controller';
 import { AdminInsightsController } from './presentation/controllers/admin-insights.controller';
@@ -52,10 +51,7 @@ import { AdminInsightsService } from './application/services/admin-insights.serv
  * services (no reverse dep — billing knows nothing about admin) and `AuthModule`
  * for `PasswordService`. This is the seed of Milestone 13's admin panel;
  * RAKHAL-225 extends the identity with sessions/2FA/RBAC. `FeedModule` is
- * imported for the Feed Ingredient Master (RAKHAL-233) — reuses
- * `FeedIngredientService` directly, same "consume the owning module's service"
- * pattern as billing/subscription above (no reverse dep — feed knows nothing
- * about admin).
+ * imported for the requirement-preset editor (reuses the feed requirement-settings service).
  */
 @Module({
   imports: [
@@ -77,7 +73,6 @@ import { AdminInsightsService } from './application/services/admin-insights.serv
     AdminReconciliationController,
     AdminAuditController,
     AdminHealthController,
-    AdminFeedIngredientController,
     AdminRequirementPresetController,
     AdminSystemController,
     AdminAdminsController,

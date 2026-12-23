@@ -5,6 +5,7 @@ import {
   OFF_TARGET_TASK_EVENT,
 } from '../src/modules/feed/application/services/feed-plan-fit-sweep.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-459b (MILESTONE 27) — the daily plan-fit sweep: it stores one `FeedPlanFitDay` per (plan, cow, day)
@@ -77,26 +78,22 @@ describe('Feed plan fit sweep (e2e)', () => {
       data: { productionStatus: 'DRY', lastBcs: 3 },
     });
 
-    const ing = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E 459b Ingredient ${stamp}`,
-        pricePerKg: 8,
-        dmPct: 35,
-        cpPct: 8,
-      })
-      .expect(201);
+    await postFeedItem(ctx, owner, {
+      name: `E2E 459b Ingredient ${stamp}`,
+      pricePerKg: 8,
+      dmPct: 35,
+      cpPct: 8,
+    });
     const feedItemId = (
       await request(server())
         .post(api('/inventory/feed-items'))
         .set(...auth(owner))
         .send({
+          nutrition: { dmPct: 35, cpPct: 8, meMjPerKgDm: 10 },
           name: `E2E 459b Silage ${stamp}`,
           feedClass: 'FORAGE',
-          ingredientId: ing.body.data.id,
           unitId: 'unit_kg',
-          currentStock: 500,
+          initialStock: 500,
           costPerUnit: 8,
           purchaseDate: new Date().toISOString(),
         })

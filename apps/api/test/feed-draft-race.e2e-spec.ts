@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RD-089 (docs/TECH_DEBT.md) — two concurrent `POST /feed/grid/draft` calls for the same
@@ -42,26 +43,22 @@ describe('Feeding Grid — concurrent draft save race (e2e, RD-089)', () => {
       .expect(201);
     cattleId = cattle.body.data.id as string;
 
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E RD089 Ingredient ${Date.now()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-        cpPct: 16,
-      })
-      .expect(201);
+    await postFeedItem(ctx, owner, {
+      name: `E2E RD089 Ingredient ${Date.now()}`,
+      pricePerKg: 8,
+      dmPct: 90,
+      cpPct: 16,
+    });
 
     const item = await request(server())
       .post(api('/inventory/feed-items'))
       .set(...auth(owner))
       .send({
+        nutrition: { dmPct: 90, cpPct: 16, meMjPerKgDm: 10 },
         name: `E2E RD089 Item ${Date.now()}`,
         feedClass: 'CONCENTRATE',
-        ingredientId: ingredient.body.data.id as string,
         unitId: 'unit_kg',
-        currentStock: 100,
+        initialStock: 100,
         costPerUnit: 8,
         purchaseDate: new Date().toISOString(),
       })

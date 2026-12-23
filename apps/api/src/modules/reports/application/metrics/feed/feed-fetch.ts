@@ -49,8 +49,8 @@ export async function fetchPeriodRaw(
       totalRefusalKg: true,
       items: {
         select: {
-          ingredientId: true,
-          ingredientName: true,
+          sourceId: true,
+          feedName: true,
           actualKg: true,
         },
       },

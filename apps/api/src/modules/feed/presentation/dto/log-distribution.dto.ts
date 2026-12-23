@@ -15,15 +15,15 @@ import { trimString } from 'src/common/dto';
 
 /** One actual-distribution line. User request 2026-09-23: "Feed Today" must not be limited to
  * whatever's baked into the target TMR/concentrate recipe — a farm feeds whatever's actually in
- * front of the cow. `ingredientId` naming one of the concentration's own lines overrides that
- * line's actual/refusal kg (as before); naming any other real `FeedIngredient` catalogue entry adds
- * a brand new line to this distribution (`plannedKg: 0` — nothing was planned for it). Either way
- * the ingredient must exist in the catalogue (validated in `FeedDistributionService#create`). */
+ * front of the cow. `sourceId` naming one of the concentration's own lines (its `feedItemId`, or its
+ * `feedStockId` for a prepared-batch line) overrides that line's actual/refusal kg; naming any other
+ * inventory `FeedItem` adds a brand new line to this distribution (`plannedKg: 0` — nothing was
+ * planned for it). Either way the item must exist (validated in `FeedDistributionService#create`). */
 export class DistributionItemDto {
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  ingredientId!: string;
+  sourceId!: string;
 
   /** Actual kg distributed (defaults to the formula's planned amount if omitted). */
   @IsOptional()
@@ -40,8 +40,7 @@ export class DistributionItemDto {
   refusalKg?: number;
 
   /** A specific `FeedStock` lot to decrement `actualKg` from (real FK-backed linkage, user request
-   * 2026-07-17 — "feeding a cow deducts from that specific inventory feed stock"). Optional — omit
-   * to keep using the existing best-effort `FeedItem` FK-match decrement for this line. */
+   * 2026-07-17 — "feeding a cow deducts from that specific inventory feed stock"). Optional. */
   @IsOptional()
   @Transform(trimString)
   @IsString()
@@ -69,8 +68,8 @@ export class LogDistributionDto {
   notes?: string;
 
   /**
-   * Per-ingredient actual/refusal overrides. Omit to distribute exactly the
-   * planned amounts; partial lists fall back to planned for unlisted ingredients.
+   * Per-line actual/refusal overrides. Omit to distribute exactly the
+   * planned amounts; partial lists fall back to planned for unlisted lines.
    */
   @IsOptional()
   @IsArray()

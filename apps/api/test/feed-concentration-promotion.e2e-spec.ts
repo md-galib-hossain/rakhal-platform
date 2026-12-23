@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { seededCashAccountId } from './utils/finance';
-import { concentrateDerivedIngredientId, stockIngredient } from './utils/feed';
+import {
+  postFeedItem,
+  stockFeedItem,
+  concentrateDerivedFeedItemId,
+} from './utils/feed';
 
 /**
  * Feed Formulator — Phase 12.1 (2026-07-18, no ticket #, plan `composed-pondering-teapot`):
@@ -36,46 +40,51 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
   const api = (p: string): string => `${ctx.prefix}${p}`;
   const server = () => ctx.app.getHttpServer();
 
+  /** Is a live (non-archived) inventory item with this exact name listed? */
+  const itemListed = async (name: string): Promise<boolean> => {
+    const res = await request(server())
+      .get(
+        api(
+          `/inventory/feed-items?search=${encodeURIComponent(name)}&limit=100`,
+        ),
+      )
+      .set(...auth(owner))
+      .expect(200);
+    return (res.body.data as Array<{ name: string }>).some(
+      (i) => i.name === name,
+    );
+  };
+
   beforeAll(async () => {
     ctx = await createTestApp();
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
     financialAccountId = await seededCashAccountId(ctx, owner);
 
-    const created = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Promotion Base Ingredient ${Date.now()}`,
-        nutrientGroup: 'ENERGY',
-        pricePerKg: 20,
-        dmPct: 90,
-        cpPct: 15,
-        meMjPerKgDm: 11,
-      })
-      .expect(201);
+    const created = await postFeedItem(ctx, owner, {
+      name: `E2E Promotion Base Ingredient ${Date.now()}`,
+      pricePerKg: 20,
+      dmPct: 90,
+      cpPct: 15,
+      meMjPerKgDm: 11,
+    });
     ingredientId = created.body.data.id as string;
     // Finalize consumes inventory (no wallet, no buying) — stock the base ingredient at its price.
-    await stockIngredient(ctx, owner, ingredientId, { costPerKg: 20 });
+    await stockFeedItem(ctx, owner, ingredientId, { costPerKg: 20 });
 
     // A second, deliberately different-composition ingredient — used to prove live-sync actually
     // recomputes the promoted ingredient's %-nutrition on a composition change, not just its kg
     // totals. Scaling a *single*-ingredient formula linearly (e.g. 20kg → 40kg of the same thing)
     // would keep every %-based rate identical, which wouldn't actually exercise the sync logic.
-    const created2 = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Promotion Second Ingredient ${Date.now()}`,
-        nutrientGroup: 'PROTEIN',
-        pricePerKg: 35,
-        dmPct: 88,
-        cpPct: 40,
-        meMjPerKgDm: 12,
-      })
-      .expect(201);
+    const created2 = await postFeedItem(ctx, owner, {
+      name: `E2E Promotion Second Ingredient ${Date.now()}`,
+      pricePerKg: 35,
+      dmPct: 88,
+      cpPct: 40,
+      meMjPerKgDm: 12,
+    });
     ingredientId2 = created2.body.data.id as string;
-    await stockIngredient(ctx, owner, ingredientId2, { costPerKg: 35 });
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    await stockFeedItem(ctx, owner, ingredientId2, { costPerKg: 35 });
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 30_000);
 
   afterAll(async () => {
@@ -89,7 +98,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Empty Concentration ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
     // items:[] is only valid on PATCH (create requires a non-empty array) — emptying it here to
@@ -106,14 +115,14 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .expect(400);
   });
 
-  it('finalize once, edit + plain PATCH (no re-finalize), TMR reflects new values with the same ingredient id', async () => {
+  it('finalize once, edit + plain PATCH (no re-finalize), TMR reflects new values with the same promoted item id', async () => {
     const conc = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Live-Sync Concentrate ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 20 }],
+        items: [{ feedItemId: ingredientId, amountKg: 20 }],
       })
       .expect(201);
     const concId = conc.body.data.id as string;
@@ -124,10 +133,10 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       // RAKHAL-428: unlinked cost now requires a financialAccountId.
       .send({ financialAccountId })
       .expect(201);
-    const ingredientId1 = v1.body.data.ingredient.id as string;
+    const ingredientId1 = v1.body.data.feed_item.id as string;
     // dmPct back-derived from totals: dm_kg = 20*0.9=18, totalAsFed=20 → dmPct=90
-    expect(v1.body.data.ingredient.nutrition.dm_pct).toBeCloseTo(90, 1);
-    expect(v1.body.data.ingredient.nutrition.cp_pct).toBeCloseTo(15, 1);
+    expect(v1.body.data.feed_item.nutrition.dm_pct).toBeCloseTo(90, 1);
+    expect(v1.body.data.feed_item.nutrition.cp_pct).toBeCloseTo(15, 1);
     // RAKHAL-421: finalize also produces a FeedStock batch, qty defaulting to the formula's
     // total as-fed kg (20kg of a single ingredient here).
     expect(v1.body.data.stock).not.toBeNull();
@@ -141,7 +150,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E TMR Using Concentrate ${Date.now()}`,
-        items: [{ ingredientId: ingredientId1, amountKg: 10 }],
+        items: [{ feedItemId: ingredientId1, amountKg: 10 }],
       })
       .expect(201);
     const tmrCpKgBefore = tmr.body.data.totals.cp_kg;
@@ -153,21 +162,23 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .set(...auth(owner))
       .send({
         items: [
-          { ingredientId, amountKg: 20 },
-          { ingredientId: ingredientId2, amountKg: 20 },
+          { feedItemId: ingredientId, amountKg: 20 },
+          { feedItemId: ingredientId2, amountKg: 20 },
         ],
       })
       .expect(200);
 
-    // Ingredient count unchanged in the picker (still exactly one row for this concentration).
-    const listAfterPatch = await request(server())
-      .get(api('/feed/ingredients'))
+    // The promoted item stays ONE row, reports its 20 kg prepared batch as stock, and its profile followed the recipe (CP between the
+    // two ingredients': 15% and 40%).
+    const afterPatch = await request(server())
+      .get(api(`/inventory/feed-items/${ingredientId1}`))
       .set(...auth(owner))
       .expect(200);
-    const idsAfterPatch = (
-      listAfterPatch.body.data as Array<{ id: string }>
-    ).map((i) => i.id);
-    expect(idsAfterPatch).toContain(ingredientId1);
+    expect(afterPatch.body.data.currentStock).toBeCloseTo(20, 2);
+    expect(afterPatch.body.data.preparedStockKg).toBeCloseTo(20, 2);
+    expect(afterPatch.body.data.sourceConcentrationId).toBe(concId);
+    expect(afterPatch.body.data.nutrition.cpPct).toBeGreaterThan(15.5);
+    expect(afterPatch.body.data.nutrition.cpPct).toBeLessThan(40);
 
     // Re-fetching the TMR resolves the NEW values (live join) — the whole point of live-sync.
     const tmrAfterPatch = await request(server())
@@ -187,12 +198,12 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       // RAKHAL-428: unlinked cost now requires a financialAccountId.
       .send({ financialAccountId })
       .expect(201);
-    expect(v2.body.data.ingredient.id).toBe(ingredientId1);
+    expect(v2.body.data.feed_item.id).toBe(ingredientId1);
     expect(v2.body.data.stock).not.toBeNull();
     expect(v2.body.data.stock.id).not.toBe(v1.body.data.stock.id);
   });
 
-  it('a plain PATCH on a template that has never been finalized creates no FeedIngredient', async () => {
+  it('a plain PATCH on a template that has never been finalized creates no promoted FeedItem', async () => {
     // RD-077: asserted on the farm's *total* ingredient count before/after, so any spec running
     // in a parallel worker that created an ingredient in between failed it (seen as 943 vs 941).
     // Promotion names the ingredient after its template, so looking for that specific name proves
@@ -204,7 +215,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name,
-        items: [{ ingredientId, amountKg: 5 }],
+        items: [{ feedItemId: ingredientId, amountKg: 5 }],
       })
       .expect(201);
     const concId = conc.body.data.id as string;
@@ -212,27 +223,20 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
     await request(server())
       .patch(api(`/feed/concentrations/${concId}`))
       .set(...auth(owner))
-      .send({ items: [{ ingredientId, amountKg: 8 }] })
+      .send({ items: [{ feedItemId: ingredientId, amountKg: 8 }] })
       .expect(200);
 
-    const after = await request(server())
-      .get(api('/feed/ingredients'))
-      .set(...auth(owner))
-      .expect(200);
-    const promoted = (after.body.data as Array<{ name_en: string }>).filter(
-      (i) => i.name_en === name,
-    );
-    expect(promoted).toHaveLength(0);
+    expect(await itemListed(name)).toBe(false); // nothing was promoted
   });
 
-  it('deleting a finalized concentration also archives its promoted ingredient (single delete)', async () => {
+  it('deleting a finalized concentration also archives its promoted item (single delete)', async () => {
     const conc = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Delete-Cascade Concentrate ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 15 }],
+        items: [{ feedItemId: ingredientId, amountKg: 15 }],
       })
       .expect(201);
     const concId = conc.body.data.id as string;
@@ -243,44 +247,28 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       // RAKHAL-428: unlinked cost now requires a financialAccountId.
       .send({ financialAccountId })
       .expect(201);
-    const promotedIngredientId = finalized.body.data.ingredient.id as string;
 
-    // Promoted ingredient is visible in the picker before delete.
-    const before = await request(server())
-      .get(api('/feed/ingredients'))
-      .set(...auth(owner))
-      .expect(200);
-    expect(
-      (before.body.data as Array<{ id: string }>).some(
-        (i) => i.id === promotedIngredientId,
-      ),
-    ).toBe(true);
+    // The promoted item is listed (zero stock, never hidden for that) before the delete.
+    const promotedName = finalized.body.data.feed_item.name as string;
+    expect(await itemListed(promotedName)).toBe(true);
 
     await request(server())
       .delete(api(`/feed/concentrations/${concId}`))
       .set(...auth(owner))
       .expect(200);
 
-    // Ghost ingredient must not survive the source concentration's deletion.
-    const after = await request(server())
-      .get(api('/feed/ingredients'))
-      .set(...auth(owner))
-      .expect(200);
-    expect(
-      (after.body.data as Array<{ id: string }>).some(
-        (i) => i.id === promotedIngredientId,
-      ),
-    ).toBe(false);
+    // The promoted item must not survive the source concentration's deletion.
+    expect(await itemListed(promotedName)).toBe(false);
   });
 
-  it('bulk-deleting finalized concentrations also archives their promoted ingredients', async () => {
+  it('bulk-deleting finalized concentrations also archives their promoted items', async () => {
     const conc = await request(server())
       .post(api('/feed/concentrations'))
       .set(...auth(owner))
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Bulk-Delete-Cascade Concentrate ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 12 }],
+        items: [{ feedItemId: ingredientId, amountKg: 12 }],
       })
       .expect(201);
     const concId = conc.body.data.id as string;
@@ -291,7 +279,8 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       // RAKHAL-428: unlinked cost now requires a financialAccountId.
       .send({ financialAccountId })
       .expect(201);
-    const promotedIngredientId = finalized.body.data.ingredient.id as string;
+    const promotedName = finalized.body.data.feed_item.name as string;
+    expect(await itemListed(promotedName)).toBe(true);
 
     await request(server())
       .post(api('/feed/concentrations/bulk-delete'))
@@ -299,15 +288,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .send({ ids: [concId] })
       .expect(201);
 
-    const after = await request(server())
-      .get(api('/feed/ingredients'))
-      .set(...auth(owner))
-      .expect(200);
-    expect(
-      (after.body.data as Array<{ id: string }>).some(
-        (i) => i.id === promotedIngredientId,
-      ),
-    ).toBe(false);
+    expect(await itemListed(promotedName)).toBe(false);
   });
 
   it('RAKHAL-421: each finalize produces a new FeedStock batch, listed under /feed/stock; batchQuantityKg overrides the default', async () => {
@@ -317,7 +298,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .send({
         kind: 'CONCENTRATE_TEMPLATE',
         name: `E2E Stock-Batch Concentrate ${Date.now()}`,
-        items: [{ ingredientId, amountKg: 10 }],
+        items: [{ feedItemId: ingredientId, amountKg: 10 }],
       })
       .expect(201);
     const concId = conc.body.data.id as string;
@@ -346,7 +327,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       v1.body.data.stock.produced_cost_tk,
     );
     // The same promoted ingredient is reused (upsert), unlike the FeedStock batch above.
-    expect(v2.body.data.ingredient.id).toBe(v1.body.data.ingredient.id);
+    expect(v2.body.data.feed_item.id).toBe(v1.body.data.feed_item.id);
 
     const stockList = await request(server())
       .get(api('/feed/stock'))
@@ -368,8 +349,8 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
         targetWeightKg: 450,
         targetMilkL: 15,
         items: [
-          { ingredientId, amountKg: 10 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 10 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
@@ -381,7 +362,7 @@ describe('Feed Formulator — concentration promotion + live-sync (e2e)', () => 
       .send({ paymentMethod: 'CASH', financialAccountId })
       .expect(201);
 
-    expect(finalized.body.data.ingredient).toBeNull();
+    expect(finalized.body.data.feed_item).toBeNull();
     expect(finalized.body.data.stock).not.toBeNull();
     expect(finalized.body.data.stock.kind).toBe('FEED_MIXTURE');
   });

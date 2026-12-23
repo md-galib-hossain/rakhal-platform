@@ -18,6 +18,10 @@ import {
 } from '../../domain/requirements';
 import { aggregateRequirements } from '../../domain/requirement-aggregate';
 import {
+  mixedGroupWarning,
+  type MixedGroupWarning,
+} from '../../domain/group-requirement';
+import {
   isManualStale,
   ManualDynamicSnapshot,
   requirementsFromManual,
@@ -78,6 +82,20 @@ export interface ResolvedRequirement {
 export interface ResolvedCow extends ResolvedRequirement {
   cattleId: string;
   inputs: Record<string, unknown>;
+}
+
+/** What a recipe that targets an Animal Group is scored against (W1). Computed on read, never stored. */
+export interface GroupTarget {
+  groupId: string;
+  name: string | null;
+  /** The group was deleted (or is not this farm's): no requirement until a new group is chosen. */
+  removed: boolean;
+  /** Current active members. */
+  memberCount: number;
+  /** Mean of each current member's resolved requirement; null when removed or empty. */
+  requirements: Requirements | null;
+  /** The average ration may underfeed the hungriest members (warning only). */
+  warning: MixedGroupWarning | null;
 }
 
 /** Nutritional-requirements calculator (PRD §12.4, RAKHAL-081). Thin wrapper over the pure domain,
@@ -465,8 +483,8 @@ export class FeedRequirementsService {
   /**
    * Farm-wide "Today's Feed Requirement" rollup (2026-08-13, user request — doc's §5/§12
    * mockup: "Corn silage 300kg, Grass 180kg..."). Every active `FEED_MIXTURE` concentration's
-   * per-cow-per-day ingredient lines, multiplied by that ration's resolved headcount
-   * (INDIVIDUAL = 1, HERD = whole active herd), aggregated by ingredient across every ration
+   * per-cow-per-day feed lines, multiplied by that ration's resolved headcount
+   * (INDIVIDUAL = 1, HERD = whole active herd), aggregated by feed across every ration
    * on the farm. Read-only aggregation, no persisted state.
    */
   async getTodaysRequirement(farmId: string) {
@@ -490,7 +508,7 @@ export class FeedRequirementsService {
     // or not a program exists — it depends only on having cows.
     if (programs.size === 0) {
       return {
-        by_ingredient: [],
+        by_feed: [],
         by_ration: [],
         grand_total_kg: 0,
         requirement,
@@ -560,20 +578,18 @@ export class FeedRequirementsService {
       });
     }
 
-    const byIngredient = [...totalsByKey.entries()]
+    const byFeed = [...totalsByKey.entries()]
       .map(([key, totalKg]) => ({
-        ingredient_id: key,
+        feed_id: key,
         name: nameByKey.get(key) ?? key,
         total_kg: round2(totalKg),
       }))
       .sort((x, y) => y.total_kg - x.total_kg);
 
     return {
-      by_ingredient: byIngredient,
+      by_feed: byFeed,
       by_ration: byRation,
-      grand_total_kg: round2(
-        byIngredient.reduce((sum, i) => sum + i.total_kg, 0),
-      ),
+      grand_total_kg: round2(byFeed.reduce((sum, i) => sum + i.total_kg, 0)),
       requirement,
       has_active_ration: true,
     };
@@ -605,9 +621,12 @@ export class FeedRequirementsService {
       kind: string;
       targetType: string | null;
       cattleId: string | null;
+      animalGroupId?: string | null;
       targetWeightKg: number | null;
       targetMilkL: number | null;
     }[],
+    /** Pre-resolved group targets for the same rows (the list path resolves them once). */
+    groupTargets?: Map<string, GroupTarget>,
   ): Promise<Map<string, Requirements | null>> {
     const out = new Map<string, Requirements | null>();
     if (rows.length === 0) return out;
@@ -621,6 +640,17 @@ export class FeedRequirementsService {
       if (r.kind === 'CONCENTRATE_TEMPLATE') out.set(r.id, null);
     }
     if (scorable.length === 0) return out;
+
+    // W1: a GROUP recipe is scored against the mean of its group's current members, never a stored target.
+    const groupRows = scorable.filter(
+      (r) => r.targetType === 'GROUP' && r.animalGroupId,
+    );
+    const groups =
+      groupTargets ??
+      (await this.groupTargets(
+        farmId,
+        groupRows.map((r) => r.animalGroupId as string),
+      ));
 
     const directCattleIds = [
       ...new Set(
@@ -663,6 +693,16 @@ export class FeedRequirementsService {
 
     for (const row of scorable) {
       let req: Requirements | null = null;
+
+      if (row.targetType === 'GROUP') {
+        out.set(
+          row.id,
+          row.animalGroupId
+            ? (groups.get(row.animalGroupId)?.requirements ?? null)
+            : null,
+        );
+        continue;
+      }
 
       // MILESTONE 28: a manual cow's saved individual ration is scored against her manual requirement.
       const manualRow =
@@ -720,6 +760,119 @@ export class FeedRequirementsService {
     }
 
     return out;
+  }
+
+  /**
+   * W1: the requirement for each Animal Group, in a fixed number of queries whatever the group count: the mean of
+   * every current member's resolved per-cow requirement (`resolveMany`, so a manual override wins). A deleted or
+   * foreign group is `removed`; an empty one has no requirement. Never stored.
+   */
+  async groupTargets(
+    farmId: string,
+    groupIds: string[],
+  ): Promise<Map<string, GroupTarget>> {
+    const out = new Map<string, GroupTarget>();
+    const ids = [...new Set(groupIds)];
+    if (ids.length === 0) return out;
+
+    const [groups, members] = await Promise.all([
+      this.prisma.animalGroup.findMany({
+        where: { id: { in: ids }, farmId, deletedAt: null },
+        select: { id: true, name: true },
+      }),
+      this.prisma.animalGroupMember.findMany({
+        where: {
+          groupId: { in: ids },
+          farmId,
+          cattle: { ...activeHerd(farmId) },
+        },
+        select: { groupId: true, cattleId: true },
+      }),
+    ]);
+    const nameById = new Map(groups.map((g) => [g.id, g.name]));
+    const cattleByGroup = new Map<string, string[]>();
+    for (const m of members) {
+      const list = cattleByGroup.get(m.groupId) ?? [];
+      list.push(m.cattleId);
+      cattleByGroup.set(m.groupId, list);
+    }
+
+    const resolved = await this.resolveMany(farmId, [
+      ...new Set(members.map((m) => m.cattleId)),
+    ]);
+    const reqByCow = new Map(resolved.cows.map((c) => [c.cattleId, c]));
+
+    for (const id of ids) {
+      const name = nameById.get(id) ?? null;
+      if (name === null) {
+        out.set(id, {
+          groupId: id,
+          name: null,
+          removed: true,
+          memberCount: 0,
+          requirements: null,
+          warning: null,
+        });
+        continue;
+      }
+      const cows = (cattleByGroup.get(id) ?? [])
+        .map((cid) => reqByCow.get(cid))
+        .filter((c): c is ResolvedCow => c != null);
+      const reqs = cows.map((c) => c.requirements);
+      out.set(id, {
+        groupId: id,
+        name,
+        removed: false,
+        memberCount: cows.length,
+        requirements: reqs.length > 0 ? aggregateRequirements(reqs).mean : null,
+        warning: mixedGroupWarning(reqs, resolved.bands),
+      });
+    }
+    return out;
+  }
+
+  /** API shape of a group target's header fields (shared by `GET /feed/requirements?animalGroupId=` and the recipes). */
+  groupShape(t: GroupTarget | null) {
+    return {
+      animal_group_name: t?.name ?? null,
+      group_member_count: t ? t.memberCount : null,
+      group_removed: t?.removed ?? false,
+      mixed_group_warning: t?.warning
+        ? {
+            nutrient: t.warning.nutrient,
+            max_over_mean_pct: t.warning.maxOverMeanPct,
+            underfed_members: t.warning.underfedMembers,
+            member_count: t.warning.memberCount,
+          }
+        : null,
+    };
+  }
+
+  /** `GET /feed/requirements?animalGroupId=`: the mean per-cow requirement of the group's current members. */
+  async forGroup(farmId: string, groupId: string) {
+    const target = (await this.groupTargets(farmId, [groupId])).get(groupId);
+    return {
+      animal_group_id: groupId,
+      ...this.groupShape(target ?? null),
+      data_source: { weight: 'group_mean', milk_yield: 'group_mean' },
+      requirements: target?.requirements
+        ? this.reqShape(target.requirements)
+        : null,
+    };
+  }
+
+  /** The current active member ids of an Animal Group (W1: Feed Today feeds every one of them). */
+  async groupMemberIds(farmId: string, groupId: string): Promise<string[]> {
+    const rows = await this.prisma.animalGroupMember.findMany({
+      where: {
+        groupId,
+        farmId,
+        group: { deletedAt: null },
+        cattle: { ...activeHerd(farmId) },
+      },
+      select: { cattleId: true },
+    });
+    return rows.map((r) => r.cattleId);
   }
 
   /**

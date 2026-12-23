@@ -7,6 +7,7 @@ import {
   loginAs,
   TestContext,
 } from './utils/e2e';
+import { postFeedItem } from './utils/feed';
 
 /**
  * RAKHAL-445 (MILESTONE 26) — purchasing and sales against real feed lots: a purchase line creates
@@ -44,7 +45,7 @@ describe('Feed lots in purchasing + sales (e2e, RAKHAL-445)', () => {
         name: `E2E-445 Hay ${Date.now()}-${Math.random()}`,
         feedClass: 'FORAGE',
         unitId: 'unit_kg',
-        currentStock: 10,
+        initialStock: 10,
         costPerUnit: 5,
         purchaseDate: '2026-01-10T00:00:00.000Z',
         batchCode: 'LOT-OPEN',
@@ -181,37 +182,23 @@ describe('Feed lots in purchasing + sales (e2e, RAKHAL-445)', () => {
     );
   });
 
-  it('a purchase price refreshes the linked ingredient cost from the newest lot', async () => {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...bearer(owner))
-      .send({
-        name: `E2E-445 Ingredient ${Date.now()}-${Math.random()}`,
-        pricePerKg: 4,
-        dmPct: 90,
-        cpPct: 10,
-        meMjPerKgDm: 9,
-      })
-      .expect(201);
-    const ingredientId = (ingredient.body.data as { id: string }).id;
-    const created = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...bearer(owner))
-      .send({
-        name: `E2E-445 Linked ${Date.now()}-${Math.random()}`,
-        feedClass: 'CONCENTRATE',
-        ingredientId,
-        unitId: 'unit_kg',
-        currentStock: 1,
-        costPerUnit: 4,
-        purchaseDate: '2026-01-10T00:00:00.000Z',
-      })
-      .expect(201);
-    await purchase((created.body.data as { id: string }).id, 10, 17);
-
-    const override = await prisma.feedIngredientOverride.findFirstOrThrow({
-      where: { farmId: owner.farmId, ingredientId },
+  it('a purchase price becomes the item effective price (newest lot)', async () => {
+    const created = await postFeedItem(ctx, owner, {
+      name: `E2E-445 Priced ${Date.now()}-${Math.random()}`,
+      pricePerKg: 4,
+      stockKg: 1,
     });
-    expect(override.customPricePerKg).toBe(17);
+    const id = (created.body.data as { id: string }).id;
+    expect(created.body.data.effectivePricePerKg).toBe(4);
+    await purchase(id, 10, 17);
+
+    const item = await request(server())
+      .get(api(`/inventory/feed-items/${id}`))
+      .set(...bearer(owner))
+      .expect(200);
+    expect(item.body.data.effectiveCostPerUnit).toBe(17);
+    expect(item.body.data.effectivePricePerKg).toBe(17);
+    // The reference price is untouched; only the effective price follows the newest lot.
+    expect(item.body.data.defaultCostPerUnit).toBe(4);
   });
 });

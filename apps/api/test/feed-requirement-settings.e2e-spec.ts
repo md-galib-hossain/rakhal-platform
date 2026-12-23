@@ -4,7 +4,7 @@ import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 import { currentTotpCode } from './utils/totp';
 import { DEFAULT_REQUIREMENT_SETTINGS } from '../src/modules/feed/domain/requirement-settings';
 import { RequirementSettingsService } from '../src/modules/feed/application/services/requirement-settings.service';
-import { concentrateDerivedIngredientId } from './utils/feed';
+import { concentrateDerivedFeedItemId, createFeedItem } from './utils/feed';
 
 /**
  * Requirement settings as data — both surfaces (RAKHAL-409 farm, RAKHAL-410 admin;
@@ -56,7 +56,7 @@ describe('Requirement settings (e2e)', () => {
     settingsService = ctx.app.get(RequirementSettingsService);
     owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
     worker = await loginAs(ctx, 'worker@demo.rakhal.test', 'WorkerPass123');
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
 
     const login = await request(server())
       .post(api('/admin/auth/login'))
@@ -501,11 +501,7 @@ describe('Requirement settings (e2e)', () => {
 
     /** A Total Mixed Ration with a stored target, so it carries a requirement block. */
     async function createRation() {
-      const ingredients = await request(server())
-        .get(api('/feed/ingredients'))
-        .set(...auth(owner))
-        .expect(200);
-      const first = (ingredients.body.data.items ?? ingredients.body.data)[0];
+      const first = { id: await createFeedItem(ctx, owner) };
 
       const res = await request(server())
         .post(api('/feed/concentrations'))
@@ -518,8 +514,8 @@ describe('Requirement settings (e2e)', () => {
           targetWeightKg: 450,
           targetMilkL: 15,
           items: [
-            { ingredientId: first.id, amountKg: 10 },
-            { ingredientId: concentrateIngredientId, amountKg: 0 },
+            { feedItemId: first.id, amountKg: 10 },
+            { feedItemId: concentrateIngredientId, amountKg: 0 },
           ],
         })
         .expect(201);
@@ -551,11 +547,7 @@ describe('Requirement settings (e2e)', () => {
     });
 
     it('leaves a Concentrate Mixer template without a requirement, as before', async () => {
-      const ingredients = await request(server())
-        .get(api('/feed/ingredients'))
-        .set(...auth(owner))
-        .expect(200);
-      const first = (ingredients.body.data.items ?? ingredients.body.data)[0];
+      const first = { id: await createFeedItem(ctx, owner) };
 
       const res = await request(server())
         .post(api('/feed/concentrations'))
@@ -564,7 +556,7 @@ describe('Requirement settings (e2e)', () => {
           kind: 'CONCENTRATE_TEMPLATE',
           name: `E2E Requirement Template ${Date.now()}`,
           targetType: 'HERD',
-          items: [{ ingredientId: first.id, amountKg: 10 }],
+          items: [{ feedItemId: first.id, amountKg: 10 }],
         })
         .expect(201);
 

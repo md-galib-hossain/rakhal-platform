@@ -15,7 +15,6 @@ import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { ActivityLogService } from 'src/modules/activity/application/services/activity-log.service';
 import {
   diffNutrition,
-  NutrientKey,
   NutritionValues,
   validateNutrition,
 } from '../../domain/nutrition-profile';
@@ -26,10 +25,9 @@ export interface CreateProfileInput {
   nutritionSource?: NutritionSource;
   sourceRef?: string | null;
   note?: string | null;
-  copiedFromIngredientId?: string | null;
   supersedesId?: string | null;
-  /** Skip range validation — only for values copied from the Rakhal catalogue, which is Admin-curated:
-   * a quirk in a catalogue row must never block a farm from creating its own feed item. */
+  /** Skip range validation — only for system-generated profiles (starter catalogue, recipe totals):
+   * a quirk in computed values must never block creating the item. */
   trusted?: boolean;
 }
 
@@ -40,7 +38,7 @@ export interface ReviseBatchInput {
   note?: string | null;
   /** Optimistic concurrency: the batch `updatedAt` the caller last saw (ISO string). */
   expectedUpdatedAt?: string;
-  /** Also make the new profile the product's default for future batches (default true). */
+  /** Also make the new profile the product's current profile (default true). */
   makeDefault?: boolean;
 }
 
@@ -94,36 +92,10 @@ export class NutritionProfileService {
         nutritionSource: input.nutritionSource ?? 'FARM_ESTIMATE',
         sourceRef: input.sourceRef ?? null,
         note: input.note ?? null,
-        copiedFromIngredientId: input.copiedFromIngredientId ?? null,
         supersedesId: input.supersedesId ?? null,
         createdBy: userId,
       },
     });
-  }
-
-  /** Copy-once from the Rakhal catalogue (+ the farm's override). No live link is kept. */
-  async createFromIngredient(
-    farmId: string,
-    userId: string,
-    ingredientId: string,
-    tx?: Prisma.TransactionClient,
-    supersedesId?: string,
-  ): Promise<NutritionProfile> {
-    const catalogue = await this.resolver.catalogueValues(farmId, ingredientId);
-    if (!catalogue) throw new NotFoundException('Ingredient not found');
-    return this.create(
-      farmId,
-      userId,
-      {
-        values: catalogue.values,
-        nutritionSource: catalogue.nutritionSource,
-        copiedFromIngredientId: ingredientId,
-        supersedesId,
-        note: 'Copied from the Rakhal catalogue.',
-        trusted: true,
-      },
-      tx,
-    );
   }
 
   async get(farmId: string, id: string): Promise<NutritionProfile> {
@@ -159,21 +131,6 @@ export class NutritionProfileService {
     return chain;
   }
 
-  /** For a catalogue-copied profile: which nutrients no longer match today's catalogue+override. Null
-   * when the profile was typed by hand (nothing to compare) or the ingredient is gone. */
-  async differsFromCatalogue(
-    farmId: string,
-    profile: NutritionProfile,
-  ): Promise<NutrientKey[] | null> {
-    if (!profile.copiedFromIngredientId) return null;
-    const catalogue = await this.resolver.catalogueValues(
-      farmId,
-      profile.copiedFromIngredientId,
-    );
-    if (!catalogue) return null;
-    return diffNutrition(this.resolver.toValues(profile), catalogue.values);
-  }
-
   /** Edit a lot's nutrition: appends a new profile that supersedes the current one and repoints the batch. */
   async reviseBatch(
     farmId: string,
@@ -191,7 +148,6 @@ export class NutritionProfileService {
             nutritionSource: input.nutritionSource,
             sourceRef: input.sourceRef,
             note: input.note,
-            copiedFromIngredientId: current.copiedFromIngredientId,
             supersedesId: current.id,
           },
           tx,
@@ -223,7 +179,6 @@ export class NutritionProfileService {
             nutritionSource: previous.nutritionSource,
             sourceRef: previous.sourceRef,
             note: `Reverted to the profile from ${previous.createdAt.toISOString().slice(0, 10)}.`,
-            copiedFromIngredientId: previous.copiedFromIngredientId,
             supersedesId: current.id,
           },
           tx,
@@ -231,28 +186,6 @@ export class NutritionProfileService {
       },
       makeDefault: false,
       action: 'reverted',
-    });
-  }
-
-  /** Re-copies today's catalogue+override values into a new profile (the "Re-sync" button). */
-  async resyncBatch(farmId: string, userId: string, batchId: string) {
-    return this.replaceBatchProfile(farmId, userId, batchId, {
-      create: async (tx, current) => {
-        if (!current.copiedFromIngredientId) {
-          throw new BadRequestException(
-            'This profile was not copied from a catalogue ingredient',
-          );
-        }
-        return this.createFromIngredient(
-          farmId,
-          userId,
-          current.copiedFromIngredientId,
-          tx,
-          current.id,
-        );
-      },
-      makeDefault: false,
-      action: 're-synced from the catalogue',
     });
   }
 
@@ -310,7 +243,7 @@ export class NutritionProfileService {
       if (opts.makeDefault) {
         await tx.feedItem.update({
           where: { id: existing.feedItemId },
-          data: { defaultNutritionProfileId: profile.id },
+          data: { nutritionProfileId: profile.id },
         });
       }
       return profile;

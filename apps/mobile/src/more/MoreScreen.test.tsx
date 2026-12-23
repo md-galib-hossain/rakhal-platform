@@ -78,6 +78,15 @@ describe('MoreScreen: language settings', () => {
   });
 });
 
+describe('MoreScreen: navigation lives in the bottom bar expansion', () => {
+  it('has no Tasks or Feeding rows (they are in the More expansion)', async () => {
+    await open('en', { permissions: ['*'] });
+    await screen.findByTestId('screen-more');
+    expect(screen.queryByTestId('more-tasks-row')).toBeNull();
+    expect(screen.queryByTestId('more-feed-row')).toBeNull();
+  });
+});
+
 describe('MoreScreen: milking sessions settings', () => {
   it('shows 4 session checkboxes for owner and saves toggled selection via PATCH + offline cache', async () => {
     const h = await open('en', {

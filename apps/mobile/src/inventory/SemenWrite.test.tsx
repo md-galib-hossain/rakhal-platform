@@ -387,7 +387,7 @@ describe('semen screen wiring', () => {
       6,
     );
     expect(screen.getByTestId('inventory-add-tanks')).toBeTruthy();
-    expect(screen.getByTestId('inventory-add-batches')).toBeTruthy();
+    expect(screen.getByTestId('inventory-add-batch')).toBeTruthy();
     await tapUntil(
       () => fireEvent.press(screen.getByTestId('inventory-semen-tank-t1')),
       () => expect(screen.getByTestId('inventory-detail-sheet')).toBeTruthy(),

@@ -1,13 +1,12 @@
 /**
- * Recipe-line identity (MILESTONE 26, RAKHAL-447, ADR-026 D7). A line backed by an inventory product
- * (`feedItemId`) is keyed by that product — plus the pinned lot when there is one — because its
- * nutrition and price come from the lot, not the catalogue; any other line is keyed by its catalogue
- * ingredient. Distinct keys mean a lot-backed line and a catalogue line of the same ingredient can
- * share one lookup map without colliding. Pure — no framework/Prisma.
+ * Recipe-line identity (M28). A recipe line is backed by exactly one of an inventory product
+ * (`feedItemId`, plus an optional pinned lot) or a prepared batch (`feedStockId`). Nutrition and price
+ * never depend on stock quantity. Distinct keys let all lines share one lookup map. Pure — no
+ * framework/Prisma.
  */
 export interface RecipeLineRef {
-  ingredientId: string | null;
   feedItemId: string | null;
+  feedStockId?: string | null;
   feedItemBatchId?: string | null;
 }
 
@@ -17,12 +16,10 @@ export function lineKey(line: RecipeLineRef): string {
       ? `${line.feedItemId}:${line.feedItemBatchId}`
       : line.feedItemId;
   }
-  if (!line.ingredientId) {
-    throw new Error('A recipe line needs an ingredientId or a feedItemId');
-  }
-  return line.ingredientId;
+  if (line.feedStockId) return `stock:${line.feedStockId}`;
+  throw new Error('A recipe line needs a feedItemId or a feedStockId');
 }
 
-/** True when the line's nutrition comes from an inventory lot rather than the catalogue (D7). */
-export const isLotBacked = (line: RecipeLineRef): boolean =>
+/** True when the line's nutrition comes from an inventory item. */
+export const isItemLine = (line: RecipeLineRef): boolean =>
   line.feedItemId != null;

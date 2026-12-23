@@ -61,9 +61,9 @@ describe('computeRequirements (v2, RAKHAL-258)', () => {
   describe('pregnancy-stage DM table + continuous ME/CP curve', () => {
     it('adds nothing at day 0 / no gestation', () => {
       const none = computeRequirements({ weightKg: 450, milkTargetL: 0 });
-      expect(none.breakdown.dm.pregnancy).toBe(0);
-      expect(none.breakdown.me.pregnancy).toBe(0);
-      expect(none.breakdown.cp.pregnancy).toBe(0);
+      expect(none.breakdown!.dm.pregnancy).toBe(0);
+      expect(none.breakdown!.me.pregnancy).toBe(0);
+      expect(none.breakdown!.cp.pregnancy).toBe(0);
     });
 
     it('early pregnancy (day 45) already contributes a DM/ME/CP addend (continuous, no day-190 cliff)', () => {
@@ -72,9 +72,9 @@ describe('computeRequirements (v2, RAKHAL-258)', () => {
         milkTargetL: 0,
         gestationDays: 45,
       });
-      expect(early.breakdown.dm.pregnancy).toBeCloseTo(0.02 * 450, 2);
-      expect(early.breakdown.me.pregnancy).toBeGreaterThan(0);
-      expect(early.breakdown.cp.pregnancy).toBeGreaterThan(0);
+      expect(early.breakdown!.dm.pregnancy).toBeCloseTo(0.02 * 450, 2);
+      expect(early.breakdown!.me.pregnancy).toBeGreaterThan(0);
+      expect(early.breakdown!.cp.pregnancy).toBeGreaterThan(0);
     });
 
     it('escalates through the pregnancy-stage DM table', () => {
@@ -98,10 +98,10 @@ describe('computeRequirements (v2, RAKHAL-258)', () => {
         milkTargetL: 0,
         gestationDays: 270,
       });
-      expect(early.breakdown.dm.pregnancy).toBeCloseTo(10.0, 1); // 2.0% of 500
-      expect(mid.breakdown.dm.pregnancy).toBeCloseTo(10.5, 1); // 2.1%
-      expect(late.breakdown.dm.pregnancy).toBeCloseTo(11.0, 1); // 2.2%
-      expect(closeUp.breakdown.dm.pregnancy).toBeCloseTo(11.5, 1); // 2.3%
+      expect(early.breakdown!.dm.pregnancy).toBeCloseTo(10.0, 1); // 2.0% of 500
+      expect(mid.breakdown!.dm.pregnancy).toBeCloseTo(10.5, 1); // 2.1%
+      expect(late.breakdown!.dm.pregnancy).toBeCloseTo(11.0, 1); // 2.2%
+      expect(closeUp.breakdown!.dm.pregnancy).toBeCloseTo(11.5, 1); // 2.3%
     });
 
     it('ME/CP pregnancy addend grows monotonically and peaks at full term (day 280)', () => {
@@ -123,8 +123,8 @@ describe('computeRequirements (v2, RAKHAL-258)', () => {
       expect(late.meMj).toBeGreaterThan(mid.meMj);
       expect(term.meMj).toBeGreaterThan(late.meMj);
       expect(term.cpKg).toBeGreaterThan(late.cpKg);
-      expect(term.breakdown.me.pregnancy).toBeCloseTo(8.4, 1);
-      expect(term.breakdown.cp.pregnancy).toBeCloseTo(0.5, 1);
+      expect(term.breakdown!.me.pregnancy).toBeCloseTo(8.4, 1);
+      expect(term.breakdown!.cp.pregnancy).toBeCloseTo(0.5, 1);
     });
 
     it('caps the addend beyond day 280 (does not keep escalating)', () => {
@@ -197,8 +197,8 @@ describe('computeRequirements (v2, RAKHAL-258)', () => {
         milkTargetL: 0,
         animalType: 'HEIFER',
       });
-      expect(heifer.breakdown.dm.heiferGrowth).toBeGreaterThan(0);
-      expect(cow.breakdown.dm.heiferGrowth).toBe(0);
+      expect(heifer.breakdown!.dm.heiferGrowth).toBeGreaterThan(0);
+      expect(cow.breakdown!.dm.heiferGrowth).toBe(0);
       expect(heifer.dmKg).toBeGreaterThanOrEqual(cow.dmKg);
     });
   });

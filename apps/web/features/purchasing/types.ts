@@ -8,24 +8,35 @@
  * own `docs/IN_FLIGHT.md` entry for the full reasoning.
  */
 
-import type { EquipmentType, MedicineCategory, MedicineType } from "@/features/inventory/types";
+import type { EquipmentType, MedicineCategory, MedicineType, NutritionInput } from "@/features/inventory/types";
 import type { FeedClass } from "@/features/feed/types";
 
-export const EXPENSE_CATEGORIES = ["SALARY", "UTILITIES", "BREEDING", "TRANSFER_FEE", "DEPRECIATION"] as const;
+/** Every `ExpenseCategory` the backend can return. OTHER is the catch-all (RAKHAL-367); HEALTH is posted by the
+ * Health module at treatment time and BREEDING by Reproduction at AI time, so a row of either kind exists in the
+ * ledger even though only the first five are offered on the Record Expense form (`EXPENSE_FORM_CATEGORIES`). */
+export const EXPENSE_CATEGORIES = ["SALARY", "UTILITIES", "BREEDING", "TRANSFER_FEE", "DEPRECIATION", "OTHER", "HEALTH"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+/** What a farmer may record by hand. HEALTH rows are posted by the Health module, never typed here. */
+export const EXPENSE_FORM_CATEGORIES = ["SALARY", "UTILITIES", "BREEDING", "TRANSFER_FEE", "DEPRECIATION", "OTHER"] as const;
+
+/** Expenses another module posts: voiding one here voids the ledger document but not the treatment / insemination
+ * it came from, so Purchasing does not offer Void for them. */
+export const EXTERNALLY_POSTED_EXPENSE_CATEGORIES: readonly ExpenseCategory[] = ["HEALTH", "BREEDING"];
 
 /** `ExpenseCategory` -> seeded `LedgerAccount.code` (RAKHAL-333's default chart, 5xxx range) —
  * mirrors `EXPENSE_CATEGORY_LEDGER_CODE` in `expense.service.ts` exactly. Internal-only (the ledger
  * is never farmer-facing, `FINANCE_V2_DESIGN.md` §4.4/§9) — used only for the small "posts to X"
- * caption on the category select, never as a real accounting surface. Deliberately does **not**
- * offer an "Other" category: the backend enum has no OTHER value (no ledger account exists for one —
- * RD-060 — so offering it client-side would just produce a 400 the farmer can't explain). */
+ * caption on the category select, never as a real accounting surface. OTHER posts to 5900 (RAKHAL-367),
+ * HEALTH to 5100 Medicine (RAKHAL-419). */
 export const EXPENSE_CATEGORY_LEDGER_CODE: Record<ExpenseCategory, string> = {
   SALARY: "5200",
   UTILITIES: "5400",
   BREEDING: "5300",
   TRANSFER_FEE: "5500",
   DEPRECIATION: "5600",
+  OTHER: "5900",
+  HEALTH: "5100",
 };
 
 export interface Expense {
@@ -44,6 +55,18 @@ export interface Expense {
   voidedAt: string | null;
 }
 
+/** `GET /purchasing/expenses` row: the expense plus its server-derived payment state (the payable is joined
+ * server-side, so the table never guesses from a page of payables). `payableId` is null for an expense paid in
+ * full at creation. */
+export type ExpenseListRow = Expense & {
+  supplierName: string | null;
+  payableId: string | null;
+  dueDate: string | null;
+  paymentStatus: PayableStatus | null;
+  paidAmount: string;
+  outstanding: string;
+};
+
 export interface RecordExpensePayload {
   category: ExpenseCategory;
   description: string;
@@ -60,6 +83,10 @@ export interface RecordExpensePayload {
 export interface PurchaseLine {
   id: string;
   purchaseId: string;
+  /** `GET /purchasing/purchases/:id` joins the item name / unit / kind onto every line. */
+  itemKind?: "MEDICINE" | "FEED" | "EQUIPMENT";
+  itemName?: string;
+  itemUnit?: string | null;
   medicineId: string | null;
   feedItemId: string | null;
   equipmentId: string | null;
@@ -108,6 +135,8 @@ export interface Purchase {
  * includes the part paid at creation). The client never matches a purchase against the payables list. */
 export type PurchaseListRow = Omit<Purchase, "lines" | "payable"> & {
   _count: { lines: number };
+  supplierName: string | null;
+  dueDate: string | null;
   paymentStatus: PayableStatus | null;
   outstanding: string;
   paidAmount: string;
@@ -116,7 +145,7 @@ export type PurchaseListRow = Omit<Purchase, "lines" | "payable"> & {
 /** A brand-new inventory item created inside a purchase line (`PurchaseNewItemDto`, backend Business UX
  * Phase 2) — born with zero stock, the line adds the real lot in the same transaction. `unitId` is
  * required for MEDICINE and FEED; MEDICINE also needs `medicineType` + `medicineCategory`, FEED a
- * `feedClass` + either `ingredientId` (copies the catalogue nutrition) or a `nutrition` profile. */
+ * `feedClass` + a `nutrition` profile (DM/CP/ME required; the old `ingredientId` is gone). */
 export const PURCHASE_NEW_ITEM_KINDS = ["MEDICINE", "FEED", "EQUIPMENT"] as const;
 export type PurchaseNewItemKind = (typeof PURCHASE_NEW_ITEM_KINDS)[number];
 
@@ -128,7 +157,7 @@ export interface PurchaseNewItemPayload {
   medicineCategory?: MedicineCategory;
   feedClass?: FeedClass;
   feedSubType?: string;
-  ingredientId?: string;
+  nutrition?: NutritionInput;
   equipmentType?: EquipmentType;
 }
 
@@ -196,6 +225,8 @@ export interface PurchasableItemOption {
  * (RAKHAL-375's `ListPurchasesQueryDto`/`ListExpensesQueryDto`, both `CursorPaginationQueryDto`
  * subclasses). `paymentStatus` reuses `PayableStatus` — a real SQL `WHERE`, never post-filtering. */
 export interface PurchasingListFilters {
+  /** Server-side search: purchase number or supplier name (purchases), description or supplier (expenses). */
+  search?: string;
   from?: string;
   to?: string;
   supplierId?: string;
@@ -221,4 +252,22 @@ export interface PurchasingSummary {
     payable: PeriodMetric;
     purchaseOrders: PeriodMetric;
   };
+}
+
+/** `GET /purchasing/payables/:id/payments` row — one payment's share of this payable, oldest first. */
+export interface PayablePayment {
+  paymentId: string;
+  amount: string;
+  method: string;
+  transactionDate: string;
+  referenceNumber: string | null;
+  financialAccountId: string | null;
+}
+
+/** `POST /purchasing/payables/:id/payments` — atomic pay; the server picks the farm's account. */
+export interface PayPayablePayload {
+  amount: number;
+  method: string;
+  transactionDate: string;
+  referenceNumber?: string;
 }
