@@ -21,6 +21,7 @@ import { NumberField } from '../inventory/NumberField.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { TakaField } from '../sales/sell/TakaField.tsx';
 import { DateField, ItemPickerSheet, SupplierPickerSheet } from './Pickers.tsx';
 import { FieldHeader, InfoLine, PurchasingSheetFrame } from './PurchasingSheetFrame.tsx';
 import {
@@ -273,11 +274,11 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
                   error={le.qty ? t(le.qty) : undefined}
                   testID={`purchasing-line-${index}-qty`}
                 />
-                <NumberField
-                  label={`${t('purchasing.record.unitCost')} *`}
+                <TakaField
+                  label={`${line.unit ? t('purchasing.record.pricePer', { unit: line.unit }) : t('purchasing.record.unitCost')} *`}
                   value={line.unitCost}
                   onChange={(v) => setLine(line.key, { unitCost: v })}
-                  decimals={2}
+                  step={1}
                   error={le.cost ? t(le.cost) : undefined}
                   testID={`purchasing-line-${index}-cost`}
                 />
@@ -333,14 +334,13 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
           </ChipGroup>
         </View>
         {draft.payMode === 'PART' ? (
-          <NumberField
+          <TakaField
             label={`${t('purchasing.record.paidNow')} *`}
             value={draft.paidAmount}
             onChange={(v) => {
               setDraft((d) => ({ ...d, paidAmount: v }));
               setErrors((e) => ({ ...e, paid: undefined }));
             }}
-            decimals={2}
             error={errors.paid ? t(errors.paid) : undefined}
             testID="purchasing-record-paid"
           />

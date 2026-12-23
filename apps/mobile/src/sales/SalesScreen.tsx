@@ -1,12 +1,12 @@
 /**
- * Sales hub (T-20261222-galib-12), slice 1. Same page format as Purchasing: ONE sticky block (title, search + filter,
+ * Sales hub (T-20261222-galib-12), slice 1. Same page format as Purchasing: KPI tiles that scroll away, then ONE sticky block (title, search + filter,
  * segment chips Overview | Invoices | Dispatches) over a single FlatList with infinite scroll, a retry line and
  * pull-to-refresh. Overview is one row of the same list (KPI tiles, trend bars, by product, top buyers: plain Views, no
  * chart library). Invoices need `sales.read`; Dispatches need `finance.read` (the `/buyers` routes). Receiving money,
  * cancel / refund and dispatch receipt are online-only writes with idempotency keys (ADR-006 section 2). ADR-007: no shadows.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -43,6 +43,7 @@ import {
   PERIOD_PRESETS,
   SALES_TABS,
   activeFilterCount,
+  addDays,
   barFraction,
   bucketLabel,
   invoiceDisplay,
@@ -58,8 +59,9 @@ import { useDispatchSummary, useDispatches, useInvoices, useSalesSummary, type L
 type Row =
   | { kind: 'controls'; key: 'controls' }
   | { kind: 'overview'; key: 'overview' }
-  | { kind: 'invoice'; key: string; row: InvoiceRow }
-  | { kind: 'dispatch'; key: string; row: DispatchRow }
+  | { kind: 'day'; key: string; day: string }
+  | { kind: 'invoice'; key: string; row: InvoiceRow; first: boolean; last: boolean }
+  | { kind: 'dispatch'; key: string; row: DispatchRow; first: boolean; last: boolean }
   | { kind: 'state'; key: 'state' };
 
 export function SalesScreen() {
@@ -70,12 +72,15 @@ export function SalesScreen() {
   );
 }
 
-/* ------------------------------------------------------------------ cards */
+/* ------------------------------------------------------------------ rows */
 
-function CardShell({ children, label, onPress, testID }: { children: ReactNode; label: string; onPress: () => void; testID: string }) {
+/** Rows of one day are drawn as one bordered group: the first and last row round the corners. */
+function GroupRow({ children, label, first, last, onPress, testID }: { children: ReactNode; label: string; first: boolean; last: boolean; onPress: () => void; testID: string }) {
   const { colors, tokens } = useTheme();
+  const top = first ? tokens.radius.md : 0;
+  const bottom = last ? tokens.radius.md : 0;
   return (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.xs + 2 }}>
+    <View style={{ paddingHorizontal: tokens.spacing.md }}>
       <PressableSurface
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -83,18 +88,69 @@ function CardShell({ children, label, onPress, testID }: { children: ReactNode; 
         onPress={onPress}
         testID={testID}
         style={{
-          minHeight: tokens.touchTarget.min,
-          gap: 4,
-          padding: tokens.spacing.sm,
-          borderRadius: tokens.radius.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: tokens.spacing.sm,
+          minHeight: 64,
+          paddingHorizontal: tokens.spacing.sm,
+          paddingVertical: tokens.spacing.sm,
           borderWidth: 1,
+          borderTopWidth: first ? 1 : 0,
           borderColor: colors.border,
+          borderTopLeftRadius: top,
+          borderTopRightRadius: top,
+          borderBottomLeftRadius: bottom,
+          borderBottomRightRadius: bottom,
           backgroundColor: colors.card,
         }}
       >
         {children}
       </PressableSurface>
     </View>
+  );
+}
+
+/** The buyer's first letter in a tinted square: a quick anchor for the eye. Dropped at large font to keep the width. */
+function Initial({ name }: { name: string }) {
+  const { colors, tokens } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  if (fontScale >= 1.3) return null;
+  return (
+    <View style={{ width: 40, height: 40, borderRadius: tokens.radius.md, backgroundColor: colors.successTint, alignItems: 'center', justifyContent: 'center' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Text role="label" color="primaryText" style={{ fontWeight: '800' }}>
+        {[...name.trim()][0]?.toLocaleUpperCase() ?? '?'}
+      </Text>
+    </View>
+  );
+}
+
+/** Buyer and amount on the first line, what it was and its state on the second, anything owed on a third. */
+function SaleRowBody({ buyer, detail, amount, badge, owed }: { buyer: string; detail: string; amount: string; badge: ReactNode; owed?: string | null }) {
+  return (
+    <>
+      <Initial name={buyer} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 8 }}>
+          <Text role="label" weight="semibold" color="foreground" style={{ flexGrow: 1, flexShrink: 1 }}>
+            {buyer}
+          </Text>
+          <Text role="label" color="foreground" style={{ fontWeight: '800' }}>
+            {amount}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 8, rowGap: 2 }}>
+          <Text role="caption" color="mutedForeground" style={{ flexGrow: 1, flexShrink: 1 }}>
+            {detail}
+          </Text>
+          {badge}
+        </View>
+        {owed ? (
+          <Text role="caption" color="destructiveText" style={{ fontWeight: '600' }}>
+            {owed}
+          </Text>
+        ) : null}
+      </View>
+    </>
   );
 }
 
@@ -106,7 +162,22 @@ function useDay() {
   };
 }
 
-function InvoiceCard({ row, onOpen }: { row: InvoiceRow; onOpen: (row: InvoiceRow) => void }) {
+function DayHeader({ day }: { day: string }) {
+  const { t } = useLocale();
+  const { tokens } = useTheme();
+  const label = useDay();
+  const today = todayIso();
+  const text = day === today ? t('tasks.create.dueToday') : day === addDays(today, -1) ? t('purchasing.date.yesterday') : label(day);
+  return (
+    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.xs }}>
+      <Text role="caption" color="mutedForeground" style={{ fontWeight: '700' }} accessibilityRole="header">
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function InvoiceCard({ row, first, last, onOpen }: { row: InvoiceRow; first: boolean; last: boolean; onOpen: (row: InvoiceRow) => void }) {
   const { t } = useLocale();
   const format = useFormat();
   const day = useDay();
@@ -115,29 +186,25 @@ function InvoiceCard({ row, onOpen }: { row: InvoiceRow; onOpen: (row: InvoiceRo
   const buyer = row.customerName ?? t('sales.customer.walkIn');
   const owed = row.status === 'CONFIRMED' && row.due > 0.004 ? row.due : 0;
   return (
-    <CardShell
+    <GroupRow
       label={`${row.number}, ${buyer}, ${day(row.date)}, ${format.moneySafe(row.total)}, ${status}${owed > 0 ? `, ${t('sales.detail.due')} ${format.moneySafe(owed)}` : ''}`}
+      first={first}
+      last={last}
       onPress={() => onOpen(row)}
       testID={`sales-invoice-${row.id}`}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="label" weight="semibold" color="foreground" style={{ flex: 1 }}>
-          {row.number}
-        </Text>
-        <StatusBadge tone={INVOICE_TONE[display]} label={status} />
-      </View>
-      <Text role="caption" color="mutedForeground">{`${buyer} · ${day(row.date)}${row.lineType ? ` · ${t(LINE_TYPE_KEY[row.lineType])}` : ''}`}</Text>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="label" weight="semibold" color="foreground">
-          {format.moneySafe(row.total)}
-        </Text>
-        {owed > 0 ? <Text role="label" color="destructiveText">{`${t('sales.detail.due')} ${format.moneySafe(owed)}`}</Text> : null}
-      </View>
-    </CardShell>
+      <SaleRowBody
+        buyer={buyer}
+        detail={`${row.number}${row.lineType ? ` · ${t(LINE_TYPE_KEY[row.lineType])}` : ''}`}
+        amount={format.moneySafe(row.total)}
+        badge={<StatusBadge tone={INVOICE_TONE[display]} label={status} />}
+        owed={owed > 0 && row.total - owed > 0.004 ? `${t('sales.detail.due')} ${format.moneySafe(owed)}` : null}
+      />
+    </GroupRow>
   );
 }
 
-function DispatchCard({ row, onOpen }: { row: DispatchRow; onOpen: (row: DispatchRow) => void }) {
+function DispatchCard({ row, first, last, onOpen }: { row: DispatchRow; first: boolean; last: boolean; onOpen: (row: DispatchRow) => void }) {
   const { t } = useLocale();
   const format = useFormat();
   const day = useDay();
@@ -145,24 +212,26 @@ function DispatchCard({ row, onOpen }: { row: DispatchRow; onOpen: (row: Dispatc
   const buyer = row.buyerName ?? t('sales.customer.walkIn');
   const litres = `${format.numberSafe(row.litres)} ${t('sales.unit.litre')}`;
   return (
-    <CardShell label={`${row.number}, ${buyer}, ${day(row.date)}, ${litres}, ${format.moneySafe(row.amount)}, ${status}`} onPress={() => onOpen(row)} testID={`sales-dispatch-${row.id}`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="label" weight="semibold" color="foreground" style={{ flex: 1 }}>
-          {row.number}
-        </Text>
-        <StatusBadge tone={DISPATCH_TONE[row.status]} label={status} />
-      </View>
-      <Text role="caption" color="mutedForeground">{`${buyer} · ${day(row.date)}`}</Text>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="label" weight="semibold" color="foreground">
-          {format.moneySafe(row.amount)}
-        </Text>
-        <Text role="label" color="mutedForeground">
-          {litres}
-        </Text>
-      </View>
-    </CardShell>
+    <GroupRow
+      label={`${row.number}, ${buyer}, ${day(row.date)}, ${litres}, ${format.moneySafe(row.amount)}, ${status}`}
+      first={first}
+      last={last}
+      onPress={() => onOpen(row)}
+      testID={`sales-dispatch-${row.id}`}
+    >
+      <SaleRowBody buyer={buyer} detail={`${row.number} · ${litres}`} amount={format.moneySafe(row.amount)} badge={<StatusBadge tone={DISPATCH_TONE[row.status]} label={status} />} />
+    </GroupRow>
   );
+}
+
+/** Puts a day heading before each run of same-day rows (the server already sorts newest first). */
+function groupByDay<T extends { id: string; date: string }>(list: readonly T[], make: (row: T, first: boolean, last: boolean) => Row): Row[] {
+  return list.flatMap((row, i): Row[] => {
+    const first = list[i - 1]?.date !== row.date;
+    const last = list[i + 1]?.date !== row.date;
+    const item = make(row, first, last);
+    return first ? [{ kind: 'day', key: `day-${row.id}`, day: row.date }, item] : [item];
+  });
 }
 
 /* ------------------------------------------------------------------ overview */
@@ -175,6 +244,46 @@ function Section({ title, children, testID }: { title: string; children: ReactNo
         {title}
       </Text>
       {children}
+    </View>
+  );
+}
+
+/** One column per day or month, so a month of zeroes takes no room. The best one is named above the columns. */
+function TrendColumns({ points, money }: { points: readonly { bucket: string; amount: number }[]; money: (n: number) => string }) {
+  const { colors, tokens } = useTheme();
+  const max = Math.max(0, ...points.map((p) => p.amount));
+  const best = points.find((p) => p.amount === max);
+  const spoken = points.filter((p) => p.amount > 0).map((p) => `${bucketLabel(p.bucket)} ${money(p.amount)}`).join(', ');
+  return (
+    <View accessible accessibilityLabel={spoken || money(0)} style={{ gap: 6 }} testID="sales-trend-chart">
+      {best && max > 0 ? (
+        <Text role="caption" color="mutedForeground">
+          {`${bucketLabel(best.bucket)} · ${money(best.amount)}`}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 96 }}>
+        {points.map((p) => (
+          <View
+            key={p.bucket}
+            style={{
+              flex: 1,
+              height: p.amount > 0 ? Math.max(4, Math.round(barFraction(p.amount, max) * 96)) : 2,
+              borderRadius: tokens.radius.sm,
+              backgroundColor: p.amount > 0 ? colors.primary : colors.muted,
+            }}
+          />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+        <Text role="caption" color="mutedForeground">
+          {bucketLabel(points[0]?.bucket ?? '')}
+        </Text>
+        {points.length > 1 ? (
+          <Text role="caption" color="mutedForeground">
+            {bucketLabel(points[points.length - 1]!.bucket)}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -205,25 +314,14 @@ function Overview({ summary, onRetry }: { summary: Loaded<SalesSummary>; onRetry
   const { tokens } = useTheme();
   const data = summary.data;
   const money = (n: number) => format.moneySafe(n);
-  const count = (n: number) => format.numberSafe(Math.round(n));
-  const tiles: KpiTile[] = [
-    { key: 'total', label: t('sales.kpi.total'), value: data ? data.totalSales.current : null, format: money },
-    { key: 'paid', label: t('sales.kpi.paid'), value: data ? data.paid.current : null, format: money },
-    { key: 'due', label: t('sales.kpi.outstanding'), value: data ? data.outstanding.current : null, format: money, tone: 'owed' },
-    { key: 'invoices', label: t('sales.kpi.invoices'), value: data ? data.invoices.current : null, format: count },
-  ];
   if (summary.status === 'error' && !data) return <ErrorState kind="network" onRetry={onRetry} testID="sales-overview-error" />;
-  const maxTrend = data ? Math.max(0, ...data.trend.map((x) => x.amount)) : 0;
   const maxProduct = data ? Math.max(0, ...data.byProduct.map((x) => x.amount)) : 0;
   const maxBuyer = data ? Math.max(0, ...data.topBuyers.map((x) => x.amount)) : 0;
   return (
     <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.md }} testID="sales-overview">
-      <PurchasingKpiRow tiles={tiles} testID="sales-kpis" />
       {data && data.trend.length > 0 ? (
         <Section title={t('sales.overview.trend')} testID="sales-trend">
-          {data.trend.map((x) => (
-            <BarLine key={x.bucket} label={bucketLabel(x.bucket)} value={money(x.amount)} fraction={barFraction(x.amount, maxTrend)} />
-          ))}
+          <TrendColumns points={data.trend} money={money} />
         </Section>
       ) : null}
       {data && data.byProduct.length > 0 ? (
@@ -323,7 +421,7 @@ function SalesContent() {
 
   const invoices = useInvoices(search, filters, tab === 'invoices');
   const dispatches = useDispatches(filters, tab === 'dispatches');
-  const summary = useSalesSummary(filters, tab === 'overview');
+  const summary = useSalesSummary(filters, tab !== 'dispatches');
   const dispatchSummary = useDispatchSummary(tab === 'dispatches');
 
   const filterCount = activeFilterCount(filters, tab);
@@ -333,8 +431,8 @@ function SalesContent() {
   const refreshing = tab === 'overview' ? summary.refreshing : (list?.refreshing ?? false);
 
   const items: Row[] = useMemo(() => {
-    if (tab === 'invoices') return invoices.items.map((row) => ({ kind: 'invoice', key: row.id, row }));
-    if (tab === 'dispatches') return dispatches.items.map((row) => ({ kind: 'dispatch', key: row.id, row }));
+    if (tab === 'invoices') return groupByDay(invoices.items, (row, first, last) => ({ kind: 'invoice', key: row.id, row, first, last }));
+    if (tab === 'dispatches') return groupByDay(dispatches.items, (row, first, last) => ({ kind: 'dispatch', key: row.id, row, first, last }));
     return [{ kind: 'overview', key: 'overview' }];
   }, [tab, invoices.items, dispatches.items]);
   const showItems = status === 'ready' && items.length > 0;
@@ -369,6 +467,39 @@ function SalesContent() {
     { key: 'transit', label: t('sales.dispatch.pending'), value: dispatchSummary.data ? dispatchSummary.data.inTransit : null, format: (n) => format.numberSafe(n) },
   ];
 
+  const filterButton = (
+    <PressableSurface
+      accessibilityRole="button"
+      accessibilityLabel={t('purchasing.filter.title')}
+      pressedStyle="overlay"
+      onPress={() => setFilterOpen(true)}
+      testID="sales-filters-button"
+      style={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        minWidth: tokens.touchTarget.min,
+        height: tokens.touchTarget.min,
+        borderRadius: tokens.radius.md,
+        borderWidth: 1,
+        borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
+        backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
+        flexShrink: 0,
+      }}
+    >
+      <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
+      {filterCount > 0 ? (
+        <View
+          testID="sales-filter-count"
+          style={{ position: 'absolute', top: 6, right: 6, backgroundColor: colors.primary, minWidth: 16, height: 16, borderRadius: tokens.radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}
+        >
+          <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
+            {format.numberSafe(filterCount)}
+          </Text>
+        </View>
+      ) : null}
+    </PressableSurface>
+  );
+
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="sales-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
@@ -378,9 +509,10 @@ function SalesContent() {
             {t('sales.title')}
           </Text>
           {canSell ? <Button label={t('sales.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setSellOpen(true)} testID="sales-new" /> : null}
+          {tab === 'invoices' ? null : filterButton}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          {tab === 'invoices' ? (
+        {tab === 'invoices' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <SearchField
                 value={localSearch}
@@ -392,53 +524,28 @@ function SalesContent() {
                 testID="sales-search"
               />
             </View>
-          ) : (
-            <View style={{ flex: 1 }} />
-          )}
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('purchasing.filter.title')}
-            pressedStyle="overlay"
-            onPress={() => setFilterOpen(true)}
-            testID="sales-filters-button"
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-              backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
-              flexShrink: 0,
-            }}
-          >
-            <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
-            {filterCount > 0 ? (
-              <View
-                testID="sales-filter-count"
-                style={{ position: 'absolute', top: 6, right: 6, backgroundColor: colors.primary, minWidth: 16, height: 16, borderRadius: tokens.radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}
-              >
-                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                  {format.numberSafe(filterCount)}
-                </Text>
-              </View>
-            ) : null}
-          </PressableSurface>
-        </View>
+            {filterButton}
+          </View>
+        ) : null}
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('sales.tabs.label')} testID="sales-tabs" />
       </View>
     </View>
   );
 
-  const listHeader =
-    tab === 'dispatches' ? (
-      <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, backgroundColor: colors.card }}>
-        <PurchasingKpiRow tiles={dispatchTiles} testID="sales-dispatch-kpis" />
-      </View>
-    ) : (
-      <View style={{ height: tokens.spacing.xs, backgroundColor: colors.card }} />
-    );
+  const sales = summary.data;
+  const salesTiles: KpiTile[] = [
+    { key: 'total', label: t('sales.kpi.total'), value: sales ? sales.totalSales.current : null, format: (n) => format.moneySafe(n) },
+    { key: 'paid', label: t('sales.kpi.paid'), value: sales ? sales.paid.current : null, format: (n) => format.moneySafe(n) },
+    { key: 'due', label: t('sales.kpi.outstanding'), value: sales ? sales.outstanding.current : null, format: (n) => format.moneySafe(n), tone: 'owed' },
+    { key: 'invoices', label: t('sales.kpi.invoices'), value: sales ? sales.invoices.current : null, format: (n) => format.numberSafe(Math.round(n)) },
+  ];
+
+  // KPI tiles sit above the sticky controls and scroll away, as on the other list pages.
+  const listHeader = (
+    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.xs, backgroundColor: colors.card }}>
+      {tab === 'dispatches' ? <PurchasingKpiRow tiles={dispatchTiles} testID="sales-dispatch-kpis" /> : <PurchasingKpiRow tiles={salesTiles} testID="sales-kpis" />}
+    </View>
+  );
 
   let empty: ReactNode;
   if (status === 'loading') {
@@ -486,19 +593,19 @@ function SalesContent() {
         return <>{empty}</>;
       case 'overview':
         return <Overview summary={summary} onRetry={summary.reload} />;
+      case 'day':
+        return <DayHeader day={item.day} />;
       case 'invoice':
-        return <InvoiceCard row={item.row} onOpen={setSelInvoice} />;
+        return <InvoiceCard row={item.row} first={item.first} last={item.last} onOpen={setSelInvoice} />;
       default:
-        return <DispatchCard row={item.row} onOpen={setSelDispatch} />;
+        return <DispatchCard row={item.row} first={item.first} last={item.last} onOpen={setSelDispatch} />;
     }
   };
 
   const refreshList = () => {
-    if (tab === 'overview') summary.refresh();
-    else {
-      list?.refresh();
-      if (tab === 'dispatches') dispatchSummary.refresh();
-    }
+    list?.refresh();
+    if (tab === 'dispatches') dispatchSummary.refresh();
+    else summary.refresh();
   };
 
   return (

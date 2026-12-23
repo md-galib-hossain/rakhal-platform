@@ -19814,6 +19814,10 @@
             ],
             "type": "string"
           },
+          "pricePerLitre": {
+            "minimum": 0.01,
+            "type": "number"
+          },
           "referenceNumber": {
             "type": "string"
           },
