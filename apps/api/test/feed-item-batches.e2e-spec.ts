@@ -47,7 +47,7 @@ describe('Feed item batches + nutrition (e2e)', () => {
         feedClass: 'FORAGE',
         feedSubType: 'HAY',
         unitId: 'unit_kg',
-        currentStock: 10,
+        initialStock: 10,
         costPerUnit: 5,
         purchaseDate: '2026-01-10T00:00:00.000Z',
         batchCode: 'LOT-A',
@@ -99,17 +99,17 @@ describe('Feed item batches + nutrition (e2e)', () => {
         farmId: owner.farmId,
         createdAt: { gte: startedAt },
         batches: { none: {} },
-        itemDefaults: { none: {} },
+        items: { none: {} },
       },
     });
     await ctx.app.close();
   });
 
-  it('creates an item with typed nutrition and NO linked ingredient', async () => {
+  it('creates an item with typed nutrition and an opening lot', async () => {
     const res = await createManual();
     expect(res.status).toBe(201);
     const item = res.body.data;
-    expect(item.ingredientId).toBeNull();
+    expect(item.nutritionProfileId).toBe(item.nutrition.id);
     expect(item.batches).toHaveLength(1);
     expect(item.batches[0].batchCode).toBe('LOT-A');
     expect(item.nutrition.cpPct).toBe(9);
@@ -118,7 +118,7 @@ describe('Feed item batches + nutrition (e2e)', () => {
     expect(item.currentStock).toBe(10);
   });
 
-  it('rejects an item with neither nutrition nor an ingredient, and out-of-range profiles', async () => {
+  it('rejects an item without nutrition, and out-of-range profiles', async () => {
     const none = await request(server())
       .post(api('/inventory/feed-items'))
       .set(...auth(owner))
@@ -126,11 +126,12 @@ describe('Feed item batches + nutrition (e2e)', () => {
         name: `E2E No Nutrition ${Date.now()}`,
         feedClass: 'FORAGE',
         unitId: 'unit_kg',
-        currentStock: 1,
+        initialStock: 1,
         costPerUnit: 1,
         purchaseDate: '2026-01-10T00:00:00.000Z',
       });
     expect(none.status).toBe(400);
+    expect(JSON.stringify(none.body)).toContain('nutrition');
 
     const bad = await createManual({}, { ...hay(), ndfPct: 30, adfPct: 40 });
     expect(bad.status).toBe(400);
@@ -138,27 +139,101 @@ describe('Feed item batches + nutrition (e2e)', () => {
     expect((await createManual({}, hay(200))).status).toBe(400);
   });
 
-  it('copies nutrition once from a linked catalogue ingredient', async () => {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Copy Ingredient ${Date.now()}-${Math.random()}`,
-        pricePerKg: 12,
-        dmPct: 90,
-        cpPct: 22,
-        meMjPerKgDm: 12,
-      })
-      .expect(201);
+  it('creates an item with ZERO stock (no lot) and keeps it', async () => {
     const res = await createManual({
-      ingredientId: ingredient.body.data.id,
-      nutrition: undefined,
+      initialStock: undefined,
+      costPerUnit: undefined,
+      batchCode: undefined,
+      defaultCostPerUnit: 6,
     });
     expect(res.status).toBe(201);
-    expect(res.body.data.nutrition.cpPct).toBe(22);
-    expect(res.body.data.nutrition.copiedFromIngredientId).toBe(
-      ingredient.body.data.id,
+    const item = res.body.data;
+    expect(item.batches).toHaveLength(0);
+    expect(item.currentStock).toBe(0);
+    expect(item.inStock).toBe(false);
+    expect(item.defaultCostPerUnit).toBe(6);
+    expect(item.effectiveCostPerUnit).toBe(6); // no lot: the reference price
+    expect(item.nutrition.cpPct).toBe(9);
+
+    // It is listed and available to formulation with its nutrition and price, with no stock.
+    const formulation = await request(server())
+      .get(api('/inventory/feed-items/formulation'))
+      .set(...auth(owner))
+      .expect(200);
+    const row = (
+      formulation.body.data as Array<{
+        id: string;
+        currentStock: number;
+        effectivePricePerKg: number;
+        nutrition: { cpPct: number };
+      }>
+    ).find((r) => r.id === item.id);
+    expect(row).toBeDefined();
+    expect(row!.currentStock).toBe(0);
+    expect(row!.effectivePricePerKg).toBe(6);
+    expect(row!.nutrition.cpPct).toBe(9);
+  });
+
+  it('restock keeps the item nutrition; draining to zero never deletes or hides the item', async () => {
+    const created = await createManual({
+      initialStock: undefined,
+      costPerUnit: undefined,
+      batchCode: undefined,
+      defaultCostPerUnit: 6,
+    });
+    const id = created.body.data.id as string;
+    const profileId = created.body.data.nutritionProfileId as string;
+
+    const restocked = await restock(id, {
+      currentStock: 12,
+      costPerUnit: 9,
+      purchaseDate: '2026-02-10T00:00:00.000Z',
+    });
+    expect(restocked.status).toBe(201);
+    expect(restocked.body.data.nutritionProfileId).toBe(profileId); // item profile untouched
+    expect(restocked.body.data.batches[0].nutritionProfileId).toBe(profileId); // lot defaults to it
+    expect(restocked.body.data.effectiveCostPerUnit).toBe(9); // newest lot beats the reference price
+
+    await feedItems.adjustStock(owner.farmId, ownerUserId, id, {
+      adjustment: -12,
+      reason: 'ADJUSTMENT',
+    });
+    const after = await request(server())
+      .get(api(`/inventory/feed-items/${id}`))
+      .set(...auth(owner))
+      .expect(200);
+    expect(after.body.data.currentStock).toBe(0);
+    expect(after.body.data.inStock).toBe(false);
+    expect(after.body.data.nutritionProfileId).toBe(profileId);
+    expect(after.body.data.archivedAt ?? null).toBeNull();
+
+    const list = await request(server())
+      .get(
+        api(
+          '/inventory/feed-items?search=' +
+            encodeURIComponent(after.body.data.name),
+        ),
+      )
+      .set(...auth(owner))
+      .expect(200);
+    expect((list.body.data.items ?? list.body.data) as unknown[]).toHaveLength(
+      1,
     );
+  });
+
+  it('editing the item nutrition appends a profile and repoints the item; old lots keep theirs', async () => {
+    const created = await createManual();
+    const id = created.body.data.id as string;
+    const oldProfile = created.body.data.nutritionProfileId as string;
+    const edited = await request(server())
+      .patch(api(`/inventory/feed-items/${id}`))
+      .set(...auth(owner))
+      .send({ nutrition: hay(20) })
+      .expect(200);
+    expect(edited.body.data.nutritionProfileId).not.toBe(oldProfile);
+    expect(edited.body.data.nutrition.cpPct).toBe(20);
+    expect(edited.body.data.nutrition.supersedesId).toBe(oldProfile);
+    expect(edited.body.data.batches[0].nutrition.cpPct).toBe(9);
   });
 
   it('restock adds a separate lot with its own nutrition; the product shows summed stock', async () => {
@@ -189,7 +264,7 @@ describe('Feed item batches + nutrition (e2e)', () => {
     const rows = (list.body.data.items ?? list.body.data) as unknown[];
     expect(rows).toHaveLength(1);
 
-    // A restock without nutrition inherits the item's default profile.
+    // A restock without nutrition inherits the item's own profile (LOT-B's typed values became the item's current profile).
     const inherit = await restock(id, {
       currentStock: 5,
       costPerUnit: 8,

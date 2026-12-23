@@ -13,9 +13,9 @@ import {
   ln2Pct,
   parseSlotNumber,
   slotInDeclaredRange,
-  storageAffordance,
   strawOccupancyPct,
 } from '../src/inventory/semen-storage.ts';
+import { batchesOutsideTanks, tubeFill } from '../src/inventory/semen-tree-model.ts';
 import type { SemenBatchRow } from '../src/inventory/inventory-model.ts';
 
 const TANK = { id: 't1', numCanisters: 4, numGoblets: 6 };
@@ -99,7 +99,6 @@ test('empty tank with no counts has an empty grid, not a fake one', () => {
   assert.equal(map.canisterCount, 0);
   assert.equal(map.gobletCount, 0);
   assert.deepEqual(map.canisters, []);
-  assert.deepEqual(storageAffordance(map), { key: 'inventory.semen.map.noSlots', params: {} });
 });
 
 test('a huge typo in the tank record is capped, and the overflow batches stay visible as unmapped', () => {
@@ -185,17 +184,19 @@ test('declared grid smaller than a label keeps the batch visible as unmapped', (
   assert.deepEqual(map.unmapped.map((b) => b.id), ['b1']);
 });
 
-// --- affordance + occupancy helpers ---------------------------------------------------------
+// --- occupancy helpers ---------------------------------------------------------
 
-test('storageAffordance phrases the grid the data actually has', () => {
-  assert.deepEqual(storageAffordance(buildStorageMap(TANK, [])), {
-    key: 'inventory.semen.map.canistersAndGoblets',
-    params: { canisters: 4, goblets: 6 },
-  });
-  const onlyCanisters = buildStorageMap({ id: 't1', numCanisters: 3, numGoblets: 0 }, []);
-  assert.equal(storageAffordance(onlyCanisters).key, 'inventory.semen.map.canistersOnly');
-  const onlyGoblets = buildStorageMap({ id: 't1', numCanisters: 0, numGoblets: 8 }, []);
-  assert.equal(storageAffordance(onlyGoblets).key, 'inventory.semen.map.gobletsOnly');
+test('tubeFill: empty is 0, used is never invisible, the fullest canister is 1', () => {
+  assert.equal(tubeFill(0, 50), 0);
+  assert.equal(tubeFill(5, 0), 0);
+  assert.equal(tubeFill(50, 50), 1);
+  assert.equal(tubeFill(1, 1000), 0.14);
+  assert.equal(tubeFill(25, 50), 0.5);
+});
+
+test('batchesOutsideTanks keeps only batches with no tank or an unknown tank', () => {
+  const rows = [batch({ id: 'a' }), batch({ id: 'b', tankId: null }), batch({ id: 'c', tankId: 'gone' })];
+  assert.deepEqual(batchesOutsideTanks(rows, [{ id: 't1' }]).map((b) => b.id), ['b', 'c']);
 });
 
 test('straw occupancy is clamped and safe on an unknown capacity', () => {

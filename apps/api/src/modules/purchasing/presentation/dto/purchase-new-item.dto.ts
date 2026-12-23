@@ -30,7 +30,7 @@ import type { PurchaseNewItemKind } from '../../domain/purchase-line-shape';
  *
  * Common: `kind`, `name`, `unitId` (optional for EQUIPMENT only). Per kind:
  * - `MEDICINE`: `medicineType` + `medicineCategory` (the line's `expiryDate` is the first lot's expiry).
- * - `FEED`: `feedClass` + either `ingredientId` (copies the catalogue nutrition) or `nutrition`.
+ * - `FEED`: `feedClass` + `nutrition`.
  * - `EQUIPMENT`: nothing extra.
  * Fields of another kind are ignored.
  */
@@ -94,12 +94,7 @@ export class PurchaseNewItemDto {
   @IsEnum(FeedSubType)
   feedSubType?: FeedSubType;
 
-  /** Catalogue ingredient to copy the nutrition from — give this or `nutrition`. */
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  ingredientId?: string;
-
+  /** The new feed item's nutrition profile (required for `FEED`; enforced by the line-shape check). */
   @IsOptional()
   @ValidateNested()
   @Type(() => NutritionInputDto)

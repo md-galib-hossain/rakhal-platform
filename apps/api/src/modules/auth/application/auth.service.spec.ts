@@ -115,14 +115,14 @@ describe('AuthService', () => {
     logger.setContext.mockReturnValue(logger);
 
     service = new AuthService(
-      config,
-      authRepository,
-      passwordService,
+      config as never,
+      authRepository as never,
+      passwordService as never,
       {} as SessionService,
-      refreshTokenService,
-      permissionsVersionCache,
+      refreshTokenService as never,
+      permissionsVersionCache as never,
       permissionService as never,
-      tokenService,
+      tokenService as never,
       eventBus as never,
       logger as never,
       cacheService as never,

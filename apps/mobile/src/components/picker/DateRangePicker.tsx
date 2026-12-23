@@ -57,6 +57,13 @@ export interface DateRangePickerProps {
   initialMonth?: number; // 1-12
   /** Optional entry status information per calendar day (e.g. missing entry red dots) */
   days?: PickerDayEntry[];
+  /**
+   * Words for the two dot kinds, read by screen readers on each day and shown in a small legend under the grid.
+   * `missing` = filled dot, `partial` = hollow ring of the same colour. Omit a key to hide that kind's legend line.
+   */
+  statusLabels?: { missing?: string; partial?: string };
+  /** Called with `YYYY-MM` when the grid shows a month (on open and on every month change), so a screen can load that month's dots. */
+  onMonthChange?: (month: string) => void;
   testID?: string;
 }
 
@@ -71,6 +78,8 @@ export function DateRangePicker({
   initialYear,
   initialMonth,
   days,
+  statusLabels,
+  onMonthChange,
   testID,
 }: DateRangePickerProps) {
   const { colors, tokens } = useTheme();
@@ -99,6 +108,12 @@ export function DateRangePicker({
       }
     }
   }, [value, range.startDate, mode]);
+
+  const onMonthChangeRef = useRef(onMonthChange);
+  onMonthChangeRef.current = onMonthChange;
+  useEffect(() => {
+    onMonthChangeRef.current?.(`${currentYear}-${String(currentMonth).padStart(2, '0')}`);
+  }, [currentYear, currentMonth]);
 
   // Map of date string -> status for fast grid lookup
   const statusByDate = useMemo(() => {
@@ -298,7 +313,13 @@ export function DateRangePicker({
               {/* Day Cell Touch Target & Circle */}
               <PressableSurface
                 accessibilityRole="button"
-                accessibilityLabel={`${dayLabel} ${day}`}
+                accessibilityLabel={
+                  dayStatus === 'missing' && statusLabels?.missing
+                    ? `${dayLabel} ${day}, ${statusLabels.missing}`
+                    : dayStatus === 'partial' && statusLabels?.partial
+                      ? `${dayLabel} ${day}, ${statusLabels.partial}`
+                      : `${dayLabel} ${day}`
+                }
                 accessibilityState={{ selected: isSelected, disabled: isDisabled }}
                 disabled={isDisabled}
                 pressedStyle="overlay"
@@ -346,6 +367,20 @@ export function DateRangePicker({
                         backgroundColor: colors.destructive,
                       }}
                     />
+                  ) : dayStatus === 'partial' ? (
+                    <View
+                      testID={`day-status-ring-${dateKey}`}
+                      style={{
+                        position: 'absolute',
+                        bottom: 1,
+                        width: 6,
+                        height: 6,
+                        borderRadius: 3,
+                        borderWidth: 1.5,
+                        borderColor: colors.destructive,
+                        backgroundColor: 'transparent',
+                      }}
+                    />
                   ) : null}
                 </View>
               </PressableSurface>
@@ -353,6 +388,33 @@ export function DateRangePicker({
           );
         })}
       </View>
+
+      {/* Legend: what the dot and the ring mean (colour is never the only cue: the words are here and on each day). */}
+      {statusLabels?.missing || statusLabels?.partial ? (
+        <View
+          testID="day-status-legend"
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm, paddingTop: tokens.spacing.xs }}
+        >
+          {statusLabels.missing ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.destructive }} />
+              <Text role="caption" color="mutedForeground">
+                {statusLabels.missing}
+              </Text>
+            </View>
+          ) : null}
+          {statusLabels.partial ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+              <View
+                style={{ width: 6, height: 6, borderRadius: 3, borderWidth: 1.5, borderColor: colors.destructive }}
+              />
+              <Text role="caption" color="mutedForeground">
+                {statusLabels.partial}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

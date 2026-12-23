@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowRightToLine } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
+import { useIdempotencyKey } from "../hooks/use-idempotency-key";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { LabeledInput, LabeledSelectTrigger } from "@rakhal/ui/ui/labeled-field";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
@@ -19,7 +20,7 @@ import { MoneyInput } from "@rakhal/ui/shared/money-input";
 import { AccountPicker } from "@/features/finance/components/account-picker";
 import { useCreateExpense } from "../hooks/use-purchasing";
 import { expenseFormSchema, type ExpenseFormInput } from "../schemas";
-import { EXPENSE_CATEGORIES } from "../types";
+import { EXPENSE_FORM_CATEGORIES } from "../types";
 import type { RecordExpensePayload } from "../types";
 
 function toPayload(values: ExpenseFormInput): RecordExpensePayload {
@@ -39,10 +40,8 @@ function toPayload(values: ExpenseFormInput): RecordExpensePayload {
  * (`FINANCE_V2_DESIGN.md` §5.1: "a feed purchase increases an asset, an electricity bill is an
  * expense"). Posts to `POST /purchasing/expenses` (RAKHAL-348, live).
  *
- * **Category is a closed 5-value enum** (SALARY/UTILITIES/BREEDING/TRANSFER_FEE/DEPRECIATION) —
- * deliberately **no "Other" option**. The backend enum has no OTHER value (no ledger account exists
- * for one yet, filed as RD-060 in `TECH_DEBT.md`) — offering it here would just produce a 400 the
- * farmer can't explain, so only the 5 real categories are selectable. Ledger account codes
+ * **Category** offers the six a farmer records by hand (`EXPENSE_FORM_CATEGORIES`, OTHER included since
+ * RAKHAL-367); HEALTH is posted by the Health module and never typed here. Ledger account codes
  * (`EXPENSE_CATEGORY_LEDGER_CODE`) stay backend-internal bookkeeping detail, not shown in this UI —
  * farmers don't need a chart-of-accounts number to pick "Utilities".
  *
@@ -62,6 +61,7 @@ export function RecordExpenseDialog({ open, onOpenChange }: { open: boolean; onO
 function RecordExpenseDialogBody({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("purchasing.recordExpense");
   const createExpense = useCreateExpense();
+  const idempotency = useIdempotencyKey();
 
   const form = useForm<ExpenseFormInput>({
     resolver: zodResolver(expenseFormSchema),
@@ -71,10 +71,11 @@ function RecordExpenseDialogBody({ onOpenChange }: { onOpenChange: (open: boolea
 
   async function onSubmit(values: ExpenseFormInput) {
     try {
-      await createExpense.mutateAsync(toPayload(values));
+      await createExpense.mutateAsync({ dto: toPayload(values), idempotencyKey: idempotency.current() });
       toast.success(t("createdToast"));
       onOpenChange(false);
     } catch (err) {
+      idempotency.afterFailure(err);
       toast.error(err instanceof ApiError ? err.message : t("genericError"));
     }
   }
@@ -101,7 +102,7 @@ function RecordExpenseDialogBody({ onOpenChange }: { onOpenChange: (open: boolea
               <Select value={field.value} onValueChange={field.onChange}>
                 <LabeledSelectTrigger label={t("category")} />
                 <SelectContent>
-                  {EXPENSE_CATEGORIES.map((category) => (
+                  {EXPENSE_FORM_CATEGORIES.map((category) => (
                     <SelectItem key={category} value={category}>
                       {t(`categoryOptions.${category}`)}
                     </SelectItem>

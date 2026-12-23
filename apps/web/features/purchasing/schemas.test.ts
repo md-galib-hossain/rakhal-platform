@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computePurchaseOutstanding, computePurchaseTotal, newItemDraftSchema, purchaseFormSchema, purchasePaidAmount } from "./schemas";
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LEDGER_CODE } from "./types";
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LEDGER_CODE, EXPENSE_FORM_CATEGORIES } from "./types";
 
 /**
  * RAKHAL-359 — real logic tests, not snapshots, per this ticket's own AC ("Vitest for the
@@ -55,15 +55,17 @@ describe("computePurchaseOutstanding", () => {
 });
 
 describe("EXPENSE_CATEGORY_LEDGER_CODE", () => {
-  it("maps every one of the 5 closed ExpenseCategory values to a seeded 5xxx ledger code", () => {
+  it("maps every ExpenseCategory value to a seeded 5xxx ledger code", () => {
     for (const category of EXPENSE_CATEGORIES) {
       expect(EXPENSE_CATEGORY_LEDGER_CODE[category]).toMatch(/^5\d{3}$/);
     }
   });
 
-  it("has exactly 5 categories — deliberately no OTHER (RD-060, no ledger account exists for one)", () => {
-    expect(EXPENSE_CATEGORIES).toHaveLength(5);
-    expect(EXPENSE_CATEGORIES).not.toContain("OTHER");
+  it("has the 7 backend categories, OTHER and HEALTH included, and the form offers all but HEALTH", () => {
+    expect(EXPENSE_CATEGORIES).toHaveLength(7);
+    expect(EXPENSE_CATEGORIES).toContain("OTHER");
+    expect(EXPENSE_FORM_CATEGORIES).toContain("OTHER");
+    expect(EXPENSE_FORM_CATEGORIES).not.toContain("HEALTH");
   });
 
   it("matches the backend's exact EXPENSE_CATEGORY_LEDGER_CODE mapping (expense.service.ts)", () => {
@@ -73,6 +75,8 @@ describe("EXPENSE_CATEGORY_LEDGER_CODE", () => {
       BREEDING: "5300",
       TRANSFER_FEE: "5500",
       DEPRECIATION: "5600",
+      OTHER: "5900",
+      HEALTH: "5100",
     });
   });
 });
@@ -132,9 +136,12 @@ describe("newItemDraftSchema", () => {
     expect(newItemDraftSchema.safeParse({ kind: "MEDICINE", name: "X", unitId: "u", medicineType: "TABLET", medicineCategory: "VITAMIN" }).success).toBe(true);
   });
 
-  it("feed needs a unit and a catalogue ingredient with its class", () => {
+  it("feed needs a unit, a class and a nutrition profile (DM, CP, ME)", () => {
     expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u" }).success).toBe(false);
-    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", ingredientId: "i", feedClass: "FORAGE" }).success).toBe(true);
+    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", feedClass: "FORAGE" }).success).toBe(false);
+    const nutrition = { dmPct: 88, cpPct: 14, meMjPerKgDm: 10 };
+    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", feedClass: "FORAGE", nutrition }).success).toBe(true);
+    expect(newItemDraftSchema.safeParse({ kind: "FEED", name: "X", unitId: "u", feedClass: "FORAGE", nutrition: { dmPct: 88 } }).success).toBe(false);
   });
 
   it("equipment needs only a name", () => {

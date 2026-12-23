@@ -30,7 +30,6 @@ export interface FeedFixtureOptions {
   costPerUnit?: number;
   purchaseDate?: Date;
   batchCode?: string;
-  ingredientId?: string;
   lowStockThreshold?: number;
   kgPerUnit?: number;
   nutrition?: { dmPct: number; cpPct: number; meMjPerKgDm: number };
@@ -64,8 +63,8 @@ export async function createFeedItemWithLot(
       feedClass: opts.feedClass ?? FeedClass.CONCENTRATE,
       unitId: opts.unitId,
       createdBy: opts.createdBy,
-      defaultNutritionProfileId: profile.id,
-      ...(opts.ingredientId ? { ingredientId: opts.ingredientId } : {}),
+      nutritionProfileId: profile.id,
+      defaultCostPerUnit: costPerUnit,
       ...(opts.lowStockThreshold !== undefined
         ? { lowStockThreshold: opts.lowStockThreshold }
         : {}),

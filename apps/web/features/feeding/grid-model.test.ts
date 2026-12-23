@@ -11,6 +11,8 @@ import {
   enforceStockCaps,
   hasOverStock,
   maxKgForLine,
+  mergePlanLines,
+  upsertSourceLine,
   orderCows,
   remainingRequirement,
   requirementProgress,
@@ -288,5 +290,37 @@ describe("requirementProgress", () => {
   });
   it("is null with no requirement", () => {
     expect(requirementProgress({ dm_kg: 5, cp_kg: 1, me_mj: 50 }, null)).toBeNull();
+  });
+});
+
+describe("plan as optional template", () => {
+  const src = (id: string) => ({ sourceType: "FEED_ITEM" as const, itemId: id });
+  const line = (key: string, id: string, kg: string, planLineId?: string) => ({
+    key,
+    planLineId,
+    source: src(id),
+    kg,
+  });
+
+  it("applying a plan keeps hand-added extras and replaces old plan lines", () => {
+    const current = [line("p:old", "grass", "5", "old"), line("x1", "soy", "2")];
+    const plan = [line("p:new", "straw", "10", "new")];
+    const out = mergePlanLines(current, plan);
+    expect(out.map((l) => l.key)).toEqual(["p:new", "x1"]);
+  });
+
+  it("an extra on the same source as a plan line is absorbed (plan kg wins, no duplicate)", () => {
+    const out = mergePlanLines([line("x1", "straw", "3")], [line("p:new", "straw", "10", "new")]);
+    expect(out).toHaveLength(1);
+    expect(out[0].kg).toBe("10");
+  });
+
+  it("upsertSourceLine adds once, then only updates kg", () => {
+    const a = upsertSourceLine([], src("soy"), "2");
+    expect(a).toHaveLength(1);
+    const b = upsertSourceLine(a, src("soy"), "4");
+    expect(b).toHaveLength(1);
+    expect(b[0].kg).toBe("4");
+    expect(upsertSourceLine(b, src("soy"), null)[0].kg).toBe("4");
   });
 });

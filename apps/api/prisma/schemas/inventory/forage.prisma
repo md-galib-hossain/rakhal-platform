@@ -2,10 +2,12 @@
 /// Feed is the umbrella: forage, concentrates, minerals, vitamins and
 /// additives are all feed, distinguished by `feedClass`/`feedSubType`
 /// (`shared/feed-class.prisma`). Stock is held in `unit` (e.g. bag);
-/// `kgPerUnit` lets the app show the kg equivalent. `ingredientId` links this
-/// purchased-stock row to its Feed Formulator nutrition/price catalogue
-/// counterpart (`FeedIngredient`) — a real FK, replacing the lowercased-name
-/// match the distribution/finance/report code used to rely on.
+/// `kgPerUnit` lets the app show the kg equivalent.
+///
+/// MILESTONE 28 (inventory single source): this model is the ONLY definition of a feed item — name,
+/// class, unit, nutrition (`nutritionProfileId`, required) and a reference price (`defaultCostPerUnit`).
+/// Existence is independent of stock: stock lives on `FeedItemBatch.currentStock`, and an item with no
+/// batch (or only empty ones) is a normal, selectable item for formulation.
 /// `@@map("Forage")` — model renamed from `Forage`, underlying table kept
 /// as-is (zero migration cost for the rename itself).
 model FeedItem {
@@ -17,13 +19,19 @@ model FeedItem {
   feedClass   FeedClass
   feedSubType FeedSubType?
 
-  /// MILESTONE 26 (ADR-026): optional — provenance / copy-from / price-sync target, no longer the
-  /// nutrition source (that is `NutritionProfile`, attached per `FeedItemBatch`).
-  ingredientId String?
+  /// The item's CURRENT nutrition (immutable `NutritionProfile` row). Required: editing an item's
+  /// nutrition appends a new profile and repoints this; a new batch defaults to it; formulation reads it
+  /// regardless of stock.
+  nutritionProfileId String
 
-  /// MILESTONE 26: prefill for the nutrition of new batches of this product. Editing a batch's own
-  /// profile never rewrites this unless the user opts in.
-  defaultNutritionProfileId String?
+  /// Reference price in Tk **per `unit`** (same basis as `FeedItemBatch.costPerUnit`), so formulation cost
+  /// works with zero stock. Effective price = newest live batch's `costPerUnit` when one exists, else this.
+  /// Null = no price known yet (priced as 0).
+  defaultCostPerUnit Float?
+
+  /// Set only on the item a finalized Concentrate Mixer is promoted into (zero-stock, kept in sync with
+  /// the recipe's computed nutrition + cost on every save). Unique: one promoted item per concentrate.
+  sourceConcentrationId String? @unique
 
   /// Unit catalog (RAKHAL-326) — replaces the old free-text `unit` string.
   unitId            String
@@ -43,10 +51,10 @@ model FeedItem {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  farm                    Farm              @relation("FarmToForage", fields: [farmId], references: [id])
-  creator                 User              @relation("ForageCreator", fields: [createdBy], references: [id])
-  ingredient              FeedIngredient?   @relation(fields: [ingredientId], references: [id])
-  defaultNutritionProfile NutritionProfile? @relation("FeedItemDefaultNutritionProfile", fields: [defaultNutritionProfileId], references: [id])
+  farm                Farm               @relation("FarmToForage", fields: [farmId], references: [id])
+  creator             User               @relation("ForageCreator", fields: [createdBy], references: [id])
+  nutritionProfile    NutritionProfile   @relation("FeedItemNutritionProfile", fields: [nutritionProfileId], references: [id])
+  sourceConcentration FeedConcentration? @relation(fields: [sourceConcentrationId], references: [id])
 
   /// MILESTONE 26: the lots of this product (RAKHAL-442) — the only place stock, cost and purchase date live.
   batches FeedItemBatch[]
@@ -60,9 +68,8 @@ model FeedItem {
   @@index([farmId])
   @@index([feedClass])
   @@index([createdBy])
-  @@index([ingredientId])
   @@index([unitId])
-  @@index([defaultNutritionProfileId])
+  @@index([nutritionProfileId])
   @@map("Forage")
 }
 

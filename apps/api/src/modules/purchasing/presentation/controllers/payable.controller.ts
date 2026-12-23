@@ -2,11 +2,19 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
@@ -45,6 +53,7 @@ export class PayableController {
   constructor(
     private readonly payables: PayableService,
     private readonly paySupplier: PaySupplierUseCase,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   @Get()
@@ -59,17 +68,38 @@ export class PayableController {
     return this.payables.findOne(farmId, id);
   }
 
+  /** Payment history of one payable (a purchase's or an expense's), oldest first. */
+  @Get(':id/payments')
+  @RequirePermission('purchasing.read')
+  payments(@CurrentFarmId() farmId: string, @Param('id') id: string) {
+    return this.payables.listPayments(farmId, id);
+  }
+
   @Post(':id/payments')
   @RequirePermission('purchasing.create')
-  pay(
+  @ApiIdempotencyKey()
+  async pay(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Body() dto: PaySupplierDto,
   ) {
-    return this.paySupplier.execute(farmId, userId, {
-      ...dto,
-      payableId: id,
-    });
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'purchasing.paySupplier',
+        key: idempotencyKey,
+        body: { id, ...dto },
+      },
+      () =>
+        this.paySupplier.execute(farmId, userId, {
+          ...dto,
+          payableId: id,
+        }),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 }

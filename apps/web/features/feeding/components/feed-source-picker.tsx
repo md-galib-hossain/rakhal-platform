@@ -173,6 +173,7 @@ function PickerBody({
   t: ReturnType<typeof useTranslations>;
 }) {
   const [filter, setFilter] = useState<FeedSourceFilter>("all");
+  const tInv = useTranslations("inventory.feed");
 
   const feedItemsQuery = useFeedItemPagedList({ search: search || undefined });
   const feedPlansQuery = useFeedPlansList({ search: search || undefined });
@@ -199,12 +200,20 @@ function PickerBody({
   }, [concentrationsQuery.data]);
 
   // Purchased feed items (all inventory feed items matching search)
+  // A finalized concentrate is ONE mix: its prepared batch is listed under "Concentrate" (the row that is fed),
+  // so the promoted inventory item that mirrors it is not listed a second time under "Purchased".
+  const preparedConcentrationIds = useMemo(
+    () => new Set((feedStockQuery.data ?? []).flatMap((s) => (s.source_concentration_id ? [s.source_concentration_id] : []))),
+    [feedStockQuery.data],
+  );
   const purchasedItems = useMemo(() => {
-    const list = feedItemsQuery.items ?? [];
+    const list = (feedItemsQuery.items ?? []).filter(
+      (i) => !(i.sourceConcentrationId && preparedConcentrationIds.has(i.sourceConcentrationId)),
+    );
     if (!search.trim()) return list;
     const lower = search.toLowerCase();
     return list.filter((i) => i.name.toLowerCase().includes(lower) || i.feedClass.toLowerCase().includes(lower));
-  }, [feedItemsQuery.items, search]);
+  }, [feedItemsQuery.items, search, preparedConcentrationIds]);
 
   // Feed plans
   const feedPlans = useMemo(() => {
@@ -367,7 +376,7 @@ function PickerBody({
                       </Chip>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>{t("rowSource.ingredientsCount", { count: plan.lines?.length ?? 0 })}</span>
+                      <span>{t("rowSource.linesCount", { count: plan.lines?.length ?? 0 })}</span>
                       <span>·</span>
                       <span className="font-semibold text-foreground">{t("rowSource.kgPerDay", { kg: plan.total_kg_per_day })}</span>
                     </div>
@@ -487,7 +496,7 @@ function PickerBody({
                         <Package className="size-3.5 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden />
                         <TruncatedText className="text-sm font-medium text-foreground">{item.name}</TruncatedText>
                         <Chip variant="teal" className="px-1.5 py-0 text-xs font-medium shrink-0">
-                          {item.feedClass}
+                          {item.sourceConcentrationId ? tInv("concentrateMixTag") : tInv(`classOptions.${item.feedClass}`)}
                         </Chip>
                       </div>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">

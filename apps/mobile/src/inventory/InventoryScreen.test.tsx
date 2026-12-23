@@ -176,7 +176,12 @@ describe('InventoryScreen', () => {
     await waitFor(() => expect(screen.getByTestId('inventory-semen-tank-tank-1')).toBeTruthy());
     expect(screen.getByTestId('inventory-semen-heading-tanks')).toBeTruthy();
     expect(within(screen.getByTestId('inventory-semen-status-tank-1')).getByText('Needs refill')).toBeTruthy();
-    expect(screen.getByTestId('inventory-semen-batch-sb-1')).toBeTruthy();
+    // A batch inside a tank lives in that tank's tree (collapsed until opened), not in a flat list.
+    expect(screen.queryByTestId('inventory-semen-batch-sb-1')).toBeNull();
+    expect(screen.getByTestId('inventory-semen-count-straws-tank-1')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('inventory-semen-contents-toggle-tank-1'));
+    fireEvent.press(await screen.findByTestId('inventory-semen-canister-toggle-2'));
+    expect(await screen.findByTestId('inventory-semen-tree-batch-sb-1')).toBeTruthy();
     // A batch with no tank renders the "No tank" chip, never a raw id.
     expect(within(screen.getByTestId('inventory-semen-batch-sb-2')).getByText('No tank')).toBeTruthy();
   });
@@ -631,9 +636,8 @@ describe('inventory empty-state controls (T-20261208-galib-06)', () => {
     // Heading buttons (plural testIDs, `inventory-add-${which}`); the singular controls-row
     // Add tank renders ONLY when the tanks list is empty — never alongside the heading.
     expect(screen.getAllByTestId('inventory-add-tanks')).toHaveLength(1);
-    expect(screen.getAllByTestId('inventory-add-batches')).toHaveLength(1);
+    expect(screen.getAllByTestId('inventory-add-batch')).toHaveLength(1);
     expect(screen.queryByTestId('inventory-add-tank')).toBeNull();
-    expect(screen.queryByTestId('inventory-add-batch')).toBeNull();
   });
 
   it('milk with 0 tanks: filter button and gated Add tank stay visible above the empty state', async () => {

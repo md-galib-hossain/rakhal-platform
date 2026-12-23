@@ -24,7 +24,6 @@ describe('Feed per-cow record: cost/nutrition/void (RAKHAL-441, e2e)', () => {
   let worker: AuthedUser;
 
   let feedItemId: string;
-  let ingredientId: string;
   let cowA: string;
   let cowB: string;
 
@@ -58,27 +57,15 @@ describe('Feed per-cow record: cost/nutrition/void (RAKHAL-441, e2e)', () => {
       .expect(201);
     cowB = cattleB.body.data.id as string;
 
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E 441 Ingredient ${Date.now()}`,
-        pricePerKg: 10,
-        dmPct: 90,
-        cpPct: 16,
-      })
-      .expect(201);
-    ingredientId = ingredient.body.data.id as string;
-
     const feedItem = await request(server())
       .post(api('/inventory/feed-items'))
       .set(...auth(owner))
       .send({
+        nutrition: { dmPct: 90, cpPct: 16, meMjPerKgDm: 10 },
         name: `E2E 441 Feed Item ${Date.now()}`,
         feedClass: 'CONCENTRATE',
-        ingredientId,
         unitId: 'unit_kg',
-        currentStock: 1000,
+        initialStock: 1000,
         costPerUnit: 10,
         purchaseDate: new Date().toISOString(),
       })
@@ -125,19 +112,19 @@ describe('Feed per-cow record: cost/nutrition/void (RAKHAL-441, e2e)', () => {
       (c) => c.cattleId === cowB,
     )!;
     expect(cowAItem.costTk).toBe(50);
-    expect(cowAItem.feedName).toBe(distribution!.items[0].ingredientName);
+    expect(cowAItem.feedName).toBe(distribution!.items[0].feedName);
     expect(cowAItem.dmPct).toBe(90);
     expect(cowAItem.cpPct).toBe(16);
     expect(cowAItem.voidedAt).toBeNull();
     expect(cowBItem.costTk).toBe(60);
 
-    // Editing the ingredient's nutrition AFTER confirming must not rewrite the already-frozen
+    // Editing the item's nutrition AFTER confirming must not rewrite the already-frozen
     // per-cow row (same guarantee `FeedDistributionItem` already had — this closes the gap where
     // only the aggregate row, not the per-cow row, used to freeze it).
     await request(server())
-      .patch(api(`/feed/ingredients/custom/${ingredientId}`))
+      .patch(api(`/inventory/feed-items/${feedItemId}`))
       .set(...auth(owner))
-      .send({ cpPct: 30 })
+      .send({ nutrition: { dmPct: 90, cpPct: 30, meMjPerKgDm: 10 } })
       .expect(200);
     const cowAAfterEdit = await prisma.feedDistributionCattleItem.findUnique({
       where: { id: cowAItem.id },
@@ -196,18 +183,41 @@ describe('Feed per-cow record: cost/nutrition/void (RAKHAL-441, e2e)', () => {
       grid.body.data.cows as Array<{
         cattle_id: string;
         confirmed_offered_kg: number | null;
-        confirmed_supply: { dm_kg: number } | null;
-        remaining_requirement: { dm_kg: number } | null;
-        requirement: { dm_kg: number } | null;
+        confirmed_supply: {
+          dm_kg: number;
+          fat_kg: number;
+          ndf_kg: number;
+          fat_measured: boolean;
+          ndf_measured: boolean;
+        } | null;
+        remaining_requirement: {
+          dm_kg: number;
+          fat_kg: number;
+          ndf_kg: number;
+        } | null;
+        requirement: { dm_kg: number; fat_kg: number; ndf_kg: number } | null;
       }>
     ).find((c) => c.cattle_id === cowA)!;
     expect(row.confirmed_offered_kg).toBe(3);
     // 3 kg at 90 % DM.
     expect(row.confirmed_supply!.dm_kg).toBeCloseTo(2.7, 2);
+    // Fat and fibre ride along (the cards show them): numbers, plus a flag saying whether any fed feed carried them.
+    expect(typeof row.confirmed_supply!.fat_kg).toBe('number');
+    expect(typeof row.confirmed_supply!.ndf_kg).toBe('number');
+    expect(typeof row.confirmed_supply!.fat_measured).toBe('boolean');
+    expect(typeof row.confirmed_supply!.ndf_measured).toBe('boolean');
     // Remaining = requirement − fed (only checkable when a requirement was resolved for the cow).
     if (row.requirement) {
       expect(row.remaining_requirement!.dm_kg).toBeCloseTo(
         Math.max(0, row.requirement.dm_kg - 2.7),
+        1,
+      );
+      expect(row.remaining_requirement!.fat_kg).toBeCloseTo(
+        Math.max(0, row.requirement.fat_kg - row.confirmed_supply!.fat_kg),
+        1,
+      );
+      expect(row.remaining_requirement!.ndf_kg).toBeCloseTo(
+        Math.max(0, row.requirement.ndf_kg - row.confirmed_supply!.ndf_kg),
         1,
       );
     }

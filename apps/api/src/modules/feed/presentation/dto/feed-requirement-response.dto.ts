@@ -255,8 +255,8 @@ export class RequirementProfileDto {
   breakdown!: RequirementBreakdownDto | null;
 }
 
-export class TodayRequirementIngredientDto {
-  @ApiProperty() ingredient_id!: string;
+export class TodayRequirementFeedDto {
+  @ApiProperty() feed_id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() total_kg!: number;
 }
@@ -297,8 +297,8 @@ export class TodayRequirementDetailDto {
 }
 
 export class TodayRequirementResponseDto {
-  @ApiProperty({ type: () => [TodayRequirementIngredientDto] })
-  by_ingredient!: TodayRequirementIngredientDto[];
+  @ApiProperty({ type: () => [TodayRequirementFeedDto] })
+  by_feed!: TodayRequirementFeedDto[];
   @ApiProperty({ type: () => [TodayRequirementRationDto] })
   by_ration!: TodayRequirementRationDto[];
   @ApiProperty() grand_total_kg!: number;

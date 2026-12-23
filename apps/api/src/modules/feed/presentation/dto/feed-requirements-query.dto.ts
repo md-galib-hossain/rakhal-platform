@@ -42,19 +42,30 @@ export class FeedRequirementsQueryDto {
   @IsString({ each: true })
   cattleIds?: string[];
 
+  /** W1 — the mean requirement of an Animal Group's current members (`?animalGroupId=`). */
+  @IsOptional()
+  @IsString()
+  animalGroupId?: string;
+
   /** RAKHAL-454 — batch mode as-of date (YYYY-MM-DD), defaults to today. */
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be YYYY-MM-DD' })
   date?: string;
 
-  @ValidateIf((o: FeedRequirementsQueryDto) => !o.cattleId && !o.cattleIds)
+  @ValidateIf(
+    (o: FeedRequirementsQueryDto) =>
+      !o.cattleId && !o.cattleIds && !o.animalGroupId,
+  )
   @Transform(toNumber)
   @IsNumber()
   @Min(1)
   @Max(2000)
   weightKg?: number;
 
-  @ValidateIf((o: FeedRequirementsQueryDto) => !o.cattleId && !o.cattleIds)
+  @ValidateIf(
+    (o: FeedRequirementsQueryDto) =>
+      !o.cattleId && !o.cattleIds && !o.animalGroupId,
+  )
   @Transform(toNumber)
   @IsNumber()
   @Min(0)

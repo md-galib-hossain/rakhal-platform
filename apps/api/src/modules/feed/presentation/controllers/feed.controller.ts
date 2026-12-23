@@ -3,14 +3,22 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
   Put,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
 import { SessionGuard } from 'src/modules/auth/presentation/guards/session.guard';
 import { FarmContextGuard } from 'src/modules/tenant-access/presentation/guards/farm-context.guard';
@@ -20,7 +28,6 @@ import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/
 import { SubscriptionFeatureGuard } from 'src/modules/subscription/presentation/guards/subscription-feature.guard';
 import { RequireFeature } from 'src/modules/subscription/presentation/decorators/require-feature.decorator';
 import { FeedConcentrationService } from '../../application/services/feed-concentration.service';
-import { FeedIngredientService } from '../../application/services/feed-ingredient.service';
 import { FeedRequirementsService } from '../../application/services/feed-requirements.service';
 import { RequirementSettingsService } from '../../application/services/requirement-settings.service';
 import { FeedDistributionService } from '../../application/services/feed-distribution.service';
@@ -31,17 +38,14 @@ import {
   BulkDeleteConcentrationDto,
   CreateConcentrationDto,
   FinalizeConcentrationDto,
+  ListConcentrationsPageQueryDto,
   ListConcentrationsQueryDto,
   NormalizeConcentrationDto,
   UpdateConcentrationDto,
 } from '../dto/concentration.dto';
-import { ListIngredientsQueryDto } from '../dto/list-ingredients-query.dto';
 import { ListFeedStockQueryDto } from '../dto/list-feed-stock-query.dto';
 import { FeedRequirementsQueryDto } from '../dto/feed-requirements-query.dto';
 import { UpdateRequirementSettingsDto } from '../dto/update-requirement-settings.dto';
-import { SetFeedOverrideDto } from '../dto/set-feed-override.dto';
-import { CreateCustomIngredientDto } from '../dto/create-custom-ingredient.dto';
-import { UpdateCustomIngredientDto } from '../dto/update-custom-ingredient.dto';
 import { LogDistributionDto } from '../dto/log-distribution.dto';
 import { PatchRefusalDto } from '../dto/patch-refusal.dto';
 import { UpdateStockNutritionDto } from '../dto/update-stock-nutrition.dto';
@@ -75,12 +79,9 @@ import {
   FeedDistributionResponseDto,
   FeedDmiComparisonDto,
   FeedEfficiencyDto,
-  FeedIngredientOverrideResponseDto,
-  FeedIngredientResponseDto,
   FeedIntakeTrendResponseDto,
   FeedStockDetailResponseDto,
   FeedStockResponseDto,
-  ResetOverrideResponseDto,
 } from 'src/modules/feed/presentation/dto/feed-response.dto';
 import {
   RequirementSettingsResponseDto,
@@ -99,6 +100,7 @@ import {
 import {
   FeedRequirementCattleCalcDto,
   FeedRequirementHerdCalcDto,
+  FeedRequirementGroupDto,
   FeedRequirementsBatchDto,
 } from 'src/modules/feed/presentation/dto/feed-requirement-calc-response.dto';
 import {
@@ -134,92 +136,16 @@ import { BulkDeleteResponseDto } from 'src/modules/inventory/presentation/dto/in
 @RequireFeature('feed.formulator')
 export class FeedController {
   constructor(
-    private readonly ingredients: FeedIngredientService,
     private readonly requirements: FeedRequirementsService,
     private readonly requirementSettings: RequirementSettingsService,
     private readonly concentrations: FeedConcentrationService,
+    private readonly idempotency: IdempotencyService,
     private readonly distributions: FeedDistributionService,
     private readonly stock: FeedStockService,
     private readonly rationResolver: FeedRationResolverService,
     private readonly feedingGrid: FeedFeedingGridService,
     private readonly plans: FeedPlanService,
   ) {}
-
-  // ---- Ingredients --------------------------------------------------------
-  @Get('ingredients')
-  @RequirePermission('feed.read')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto, { isArray: true })
-  listIngredients(
-    @CurrentFarmId() farmId: string,
-    @Query() query: ListIngredientsQueryDto,
-  ) {
-    return this.ingredients.listMerged(farmId, query.includeArchived);
-  }
-
-  /** Cursor-paginated + filterable ingredients list (search/`feedClass`/price-range) for the
-   * Ingredients management table (2026-08-14) — registered before `ingredients/:id/override` so
-   * Nest doesn't try to match "paged" as an `:id` (no real conflict, GET vs the override routes'
-   * POST/DELETE, kept static for clarity/precedent per this controller's other bulk/static routes). */
-  @Get('ingredients/paged')
-  @RequirePermission('feed.read')
-  @ApiPaginatedResponse(FeedIngredientResponseDto)
-  listIngredientsPaged(
-    @CurrentFarmId() farmId: string,
-    @Query() query: ListIngredientsQueryDto,
-  ) {
-    return this.ingredients.listPaged(farmId, query);
-  }
-
-  @Post('ingredients/custom')
-  @RequirePermission('feed.create')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto, { status: 201 })
-  createCustomIngredient(
-    @CurrentFarmId() farmId: string,
-    @CurrentUserId() userId: string,
-    @Body() dto: CreateCustomIngredientDto,
-  ) {
-    return this.ingredients.createCustom(farmId, userId, dto);
-  }
-
-  @Patch('ingredients/custom/:id')
-  @RequirePermission('feed.update')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto)
-  updateCustomIngredient(
-    @CurrentFarmId() farmId: string,
-    @Param('id') id: string,
-    @Body() dto: UpdateCustomIngredientDto,
-  ) {
-    return this.ingredients.updateCustomIngredient(farmId, id, dto);
-  }
-
-  @Delete('ingredients/custom/:id')
-  @RequirePermission('feed.delete')
-  @ApiEnvelopeResponse(FeedIngredientResponseDto)
-  deactivateCustomIngredient(
-    @CurrentFarmId() farmId: string,
-    @Param('id') id: string,
-  ) {
-    return this.ingredients.deactivateCustomIngredient(farmId, id);
-  }
-
-  @Post('ingredients/:id/override')
-  @RequirePermission('feed.update')
-  @ApiEnvelopeResponse(FeedIngredientOverrideResponseDto, { status: 201 })
-  setOverride(
-    @CurrentFarmId() farmId: string,
-    @CurrentUserId() userId: string,
-    @Param('id') id: string,
-    @Body() dto: SetFeedOverrideDto,
-  ) {
-    return this.ingredients.setOverride(farmId, userId, id, dto);
-  }
-
-  @Delete('ingredients/:id/override')
-  @RequirePermission('feed.update')
-  @ApiEnvelopeResponse(ResetOverrideResponseDto)
-  resetOverride(@CurrentFarmId() farmId: string, @Param('id') id: string) {
-    return this.ingredients.resetOverride(farmId, id);
-  }
 
   // ---- Requirements -------------------------------------------------------
   @Get('requirements')
@@ -228,6 +154,7 @@ export class FeedController {
     FeedRequirementCattleCalcDto,
     FeedRequirementHerdCalcDto,
     FeedRequirementsBatchDto,
+    FeedRequirementGroupDto,
   )
   @ApiResponse({
     status: 200,
@@ -241,6 +168,7 @@ export class FeedController {
         data: {
           oneOf: [
             { $ref: getSchemaPath(FeedRequirementsBatchDto) },
+            { $ref: getSchemaPath(FeedRequirementGroupDto) },
             { $ref: getSchemaPath(FeedRequirementCattleCalcDto) },
             { $ref: getSchemaPath(FeedRequirementHerdCalcDto) },
           ],
@@ -255,6 +183,9 @@ export class FeedController {
     // RAKHAL-454: `?cattleIds=a,b,c` is the batched per-cow mode (requirement + data-quality flags).
     if (query.cattleIds?.length)
       return this.requirements.forCattle(farmId, query.cattleIds, query.date);
+    // W1: `?animalGroupId=` is the mean requirement of a group's current members.
+    if (query.animalGroupId)
+      return this.requirements.forGroup(farmId, query.animalGroupId);
     return this.requirements.calc(farmId, query);
   }
 
@@ -321,6 +252,18 @@ export class FeedController {
     return this.concentrations.list(farmId, query.kind, query.includeArchived);
   }
 
+  /** Cursor-paged, searchable version of the list above (`search`, `kind`, `limit`, `cursor`). Declared before
+   * `concentrations/:id` so `page` is never read as an id. */
+  @Get('concentrations/page')
+  @RequirePermission('feed.read')
+  @ApiPaginatedResponse(ConcentrationSummaryDto)
+  listConcentrationsPage(
+    @CurrentFarmId() farmId: string,
+    @Query() query: ListConcentrationsPageQueryDto,
+  ) {
+    return this.concentrations.listPage(farmId, query);
+  }
+
   @Post('concentrations')
   @RequirePermission('feed.create')
   @ApiEnvelopeResponse(ConcentrationDetailDto, { status: 201 })
@@ -367,10 +310,11 @@ export class FeedController {
   @ApiEnvelopeResponse(ConcentrationDetailDto)
   updateConcentration(
     @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
     @Param('id') id: string,
     @Body() dto: UpdateConcentrationDto,
   ) {
-    return this.concentrations.update(farmId, id, dto);
+    return this.concentrations.update(farmId, id, dto, userId);
   }
 
   @Delete('concentrations/:id')
@@ -403,23 +347,34 @@ export class FeedController {
     return this.concentrations.listVersions(farmId, id);
   }
 
-  /** Promote this concentration into a reusable, versioned `FeedIngredient` (user request
-   * 2026-07-17, "concentrates become reusable ingredients") — see `FeedConcentrationService.finalize`. */
+  /** Promote this concentration into a reusable zero-stock inventory `FeedItem` kept in sync with the
+   * recipe ("concentrates become reusable feed items") — see `FeedConcentrationService.finalize`. */
   @Post('concentrations/:id/finalize')
   @RequirePermission('feed.update')
   @ApiEnvelopeResponse(ConcentrationFinalizeResponseDto, { status: 201 })
-  finalizeConcentration(
+  @ApiIdempotencyKey()
+  async finalizeConcentration(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Param('id') id: string,
     @Body() dto: FinalizeConcentrationDto,
   ) {
-    return this.concentrations.finalize(
-      farmId,
-      userId,
-      id,
-      dto.batchQuantityKg,
+    // Every finalize deducts stock and creates a batch, so a double tap or a retry after a timeout used to feed
+    // twice. With an Idempotency-Key a repeat returns the first answer instead (ADR-006); without one it behaves as before.
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: `feed.finalizeConcentration:${id}`,
+        key: idempotencyKey,
+        body: dto,
+      },
+      () =>
+        this.concentrations.finalize(farmId, userId, id, dto.batchQuantityKg),
     );
+    return unwrapIdempotent(res, outcome);
   }
 
   /** Which lines of this recipe are backed by inventory the farm owns, and which must be added
@@ -510,12 +465,27 @@ export class FeedController {
   @Post('distributions')
   @RequirePermission('feed.distribution-log')
   @ApiEnvelopeResponse(FeedDistributionResponseDto, { status: 201 })
-  logDistribution(
+  @ApiIdempotencyKey()
+  async logDistribution(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: LogDistributionDto,
   ) {
-    return this.distributions.create(farmId, userId, dto);
+    // Feed Today deducts stock on every call; with an Idempotency-Key a double tap or a retry returns the first
+    // answer instead of logging (and deducting) twice. Without a key it behaves as before.
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'feed.logDistribution',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.distributions.create(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   // ---- Feeding Grid (2026-08-15, replaces Quick Feed) ---------------------

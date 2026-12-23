@@ -1,4 +1,4 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsISO8601,
@@ -8,9 +8,11 @@ import {
   IsString,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { FeedClass, FeedSubType } from '@prisma/client';
 import { trimString } from 'src/common/dto';
+import { NutritionInputDto } from './nutrition-input.dto';
 
 /**
  * Partial update of a feed item, including direct stock correction
@@ -37,10 +39,17 @@ export class UpdateFeedItemDto {
   @IsEnum(FeedSubType)
   feedSubType?: FeedSubType;
 
+  /** New nutrition: appends an immutable profile and repoints the item (lots keep their own). */
   @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  ingredientId?: string;
+  @ValidateNested()
+  @Type(() => NutritionInputDto)
+  nutrition?: NutritionInputDto;
+
+  /** Reference price in Tk per `unit` (used for formulation cost when the item has no lot). */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  defaultCostPerUnit?: number;
 
   @IsOptional()
   @IsString()

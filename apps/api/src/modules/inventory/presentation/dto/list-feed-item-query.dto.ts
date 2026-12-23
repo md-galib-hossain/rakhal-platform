@@ -26,4 +26,10 @@ export class ListFeedItemQueryDto extends CursorPaginationQueryDto {
   @Transform(toBoolean)
   @IsBoolean()
   includeArchived = false;
+
+  /** `false` hides the zero-stock items auto-created for finalized concentrates. Default: shown. */
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  includePromoted?: boolean;
 }

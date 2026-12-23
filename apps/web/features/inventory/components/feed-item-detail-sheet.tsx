@@ -19,6 +19,7 @@ import { FeedItemStockUpdateDialog } from "./feed-item-stock-update-dialog";
 import { FeedItemBatchDialog } from "./feed-item-batch-dialog";
 import { FeedBatchList } from "./feed-batch-list";
 import type { FeedItem } from "../types";
+import { formatQuantity } from "@/lib/format";
 
 const STOCK_CHIP_VARIANT: Record<FeedItem["stockStatus"], "primary" | "warning" | "destructive"> = {
   adequate: "primary",
@@ -108,7 +109,11 @@ export function FeedItemDetailSheet({
                     />
                     <StatCard
                       label={t("currentStock")}
-                      value={`${query.data.currentStock} ${query.data.unit.symbol}`}
+                      value={
+                        query.data.preparedStockKg != null
+                          ? `${formatQuantity(query.data.currentStock)} ${query.data.unit.symbol} · ${tOptions("preparedStock", { kg: formatQuantity(query.data.preparedStockKg) })}`
+                          : `${formatQuantity(query.data.currentStock)} ${query.data.unit.symbol}`
+                      }
                       icon={<Package className="size-4" aria-hidden />}
                       iconClassName="bg-info-tint text-info"
                     />

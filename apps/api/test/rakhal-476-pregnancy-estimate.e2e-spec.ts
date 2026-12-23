@@ -56,7 +56,7 @@ describe('RAKHAL-476 pregnancy estimates (e2e)', () => {
     const p = await prisma.pregnancy.findFirstOrThrow({
       where: { cattleId: cow.id },
     });
-    expect(day(p.conceptionDate)).toBe('2026-08-02');
+    expect(day(p.conceptionDate!)).toBe('2026-08-02');
     expect(day(p.calculatedCalvingDate!)).toBe('2027-05-09');
     expect(day(p.expectedCalvingDate!)).toBe('2027-05-09');
   });

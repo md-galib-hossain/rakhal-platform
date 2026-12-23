@@ -1,24 +1,16 @@
 /**
- * Feed + Equipment write-flow models (T-20261207-galib-05). Pure, node-tested; mirrors
- * `medicine-write-model.ts` and reuses its unit parser + error mapper.
+ * Feed + Equipment write-flow models (T-20261207-galib-05, reworked for ADR-026 in T-20261219-galib-03). Pure,
+ * node-tested; mirrors `medicine-write-model.ts` and reuses its unit parser + error mapper.
  *
- * Payloads mirror `CreateFeedItemDto` / `UpdateFeedItemDto` / `CreateEquipmentDto` /
- * `UpdateEquipmentDto` EXACTLY (apps/api .../dto/create-feed-item.dto.ts, create-equipment.dto.ts
- * and the update twins — read 2026-12-07): the whitelist pipe rejects anything else
- * (milk-tanks lesson). No farmId, ever.
+ * Payloads mirror `CreateFeedItemDto` / `UpdateFeedItemDto` / `CreateEquipmentDto` / `UpdateEquipmentDto`
+ * EXACTLY: the whitelist pipe rejects anything else. No farmId, ever.
  *
- * Manual adjust-stock (T-20261208-galib-02): `POST .../:id/adjust-stock` exists for BOTH
- * categories now (exposing the in-process adjustStock engines; feed-item.controller.ts /
- * equipment.controller.ts). The sheets offer the MANUAL reasons only — `PURCHASE` and `SALE` are
- * rejected over HTTP by `@IsIn` on the DTOs (purchases post to Finance, sales are written by the
- * sale flow): feed = DISTRIBUTION | ADJUSTMENT | CORRECTION, equipment = ADJUSTMENT | DISPOSED |
- * CORRECTION. `batchId` is not offered (a negative adjustment draws FIFO across lots server-side
- * and a positive one credits the newest lot — feed-item.service adjustStock).
- * One more API fact this module encodes (verified in source + live, see claim): `POST
- * /inventory/feed-items` is REJECTED (BadRequest) unless a nutrition profile is typed OR a
- * catalogue `ingredientId` is linked (nutrition then copies once from it)
- * (feed-item.service.ts). The mobile form therefore REQUIRES an ingredient selection and never
- * sends `nutrition` — the picker is the single nutrition source on mobile.
+ * Feed (ADR-026): Inventory is the only source of feed items. A new item needs the COMPLETE nutrition profile
+ * (DM, CP, ME required; the rest optional, null = not measured, never 0) and may carry a reference price. An
+ * OPENING STOCK is optional and OFF by default: the default creates a zero-stock item (no lot is made unless the
+ * quantity is above 0). Editing nutrition is a separate action (`buildNutritionPatch`) that appends a profile.
+ * Manual adjust-stock: feed = DISTRIBUTION | ADJUSTMENT | CORRECTION, equipment = ADJUSTMENT | DISPOSED |
+ * CORRECTION (PURCHASE / SALE are rejected over HTTP).
  */
 import type { MessageKey } from '../i18n/messages.ts';
 import {
@@ -27,7 +19,7 @@ import {
   toUnitOptions,
   type UnitOption,
 } from './medicine-write-model.ts';
-import type { EquipmentRow, FeedRow } from './inventory-model.ts';
+import { NUTRIENT_KEYS, type EquipmentRow, type FeedNutrition, type FeedRow, type NutrientKey } from './inventory-model.ts';
 
 export { dateOnly, toUnitOptions, medicineErrorMessage };
 export type { UnitOption };
@@ -53,104 +45,167 @@ export const EQUIPMENT_TYPE_VALUES = ['EQUIPMENT', 'MACHINERY', 'TOOL', 'SUPPLY'
 
 /* ------------------------------------------------------------------ feed form */
 
+/** Required nutrients (the short block); the other ten live behind "More nutrients". */
+export const REQUIRED_NUTRIENTS = ['dmPct', 'cpPct', 'meMjPerKgDm'] as const satisfies readonly NutrientKey[];
+export const OPTIONAL_NUTRIENTS = NUTRIENT_KEYS.filter(
+  (k) => !(REQUIRED_NUTRIENTS as readonly string[]).includes(k),
+) as NutrientKey[];
+
+export const EMPTY_NUTRITION: FeedNutrition = Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, null])) as FeedNutrition;
+
 export interface FeedFormValues {
   name: string;
   feedClass: string;
   feedSubType: string;
-  ingredientId: string;
   unitId: string;
-  currentStock: number | null;
-  costPerUnit: number | null;
-  purchaseDate: string;
-  batchCode: string;
   kgPerUnit: number | null;
   lowStockThreshold: number | null;
   moisturePct: number | null;
   supplier: string;
   notes: string;
+  /** Complete nutrition profile; null = not measured. */
+  nutrition: FeedNutrition;
+  /** Reference price, Tk per item unit. */
+  defaultCostPerUnit: number | null;
+  /** Opening stock block: OFF by default, so the default creates a zero-stock item. */
+  openingStock: boolean;
+  openingQuantity: number | null;
+  openingCostPerUnit: number | null;
+  purchaseDate: string;
+  batchCode: string;
 }
 
 export const EMPTY_FEED_FORM: FeedFormValues = {
   name: '',
   feedClass: '',
   feedSubType: '',
-  ingredientId: '',
   unitId: '',
-  currentStock: null,
-  costPerUnit: null,
-  purchaseDate: '',
-  batchCode: '',
   kgPerUnit: null,
   lowStockThreshold: null,
   moisturePct: null,
   supplier: '',
   notes: '',
+  nutrition: EMPTY_NUTRITION,
+  defaultCostPerUnit: null,
+  openingStock: false,
+  openingQuantity: null,
+  openingCostPerUnit: null,
+  purchaseDate: '',
+  batchCode: '',
 };
 
 export type FeedFieldError =
   | 'name'
   | 'feedClass'
-  | 'ingredientId'
   | 'unitId'
-  | 'currentStock'
-  | 'costPerUnit'
-  | 'purchaseDate'
   | 'kgPerUnit'
   | 'lowStockThreshold'
-  | 'moisturePct';
+  | 'moisturePct'
+  | 'defaultCostPerUnit'
+  | 'openingQuantity'
+  | 'openingCostPerUnit'
+  | 'purchaseDate'
+  | NutrientKey;
 
 export type FeedErrors = Partial<Record<FeedFieldError, string>>;
 
-/**
- * Client gate mirroring the server rules: required fields, numbers >= 0 (moisture <= 100), and
- * the ingredient link (the service would 400 without nutrition). `t` injected for node-testability.
- */
-export function validateFeedForm(v: FeedFormValues, t: (key: MessageKey) => string): FeedErrors {
+type Translate = (key: MessageKey) => string;
+
+/** Nutrition gate: DM, CP, ME required; every typed nutrient within 0..100 (the API range). */
+export function validateNutrition(n: FeedNutrition, t: Translate): FeedErrors {
   const errors: FeedErrors = {};
-  if (!v.name.trim()) errors.name = t('inventory.form.required');
-  if (!v.feedClass) errors.feedClass = t('inventory.form.required');
-  if (!v.ingredientId) errors.ingredientId = t('inventory.form.ingredientRequired');
-  if (!v.unitId) errors.unitId = t('inventory.form.required');
-  if (v.currentStock === null) errors.currentStock = t('inventory.form.required');
-  else if (v.currentStock < 0) errors.currentStock = t('inventory.form.nonNegative');
-  if (v.costPerUnit === null) errors.costPerUnit = t('inventory.form.required');
-  else if (v.costPerUnit < 0) errors.costPerUnit = t('inventory.form.nonNegative');
-  if (!v.purchaseDate) errors.purchaseDate = t('inventory.form.required');
-  if (v.kgPerUnit !== null && v.kgPerUnit < 0) errors.kgPerUnit = t('inventory.form.nonNegative');
-  if (v.lowStockThreshold !== null && v.lowStockThreshold < 0) errors.lowStockThreshold = t('inventory.form.nonNegative');
-  if (v.moisturePct !== null && (v.moisturePct < 0 || v.moisturePct > 100)) errors.moisturePct = t('inventory.form.percentRange');
+  for (const key of NUTRIENT_KEYS) {
+    const v = n[key];
+    if (v === null) {
+      if ((REQUIRED_NUTRIENTS as readonly string[]).includes(key)) errors[key] = t('inventory.form.required');
+    } else if (v < 0 || v > 100) errors[key] = t('inventory.form.percentRange');
+  }
   return errors;
 }
 
-/** Create body: only declared fields; `nutrition` deliberately never sent (ingredient copies it). */
+/**
+ * Client gate mirroring the server rules. Opening stock is only checked while its switch is on; with it off the
+ * item is created at zero stock. `t` injected for node-testability.
+ */
+export function validateFeedForm(v: FeedFormValues, t: Translate): FeedErrors {
+  const errors: FeedErrors = {};
+  if (!v.name.trim()) errors.name = t('inventory.form.required');
+  if (!v.feedClass) errors.feedClass = t('inventory.form.required');
+  if (!v.unitId) errors.unitId = t('inventory.form.required');
+  Object.assign(errors, validateNutrition(v.nutrition, t));
+  if (v.kgPerUnit !== null && v.kgPerUnit < 0) errors.kgPerUnit = t('inventory.form.nonNegative');
+  if (v.lowStockThreshold !== null && v.lowStockThreshold < 0) errors.lowStockThreshold = t('inventory.form.nonNegative');
+  if (v.moisturePct !== null && (v.moisturePct < 0 || v.moisturePct > 100)) errors.moisturePct = t('inventory.form.percentRange');
+  if (v.defaultCostPerUnit !== null && v.defaultCostPerUnit < 0) errors.defaultCostPerUnit = t('inventory.form.nonNegative');
+  if (v.openingStock) {
+    if (v.openingQuantity === null) errors.openingQuantity = t('inventory.form.required');
+    else if (v.openingQuantity <= 0) errors.openingQuantity = t('inventory.form.positive');
+    if (v.openingCostPerUnit === null) errors.openingCostPerUnit = t('inventory.form.required');
+    else if (v.openingCostPerUnit < 0) errors.openingCostPerUnit = t('inventory.form.nonNegative');
+    if (!v.purchaseDate) errors.purchaseDate = t('inventory.form.required');
+  }
+  return errors;
+}
+
+/** `nutrition` body: the three required values always, every optional one only when measured (never a 0 stand-in). */
+export function buildNutritionBody(n: FeedNutrition): Record<string, number> {
+  const body: Record<string, number> = {};
+  for (const key of NUTRIENT_KEYS) {
+    const v = n[key];
+    if (v !== null) body[key] = v;
+  }
+  return body;
+}
+
+/** Create body (CreateFeedItemDto). Lot fields are sent only when the opening-stock switch is on. */
 export function buildFeedCreatePayload(v: FeedFormValues): Record<string, unknown> {
   const body: Record<string, unknown> = {
     name: v.name.trim(),
     feedClass: v.feedClass,
-    ingredientId: v.ingredientId,
     unitId: v.unitId,
-    currentStock: v.currentStock ?? 0,
-    costPerUnit: v.costPerUnit ?? 0,
-    purchaseDate: v.purchaseDate,
+    nutrition: buildNutritionBody(v.nutrition),
   };
   if (v.feedSubType) body.feedSubType = v.feedSubType;
-  const batchCode = v.batchCode.trim();
-  if (batchCode) body.batchCode = batchCode;
   if (v.kgPerUnit !== null) body.kgPerUnit = v.kgPerUnit;
   if (v.lowStockThreshold !== null) body.lowStockThreshold = v.lowStockThreshold;
   if (v.moisturePct !== null) body.moisturePct = v.moisturePct;
+  if (v.defaultCostPerUnit !== null) body.defaultCostPerUnit = v.defaultCostPerUnit;
   const supplier = v.supplier.trim();
   if (supplier) body.supplier = supplier;
   const notes = v.notes.trim();
   if (notes) body.notes = notes;
+  if (v.openingStock && v.openingQuantity !== null && v.openingQuantity > 0) {
+    body.initialStock = v.openingQuantity;
+    if (v.openingCostPerUnit !== null) body.costPerUnit = v.openingCostPerUnit;
+    if (v.purchaseDate) body.purchaseDate = v.purchaseDate;
+    const batchCode = v.batchCode.trim();
+    if (batchCode) body.batchCode = batchCode;
+  }
   return body;
 }
 
-/** Update body: UpdateFeedItemDto fields (no batchCode/nutrition on that DTO). */
+/** Details-only update (UpdateFeedItemDto): no nutrition (own action), no stock (Adjust stock owns it). */
 export function buildFeedUpdatePayload(v: FeedFormValues): Record<string, unknown> {
-  const body = buildFeedCreatePayload(v);
-  delete body.batchCode;
+  const body: Record<string, unknown> = {
+    name: v.name.trim(),
+    feedClass: v.feedClass,
+    unitId: v.unitId,
+  };
+  const supplier = v.supplier.trim();
+  if (supplier) body.supplier = supplier;
+  const notes = v.notes.trim();
+  if (notes) body.notes = notes;
+  if (v.feedSubType) body.feedSubType = v.feedSubType;
+  if (v.kgPerUnit !== null) body.kgPerUnit = v.kgPerUnit;
+  if (v.lowStockThreshold !== null) body.lowStockThreshold = v.lowStockThreshold;
+  if (v.moisturePct !== null) body.moisturePct = v.moisturePct;
+  if (v.defaultCostPerUnit !== null) body.defaultCostPerUnit = v.defaultCostPerUnit;
   return body;
+}
+
+/** "Edit nutrition" action: PATCH body with the complete profile (the server appends a profile and repoints the item). */
+export function buildNutritionPatch(n: FeedNutrition): Record<string, unknown> {
+  return { nutrition: buildNutritionBody(n) };
 }
 
 export function feedFormFromRow(row: FeedRow): FeedFormValues {
@@ -159,16 +214,14 @@ export function feedFormFromRow(row: FeedRow): FeedFormValues {
     name: row.name,
     feedClass: row.feedClass,
     feedSubType: row.feedSubType ?? '',
-    ingredientId: row.ingredientId ?? '',
     unitId: row.unitId ?? '',
-    currentStock: row.currentStock,
-    costPerUnit: row.costPerUnit,
-    purchaseDate: dateOnly(row.purchaseDate),
     kgPerUnit: row.kgPerUnit,
     lowStockThreshold: row.lowStockThreshold,
     moisturePct: row.moisturePct,
+    defaultCostPerUnit: row.defaultCostPerUnit,
     supplier: row.supplier ?? '',
     notes: row.notes ?? '',
+    nutrition: row.nutrition ?? EMPTY_NUTRITION,
   };
 }
 
@@ -254,50 +307,6 @@ export function equipmentFormFromRow(row: EquipmentRow): EquipmentFormValues {
     purchaseDate: dateOnly(row.purchaseDate),
     notes: row.notes ?? '',
   };
-}
-
-/* ------------------------------------------------------------------ catalogue ingredients */
-
-export interface IngredientOption {
-  id: string;
-  nameEn: string;
-  nameBn: string | null;
-  feedClass: string;
-}
-
-/** `GET /feed/ingredients/paged` rows (snake_case, live-verified) -> picker options. */
-export function toIngredientOptions(raw: unknown): IngredientOption[] {
-  const rows = Array.isArray(raw) ? raw : [];
-  const options: IngredientOption[] = [];
-  for (const entry of rows) {
-    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue;
-    const rec = entry as Record<string, unknown>;
-    const id = typeof rec.id === 'string' && rec.id !== '' ? rec.id : null;
-    const nameEn = typeof rec.name_en === 'string' && rec.name_en !== '' ? rec.name_en : null;
-    if (!id || !nameEn) continue;
-    options.push({
-      id,
-      nameEn,
-      nameBn: typeof rec.name_bn === 'string' && rec.name_bn !== '' ? rec.name_bn : null,
-      feedClass: typeof rec.feed_class === 'string' ? rec.feed_class : '',
-    });
-  }
-  return options;
-}
-
-/** Locale-aware label; falls back en -> bn. */
-export function ingredientLabel(option: IngredientOption, locale: 'en' | 'bn'): string {
-  if (locale === 'bn' && option.nameBn) return option.nameBn;
-  return option.nameEn;
-}
-
-/** Case-insensitive client-side filter over both names (also matches the server `search`). */
-export function filterIngredients(options: readonly IngredientOption[], term: string): IngredientOption[] {
-  const q = term.trim().toLowerCase();
-  if (!q) return [...options];
-  return options.filter(
-    (o) => o.nameEn.toLowerCase().includes(q) || (o.nameBn ? o.nameBn.toLowerCase().includes(q) : false),
-  );
 }
 
 /* ------------------------------------------------------------------ manual adjust (galib-02) */

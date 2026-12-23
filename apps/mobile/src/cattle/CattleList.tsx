@@ -272,8 +272,18 @@ export function CattleList({
         }}
       >
         {/* 1. All Animals Section Header + Add Animal Button */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+        {/* Wraps: at large font or in Bangla the button drops under the count instead of running off the edge. */}
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: tokens.spacing.sm,
+            rowGap: tokens.spacing.xs,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flexShrink: 0, maxWidth: '100%' }}>
             {status === 'ready' && displayedItems.length > 0 ? (
               <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }} testID="cattle-count" accessibilityLiveRegion="polite">
                 {t('cattle.count', { count: format.numberSafe(displayedItems.length) })}
@@ -286,7 +296,7 @@ export function CattleList({
           </View>
 
           {/* Action buttons: Add New Animal */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, maxWidth: '100%' }}>
             <Button
               label={t('cattle.actions.addAnimal')}
               leadingIcon="plus"

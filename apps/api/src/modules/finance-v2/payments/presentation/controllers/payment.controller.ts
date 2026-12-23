@@ -1,4 +1,19 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
@@ -37,17 +52,33 @@ import {
   SubscriptionGuard,
 )
 export class PaymentController {
-  constructor(private readonly payments: PaymentService) {}
+  constructor(
+    private readonly payments: PaymentService,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Post()
   @RequirePermission('finance.create')
   @ApiEnvelopeResponse(PaymentResponseDto, { status: 201 })
-  record(
+  @ApiIdempotencyKey()
+  async record(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: CreatePaymentDto,
   ) {
-    return this.payments.recordPayment(farmId, userId, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'finance.recordPayment',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.payments.recordPayment(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   @Get()
@@ -67,11 +98,25 @@ export class PaymentController {
   @Post(':id/allocations')
   @RequirePermission('finance.create')
   @ApiEnvelopeResponse(PaymentAllocationDto, { status: 201, isArray: true })
-  allocate(
+  @ApiIdempotencyKey()
+  async allocate(
     @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
     @Param('id') id: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: AllocatePaymentDto,
   ) {
-    return this.payments.allocatePayment(farmId, id, dto.allocations);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'finance.allocatePayment',
+        key: idempotencyKey,
+        body: { id, ...dto },
+      },
+      () => this.payments.allocatePayment(farmId, id, dto.allocations),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 }

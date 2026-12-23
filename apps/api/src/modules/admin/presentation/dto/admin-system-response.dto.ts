@@ -1,14 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Prisma } from '@prisma/client';
 import type { CursorPage } from 'src/common/pagination/cursor-page.type';
-import type { FeedIngredientService } from 'src/modules/feed/application/services/feed-ingredient.service';
-import type { FeedIngredientResponseDto } from 'src/modules/feed/presentation/dto/feed-response.dto';
 import type { AdminAuditService } from '../../application/services/admin-audit.service';
 
 /**
  * Documented response shapes for the remaining admin-api routes: liveness (`/admin/health`), cron visibility
- * (`/admin/crons`), the audit trail (`/admin/audit`) and the global feed-ingredient catalogue
- * (`/admin/feed-ingredients`, which reuses the farm-side `FeedIngredientResponseDto`) (RD-140). Each class
+ * (`/admin/crons`), the audit trail (`/admin/audit`) (RD-140). Each class
  * mirrors what the service/controller returns and is pinned to it by a compile-time guard at the bottom of
  * this file. `Date` fields are ISO-8601 strings on the wire.
  */
@@ -89,18 +86,6 @@ type Ret<S, K extends keyof S> = S[K] extends (...args: never[]) => infer R
   ? Awaited<R>
   : never;
 
-type Ingr = FeedIngredientService;
-
 export type AdminSystemShapeGuards = [
   Assert<Same<Ret<AdminAuditService, 'list'>, CursorPage<AdminAuditLogDto>>>,
-  Assert<Same<Ret<Ingr, 'listCatalogueForAdmin'>, FeedIngredientResponseDto[]>>,
-  Assert<
-    Same<Ret<Ingr, 'createCatalogueIngredient'>, FeedIngredientResponseDto>
-  >,
-  Assert<
-    Same<Ret<Ingr, 'updateCatalogueIngredient'>, FeedIngredientResponseDto>
-  >,
-  Assert<
-    Same<Ret<Ingr, 'setCatalogueIngredientActive'>, FeedIngredientResponseDto>
-  >,
 ];

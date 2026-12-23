@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  IsDefined,
   IsEnum,
   IsISO8601,
   IsNotEmpty,
@@ -14,12 +15,11 @@ import { FeedClass, FeedSubType } from '@prisma/client';
 import { trimString } from 'src/common/dto';
 import { NutritionInputDto } from './nutrition-input.dto';
 
-/** Create a feed inventory item (purchased stock — forage, concentrate, mineral,
- * vitamin or additive; feed is the umbrella, `feedClass` is the scientific
- * class). Tenant comes from the token. `ingredientId` links this stock row to
- * its Feed Formulator nutrition/price catalogue counterpart — required so
- * stock decrement and price-sync can resolve a real FK instead of a name
- * match. */
+/** Create a feed inventory item — the single definition of a feed (forage, concentrate, mineral,
+ * vitamin or additive; `feedClass` is the scientific class). Tenant comes from the token. The item exists
+ * independent of stock: nutrition is required, stock is optional (`initialStock` > 0 also creates a first
+ * lot). `defaultCostPerUnit` is the reference price (Tk per `unit`) used for formulation cost when no lot
+ * exists. */
 export class CreateFeedItemDto {
   @Transform(trimString)
   @IsString()
@@ -33,21 +33,19 @@ export class CreateFeedItemDto {
   @IsEnum(FeedSubType)
   feedSubType?: FeedSubType;
 
-  /** Optional since MILESTONE 26: provenance / copy-from / price-sync target, no longer the nutrition
-   * source. Either this or `nutrition` must be supplied — with only this, nutrition is copied once
-   * from the catalogue (+ the farm's override). */
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  ingredientId?: string;
-
-  /** This first lot's nutrition profile, typed by hand. Takes precedence over copying from `ingredientId`. */
-  @IsOptional()
+  /** The item's nutrition profile (dm, cp, me required; the rest optional, null = not measured). */
+  @IsDefined()
   @ValidateNested()
   @Type(() => NutritionInputDto)
-  nutrition?: NutritionInputDto;
+  nutrition!: NutritionInputDto;
 
-  /** Free-text lot code for the first batch (indexed, recall lookup). */
+  /** Reference price in Tk per `unit` — works with zero stock. Defaults to `costPerUnit` when omitted. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  defaultCostPerUnit?: number;
+
+  /** Free-text lot code for the first batch, if any (indexed, recall lookup). */
   @IsOptional()
   @Transform(trimString)
   @IsString()
@@ -64,13 +62,17 @@ export class CreateFeedItemDto {
   @Min(0)
   kgPerUnit?: number;
 
+  /** Optional opening stock; > 0 creates a first lot, 0/omitted creates the item with no lot. */
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  currentStock!: number;
+  initialStock?: number;
 
+  /** First lot's cost per unit (only used when `initialStock` > 0; defaults to `defaultCostPerUnit`). */
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  costPerUnit!: number;
+  costPerUnit?: number;
 
   @IsOptional()
   @IsNumber()
@@ -88,8 +90,10 @@ export class CreateFeedItemDto {
   @IsString()
   supplier?: string;
 
+  /** First lot's purchase date (defaults to today). */
+  @IsOptional()
   @IsISO8601()
-  purchaseDate!: string;
+  purchaseDate?: string;
 
   @IsOptional()
   @Transform(trimString)

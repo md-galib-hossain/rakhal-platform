@@ -6,7 +6,7 @@
  */
 import { ApiError, NetworkError } from '@rakhal/api-client';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { StatusBadge, type StatusTone } from '../../components/display/StatusBadge.tsx';
@@ -300,9 +300,11 @@ export function TaskDetailSheet({
         onRequestClose={onClose}
         dismissable={!busy}
         testID={testID}
+        scrollable={false}
+        maxHeightFraction={0.92}
       >
         {activeTask ? (
-          <View style={{ gap: spacing.md }}>
+          <View style={{ flexShrink: 1, gap: spacing.md }}>
             {/* Header */}
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
               <View style={{ flex: 1, gap: 6 }}>
@@ -351,6 +353,13 @@ export function TaskDetailSheet({
               </PressableSurface>
             </View>
 
+            {/* Scrolling body: description, facts, activity. The actions below stay pinned (LESSONS 2026-12-16). */}
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}
+              showsVerticalScrollIndicator={false}
+              testID="task-detail-body"
+            >
             {/* Description */}
             {cleanedDetails ? (
               <View style={{ gap: 4 }}>
@@ -523,6 +532,10 @@ export function TaskDetailSheet({
               </View>
             ) : null}
 
+            </ScrollView>
+
+            {/* Pinned footer: snooze / skip panels, error and the action buttons never scroll away. */}
+            <View testID="task-detail-footer" style={{ gap: spacing.md }}>
             {/* Inline Snooze Options */}
             {snoozeOpen && !isClosed ? (
               <View
@@ -691,6 +704,7 @@ export function TaskDetailSheet({
                 ) : null}
               </View>
             ) : null}
+            </View>
           </View>
         ) : (
           <SheetTitle>{t('cattle.workspace.overview.tasksTitle')}</SheetTitle>

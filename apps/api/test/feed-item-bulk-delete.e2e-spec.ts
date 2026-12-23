@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import { postFeedItem, stockFeedItem } from './utils/feed';
 
 /**
  * `POST /inventory/feed-items/bulk-delete` — the backend half of the shared bulk-select/
@@ -21,29 +22,17 @@ describe('Feed item (Purchased) bulk-delete (e2e)', () => {
   const server = () => ctx.app.getHttpServer();
 
   async function createFeedItem(name: string) {
-    const ingredient = await request(server())
-      .post(api('/feed/ingredients/custom'))
-      .set(...auth(owner))
-      .send({
-        name: `E2E Bulk Feed Ingredient ${Date.now()}-${Math.random()}`,
-        pricePerKg: 8,
-        dmPct: 90,
-      })
-      .expect(201);
+    const ingredient = await postFeedItem(ctx, owner, {
+      name,
+      pricePerKg: 8,
+      dmPct: 90,
+    });
 
-    const res = await request(server())
-      .post(api('/inventory/feed-items'))
-      .set(...auth(owner))
-      .send({
-        name,
-        feedClass: 'CONCENTRATE',
-        ingredientId: ingredient.body.data.id,
-        unitId: 'unit_kg',
-        currentStock: 50,
-        costPerUnit: 8,
-        purchaseDate: new Date().toISOString(),
-      })
-      .expect(201);
+    await stockFeedItem(ctx, owner, ingredient.body.data.id, {
+      qtyKg: 50,
+      costPerKg: 8,
+    });
+    const res = ingredient;
     return res.body.data.id as string;
   }
 

@@ -25,6 +25,10 @@ import { ListExpensesQueryDto } from '../presentation/dto/list-expenses-query.dt
 import { assertSupplierBelongsToFarm } from '../domain/assert-supplier-in-farm';
 import { derivePayableDueDate } from '../domain/due-date';
 import { PayableStatus } from '../domain/payable-status';
+import {
+  derivePurchasePayment,
+  PurchasePayment,
+} from '../domain/purchase-payment';
 import { PayableService } from './payable.service';
 
 /**
@@ -81,6 +85,22 @@ function buildExpensePaymentStatusWhere(
       };
   }
 }
+
+const EXPENSE_LIST_INCLUDE = {
+  payable: { select: { id: true, totalAmount: true, dueDate: true } },
+  supplier: { select: { name: true } },
+} satisfies Prisma.ExpenseInclude;
+
+type ExpenseWithJoins = Prisma.ExpenseGetPayload<{
+  include: typeof EXPENSE_LIST_INCLUDE;
+}>;
+
+/** One row of `GET /purchasing/expenses`: the expense plus its derived payment state. */
+export type ExpenseListRow = Expense & {
+  supplierName: string | null;
+  payableId: string | null;
+  dueDate: Date | null;
+} & PurchasePayment;
 
 /** `LedgerAccount.code` for "Accounts Payable" — seeded by RAKHAL-333's
  * default chart. */
@@ -451,17 +471,45 @@ export class ExpenseService {
     return expense;
   }
 
+  /** `GET /purchasing/expenses/:id` with the supplier name and the derived payment state. */
+  async findOneDetailed(farmId: string, id: string): Promise<ExpenseListRow> {
+    const row = await this.prisma.expense.findFirst({
+      where: { id, farmId },
+      include: EXPENSE_LIST_INCLUDE,
+    });
+    if (!row) {
+      throw new NotFoundException('Expense not found');
+    }
+    const [item] = await this.withPayment([row]);
+    return item;
+  }
+
   /**
    * `GET /purchasing/expenses` v2 (RAKHAL-375, MILESTONE 22 —
    * `BUSINESS_IA_PRD.md` §5.13). Cursor-paginated + filtered, mirrors
-   * `PurchaseService.findAll`'s own shape exactly.
+   * `PurchaseService.findAll`'s own shape exactly. Each row also carries the
+   * derived payment state (`paymentStatus`/`outstanding`/`paidAmount`/`dueDate`/
+   * `payableId`) and `supplierName`, so a client never has to look the payable
+   * up in a separate (capped) payables page.
    */
   async findAll(
     farmId: string,
     query: ListExpensesQueryDto,
-  ): Promise<CursorPage<Expense>> {
+  ): Promise<CursorPage<ExpenseListRow>> {
     const where: Prisma.ExpenseWhereInput = {
       farmId,
+      ...(query.search
+        ? {
+            OR: [
+              { description: { contains: query.search, mode: 'insensitive' } },
+              {
+                supplier: {
+                  name: { contains: query.search, mode: 'insensitive' },
+                },
+              },
+            ],
+          }
+        : {}),
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
       ...(query.category ? { category: query.category } : {}),
       ...(query.from || query.to
@@ -472,8 +520,13 @@ export class ExpenseService {
             },
           }
         : {}),
+      // A voided expense is neither paid nor owed, so it never matches a payment-status filter
+      // (same rule as purchases).
       ...(query.paymentStatus
-        ? buildExpensePaymentStatusWhere(query.paymentStatus)
+        ? {
+            ...buildExpensePaymentStatusWhere(query.paymentStatus),
+            voidedAt: null,
+          }
         : {}),
     };
 
@@ -481,9 +534,44 @@ export class ExpenseService {
       where,
       orderBy: [{ expenseDate: query.sortOrder }, { id: query.sortOrder }],
       ...getCursorArgs(query),
+      include: EXPENSE_LIST_INCLUDE,
     });
 
-    return toCursorPage(rows, query);
+    const page = toCursorPage(rows, query);
+    return { items: await this.withPayment(page.items), meta: page.meta };
+  }
+
+  private async withPayment(
+    rows: ExpenseWithJoins[],
+  ): Promise<ExpenseListRow[]> {
+    const payableIds = rows.flatMap((r) => (r.payable ? [r.payable.id] : []));
+    const sums = payableIds.length
+      ? await this.prisma.paymentAllocation.groupBy({
+          by: ['payableId'],
+          where: { payableId: { in: payableIds } },
+          _sum: { amount: true },
+        })
+      : [];
+    const allocatedById = new Map(
+      sums.map((s) => [s.payableId as string, s._sum.amount ?? 0]),
+    );
+    return rows.map(({ payable, supplier, ...row }) => ({
+      ...row,
+      supplierName: supplier?.name ?? null,
+      payableId: payable?.id ?? null,
+      dueDate: payable?.dueDate ?? null,
+      ...derivePurchasePayment(
+        row.amount.toString(),
+        row.voidedAt !== null,
+        payable
+          ? {
+              totalAmount: payable.totalAmount.toString(),
+              dueDate: payable.dueDate,
+            }
+          : null,
+        (allocatedById.get(payable?.id ?? '') ?? 0).toString(),
+      ),
+    }));
   }
 
   /**

@@ -1,5 +1,11 @@
 import { Transform } from 'class-transformer';
-import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { ExpenseCategory } from '@prisma/client';
 import { CursorPaginationQueryDto } from 'src/common/pagination';
 import { trimString } from 'src/common/dto';
@@ -31,4 +37,11 @@ export class ListExpensesQueryDto extends CursorPaginationQueryDto {
   @IsOptional()
   @IsEnum(ExpenseCategory)
   category?: ExpenseCategory;
+
+  /** Case-insensitive contains match on description or supplier name (mobile search box). */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }

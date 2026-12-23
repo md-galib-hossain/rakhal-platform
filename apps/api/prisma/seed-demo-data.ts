@@ -9,7 +9,7 @@ import * as path from 'path';
  * there for the token/consistency conventions). Idempotent — every row carries
  * a fixed `sd_*` id and is upserted, so re-running after `prisma migrate reset`
  * reproduces the same dataset. Called once from `prisma/seed.ts#main`, after
- * roles/feed-ingredients/repro-protocols/subscription-plans/legal-documents
+ * roles/repro-protocols/subscription-plans/legal-documents
  * exist (this dataset references all of them) and before the older
  * `seedDemoCattle`/`seedDemoDashboardHistory` stubs (which no-op once cattle
  * already exist / layer cleanly on top of a real herd).
@@ -376,13 +376,6 @@ export async function seedDemoDataset(
   await upAll(prisma.task, loadJson('tasks.json', ctx));
 
   // ---- Phase H — feed formulator -------------------------------------------
-  await upAllByKey(
-    prisma.feedIngredientOverride,
-    loadJson('feed-ingredient-overrides.json', ctx),
-    (r) => ({
-      farmId_ingredientId: { farmId: r.farmId, ingredientId: r.ingredientId },
-    }),
-  );
   await upAll(
     prisma.feedConcentration,
     loadJson('feed-concentrations.json', ctx),

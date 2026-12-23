@@ -4313,6 +4313,163 @@
         ],
         "type": "object"
       },
+      "BuyerListItemResponseDto": {
+        "properties": {
+          "bankDetails": {
+            "nullable": true,
+            "type": "string"
+          },
+          "baseFatPct": {
+            "type": "number"
+          },
+          "basePricePerLitre": {
+            "type": "number"
+          },
+          "buyerType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BuyerType"
+              }
+            ]
+          },
+          "collectionDays": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "collectionTime": {
+            "nullable": true,
+            "type": "string"
+          },
+          "contactPerson": {
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "fatBonusPer01Pct": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastPurchaseAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "outstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "paymentTermsDays": {
+            "type": "number"
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "sccPenaltyPer100k": {
+            "type": "number"
+          },
+          "sccThreshold": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "type": "string"
+          },
+          "totalPurchased": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "name",
+          "contactPerson",
+          "phone",
+          "email",
+          "buyerType",
+          "paymentTermsDays",
+          "basePricePerLitre",
+          "baseFatPct",
+          "fatBonusPer01Pct",
+          "sccThreshold",
+          "sccPenaltyPer100k",
+          "collectionDays",
+          "collectionTime",
+          "bankDetails",
+          "deletedAt",
+          "createdAt",
+          "updatedAt",
+          "totalPurchased",
+          "lastPurchaseAt",
+          "outstanding",
+          "status"
+        ],
+        "type": "object"
+      },
+      "BuyerType": {
+        "enum": [
+          "DAIRY_COMPANY",
+          "COOPERATIVE",
+          "LOCAL_TRADER",
+          "DIRECT_CONSUMER"
+        ],
+        "type": "string"
+      },
+      "BuyersSummaryResponseDto": {
+        "properties": {
+          "activeBuyers": {
+            "type": "number"
+          },
+          "totalBuyers": {
+            "type": "number"
+          },
+          "totalOutstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "totalSales": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "totalBuyers",
+          "activeBuyers",
+          "totalSales",
+          "totalOutstanding"
+        ],
+        "type": "object"
+      },
       "CancelScheduleResponseDto": {
         "properties": {
           "id": {
@@ -4591,6 +4748,14 @@
       },
       "ConcentrationDetailDto": {
         "properties": {
+          "animal_group_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
           "balance_score": {
             "nullable": true,
             "type": "number"
@@ -4607,14 +4772,15 @@
             "nullable": true,
             "type": "number"
           },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
-          },
-          "ingredients": {
-            "items": {
-              "$ref": "#/components/schemas/ConcentrationLineDto"
-            },
-            "type": "array"
           },
           "is_finalized": {
             "type": "boolean"
@@ -4625,6 +4791,21 @@
                 "$ref": "#/components/schemas/FeedConcentrationKind"
               }
             ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationLineDto"
+            },
+            "type": "array"
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -4663,6 +4844,11 @@
           "name",
           "target_type",
           "cattle_id",
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
           "duration_days",
           "target_weight_kg",
           "target_milk_l",
@@ -4671,7 +4857,7 @@
           "requirements",
           "is_finalized",
           "created_at",
-          "ingredients"
+          "lines"
         ],
         "type": "object"
       },
@@ -4680,18 +4866,18 @@
           "concentration_id": {
             "type": "string"
           },
-          "finance": {
-            "description": "Always null: finalize does not post to Finance itself.",
+          "feed_item": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConcentrationFinalizedItemDto"
+              }
+            ],
+            "description": "The zero-stock inventory feed item the finalized Concentrate Mixer is published as (null for a TMR).",
             "nullable": true,
             "type": "object"
           },
-          "ingredient": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ConcentrationFinalizedIngredientDto"
-              }
-            ],
-            "description": "The ingredient the finalized mix is published as.",
+          "finance": {
+            "description": "Always null: finalize does not post to Finance itself.",
             "nullable": true,
             "type": "object"
           },
@@ -4709,12 +4895,12 @@
         "required": [
           "concentration_id",
           "stock",
-          "ingredient",
+          "feed_item",
           "finance"
         ],
         "type": "object"
       },
-      "ConcentrationFinalizedIngredientDto": {
+      "ConcentrationFinalizedItemDto": {
         "properties": {
           "effective_price_per_kg": {
             "type": "number"
@@ -4722,13 +4908,7 @@
           "id": {
             "type": "string"
           },
-          "is_custom": {
-            "type": "boolean"
-          },
-          "is_latest_version": {
-            "type": "boolean"
-          },
-          "name_en": {
+          "name": {
             "type": "string"
           },
           "nutrition": {
@@ -4737,19 +4917,12 @@
           "source_concentration_id": {
             "nullable": true,
             "type": "string"
-          },
-          "source_concentration_version": {
-            "nullable": true,
-            "type": "number"
           }
         },
         "required": [
           "id",
-          "name_en",
-          "is_custom",
-          "is_latest_version",
+          "name",
           "source_concentration_id",
-          "source_concentration_version",
           "effective_price_per_kg",
           "nutrition"
         ],
@@ -4804,10 +4977,6 @@
             "nullable": true,
             "type": "string"
           },
-          "ingredient_id": {
-            "nullable": true,
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -4820,7 +4989,6 @@
           }
         },
         "required": [
-          "ingredient_id",
           "name",
           "amount_kg",
           "status",
@@ -4843,9 +5011,6 @@
             "type": "string"
           },
           "feedStockId": {
-            "type": "string"
-          },
-          "ingredientId": {
             "type": "string"
           }
         },
@@ -4889,10 +5054,6 @@
             "nullable": true,
             "type": "string"
           },
-          "ingredient_id": {
-            "nullable": true,
-            "type": "string"
-          },
           "me_mj": {
             "type": "number"
           },
@@ -4920,7 +5081,6 @@
           }
         },
         "required": [
-          "ingredient_id",
           "name",
           "amount_kg",
           "dm_kg",
@@ -4955,6 +5115,14 @@
             ],
             "nullable": true
           },
+          "feed_item_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "feed_stock_id": {
+            "nullable": true,
+            "type": "string"
+          },
           "feed_sub_type": {
             "allOf": [
               {
@@ -4962,10 +5130,6 @@
               }
             ],
             "nullable": true
-          },
-          "ingredient_id": {
-            "nullable": true,
-            "type": "string"
           },
           "is_prepared_feed": {
             "type": "boolean"
@@ -4975,7 +5139,8 @@
           }
         },
         "required": [
-          "ingredient_id",
+          "feed_item_id",
+          "feed_stock_id",
           "name",
           "amount_kg",
           "feed_class",
@@ -4989,18 +5154,23 @@
           "amount_kg": {
             "type": "number"
           },
+          "feed_item_batch_id": {
+            "nullable": true,
+            "type": "string"
+          },
           "feed_item_id": {
             "nullable": true,
             "type": "string"
           },
-          "ingredient_id": {
+          "feed_stock_id": {
             "nullable": true,
             "type": "string"
           }
         },
         "required": [
-          "ingredient_id",
           "feed_item_id",
+          "feed_item_batch_id",
+          "feed_stock_id",
           "amount_kg"
         ],
         "type": "object"
@@ -5095,6 +5265,14 @@
       },
       "ConcentrationSummaryDto": {
         "properties": {
+          "animal_group_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
           "balance_score": {
             "nullable": true,
             "type": "number"
@@ -5111,6 +5289,13 @@
             "nullable": true,
             "type": "number"
           },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -5123,6 +5308,15 @@
                 "$ref": "#/components/schemas/FeedConcentrationKind"
               }
             ]
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
           },
           "name": {
             "type": "string"
@@ -5161,6 +5355,11 @@
           "name",
           "target_type",
           "cattle_id",
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
           "duration_days",
           "target_weight_kg",
           "target_milk_l",
@@ -5562,134 +5761,6 @@
         ],
         "type": "object"
       },
-      "CreateCatalogueIngredientDto": {
-        "properties": {
-          "adfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "calciumPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "cpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "currentPricePerKg": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "dmPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "fatPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "feedClass": {
-            "enum": [
-              "OTHER",
-              "VITAMIN",
-              "MINERAL",
-              "FORAGE",
-              "CONCENTRATE",
-              "ADDITIVE"
-            ],
-            "type": "string"
-          },
-          "feedSubType": {
-            "enum": [
-              "OTHER",
-              "GREEN_FODDER",
-              "ROUGHAGE",
-              "SILAGE",
-              "HAY",
-              "STRAW",
-              "GRAIN",
-              "OILCAKE",
-              "BY_PRODUCT",
-              "COMPOUND_PELLET",
-              "PREMIX",
-              "SUPPLEMENT"
-            ],
-            "type": "string"
-          },
-          "isAvailableBd": {
-            "type": "boolean"
-          },
-          "meMjPerKgDm": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "nameBn": {
-            "type": "string"
-          },
-          "nameEn": {
-            "type": "string"
-          },
-          "ndfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "nutritionSource": {
-            "enum": [
-              "REFERENCE",
-              "MANUFACTURER",
-              "LAB",
-              "FARM_ESTIMATE"
-            ],
-            "type": "string"
-          },
-          "nutritionSourceNote": {
-            "type": "string"
-          },
-          "phosphorusPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "rdpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "rupPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "sourceRef": {
-            "type": "string"
-          },
-          "starchPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "tdnPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          }
-        },
-        "required": [
-          "nameEn",
-          "feedClass",
-          "dmPct",
-          "cpPct",
-          "meMjPerKgDm",
-          "currentPricePerKg"
-        ],
-        "type": "object"
-      },
       "CreateCattleDto": {
         "properties": {
           "animalGroupId": {
@@ -5826,6 +5897,9 @@
       },
       "CreateConcentrationDto": {
         "properties": {
+          "animalGroupId": {
+            "type": "string"
+          },
           "cattleId": {
             "type": "string"
           },
@@ -5857,7 +5931,8 @@
           "targetType": {
             "enum": [
               "INDIVIDUAL",
-              "HERD"
+              "HERD",
+              "GROUP"
             ],
             "type": "string"
           },
@@ -5870,89 +5945,6 @@
           "kind",
           "name",
           "items"
-        ],
-        "type": "object"
-      },
-      "CreateCustomIngredientDto": {
-        "properties": {
-          "adfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "calciumPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "cpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "dmPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "fatPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "meMjPerKgDm": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          },
-          "ndfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "nutrientGroup": {
-            "enum": [
-              "PROTEIN",
-              "ENERGY",
-              "FIBER"
-            ],
-            "type": "string"
-          },
-          "phosphorusPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "pricePerKg": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "rdpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "rupPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "starchPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "tdnPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          }
-        },
-        "required": [
-          "name",
-          "pricePerKg"
         ],
         "type": "object"
       },
@@ -6062,9 +6054,6 @@
           "batchCode": {
             "type": "string"
           },
-          "copyFromIngredientId": {
-            "type": "string"
-          },
           "costPerUnit": {
             "minimum": 0,
             "type": "number"
@@ -6099,7 +6088,7 @@
             "minimum": 0,
             "type": "number"
           },
-          "currentStock": {
+          "defaultCostPerUnit": {
             "minimum": 0,
             "type": "number"
           },
@@ -6131,8 +6120,9 @@
             ],
             "type": "string"
           },
-          "ingredientId": {
-            "type": "string"
+          "initialStock": {
+            "minimum": 0,
+            "type": "number"
           },
           "kgPerUnit": {
             "minimum": 0,
@@ -6169,10 +6159,8 @@
         "required": [
           "name",
           "feedClass",
-          "unitId",
-          "currentStock",
-          "costPerUnit",
-          "purchaseDate"
+          "nutrition",
+          "unitId"
         ],
         "type": "object"
       },
@@ -7796,6 +7784,297 @@
         ],
         "type": "object"
       },
+      "DispatchBuyerRefDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DispatchListRowResponseDto": {
+        "properties": {
+          "basePricePerLitre": {
+            "type": "number"
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/DispatchBuyerRefDto"
+          },
+          "buyerId": {
+            "type": "string"
+          },
+          "calculatedAmount": {
+            "type": "number"
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "discrepancyFlagged": {
+            "type": "boolean"
+          },
+          "discrepancyL": {
+            "nullable": true,
+            "type": "number"
+          },
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "dispatchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "fatBonus": {
+            "type": "number"
+          },
+          "fatPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "paymentDueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "saleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "scc": {
+            "nullable": true,
+            "type": "number"
+          },
+          "sccPenalty": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "buyerId",
+          "dispatchNumber",
+          "driverName",
+          "cancelledAt",
+          "dispatchedAt",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "fatPct",
+          "scc",
+          "discrepancyL",
+          "discrepancyFlagged",
+          "basePricePerLitre",
+          "fatBonus",
+          "sccPenalty",
+          "calculatedAmount",
+          "paymentDueDate",
+          "paidAmount",
+          "saleId",
+          "notes",
+          "createdAt",
+          "status",
+          "buyer"
+        ],
+        "type": "object"
+      },
+      "DispatchRowResponseDto": {
+        "properties": {
+          "basePricePerLitre": {
+            "type": "number"
+          },
+          "buyerId": {
+            "type": "string"
+          },
+          "calculatedAmount": {
+            "type": "number"
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "discrepancyFlagged": {
+            "type": "boolean"
+          },
+          "discrepancyL": {
+            "nullable": true,
+            "type": "number"
+          },
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "dispatchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "fatBonus": {
+            "type": "number"
+          },
+          "fatPct": {
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "paymentDueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "saleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "scc": {
+            "nullable": true,
+            "type": "number"
+          },
+          "sccPenalty": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "buyerId",
+          "dispatchNumber",
+          "driverName",
+          "cancelledAt",
+          "dispatchedAt",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "fatPct",
+          "scc",
+          "discrepancyL",
+          "discrepancyFlagged",
+          "basePricePerLitre",
+          "fatBonus",
+          "sccPenalty",
+          "calculatedAmount",
+          "paymentDueDate",
+          "paidAmount",
+          "saleId",
+          "notes",
+          "createdAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DispatchStatShareDto": {
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "pct": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "pct"
+        ],
+        "type": "object"
+      },
+      "DispatchesSummaryResponseDto": {
+        "properties": {
+          "cancelled": {
+            "$ref": "#/components/schemas/DispatchStatShareDto"
+          },
+          "delivered": {
+            "$ref": "#/components/schemas/DispatchStatShareDto"
+          },
+          "inTransit": {
+            "$ref": "#/components/schemas/DispatchStatShareDto"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "delivered",
+          "inTransit",
+          "cancelled"
+        ],
+        "type": "object"
+      },
       "DisposeCattleDto": {
         "properties": {
           "date": {
@@ -7831,20 +8110,20 @@
             "minimum": 0,
             "type": "number"
           },
-          "ingredientId": {
-            "type": "string"
-          },
           "refusalKg": {
             "maximum": 300,
             "minimum": 0,
             "type": "number"
+          },
+          "sourceId": {
+            "type": "string"
           },
           "stockId": {
             "type": "string"
           }
         },
         "required": [
-          "ingredientId"
+          "sourceId"
         ],
         "type": "object"
       },
@@ -8531,6 +8810,46 @@
         ],
         "type": "string"
       },
+      "FeedConfirmedSupplyDto": {
+        "properties": {
+          "complete": {
+            "description": "False when some feed in the supply has no nutrient data.",
+            "type": "boolean"
+          },
+          "cp_kg": {
+            "type": "number"
+          },
+          "dm_kg": {
+            "type": "number"
+          },
+          "fat_kg": {
+            "type": "number"
+          },
+          "fat_measured": {
+            "type": "boolean"
+          },
+          "me_mj": {
+            "type": "number"
+          },
+          "ndf_kg": {
+            "type": "number"
+          },
+          "ndf_measured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dm_kg",
+          "cp_kg",
+          "me_mj",
+          "complete",
+          "fat_kg",
+          "ndf_kg",
+          "fat_measured",
+          "ndf_measured"
+        ],
+        "type": "object"
+      },
       "FeedCostSummaryDto": {
         "properties": {
           "cost_per_cow_per_day": {
@@ -8611,9 +8930,6 @@
           "actual_kg": {
             "type": "number"
           },
-          "ingredient_id": {
-            "type": "string"
-          },
           "line_cost": {
             "type": "number"
           },
@@ -8628,10 +8944,14 @@
           },
           "refusal_kg": {
             "type": "number"
+          },
+          "source_id": {
+            "description": "The inventory item id (or the producing concentration id for a prepared batch).",
+            "type": "string"
           }
         },
         "required": [
-          "ingredient_id",
+          "source_id",
           "name",
           "planned_kg",
           "actual_kg",
@@ -9359,7 +9679,7 @@
           "confirmed_supply": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/FeedSupplyDto"
+                "$ref": "#/components/schemas/FeedConfirmedSupplyDto"
               }
             ],
             "nullable": true,
@@ -9486,6 +9806,9 @@
             ],
             "description": "What the engine says today. Present only when MANUAL."
           },
+          "fat_kg": {
+            "type": "number"
+          },
           "flags": {
             "description": "Data-quality flags.",
             "items": {
@@ -9505,6 +9828,9 @@
           "me_mj": {
             "type": "number"
           },
+          "ndf_kg": {
+            "type": "number"
+          },
           "source": {
             "allOf": [
               {
@@ -9518,6 +9844,8 @@
           "dm_kg",
           "cp_kg",
           "me_mj",
+          "fat_kg",
+          "ndf_kg",
           "flags"
         ],
         "type": "object"
@@ -9810,230 +10138,6 @@
         ],
         "type": "object"
       },
-      "FeedIngredientOverrideResponseDto": {
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "customAdfPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customCalciumPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customCpPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customDmPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customFatPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customMeMjPerKgDm": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customNdfPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customPhosphorusPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customPricePerKg": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customRdpPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customRupPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customStarchPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "customTdnPct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "farmId": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "ingredientId": {
-            "type": "string"
-          },
-          "notes": {
-            "nullable": true,
-            "type": "string"
-          },
-          "nutritionSource": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NutritionSource"
-              }
-            ],
-            "nullable": true
-          },
-          "sourceRef": {
-            "nullable": true,
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "farmId",
-          "ingredientId",
-          "customPricePerKg",
-          "customDmPct",
-          "customCpPct",
-          "customMeMjPerKgDm",
-          "customFatPct",
-          "customNdfPct",
-          "customRdpPct",
-          "customRupPct",
-          "customStarchPct",
-          "customAdfPct",
-          "customCalciumPct",
-          "customPhosphorusPct",
-          "customTdnPct",
-          "nutritionSource",
-          "sourceRef",
-          "notes",
-          "createdBy",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "FeedIngredientResponseDto": {
-        "properties": {
-          "effective_price_per_kg": {
-            "type": "number"
-          },
-          "feed_class": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeedClass"
-              }
-            ]
-          },
-          "feed_sub_type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeedSubType"
-              }
-            ],
-            "nullable": true
-          },
-          "has_nutrition_override": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "is_available_bd": {
-            "type": "boolean"
-          },
-          "is_custom": {
-            "type": "boolean"
-          },
-          "name_bn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "name_en": {
-            "type": "string"
-          },
-          "nutrient_group": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeedNutrientGroup"
-              }
-            ],
-            "nullable": true
-          },
-          "nutrition": {
-            "$ref": "#/components/schemas/FeedNutritionDto"
-          },
-          "nutrition_source": {
-            "nullable": true,
-            "type": "string"
-          },
-          "nutrition_source_type": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/IngredientNutritionSource"
-              }
-            ]
-          },
-          "override_notes": {
-            "nullable": true,
-            "type": "string"
-          },
-          "price_source": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/IngredientPriceSource"
-              }
-            ]
-          },
-          "price_updated_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "rakhal_price_per_kg": {
-            "type": "number"
-          },
-          "source_ref": {
-            "nullable": true,
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name_en",
-          "name_bn",
-          "feed_class",
-          "feed_sub_type",
-          "nutrient_group",
-          "is_custom",
-          "nutrition_source",
-          "nutrition_source_type",
-          "source_ref",
-          "rakhal_price_per_kg",
-          "price_updated_at",
-          "effective_price_per_kg",
-          "price_source",
-          "has_nutrition_override",
-          "is_available_bd",
-          "nutrition",
-          "override_notes"
-        ],
-        "type": "object"
-      },
       "FeedIntakeTrendPointDto": {
         "properties": {
           "actual_dm_kg": {
@@ -10237,175 +10341,6 @@
         ],
         "type": "object"
       },
-      "FeedItemDetailResponseDto": {
-        "properties": {
-          "batches": {
-            "items": {
-              "$ref": "#/components/schemas/FeedItemBatchDto"
-            },
-            "type": "array"
-          },
-          "costPerUnit": {
-            "description": "Weighted average over the batches.",
-            "type": "number"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "currentStock": {
-            "description": "Sum of the batches.",
-            "type": "number"
-          },
-          "defaultNutritionProfileId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "farmId": {
-            "type": "string"
-          },
-          "feedClass": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeedClass"
-              }
-            ]
-          },
-          "feedSubType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeedSubType"
-              }
-            ],
-            "nullable": true
-          },
-          "id": {
-            "type": "string"
-          },
-          "ingredientId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "kgEquivalent": {
-            "description": "Stock converted to kilograms; null when the unit has no kg weight.",
-            "nullable": true,
-            "type": "number"
-          },
-          "kgPerUnit": {
-            "nullable": true,
-            "type": "number"
-          },
-          "lowStockThreshold": {
-            "type": "number"
-          },
-          "moisturePct": {
-            "nullable": true,
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          },
-          "notes": {
-            "nullable": true,
-            "type": "string"
-          },
-          "nutrition": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeedItemNutritionDto"
-              }
-            ],
-            "description": "The item default profile.",
-            "nullable": true,
-            "type": "object"
-          },
-          "nutritionDiffersFromCatalogue": {
-            "description": "Nutrient keys whose value differs from the linked catalogue ingredient; null when the item is not linked.",
-            "items": {
-              "enum": [
-                "dmPct",
-                "cpPct",
-                "meMjPerKgDm",
-                "fatPct",
-                "ndfPct",
-                "adfPct",
-                "rdpPct",
-                "rupPct",
-                "starchPct",
-                "sugarsPct",
-                "calciumPct",
-                "phosphorusPct",
-                "tdnPct"
-              ],
-              "type": "string"
-            },
-            "nullable": true,
-            "type": "array"
-          },
-          "purchaseDate": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "stockStatus": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockStatus"
-              }
-            ]
-          },
-          "supplier": {
-            "nullable": true,
-            "type": "string"
-          },
-          "unit": {
-            "$ref": "#/components/schemas/UnitResponseDto"
-          },
-          "unitId": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "farmId",
-          "name",
-          "feedClass",
-          "feedSubType",
-          "ingredientId",
-          "defaultNutritionProfileId",
-          "unitId",
-          "kgPerUnit",
-          "lowStockThreshold",
-          "supplier",
-          "notes",
-          "deletedAt",
-          "createdBy",
-          "createdAt",
-          "updatedAt",
-          "unit",
-          "currentStock",
-          "costPerUnit",
-          "purchaseDate",
-          "moisturePct",
-          "stockStatus",
-          "kgEquivalent",
-          "nutrition",
-          "batches",
-          "nutritionDiffersFromCatalogue"
-        ],
-        "type": "object"
-      },
       "FeedItemNutritionDto": {
         "properties": {
           "adfPct": {
@@ -10415,10 +10350,6 @@
           "calciumPct": {
             "nullable": true,
             "type": "number"
-          },
-          "copiedFromIngredientId": {
-            "nullable": true,
-            "type": "string"
           },
           "cpPct": {
             "type": "number"
@@ -10511,7 +10442,6 @@
           "sourceRef",
           "note",
           "supersedesId",
-          "copiedFromIngredientId",
           "createdAt"
         ],
         "type": "object"
@@ -10525,7 +10455,7 @@
             "type": "array"
           },
           "costPerUnit": {
-            "description": "Weighted average over the batches.",
+            "description": "Newest lot's cost when any lot exists, else defaultCostPerUnit, else 0.",
             "type": "number"
           },
           "createdAt": {
@@ -10536,17 +10466,27 @@
             "type": "string"
           },
           "currentStock": {
-            "description": "Sum of the batches.",
+            "description": "Sum of the batches (0 for an item with no stock); for a promoted concentrate item also its prepared batches (see preparedStockKg).",
             "type": "number"
           },
-          "defaultNutritionProfileId": {
+          "defaultCostPerUnit": {
+            "description": "Reference price in Tk per unit, used when the item has no lot.",
             "nullable": true,
-            "type": "string"
+            "type": "number"
           },
           "deletedAt": {
             "format": "date-time",
             "nullable": true,
             "type": "string"
+          },
+          "effectiveCostPerUnit": {
+            "description": "Same as costPerUnit (explicit name).",
+            "type": "number"
+          },
+          "effectivePricePerKg": {
+            "description": "effectiveCostPerUnit / kg-per-unit; null when the unit has no kg weight.",
+            "nullable": true,
+            "type": "number"
           },
           "farmId": {
             "type": "string"
@@ -10569,9 +10509,9 @@
           "id": {
             "type": "string"
           },
-          "ingredientId": {
-            "nullable": true,
-            "type": "string"
+          "inStock": {
+            "description": "currentStock > 0; never hides the item.",
+            "type": "boolean"
           },
           "kgEquivalent": {
             "description": "Stock converted to kilograms; null when the unit has no kg weight.",
@@ -10586,7 +10526,6 @@
             "type": "number"
           },
           "moisturePct": {
-            "nullable": true,
             "type": "number"
           },
           "name": {
@@ -10602,12 +10541,24 @@
                 "$ref": "#/components/schemas/FeedItemNutritionDto"
               }
             ],
-            "description": "The item default profile.",
+            "description": "The item's current nutrition profile."
+          },
+          "nutritionProfileId": {
+            "description": "The item's current (immutable) nutrition profile.",
+            "type": "string"
+          },
+          "preparedStockKg": {
+            "description": "Items promoted from a concentrate only (sourceConcentrationId set): sum of the live prepared batches (FeedStock.currentStockKg) of that concentrate, in kg; null for every other item. Already counted into currentStock / inStock / stockStatus / kgEquivalent.",
             "nullable": true,
-            "type": "object"
+            "type": "number"
           },
           "purchaseDate": {
             "format": "date-time",
+            "type": "string"
+          },
+          "sourceConcentrationId": {
+            "description": "Set on the zero-stock item promoted from a finalized concentrate.",
+            "nullable": true,
             "type": "string"
           },
           "stockStatus": {
@@ -10638,8 +10589,9 @@
           "name",
           "feedClass",
           "feedSubType",
-          "ingredientId",
-          "defaultNutritionProfileId",
+          "nutritionProfileId",
+          "defaultCostPerUnit",
+          "sourceConcentrationId",
           "unitId",
           "kgPerUnit",
           "lowStockThreshold",
@@ -10651,7 +10603,11 @@
           "updatedAt",
           "unit",
           "currentStock",
+          "inStock",
+          "preparedStockKg",
           "costPerUnit",
+          "effectiveCostPerUnit",
+          "effectivePricePerKg",
           "purchaseDate",
           "moisturePct",
           "stockStatus",
@@ -10686,14 +10642,6 @@
           "dry_off",
           "calving",
           "peak_dim"
-        ],
-        "type": "string"
-      },
-      "FeedNutrientGroup": {
-        "enum": [
-          "PROTEIN",
-          "ENERGY",
-          "FIBER"
         ],
         "type": "string"
       },
@@ -10789,61 +10737,6 @@
           ": 1"
         ],
         "type": "string"
-      },
-      "FeedNutritionDto": {
-        "properties": {
-          "adf_pct": {
-            "type": "number"
-          },
-          "calcium_pct": {
-            "type": "number"
-          },
-          "cp_pct": {
-            "type": "number"
-          },
-          "dm_pct": {
-            "type": "number"
-          },
-          "fat_pct": {
-            "type": "number"
-          },
-          "me_mj_per_kg_dm": {
-            "type": "number"
-          },
-          "ndf_pct": {
-            "type": "number"
-          },
-          "phosphorus_pct": {
-            "type": "number"
-          },
-          "rdp_pct": {
-            "type": "number"
-          },
-          "rup_pct": {
-            "type": "number"
-          },
-          "starch_pct": {
-            "type": "number"
-          },
-          "tdn_pct": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "dm_pct",
-          "cp_pct",
-          "me_mj_per_kg_dm",
-          "fat_pct",
-          "ndf_pct",
-          "rdp_pct",
-          "rup_pct",
-          "starch_pct",
-          "adf_pct",
-          "calcium_pct",
-          "phosphorus_pct",
-          "tdn_pct"
-        ],
-        "type": "object"
       },
       "FeedNutritionValuesDto": {
         "properties": {
@@ -11635,14 +11528,22 @@
           "dm_kg": {
             "type": "number"
           },
+          "fat_kg": {
+            "type": "number"
+          },
           "me_mj": {
+            "type": "number"
+          },
+          "ndf_kg": {
             "type": "number"
           }
         },
         "required": [
           "dm_kg",
           "cp_kg",
-          "me_mj"
+          "me_mj",
+          "fat_kg",
+          "ndf_kg"
         ],
         "type": "object"
       },
@@ -11740,6 +11641,56 @@
         "required": [
           "source",
           "inputs",
+          "data_source",
+          "requirements"
+        ],
+        "type": "object"
+      },
+      "FeedRequirementGroupDto": {
+        "properties": {
+          "animal_group_id": {
+            "type": "string"
+          },
+          "animal_group_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "data_source": {
+            "$ref": "#/components/schemas/RequirementCalcDataSourceDto"
+          },
+          "group_member_count": {
+            "nullable": true,
+            "type": "number"
+          },
+          "group_removed": {
+            "type": "boolean"
+          },
+          "mixed_group_warning": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MixedGroupWarningDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "requirements": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequirementProfileDto"
+              }
+            ],
+            "description": "Null when the group was deleted or has no active animals.",
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "animal_group_id",
+          "animal_group_name",
+          "group_member_count",
+          "group_removed",
+          "mixed_group_warning",
           "data_source",
           "requirements"
         ],
@@ -12140,7 +12091,8 @@
       "FeedTargetType": {
         "enum": [
           "INDIVIDUAL",
-          "HERD"
+          "HERD",
+          "GROUP"
         ],
         "type": "string"
       },
@@ -16107,22 +16059,6 @@
         ],
         "type": "object"
       },
-      "IngredientNutritionSource": {
-        "enum": [
-          "REFERENCE",
-          "MANUFACTURER",
-          "LAB",
-          "FARM_ESTIMATE"
-        ],
-        "type": "string"
-      },
-      "IngredientPriceSource": {
-        "enum": [
-          "rakhal_market",
-          "farm_override"
-        ],
-        "type": "string"
-      },
       "IntakeBreedingDto": {
         "properties": {
           "breedingDate": {
@@ -18311,6 +18247,34 @@
         ],
         "type": "string"
       },
+      "MixedGroupWarningDto": {
+        "properties": {
+          "max_over_mean_pct": {
+            "type": "number"
+          },
+          "member_count": {
+            "type": "number"
+          },
+          "nutrient": {
+            "enum": [
+              "dm",
+              "cp",
+              "me"
+            ],
+            "type": "string"
+          },
+          "underfed_members": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "nutrient",
+          "max_over_mean_pct",
+          "underfed_members",
+          "member_count"
+        ],
+        "type": "object"
+      },
       "ModulesCattleDto": {
         "properties": {
           "avg_daily_milk_target_range": {
@@ -19422,9 +19386,6 @@
             ],
             "type": "string"
           },
-          "ingredientId": {
-            "type": "string"
-          },
           "kgPerUnit": {
             "minimum": 0,
             "type": "number"
@@ -19605,6 +19566,85 @@
         ],
         "type": "string"
       },
+      "ReceiveSalePaymentDto": {
+        "properties": {
+          "amount": {
+            "minimum": 1,
+            "type": "number"
+          },
+          "financialAccountId": {
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "MFS",
+              "CASH",
+              "BANK_TRANSFER"
+            ],
+            "type": "string"
+          },
+          "referenceNumber": {
+            "type": "string"
+          },
+          "transactionDate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method",
+          "transactionDate"
+        ],
+        "type": "object"
+      },
+      "ReceiveSalePaymentResponseDto": {
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/ReceivedPaymentResponseDto"
+          },
+          "receivable": {
+            "$ref": "#/components/schemas/SaleReceivableResponseDto"
+          }
+        },
+        "required": [
+          "payment",
+          "receivable"
+        ],
+        "type": "object"
+      },
+      "ReceivedPaymentResponseDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "financialAccountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "transactionDate": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "method",
+          "transactionDate",
+          "financialAccountId"
+        ],
+        "type": "object"
+      },
       "ReconciliationStatus": {
         "enum": [
           "OPEN",
@@ -19743,6 +19783,86 @@
           "buyerId",
           "dispatchedAt",
           "volumeDispatchedL"
+        ],
+        "type": "object"
+      },
+      "RecordDispatchResponseDto": {
+        "properties": {
+          "amountReceived": {
+            "type": "number"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "calculatedAmount": {
+            "type": "number"
+          },
+          "discrepancyFlagged": {
+            "type": "boolean"
+          },
+          "discrepancyL": {
+            "nullable": true,
+            "type": "number"
+          },
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "paymentDueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "priceBreakdown": {
+            "additionalProperties": true,
+            "description": "Per-component price breakdown (base, fat bonus, SCC penalty, total).",
+            "type": "object"
+          },
+          "saleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "tankUpdated": {
+            "type": "boolean"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "dispatchNumber",
+          "buyerName",
+          "driverName",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "discrepancyL",
+          "discrepancyFlagged",
+          "calculatedAmount",
+          "priceBreakdown",
+          "paymentDueDate",
+          "amountReceived",
+          "tankUpdated",
+          "saleId",
+          "status"
         ],
         "type": "object"
       },
@@ -20172,16 +20292,16 @@
       },
       "RefusalItemDto": {
         "properties": {
-          "ingredientId": {
-            "type": "string"
-          },
           "refusalKg": {
             "minimum": 0,
             "type": "number"
+          },
+          "sourceId": {
+            "type": "string"
           }
         },
         "required": [
-          "ingredientId",
+          "sourceId",
           "refusalKg"
         ],
         "type": "object"
@@ -21221,21 +21341,6 @@
         ],
         "type": "object"
       },
-      "ResetOverrideResponseDto": {
-        "properties": {
-          "ingredient_id": {
-            "type": "string"
-          },
-          "price_source": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "ingredient_id",
-          "price_source"
-        ],
-        "type": "object"
-      },
       "ResetPasswordDto": {
         "properties": {
           "newPassword": {
@@ -21674,6 +21779,224 @@
           "READY_FOR_RELEASE",
           "RELEASED",
           "CANCELLED"
+        ],
+        "type": "string"
+      },
+      "SaleCustomerRefDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SaleLineSummaryDto": {
+        "properties": {
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleLineType"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "description",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "SaleLineType": {
+        "enum": [
+          "MILK",
+          "ANIMAL",
+          "INVENTORY",
+          "MANURE"
+        ],
+        "type": "string"
+      },
+      "SaleListRowResponseDto": {
+        "properties": {
+          "customer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleCustomerRefDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "dueAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lineSummary": {
+            "$ref": "#/components/schemas/SaleLineSummaryDto"
+          },
+          "paidAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableStatus"
+              }
+            ]
+          },
+          "saleDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "saleNumber": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleStatus"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saleNumber",
+          "saleDate",
+          "status",
+          "customer",
+          "totalAmount",
+          "paidAmount",
+          "dueAmount",
+          "paymentStatus",
+          "dueDate",
+          "lineSummary"
+        ],
+        "type": "object"
+      },
+      "SalePaymentResponseDto": {
+        "properties": {
+          "amount": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "financialAccountId": {
+            "type": "string"
+          },
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              }
+            ]
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "referenceNumber": {
+            "nullable": true,
+            "type": "string"
+          },
+          "transactionDate": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentId",
+          "amount",
+          "method",
+          "transactionDate",
+          "referenceNumber",
+          "financialAccountId"
+        ],
+        "type": "object"
+      },
+      "SaleReceivableResponseDto": {
+        "properties": {
+          "closedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "customerId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "outstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "saleId": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableStatus"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saleId",
+          "customerId",
+          "totalAmount",
+          "dueDate",
+          "closedAt",
+          "outstanding",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SaleStatus": {
+        "enum": [
+          "DRAFT",
+          "CONFIRMED",
+          "CANCELLED",
+          "REFUNDED",
+          "PARTIALLY_REFUNDED"
         ],
         "type": "string"
       },
@@ -22310,77 +22633,6 @@
           "COMPROMISED"
         ],
         "type": "string"
-      },
-      "SetFeedOverrideDto": {
-        "properties": {
-          "customAdfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customCalciumPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customCpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customDmPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customFatPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customMeMjPerKgDm": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "customNdfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customPhosphorusPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customPricePerKg": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "customRdpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customRupPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customStarchPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "customTdnPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "notes": {
-            "type": "string"
-          }
-        },
-        "type": "object"
       },
       "SetOpeningBalanceDto": {
         "properties": {
@@ -23245,9 +23497,9 @@
         ],
         "type": "object"
       },
-      "TodayRequirementIngredientDto": {
+      "TodayRequirementFeedDto": {
         "properties": {
-          "ingredient_id": {
+          "feed_id": {
             "type": "string"
           },
           "name": {
@@ -23258,7 +23510,7 @@
           }
         },
         "required": [
-          "ingredient_id",
+          "feed_id",
           "name",
           "total_kg"
         ],
@@ -23322,9 +23574,9 @@
       },
       "TodayRequirementResponseDto": {
         "properties": {
-          "by_ingredient": {
+          "by_feed": {
             "items": {
-              "$ref": "#/components/schemas/TodayRequirementIngredientDto"
+              "$ref": "#/components/schemas/TodayRequirementFeedDto"
             },
             "type": "array"
           },
@@ -23351,7 +23603,7 @@
           }
         },
         "required": [
-          "by_ingredient",
+          "by_feed",
           "by_ration",
           "grand_total_kg",
           "requirement",
@@ -23715,126 +23967,6 @@
         },
         "type": "object"
       },
-      "UpdateCatalogueIngredientDto": {
-        "properties": {
-          "adfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "calciumPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "cpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "currentPricePerKg": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "dmPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "fatPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "feedClass": {
-            "enum": [
-              "OTHER",
-              "VITAMIN",
-              "MINERAL",
-              "FORAGE",
-              "CONCENTRATE",
-              "ADDITIVE"
-            ],
-            "type": "string"
-          },
-          "feedSubType": {
-            "enum": [
-              "OTHER",
-              "GREEN_FODDER",
-              "ROUGHAGE",
-              "SILAGE",
-              "HAY",
-              "STRAW",
-              "GRAIN",
-              "OILCAKE",
-              "BY_PRODUCT",
-              "COMPOUND_PELLET",
-              "PREMIX",
-              "SUPPLEMENT"
-            ],
-            "type": "string"
-          },
-          "isAvailableBd": {
-            "type": "boolean"
-          },
-          "meMjPerKgDm": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "nameBn": {
-            "type": "string"
-          },
-          "nameEn": {
-            "type": "string"
-          },
-          "ndfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "nutritionSource": {
-            "enum": [
-              "REFERENCE",
-              "MANUFACTURER",
-              "LAB",
-              "FARM_ESTIMATE"
-            ],
-            "type": "string"
-          },
-          "nutritionSourceNote": {
-            "type": "string"
-          },
-          "phosphorusPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "rdpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "rupPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "sourceRef": {
-            "type": "string"
-          },
-          "starchPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "tdnPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
       "UpdateCattleDto": {
         "properties": {
           "bcs": {
@@ -23942,6 +24074,9 @@
       },
       "UpdateConcentrationDto": {
         "properties": {
+          "animalGroupId": {
+            "type": "string"
+          },
           "cattleId": {
             "type": "string"
           },
@@ -23965,90 +24100,12 @@
           "targetType": {
             "enum": [
               "INDIVIDUAL",
-              "HERD"
+              "HERD",
+              "GROUP"
             ],
             "type": "string"
           },
           "targetWeightKg": {
-            "minimum": 0,
-            "type": "number"
-          }
-        },
-        "type": "object"
-      },
-      "UpdateCustomIngredientDto": {
-        "properties": {
-          "adfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "calciumPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "cpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "dmPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "fatPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "meMjPerKgDm": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          },
-          "ndfPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "nutrientGroup": {
-            "enum": [
-              "PROTEIN",
-              "ENERGY",
-              "FIBER"
-            ],
-            "type": "string"
-          },
-          "phosphorusPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "pricePerKg": {
-            "minimum": 0,
-            "type": "number"
-          },
-          "rdpPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "rupPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "starchPct": {
-            "maximum": 100,
-            "minimum": 0,
-            "type": "number"
-          },
-          "tdnPct": {
-            "maximum": 100,
             "minimum": 0,
             "type": "number"
           }
@@ -24161,6 +24218,10 @@
             "minimum": 0,
             "type": "number"
           },
+          "defaultCostPerUnit": {
+            "minimum": 0,
+            "type": "number"
+          },
           "feedClass": {
             "enum": [
               "OTHER",
@@ -24189,9 +24250,6 @@
             ],
             "type": "string"
           },
-          "ingredientId": {
-            "type": "string"
-          },
           "kgPerUnit": {
             "minimum": 0,
             "type": "number"
@@ -24210,6 +24268,9 @@
           },
           "notes": {
             "type": "string"
+          },
+          "nutrition": {
+            "$ref": "#/components/schemas/NutritionInputDto"
           },
           "purchaseDate": {
             "type": "string"
@@ -27536,257 +27597,6 @@
         ],
         "tags": [
           "Admin — Support actions"
-        ]
-      }
-    },
-    "/api/v1/admin/feed-ingredients": {
-      "get": {
-        "operationId": "AdminFeedIngredientController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/FeedIngredientResponseDto"
-                      },
-                      "type": "array"
-                    },
-                    "success": {
-                      "enum": [
-                        true
-                      ],
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin — Feed Ingredients"
-        ]
-      },
-      "post": {
-        "operationId": "AdminFeedIngredientController_create",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCatalogueIngredientDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/FeedIngredientResponseDto"
-                    },
-                    "success": {
-                      "enum": [
-                        true
-                      ],
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin — Feed Ingredients"
-        ]
-      }
-    },
-    "/api/v1/admin/feed-ingredients/{id}": {
-      "delete": {
-        "operationId": "AdminFeedIngredientController_archive",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/FeedIngredientResponseDto"
-                    },
-                    "success": {
-                      "enum": [
-                        true
-                      ],
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The archived catalogue ingredient."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin — Feed Ingredients"
-        ]
-      },
-      "patch": {
-        "operationId": "AdminFeedIngredientController_update",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateCatalogueIngredientDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/FeedIngredientResponseDto"
-                    },
-                    "success": {
-                      "enum": [
-                        true
-                      ],
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin — Feed Ingredients"
-        ]
-      }
-    },
-    "/api/v1/admin/feed-ingredients/{id}/restore": {
-      "post": {
-        "operationId": "AdminFeedIngredientController_restore",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/FeedIngredientResponseDto"
-                    },
-                    "success": {
-                      "enum": [
-                        true
-                      ],
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The restored catalogue ingredient."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Admin — Feed Ingredients"
         ]
       }
     },

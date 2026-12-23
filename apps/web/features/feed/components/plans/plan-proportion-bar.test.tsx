@@ -68,8 +68,8 @@ describe("PlanProportionBar", () => {
     expect(screen.getByText("Dairy Meal")).toBeInTheDocument();
     expect(screen.getByText("Rice Straw")).toBeInTheDocument();
 
-    // Fourth item is hidden and reported as "+1 more ingredients"
-    expect(screen.getByText("+1 more ingredients")).toBeInTheDocument();
+    // Fourth item is hidden and reported as "+1 more items"
+    expect(screen.getByText("+1 more items")).toBeInTheDocument();
   });
 
   it("handles zero totalKg and empty lines without crashing", () => {
@@ -126,7 +126,7 @@ describe("PlanProportionBar", () => {
     expect(screen.queryByText("Zero Feed")).not.toBeInTheDocument();
   });
 
-  it("handles very long ingredient names with truncate and title attributes", () => {
+  it("handles very long item names with truncate and title attributes", () => {
     const longName = "Ultra-Premium High-Energy Extruded Rapeseed Byproduct Meal Mix";
     const longLines: FeedPlanLine[] = [
       {
@@ -153,7 +153,7 @@ describe("PlanProportionBar", () => {
 
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
     expect(screen.queryByText("Corn Silage")).not.toBeInTheDocument();
-    expect(screen.queryByText("+1 more ingredients")).not.toBeInTheDocument();
+    expect(screen.queryByText("+1 more items")).not.toBeInTheDocument();
   });
 
   it("sets aria-valuemin, aria-valuemax, aria-valuenow and tabIndex={0} on interactive segments", () => {

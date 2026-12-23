@@ -35,7 +35,7 @@ export interface SeriesPoint {
 
 /** One row of a per-entity breakdown (cow, feed item, category). */
 export interface BreakdownRow {
-  /** Stable key, e.g. a cattleId or ingredientId. */
+  /** Stable key, e.g. a cattleId or sourceId. */
   key: string;
   /** Display name when the key is not human readable. */
   label: string | null;

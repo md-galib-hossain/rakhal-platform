@@ -1,7 +1,7 @@
 /**
  * Feed + Equipment write-model tests (T-20261207-galib-05, node:test). Payload exactness mirrors
- * the medicine suite: the API whitelist pipe rejects any undeclared field, and the feed service
- * rejects creates without an ingredient link — both are pinned here.
+ * the medicine suite: the API whitelist pipe rejects any undeclared field, and a new feed item needs the complete
+ * nutrition profile (ADR-026); the zero-stock default and the optional opening stock are pinned here.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,9 +22,12 @@ import {
   feedFormFromRow,
   FEED_ADJUST_REASON_KEYS,
   FEED_ADJUST_REASON_VALUES,
-  filterIngredients,
-  ingredientLabel,
-  toIngredientOptions,
+  EMPTY_NUTRITION,
+  OPTIONAL_NUTRIENTS,
+  REQUIRED_NUTRIENTS,
+  buildNutritionBody,
+  buildNutritionPatch,
+  validateNutrition,
   validateEquipmentForm,
   validateFeedForm,
 } from '../src/inventory/feed-equip-write-model.ts';
@@ -32,22 +35,62 @@ import { FEED_SUBTYPE_KEYS, type EquipmentRow, type FeedRow } from '../src/inven
 
 const identity = (k: string) => k;
 
+const NUTRITION = { ...EMPTY_NUTRITION, dmPct: 88, cpPct: 9, meMjPerKgDm: 12.5, fatPct: 3.5 };
+
+function feedRow(over: Partial<FeedRow> = {}): FeedRow {
+  return {
+    id: 'f1',
+    name: 'Napier',
+    feedClass: 'FORAGE',
+    feedSubType: 'GREEN_FODDER',
+    nutritionProfileId: 'np1',
+    nutrition: NUTRITION,
+    defaultCostPerUnit: null,
+    effectiveCostPerUnit: null,
+    effectivePricePerKg: null,
+    sourceConcentrationId: null,
+    inStock: true,
+    unitId: 'unit_kg',
+    unitSymbol: 'kg',
+    kgPerUnit: null,
+    currentStock: 10,
+    costPerUnit: 5,
+    lowStockThreshold: 2,
+    moisturePct: 80,
+    purchaseDate: '2026-11-02T10:00:00.000Z',
+    stockStatus: 'adequate',
+    kgEquivalent: 10,
+    supplier: null,
+    notes: null,
+    batches: [],
+    ...over,
+  };
+}
+
+
+/** A complete form: details + nutrition + reference price; opening stock OFF (the default). */
 const feedFull = {
   ...EMPTY_FEED_FORM,
   name: ' Maize ',
   feedClass: 'CONCENTRATE',
   feedSubType: 'GRAIN',
-  ingredientId: 'feed_maize_grain',
   unitId: 'unit_kg',
-  currentStock: 400,
-  costPerUnit: 32,
-  purchaseDate: '2026-12-01',
-  batchCode: ' LOT-7 ',
   kgPerUnit: 50,
   lowStockThreshold: 20,
   moisturePct: 12,
   supplier: ' Hat ',
   notes: ' dry ',
+  nutrition: NUTRITION,
+  defaultCostPerUnit: 32,
+};
+
+const withOpening = {
+  ...feedFull,
+  openingStock: true,
+  openingQuantity: 400,
+  openingCostPerUnit: 30,
+  purchaseDate: '2026-12-01',
+  batchCode: ' LOT-7 ',
 };
 
 test('enums match the server', () => {
@@ -82,99 +125,104 @@ test('feed subtype label keys resolve in both languages', () => {
   }
 });
 
-test('buildFeedCreatePayload: exact CreateFeedItemDto fields, trimmed; never nutrition/farmId', () => {
+test('buildFeedCreatePayload: default creates a ZERO-stock item (no lot fields), nutrition sent, never farmId/ingredient', () => {
   const body = buildFeedCreatePayload(feedFull);
   assert.deepEqual(Object.keys(body).sort(), [
-    'batchCode',
-    'costPerUnit',
-    'currentStock',
+    'defaultCostPerUnit',
     'feedClass',
     'feedSubType',
-    'ingredientId',
     'kgPerUnit',
     'lowStockThreshold',
     'moisturePct',
     'name',
     'notes',
-    'purchaseDate',
+    'nutrition',
     'supplier',
     'unitId',
   ]);
   assert.equal(body.name, 'Maize');
-  assert.equal(body.batchCode, 'LOT-7');
   assert.equal(body.supplier, 'Hat');
   assert.equal(body.notes, 'dry');
-  assert.ok(!('nutrition' in body));
+  for (const lot of ['initialStock', 'costPerUnit', 'purchaseDate', 'batchCode', 'currentStock']) assert.ok(!(lot in body), lot);
   assert.ok(!('farmId' in body));
+  assert.ok(!('ingredientId' in body));
 });
 
-test('buildFeedUpdatePayload: UpdateFeedItemDto set (no batchCode)', () => {
-  const body = buildFeedUpdatePayload(feedFull);
-  assert.ok(!('batchCode' in body));
-  assert.ok('ingredientId' in body);
+test('buildFeedCreatePayload: opening stock ON sends the lot fields; quantity 0 sends none', () => {
+  const body = buildFeedCreatePayload(withOpening);
+  assert.equal(body.initialStock, 400);
+  assert.equal(body.costPerUnit, 30);
+  assert.equal(body.purchaseDate, '2026-12-01');
+  assert.equal(body.batchCode, 'LOT-7');
+  const none = buildFeedCreatePayload({ ...withOpening, openingQuantity: 0 });
+  assert.ok(!('initialStock' in none) && !('costPerUnit' in none) && !('batchCode' in none));
+  const off = buildFeedCreatePayload({ ...withOpening, openingStock: false });
+  assert.ok(!('initialStock' in off));
+});
+
+test('nutrition body: required three always, optional only when measured (null is never sent as 0)', () => {
+  assert.deepEqual(buildNutritionBody(NUTRITION), { dmPct: 88, cpPct: 9, meMjPerKgDm: 12.5, fatPct: 3.5 });
+  assert.deepEqual(buildNutritionPatch(NUTRITION), { nutrition: { dmPct: 88, cpPct: 9, meMjPerKgDm: 12.5, fatPct: 3.5 } });
+  assert.deepEqual([...REQUIRED_NUTRIENTS], ['dmPct', 'cpPct', 'meMjPerKgDm']);
+  assert.equal(OPTIONAL_NUTRIENTS.length, 10);
+  assert.ok(!('ndfPct' in buildNutritionBody(NUTRITION)));
+});
+
+test('buildFeedUpdatePayload: details + reference price only (no nutrition, no lot, no stock)', () => {
+  const body = buildFeedUpdatePayload(withOpening);
+  for (const k of ['nutrition', 'initialStock', 'costPerUnit', 'batchCode', 'purchaseDate', 'currentStock']) assert.ok(!(k in body), k);
+  assert.equal(body.defaultCostPerUnit, 32);
+  assert.equal(body.name, 'Maize');
 });
 
 test('buildFeed payloads omit blank optionals', () => {
   const body = buildFeedCreatePayload({
-    ...EMPTY_FEED_FORM,
     ...feedFull,
     feedSubType: '',
-    batchCode: '  ',
     kgPerUnit: null,
     lowStockThreshold: null,
     moisturePct: null,
+    defaultCostPerUnit: null,
     supplier: '',
     notes: '',
   });
-  assert.deepEqual(Object.keys(body).sort(), [
-    'costPerUnit',
-    'currentStock',
-    'feedClass',
-    'ingredientId',
-    'name',
-    'purchaseDate',
-    'unitId',
-  ]);
+  assert.deepEqual(Object.keys(body).sort(), ['feedClass', 'name', 'nutrition', 'unitId']);
 });
 
-test('validateFeedForm: ingredient link is REQUIRED (nutrition rule), plus basics', () => {
-  assert.deepEqual(validateFeedForm(feedFull, identity), {});
+test('validateFeedForm: nutrition (DM, CP, ME) is REQUIRED, opening stock is not', () => {
+  assert.deepEqual(validateFeedForm(feedFull, identity), {}, 'zero-stock default needs no stock fields');
   const errs = validateFeedForm({ ...EMPTY_FEED_FORM }, identity);
-  for (const f of ['name', 'feedClass', 'unitId', 'currentStock', 'costPerUnit', 'purchaseDate']) {
-    assert.ok(errs[f as keyof typeof errs], f);
-  }
-  assert.equal(errs.ingredientId, 'inventory.form.ingredientRequired');
-  assert.equal(validateFeedForm({ ...feedFull, currentStock: -1 }, identity).currentStock, 'inventory.form.nonNegative');
+  for (const f of ['name', 'feedClass', 'unitId', 'dmPct', 'cpPct', 'meMjPerKgDm']) assert.ok(errs[f as keyof typeof errs], f);
+  assert.ok(!('openingQuantity' in errs) && !('purchaseDate' in errs), 'no stock errors while the switch is off');
+  assert.ok(!('fatPct' in errs), 'optional nutrients may stay empty');
   assert.equal(validateFeedForm({ ...feedFull, moisturePct: 101 }, identity).moisturePct, 'inventory.form.percentRange');
   assert.equal(validateFeedForm({ ...feedFull, moisturePct: 100 }, identity).moisturePct, undefined);
+  assert.equal(validateFeedForm({ ...feedFull, defaultCostPerUnit: -1 }, identity).defaultCostPerUnit, 'inventory.form.nonNegative');
 });
 
-test('feedFormFromRow maps the read row back into the form', () => {
-  const row: FeedRow = {
-    id: 'f1',
-    name: 'Napier',
-    feedClass: 'FORAGE',
-    feedSubType: 'GREEN_FODDER',
-    ingredientId: 'feed_napier',
-    unitId: 'unit_kg',
-    unitSymbol: 'kg',
-    kgPerUnit: null,
-    currentStock: 10,
-    costPerUnit: 5,
-    lowStockThreshold: 2,
-    moisturePct: 80,
-    purchaseDate: '2026-11-02T10:00:00.000Z',
-    stockStatus: 'adequate',
-    kgEquivalent: 10,
-    supplier: null,
-    notes: null,
-    batches: [],
-  };
+test('validateFeedForm: opening stock ON requires quantity above 0, cost and date', () => {
+  assert.deepEqual(validateFeedForm(withOpening, identity), {});
+  const errs = validateFeedForm({ ...feedFull, openingStock: true }, identity);
+  assert.equal(errs.openingQuantity, 'inventory.form.required');
+  assert.equal(errs.openingCostPerUnit, 'inventory.form.required');
+  assert.equal(errs.purchaseDate, 'inventory.form.required');
+  assert.equal(validateFeedForm({ ...withOpening, openingQuantity: 0 }, identity).openingQuantity, 'inventory.form.positive');
+});
+
+test('validateNutrition: ranges 0..100 on required and optional nutrients; 0 is a legal measured value', () => {
+  assert.deepEqual(validateNutrition({ ...NUTRITION, fatPct: 0 }, identity), {});
+  assert.equal(validateNutrition({ ...NUTRITION, ndfPct: 120 }, identity).ndfPct, 'inventory.form.percentRange');
+  assert.equal(validateNutrition({ ...NUTRITION, dmPct: null }, identity).dmPct, 'inventory.form.required');
+});
+
+test('feedFormFromRow maps the read row (nutrition + reference price) back into the form; opening stock stays off', () => {
+  const row = feedRow({ nutrition: NUTRITION, defaultCostPerUnit: 7 });
   const form = feedFormFromRow(row);
-  assert.equal(form.ingredientId, 'feed_napier');
+  assert.deepEqual(form.nutrition, NUTRITION);
+  assert.equal(form.defaultCostPerUnit, 7);
+  assert.equal(form.openingStock, false);
   assert.equal(form.kgPerUnit ?? null, null);
   assert.equal(form.unitId, 'unit_kg');
-  assert.equal(form.purchaseDate, '2026-11-02');
   assert.equal(form.moisturePct, 80);
   assert.equal(form.supplier, '');
 });
@@ -243,20 +291,3 @@ test('equipmentFormFromRow', () => {
   assert.equal(form.purchaseDate, '2026-02-01');
 });
 
-test('ingredient catalogue parse + locale label + filter', () => {
-  const opts = toIngredientOptions([
-    { id: 'i1', name_en: 'Maize grain (crushed)', name_bn: 'ভুট্টার দানা', feed_class: 'CONCENTRATE' },
-    { id: 'i2', name_en: 'Napier grass', name_bn: null, feed_class: 'FORAGE' },
-    { id: '', name_en: 'broken' },
-    null,
-    'junk',
-  ]);
-  assert.deepEqual(opts.map((o) => o.id), ['i1', 'i2']);
-  assert.equal(ingredientLabel(opts[0]!, 'bn'), 'ভুট্টার দানা');
-  assert.equal(ingredientLabel(opts[1]!, 'bn'), 'Napier grass', 'bn falls back to en');
-  assert.equal(ingredientLabel(opts[0]!, 'en'), 'Maize grain (crushed)');
-  assert.deepEqual(filterIngredients(opts, 'napier').map((o) => o.id), ['i2']);
-  assert.deepEqual(filterIngredients(opts, 'দানা').map((o) => o.id), ['i1']);
-  assert.equal(filterIngredients(opts, '  ').length, 2);
-  assert.deepEqual(toIngredientOptions(undefined), []);
-});

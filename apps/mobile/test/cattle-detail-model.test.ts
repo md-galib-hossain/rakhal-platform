@@ -627,7 +627,7 @@ test('parseCattleFeedProgram, parseResolvedRation, and parseDmiComparison parse 
       group_id: 'g-1',
       conflict: true,
       lines: [
-        { line_id: 'l-1', line_type: 'INGREDIENT', name: 'Napier Grass', kg_per_day: 25, stock_ok: true },
+        { line_id: 'l-1', line_type: 'FEED_ITEM', name: 'Napier Grass', kg_per_day: 25, stock_ok: true },
         { line_id: 'l-2', line_type: 'CONCENTRATE', name: 'Dairy Mix', kg_per_day: 6.5, stock_ok: false },
       ],
     },

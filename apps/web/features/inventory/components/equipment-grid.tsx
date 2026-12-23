@@ -13,6 +13,7 @@ import { avatarTint } from "../avatar-tint";
 import { EquipmentRowActions } from "./equipment-row-actions";
 import type { Equipment } from "../types";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { formatQuantity } from "@/lib/format";
 
 const STOCK_COLOR: Record<Equipment["stockStatus"], string> = {
   adequate: "text-success",
@@ -85,7 +86,7 @@ function EquipmentCard({
             {t("columns.stock")}
           </span>
           <span className="flex items-baseline gap-1">
-            <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[equipment.stockStatus])}>{equipment.currentStock}</span>
+            <span className={cn("text-[28px] font-bold leading-none", STOCK_COLOR[equipment.stockStatus])}>{formatQuantity(equipment.currentStock)}</span>
             <span className="text-sm font-medium text-muted-foreground">{equipment.unit?.symbol || t("piece")}</span>
           </span>
         </div>

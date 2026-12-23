@@ -6,10 +6,18 @@ import { X } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { CardSkeleton } from "@rakhal/ui/shared/card-skeleton";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
-import { useConcentrationDetail, useFeedIngredients } from "../hooks/use-feed";
-import { FeedMixtureTable, toEffectiveMap } from "./feed-mixture-table";
+import { useConcentrationDetail } from "../hooks/use-feed";
+import { FeedMixtureTable } from "./feed-mixture-table";
 import { fromApiRequirements } from "../lib/formula-math";
 import { effectiveFromFigures, formLineKey } from "../lib/recipe-line";
+import type { EffectiveNutrition } from "../lib/formula-math";
+import type { FeedConcentrationLine } from "../types";
+
+const lineRef = (line: FeedConcentrationLine) => ({
+  feedItemId: line.feed_item_id,
+  feedItemBatchId: line.feed_item_batch_id,
+  feedStockId: line.feed_stock_id,
+});
 
 /** Read-only "See Details" view (no dedicated Figma frame supplied this pass — the list page's card
  * only shows a "See Details" button) — reuses the same `FeedMixtureTable` the create wizard's Step 2
@@ -32,7 +40,6 @@ export function ConcentrationDetailSheet({
 function DetailBody({ id, onOpenChange }: { id: string; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("feed.detail");
   const detail = useConcentrationDetail(id);
-  const ingredients = useFeedIngredients();
   const detailDuration = detail.data?.duration_days;
   // The user's own edit, remembered together with the server value it was made against. When the server
   // value changes the edit is dropped and the new value shows, which is what the old sync effect did.
@@ -41,25 +48,16 @@ function DetailBody({ id, onOpenChange }: { id: string; onOpenChange: (open: boo
     edit && edit.base === detailDuration ? edit.days : detailDuration && detailDuration > 0 ? detailDuration : 1;
   const setDurationDays = (days: number) => setEdit({ base: detailDuration, days });
 
-  // Needed only for the per-line "rate" annotation (e.g. "20%" DM) shown alongside the server-
-  // computed kg values below — the kg/cost figures themselves come from `serverContributions`.
-  const catalogueEffective = useMemo(() => toEffectiveMap(ingredients.data ?? []), [ingredients.data]);
-  // A lot-backed line (RAKHAL-447) is computed from its lot, not the catalogue — recover its per-kg
-  // rates from the figures the server already returned for that line.
+  // Per-line rate annotation (e.g. "20%" DM) — recovered from the figures the server already computed for
+  // each line; the kg/cost figures themselves come from `serverContributions`.
   const effectiveById = useMemo(() => {
-    const map = new Map(catalogueEffective);
-    for (const line of detail.data?.ingredients ?? []) {
-      if (!line.feed_item_id) continue;
+    const map = new Map<string, EffectiveNutrition>();
+    for (const line of detail.data?.lines ?? []) {
       const eff = effectiveFromFigures(line);
-      if (eff) map.set(formLineKey({ ingredientId: line.ingredient_id, feedItemId: line.feed_item_id, feedItemBatchId: line.feed_item_batch_id }), eff);
+      if (eff) map.set(formLineKey(lineRef(line)), eff);
     }
     return map;
-  }, [catalogueEffective, detail.data]);
-  const lineRef = (line: NonNullable<typeof detail.data>["ingredients"][number]) => ({
-    ingredientId: line.ingredient_id,
-    feedItemId: line.feed_item_id,
-    feedItemBatchId: line.feed_item_batch_id,
-  });
+  }, [detail.data]);
 
   // Per-cow figures only — a herd-wide ration has no fixed head count here.
   const cowCount = 1;
@@ -94,11 +92,11 @@ function DetailBody({ id, onOpenChange }: { id: string; onOpenChange: (open: boo
           <ErrorState onRetry={() => detail.refetch()} />
         ) : detail.data ? (
           <FeedMixtureTable
-            items={detail.data.ingredients.map((line) => ({
-              ingredientId: line.ingredient_id ?? undefined,
+            items={detail.data.lines.map((line) => ({
               feedItemId: line.feed_item_id ?? undefined,
               feedItemBatchId: line.feed_item_batch_id ?? undefined,
-              ingredientName: line.name ?? line.ingredient_id ?? "",
+              feedStockId: line.feed_stock_id ?? undefined,
+              name: line.name ?? line.feed_item_id ?? line.feed_stock_id ?? "",
               amountKg: line.amount_kg,
             }))}
             effectiveById={effectiveById}
@@ -108,8 +106,8 @@ function DetailBody({ id, onOpenChange }: { id: string; onOpenChange: (open: boo
             onDurationDaysChange={setDurationDays}
             showPerCow={detail.data.kind !== "CONCENTRATE_TEMPLATE"}
             readOnly
-            serverContributions={detail.data.ingredients.map((line) => ({
-              ingredientId: formLineKey(lineRef(line)),
+            serverContributions={detail.data.lines.map((line) => ({
+              lineKey: formLineKey(lineRef(line)),
               amountKg: line.amount_kg,
               dmKg: line.dm_kg,
               cpKg: line.cp_kg,

@@ -6,14 +6,14 @@ describe('CsrfGuard', () => {
     const guard = new CsrfGuard({
       validateRequest: jest.fn().mockReturnValue(false),
       isCookielessClient: jest.fn().mockReturnValue(false),
-    });
+    } as never);
 
     expect(() =>
       guard.canActivate({
         switchToHttp: () => ({
           getRequest: () => ({}),
         }),
-      }),
+      } as never),
     ).toThrow(ForbiddenException);
   });
 
@@ -22,14 +22,14 @@ describe('CsrfGuard', () => {
     const guard = new CsrfGuard({
       validateRequest,
       isCookielessClient: jest.fn().mockReturnValue(true),
-    });
+    } as never);
 
     expect(
       guard.canActivate({
         switchToHttp: () => ({
           getRequest: () => ({}),
         }),
-      }),
+      } as never),
     ).toBe(true);
     expect(validateRequest).not.toHaveBeenCalled();
   });

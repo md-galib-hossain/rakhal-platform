@@ -1,20 +1,19 @@
 /**
- * Semen storage map tests (T-20261208-galib-05): the map sheet mounted directly over a grid built
- * by the pure `buildStorageMap`, plus the screen wiring — the tank-card affordance opens the sheet
- * and its Close button (and backdrop/back) dismiss it. Covered here:
- * canister select, goblet cells occupied/empty, a goblet-less batch staying loose in its canister,
- * the unmapped section, and Load-more riding the batch-list cursor.
+ * Semen tank tree tests (T-20261216-claude-02): the tank card mounted directly over a grid built by
+ * the pure `buildStorageMap`, plus the screen wiring — batches live INSIDE their tank (canister →
+ * goblet → batch), only tank-less batches get their own group, and tapping a batch in the tree
+ * opens its detail sheet. Covered: the three counts, expand/collapse, loose + unmapped placements,
+ * the empty tank, the loaded-only caveat, and the cutaway drawing's tube per canister.
  */
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { act } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { InventoryScreen } from './InventoryScreen.tsx';
-import { SemenStorageMapSheet, type SemenStorageMapSheetProps } from './SemenStorageMap.tsx';
+import { SemenTankCard, type SemenTankCardProps } from './SemenTankTree.tsx';
 import { buildStorageMap } from './semen-storage.ts';
 import type { SemenBatchRow, SemenTankRow } from './inventory-model.ts';
 
@@ -23,22 +22,11 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 afterEach(async () => {
-  // cleanup() is ASYNC (it awaits each queued unmount); awaiting it lets SheetModal's
-  // effect cleanups run — otherwise the deferred focus timer leaks past teardown and the
-  // pending act() scope poisons the next mount (toJSON() stays null).
   await cleanup();
   restoreMount();
 });
 
-const HIDDEN = { includeHiddenElements: true } as const;
-
-/**
- * In RNTL 14.1 + React 19.3 every fireEvent opens an ASYNC act() whose scope pop is deferred to a
- * microtask; an unawaited press therefore still holds the act scope open, and a later act's pop
- * interleaves, leaves the scope permanently elevated ("overlapping act() calls"), wedges all later
- * mounts (toJSON() stays null) and lets SheetModal's 100ms focus timer outlive teardown. Await the
- * press so its own act closes, then flush an empty act() so unmount/cleanup sees a settled tree.
- */
+/** Await the press so its own act() closes (RNTL 14.1 + React 19.3: see the old map-sheet tests). */
 async function press(testId: string) {
   await fireEvent.press(screen.getByTestId(testId));
   await act(async () => {});
@@ -80,9 +68,6 @@ function batch(overrides: Partial<SemenBatchRow>): SemenBatchRow {
   };
 }
 
-// One batch per mapping outcome: a goblet slot, a differently-spelled slot ("canister 2"), a
-// canister with an unresolvable goblet (loose), an out-of-range canister (unmapped), and another
-// tank's batch (never placed here).
 const batches: SemenBatchRow[] = [
   batch({ id: 'b1', name: 'Red Bull 07', canister: 'C1', goblet: 'G1', strawQuantity: 40 }),
   batch({ id: 'b2', name: 'Bull Two', canister: 'canister 2', goblet: 'goblet 1', strawQuantity: 30 }),
@@ -90,14 +75,6 @@ const batches: SemenBatchRow[] = [
   batch({ id: 'b4', name: 'Orphan', canister: 'C9', goblet: 'G1', strawQuantity: 7 }),
   batch({ id: 'b5', name: 'Other Tank', tankId: 't2', canister: 'C1', goblet: 'G1', strawQuantity: 5 }),
 ];
-
-const map = buildStorageMap(tank, batches);
-
-// SheetModal reads useSafeAreaInsets(); mount() only wraps Theme+Locale, so give it metrics.
-const safeAreaMetrics = {
-  frame: { x: 0, y: 0, width: 360, height: 800 },
-  insets: { top: 24, left: 0, right: 0, bottom: 0 },
-};
 
 function page(list: unknown[]) {
   return {
@@ -110,110 +87,88 @@ function page(list: unknown[]) {
   };
 }
 
-function sheetProps(overrides: Partial<SemenStorageMapSheetProps> = {}): SemenStorageMapSheetProps {
+function cardProps(overrides: Partial<SemenTankCardProps> = {}): SemenTankCardProps {
   return {
-    visible: true,
-    tank,
-    map,
+    row: tank,
+    map: buildStorageMap(tank, batches),
     hasMoreBatches: false,
-    loadingMoreBatches: false,
-    onLoadMoreBatches: jest.fn<() => void>(),
-    onClose: jest.fn<() => void>(),
+    onOpenTank: jest.fn<(row: SemenTankRow) => void>(),
+    onOpenBatch: jest.fn<(id: string) => void>(),
     ...overrides,
   };
 }
 
-const sheet = () => screen.getByTestId('inventory-semen-storage-sheet');
-const canisterChip = (index: number) => screen.getByTestId(`inventory-semen-canister-${index}`);
+const textOf = (testId: string) => within(screen.getByTestId(testId));
 
-/** mount() + the SafeAreaProvider SheetModal needs (same shape as TimelineEventDetailSheet.test). */
-function mountSheet(props: SemenStorageMapSheetProps) {
-  return mount(
-    <SafeAreaProvider initialMetrics={safeAreaMetrics}>
-      <SemenStorageMapSheet {...props} />
-    </SafeAreaProvider>,
-  );
-}
-
-describe('SemenStorageMapSheet', () => {
-  it('canister strip: first USED canister is preselected; tapping another switches the grid + batches', async () => {
-    await mountSheet(sheetProps());
-    expect(sheet()).toBeTruthy();
-    // Title + subtitle state the tank and its counts.
-    expect(screen.getByText('Storage map')).toBeTruthy();
-    expect(screen.getByText('Tank Dewar A · 3 canisters · 82 straws')).toBeTruthy();
-    for (const index of [1, 2, 3]) expect(canisterChip(index)).toBeTruthy();
-    // Preselection: canister 1 (the first used), not the empty canister 2.
-    expect(canisterChip(1).props.accessibilityState).toMatchObject({ selected: true });
-    expect(canisterChip(2).props.accessibilityState).toMatchObject({ selected: false });
-    // Canister 1's batches are visible from the start.
-    expect(screen.getByTestId('inventory-semen-map-batch-b1')).toBeTruthy();
-    expect(screen.queryByTestId('inventory-semen-map-batch-b2')).toBeNull();
-
-    await press('inventory-semen-canister-2');
-    await waitFor(() => expect(canisterChip(2).props.accessibilityState).toMatchObject({ selected: true }));
-    expect(screen.getByTestId('inventory-semen-map-batch-b2')).toBeTruthy();
-    expect(screen.queryByTestId('inventory-semen-map-batch-b1')).toBeNull();
+describe('SemenTankCard', () => {
+  it('states canisters, goblets and straws in words next to the drawing', async () => {
+    await mount(<SemenTankCard {...cardProps()} />);
+    // 3 canisters × 2 goblets = 6; canisters 1-3 hold batches, goblets C1G1, C2G1 are used.
+    expect(textOf('inventory-semen-count-canisters-t1').getByText('3')).toBeTruthy();
+    expect(textOf('inventory-semen-count-canisters-t1').getByText('3 in use')).toBeTruthy();
+    expect(textOf('inventory-semen-count-goblets-t1').getByText('6')).toBeTruthy();
+    expect(textOf('inventory-semen-count-goblets-t1').getByText('2 in use')).toBeTruthy();
+    expect(textOf('inventory-semen-count-straws-t1').getByText('120')).toBeTruthy();
+    expect(screen.getByTestId('inventory-semen-cutaway-t1', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('goblet cells: occupied states count straws in words; empty states say Empty (never colour alone)', async () => {
-    await mountSheet(sheetProps());
-    const used = screen.getByTestId('inventory-semen-goblet-1-1');
-    expect(used.props.accessibilityLabel).toBe('Goblet 1: 40 straws');
-    expect(within(used).getByText('40')).toBeTruthy();
-    const empty = screen.getByTestId('inventory-semen-goblet-1-2');
-    expect(empty.props.accessibilityLabel).toBe('Goblet 2: Empty');
-    expect(within(empty).getByText('Empty')).toBeTruthy();
+  it('contents are collapsed first; open shows canisters, a canister shows its goblets and batches', async () => {
+    const onOpenBatch = jest.fn<(id: string) => void>();
+    await mount(<SemenTankCard {...cardProps({ onOpenBatch })} />);
+    expect(screen.queryByTestId('inventory-semen-contents-t1')).toBeNull();
+    await press('inventory-semen-contents-toggle-t1');
+    expect(screen.getByTestId('inventory-semen-contents-t1')).toBeTruthy();
+    expect(screen.queryByTestId('inventory-semen-tree-batch-b1')).toBeNull();
+    await press('inventory-semen-canister-toggle-1');
+    expect(within(screen.getByTestId('inventory-semen-goblet-1-1')).getByText('Goblet 1')).toBeTruthy();
+    // Empty goblets are listed in one line, never as a wall of empty cells.
+    expect(screen.getByTestId('inventory-semen-empty-goblets-1')).toBeTruthy();
+    await press('inventory-semen-tree-batch-b1');
+    expect(onOpenBatch).toHaveBeenCalledWith('b1');
+    // Collapsing again hides it.
+    await press('inventory-semen-canister-toggle-1');
+    expect(screen.queryByTestId('inventory-semen-tree-batch-b1')).toBeNull();
   });
 
-  it('a batch whose goblet text is unresolvable stays LOOSE in its canister, not dropped', async () => {
-    await mountSheet(sheetProps());
-    await press('inventory-semen-canister-3');
-    await waitFor(() => expect(canisterChip(3).props.accessibilityState).toMatchObject({ selected: true }));
-    const row = screen.getByTestId('inventory-semen-map-batch-b3');
-    expect(within(row).getByText('Loose Batch')).toBeTruthy();
-    expect(within(row).getByText('In this canister — goblet "unknown" not recognised')).toBeTruthy();
+  it('a batch with a canister but unreadable goblet stays in that canister as "Goblet not set"', async () => {
+    await mount(<SemenTankCard {...cardProps()} />);
+    await press('inventory-semen-contents-toggle-t1');
+    await press('inventory-semen-canister-toggle-3');
+    expect(within(screen.getByTestId('inventory-semen-goblet-3-loose')).getByText('Goblet not set')).toBeTruthy();
+    expect(screen.getByTestId('inventory-semen-tree-batch-b3')).toBeTruthy();
   });
 
-  it('unmapped section: out-of-range canisters are listed, never silently dropped', async () => {
-    await mountSheet(sheetProps());
-    const unmapped = screen.getByTestId('inventory-semen-map-unmapped');
-    expect(within(unmapped).getByText('Not mapped (1)')).toBeTruthy();
-    expect(within(unmapped).getByText('Orphan')).toBeTruthy();
-    // Another tank's batch (b5) is NOT in this tank's map.
-    expect(within(unmapped).queryByText('Other Tank')).toBeNull();
-    expect(screen.queryByTestId('inventory-semen-map-batch-b5')).toBeNull();
+  it('a batch whose canister cannot be placed is listed as "Canister not set", never dropped', async () => {
+    await mount(<SemenTankCard {...cardProps()} />);
+    await press('inventory-semen-contents-toggle-t1');
+    expect(within(screen.getByTestId('inventory-semen-unmapped-t1')).getByText('Canister not set')).toBeTruthy();
+    expect(screen.getByTestId('inventory-semen-tree-batch-b4')).toBeTruthy();
   });
 
-  it('loaded-batches caveat is always stated; Load-more appears only while the cursor has more and is wired', async () => {
-    const onLoadMore = jest.fn<() => void>();
-    const first = await mountSheet(sheetProps());
-    // 4 batches belong to this tank (b5 is another tank's).
-    expect(within(screen.getByTestId('inventory-semen-map-caveat')).getByText('Showing 4 loaded batches — load more to map the rest.')).toBeTruthy();
-    expect(screen.queryByTestId('inventory-semen-map-load-more')).toBeNull();
-    await first.unmount();
-
-    const second = await mountSheet(sheetProps({ hasMoreBatches: true, onLoadMoreBatches: onLoadMore }));
-    await press('inventory-semen-map-load-more');
-    expect(onLoadMore).toHaveBeenCalledTimes(1);
-    await second.unmount();
-
-    await mountSheet(sheetProps({ hasMoreBatches: true, loadingMoreBatches: true, onLoadMoreBatches: onLoadMore }));
-    const loading = screen.getByTestId('inventory-semen-map-load-more');
-    expect(loading.props.accessibilityState).toMatchObject({ disabled: true });
+  it('a tank with no batches says so, in the summary and inside the opened contents', async () => {
+    const empty = { ...tank, strawInStock: 0 };
+    await mount(<SemenTankCard {...cardProps({ row: empty, map: buildStorageMap(empty, []) })} />);
+    expect(textOf('inventory-semen-contents-toggle-t1').getByText('No straws stored in this tank yet.')).toBeTruthy();
+    await press('inventory-semen-contents-toggle-t1');
+    // The canisters still exist physically, so they are listed as empty.
+    expect(textOf('inventory-semen-canister-1').getByText('Empty canister')).toBeTruthy();
   });
 
-  it('close: the Close button, the backdrop and Android back all call onClose', async () => {
-    const onClose = jest.fn<() => void>();
-    await mountSheet(sheetProps({ onClose }));
-    await press('inventory-semen-map-close');
-    expect(onClose).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByTestId('sheet-backdrop', HIDDEN));
-    await act(async () => {});
-    expect(onClose).toHaveBeenCalledTimes(2);
-    await fireEvent(sheet(), 'requestClose');
-    await act(async () => {});
-    expect(onClose).toHaveBeenCalledTimes(3);
+  it('the loaded-only caveat shows while the batch cursor has more, and only then', async () => {
+    const view = await mount(<SemenTankCard {...cardProps({ hasMoreBatches: true })} />);
+    await press('inventory-semen-contents-toggle-t1');
+    expect(screen.getByTestId('inventory-semen-loaded-only-t1')).toBeTruthy();
+    view.unmount();
+    await mount(<SemenTankCard {...cardProps({ hasMoreBatches: false })} />);
+    await press('inventory-semen-contents-toggle-t1');
+    expect(screen.queryByTestId('inventory-semen-loaded-only-t1')).toBeNull();
+  });
+
+  it('tapping the header opens the tank', async () => {
+    const onOpenTank = jest.fn<(row: SemenTankRow) => void>();
+    await mount(<SemenTankCard {...cardProps({ onOpenTank })} />);
+    await press('inventory-semen-tank-t1');
+    expect(onOpenTank).toHaveBeenCalledWith(tank);
   });
 });
 
@@ -225,29 +180,28 @@ function makeHandler(): Handler {
     if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
     if (method === 'GET' && /\/inventory\/semen\/tanks/.test(url)) return ok([tank]);
-    if (method === 'GET' && /\/inventory\/semen\/batches/.test(url)) return page([batches[0]!]);
+    if (method === 'GET' && /\/inventory\/semen\/batches/.test(url)) {
+      return page([batches[0]!, batch({ id: 'free', name: 'Free Batch', tankId: null, strawQuantity: 9 })]);
+    }
     if (method === 'GET') return ok([]);
     return ok({});
   };
 }
 
-describe('InventoryScreen semen storage map wiring', () => {
-  it('the tank-card map affordance opens the sheet; Close (and only it) dismisses it', async () => {
+describe('InventoryScreen semen tank tree wiring', () => {
+  it('batches sit inside their tank; only the tank-less batch is listed on its own; a tree batch opens its sheet', async () => {
     const h = syncHarness({ handler: makeHandler() });
     await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     await waitFor(() => expect(screen.getByTestId('screen-inventory')).toBeTruthy());
     await press('inventory-cat-semen');
-    await waitFor(() => expect(screen.getByTestId('inventory-semen-tank-t1')).toBeTruthy());
-    // The affordance is a separate sibling tap target from the card body (detail sheet).
-    expect(screen.queryByTestId('inventory-semen-storage-sheet')).toBeNull();
-    await press('inventory-semen-map-t1');
-    await waitFor(() => expect(sheet()).toBeTruthy());
-    expect(within(sheet()).getByText('Storage map')).toBeTruthy();
-    // One declared canister used → chip 1 selected; the empty second canister says so in words.
-    expect(canisterChip(1).props.accessibilityState).toMatchObject({ selected: true });
-    expect(within(canisterChip(2)).getByText('Empty')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('inventory-semen-card-t1')).toBeTruthy());
+    expect(screen.queryByTestId('inventory-semen-batch-b1')).toBeNull();
+    expect(screen.getByTestId('inventory-semen-batch-free')).toBeTruthy();
+    expect(screen.getByTestId('inventory-semen-heading-unassigned')).toBeTruthy();
 
-    await press('inventory-semen-map-close');
-    await waitFor(() => expect(screen.queryByTestId('inventory-semen-storage-sheet')).toBeNull());
+    await press('inventory-semen-contents-toggle-t1');
+    await press('inventory-semen-canister-toggle-1');
+    await press('inventory-semen-tree-batch-b1');
+    await waitFor(() => expect(screen.getAllByText('Red Bull 07').length).toBeGreaterThan(0));
   }, 30000);
 });

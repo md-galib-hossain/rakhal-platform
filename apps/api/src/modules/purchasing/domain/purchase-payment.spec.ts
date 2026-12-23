@@ -26,7 +26,7 @@ describe('derivePurchasePayment', () => {
     ).toEqual({ paymentStatus: null, outstanding: '0.00', paidAmount: '0.00' });
   });
 
-  it('part paid up front, nothing since: unpaid remainder, paidAmount counts the up-front part', () => {
+  it('part paid up front, nothing since: PARTIALLY_PAID (the up-front part counts as paid)', () => {
     expect(
       derivePurchasePayment(
         '1000.00',
@@ -36,10 +36,54 @@ describe('derivePurchasePayment', () => {
         NOW,
       ),
     ).toEqual({
-      paymentStatus: PayableStatus.UNPAID,
+      paymentStatus: PayableStatus.PARTIALLY_PAID,
       outstanding: '600.00',
       paidAmount: '400.00',
     });
+  });
+
+  it('nothing paid up front and nothing since: UNPAID (credit purchase)', () => {
+    expect(
+      derivePurchasePayment(
+        '1000.00',
+        false,
+        { totalAmount: '1000.00', dueDate: future },
+        0,
+        NOW,
+      ),
+    ).toEqual({
+      paymentStatus: PayableStatus.UNPAID,
+      outstanding: '1000.00',
+      paidAmount: '0.00',
+    });
+  });
+
+  it('part paid up front, then paid in full later: PAID', () => {
+    expect(
+      derivePurchasePayment(
+        '1000.00',
+        false,
+        { totalAmount: '600.00', dueDate: future },
+        '600.00',
+        NOW,
+      ),
+    ).toEqual({
+      paymentStatus: PayableStatus.PAID,
+      outstanding: '0.00',
+      paidAmount: '1000.00',
+    });
+  });
+
+  it('part paid up front and past due: OVERDUE still takes priority', () => {
+    expect(
+      derivePurchasePayment(
+        '1000.00',
+        false,
+        { totalAmount: '600.00', dueDate: past },
+        0,
+        NOW,
+      ).paymentStatus,
+    ).toBe(PayableStatus.OVERDUE);
   });
 
   it('partially settled later', () => {
