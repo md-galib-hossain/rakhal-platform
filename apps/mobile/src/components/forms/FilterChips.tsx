@@ -40,7 +40,10 @@ export function FilterChips<K extends string>({ options, selected, onSelect, acc
         const on = o.key === selected;
         return (
           <PressableSurface
-            key={o.key}
+            // Keyed by selection so a chip that loses (or gains) selection remounts and re-measures. Without it the chip kept
+            // its selected width while the label re-rendered at the other weight and Android drew only the first word
+            // (Bangla "ফিড প্ল্যান" showed as "ফিড" at 200% font).
+            key={`${o.key}:${on ? 'on' : 'off'}`}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={o.count !== undefined ? `${o.label}, ${o.count}` : o.label}
