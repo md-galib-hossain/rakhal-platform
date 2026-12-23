@@ -12,7 +12,7 @@ import { trimString } from 'src/common/dto';
 
 /** `PATCH /feed/stock/:id/nutrition` (RAKHAL-327). Lets a farm correct a produced batch's nutrient
  * snapshot once real data comes back (e.g. a lab report) — every field optional/partial, only
- * what's supplied is updated. Same 12-nutrient set as `FeedIngredient` (rdp/rup are % of CP,
+ * what's supplied is updated. Same 12-nutrient set as `NutritionProfile` (rdp/rup are % of CP,
  * everything else % of DM). `nutritionSource` defaults to `LAB` in the service if omitted here. */
 export class UpdateStockNutritionDto {
   @IsOptional()

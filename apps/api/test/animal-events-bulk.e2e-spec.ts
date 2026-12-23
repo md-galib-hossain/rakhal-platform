@@ -77,8 +77,13 @@ describe('POST /animal-events/bulk (e2e)', () => {
     ).expect(201);
     expect(res.body.data.dryRun).toBe(true);
     expect(res.body.data.batchId).toBeNull();
-    const byId = new Map(
-      res.body.data.results.map((r: { cattleId: string }) => [r.cattleId, r]),
+    const byId = new Map<string, { status: string; reason?: string }>(
+      res.body.data.results.map(
+        (r: { cattleId: string; status: string; reason?: string }) => [
+          r.cattleId,
+          r,
+        ],
+      ),
     );
     expect(byId.get(a.id)!.status).toBe('ELIGIBLE');
     expect(byId.get(bull.id)!.status).toBe('SKIPPED');

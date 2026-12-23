@@ -9,8 +9,8 @@
  *    - Title: "Milk Collection" + Subtitle: "Record milk for today's collection"
  *    - Mode tabs [ Collection | Analytics ] and Notification bell icon
  *    - Side-by-side Top Stats Bar:
- *      - Left: Date trigger card [ 📅 24 Nov, 2026 / Tuesday ▾ ] (opens DatePickerSheet)
- *      - Right: Today's Total card [ 📊 Today's Total / 7.0 L ]
+ *      - Left: Today's Total card [ 📊 Today's Total / 7.0 L ]
+ *      - Right: Date trigger card [ 📅 24 Nov, 2026 / Tuesday ▾ ] (opens DatePickerSheet)
  * 2. Session Selector Pills:
  *    - 4 pills: Morning (☀️), Noon (⛅), Evening (🌤️), Night (🌙)
  *    - Active session highlighted with primary/tint styling
@@ -28,7 +28,7 @@
  * 6. ADR-007 compliant: strictly zero drop shadows, 1px border and token fills only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, PanResponder, Platform, SectionList, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, PanResponder, Platform, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -70,6 +70,8 @@ export function MilkScreenContent() {
   const { t } = useLocale();
   const format = useFormat();
   const { permissions } = useAuth();
+  const { fontScale } = useWindowDimensions();
+  const isLargeFont = fontScale >= 1.35;
   const canLog = can(permissions, 'milk.log');
   const canManageSessions = can(permissions, 'settings.milk-sessions-manage');
 
@@ -347,68 +349,7 @@ export function MilkScreenContent() {
           }}
         >
           <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
-            {/* Left: Date Card [ 📅 24 Nov, 2026 / Tuesday ▾ ] */}
-            <PressableSurface
-              accessibilityRole="button"
-              accessibilityLabel={`${t('picker.singleDate')}: ${formattedDate}`}
-              pressedStyle="overlay"
-              onPress={() => setDatePickerVisible(true)}
-              testID="milk-date-pill"
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: tokens.spacing.sm,
-                paddingVertical: tokens.spacing.xs + 2,
-                borderRadius: tokens.radius.lg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-                gap: tokens.spacing.xs + 2,
-                minHeight: 48,
-              }}
-            >
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: tokens.radius.md,
-                  backgroundColor: colors.muted,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <CalendarIcon size={18} color={colors.primary} />
-              </View>
-
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text
-                  role="caption"
-                  color="foreground"
-                  style={{ fontWeight: '700', fontSize: 13 }}
-                  testID="milk-current-date"
-                  numberOfLines={1}
-                >
-                  {formattedDate}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text role="caption" color="mutedForeground" style={{ fontSize: 11 }}>
-                    {dayOfWeek}
-                  </Text>
-                  <Svg width={8} height={8} viewBox="0 0 24 24" fill="none">
-                    <Path
-                      d="M6 9L12 15L18 9"
-                      stroke={colors.mutedForeground}
-                      strokeWidth={2.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                </View>
-              </View>
-            </PressableSurface>
-
-            {/* Right: Today's Total Card [ 📊 Today's Total / 7.0 L ] */}
+            {/* Left: Today's Total Card [ 📊 Today's Total / 7.0 L ] */}
             <View
               style={{
                 flex: 1,
@@ -450,6 +391,67 @@ export function MilkScreenContent() {
                 </Text>
               </View>
             </View>
+
+            {/* Right: Date Card [ 📅 24 Nov, 2026 / Tuesday ▾ ] */}
+            <PressableSurface
+              accessibilityRole="button"
+              accessibilityLabel={`${t('picker.singleDate')}: ${formattedDate}`}
+              pressedStyle="overlay"
+              onPress={() => setDatePickerVisible(true)}
+              testID="milk-date-pill"
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: tokens.spacing.sm,
+                paddingVertical: tokens.spacing.xs + 2,
+                borderRadius: tokens.radius.lg,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.card,
+                gap: tokens.spacing.xs + 2,
+                minHeight: 48,
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: tokens.radius.md,
+                  backgroundColor: colors.muted,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <CalendarIcon size={18} color={colors.primary} />
+              </View>
+
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  role="caption"
+                  color="foreground"
+                  style={{ fontWeight: '700', fontSize: 13 }}
+                  testID="milk-current-date"
+                  numberOfLines={isLargeFont ? 2 : 1}
+                >
+                  {formattedDate}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Text role="caption" color="mutedForeground" style={{ fontSize: 11 }}>
+                    {dayOfWeek}
+                  </Text>
+                  <Svg width={8} height={8} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d="M6 9L12 15L18 9"
+                      stroke={colors.mutedForeground}
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                </View>
+              </View>
+            </PressableSurface>
           </View>
         </View>
       </View>
@@ -465,6 +467,7 @@ export function MilkScreenContent() {
       liveTotals.totalL,
       setActiveTab,
       setDatePickerVisible,
+      isLargeFont,
     ],
   );
 
@@ -505,7 +508,8 @@ export function MilkScreenContent() {
         </View>
 
         {/* 3. Session Selector Pills (Morning ☀️, Noon ⛅, Evening 🌤️, Night 🌙) */}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        {/* Large font: chips wrap onto a second row (two per row) and their labels may wrap instead of truncating. */}
+        <View style={{ flexDirection: 'row', flexWrap: isLargeFont ? 'wrap' : 'nowrap', gap: 6 }}>
           {configuredSessions.map((s) => {
             const isSelected = s === session;
             const hasYield = sessionHasYield[s];
@@ -520,7 +524,9 @@ export function MilkScreenContent() {
                 onPress={() => setSession(s)}
                 testID={`session-chip-${s.toLowerCase()}`}
                 style={{
-                  flex: 1,
+                  flex: isLargeFont ? undefined : 1,
+                  flexGrow: 1,
+                  flexBasis: isLargeFont ? '45%' : 0,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -543,7 +549,7 @@ export function MilkScreenContent() {
                     fontWeight: isSelected ? '700' : '600',
                     color: isSelected ? colors.primaryForeground : colors.foreground,
                   }}
-                  numberOfLines={1}
+                  numberOfLines={isLargeFont ? 2 : 1}
                 >
                   {sLabel}
                 </Text>
@@ -685,6 +691,7 @@ export function MilkScreenContent() {
       hasActiveFilters,
       renderSessionIcon,
       canManageSessions,
+      isLargeFont,
     ],
   );
 

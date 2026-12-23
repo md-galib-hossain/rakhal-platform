@@ -237,6 +237,26 @@ describe('DatePickerSheet', () => {
     expect(screen.queryByTestId('day-status-dot-2026-11-06')).toBeNull();
   });
 
+  it('renders a hollow ring for partial days, and says both kinds in words', async () => {
+    await mount(
+      <DateRangePicker
+        mode="single"
+        initialYear={2026}
+        initialMonth={11}
+        days={[
+          { date: '2026-11-05', status: 'missing' },
+          { date: '2026-11-07', status: 'partial' },
+        ]}
+        statusLabels={{ missing: 'Nothing fed', partial: 'Need not met' }}
+      />,
+    );
+    expect(screen.getByTestId('day-status-ring-2026-11-07')).toBeTruthy();
+    expect(screen.queryByTestId('day-status-dot-2026-11-07')).toBeNull();
+    expect(screen.getByTestId('day-2026-11-05').props.accessibilityLabel).toContain('Nothing fed');
+    expect(screen.getByTestId('day-2026-11-07').props.accessibilityLabel).toContain('Need not met');
+    expect(screen.getByTestId('day-status-legend')).toBeTruthy();
+  });
+
   it('selects today when Today button is pressed in DatePickerSheet', async () => {
     const onConfirmSingle = jest.fn();
     const onClose = jest.fn();

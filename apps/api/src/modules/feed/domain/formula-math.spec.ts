@@ -1,4 +1,4 @@
-import { EffectiveIngredient } from './ingredient-resolver';
+import { EffectiveFeed } from './effective-feed';
 import { balanceScore, computeTotals, normalize } from './formula-math';
 import { Requirements } from './requirements';
 
@@ -30,14 +30,9 @@ const reqStub = (partial: Partial<Requirements>): Requirements => ({
   ...partial,
 });
 
-const eff = (
-  id: string,
-  partial: Partial<EffectiveIngredient>,
-): EffectiveIngredient => ({
+const eff = (id: string, partial: Partial<EffectiveFeed>): EffectiveFeed => ({
   id,
   pricePerKg: 50,
-  priceSource: 'rakhal_market',
-  hasNutritionOverride: false,
   dmPct: 88,
   cpPct: 17,
   meMjPerKgDm: 11.5,
@@ -50,19 +45,41 @@ const eff = (
   calciumPct: 0,
   phosphorusPct: 0,
   tdnPct: 0,
+  nutritionSource: 'REFERENCE',
   ...partial,
 });
 
 describe('formula-math', () => {
-  const byId = new Map<string, EffectiveIngredient>([
+  const byId = new Map<string, EffectiveFeed>([
     ['a', eff('a', { dmPct: 88, cpPct: 15, meMjPerKgDm: 11, pricePerKg: 45 })],
     ['b', eff('b', { dmPct: 90, cpPct: 44, meMjPerKgDm: 12, pricePerKg: 70 })],
   ]);
 
   describe('computeTotals', () => {
+    it('rounds the totals once at the end, from unrounded line values (W8), and keeps minerals to the gram (W9)', () => {
+      const m = new Map<string, EffectiveFeed>([
+        [
+          'x',
+          eff('x', { dmPct: 90, cpPct: 9, calciumPct: 0.4, pricePerKg: 7 }),
+        ],
+      ]);
+      // 3 lines of 0.37 kg: each line's CP is 0.02997 -> 0.03, so the sum of rounded lines is 0.09;
+      // the true total is 0.08991 -> 0.09, but with 0.31 kg lines the rounded-line sum drifts.
+      const lines = [0.31, 0.31, 0.31, 0.31, 0.31].map((amountKg) => ({
+        lineKey: 'x',
+        amountKg,
+      }));
+      const { items, totals } = computeTotals(lines, m);
+      const roundedSum = items.reduce((a, i) => a + i.cp_kg, 0);
+      expect(totals.cp_kg).toBe(Math.round(0.31 * 5 * 0.9 * 0.09 * 100) / 100);
+      expect(roundedSum).not.toBe(totals.cp_kg);
+      // Ca: 5 * 0.31 * 0.9 * 0.4% = 0.00558 kg = 5.58 g, not 0.01
+      expect(totals.calcium_kg).toBeCloseTo(0.0056, 4);
+    });
+
     it('computes DM off as-fed and CP/ME off DM, plus cost', () => {
       const { items, totals } = computeTotals(
-        [{ ingredientId: 'a', amountKg: 10 }],
+        [{ lineKey: 'a', amountKg: 10 }],
         byId,
       );
       // DM = 10 * 0.88 = 8.8; CP = 8.8 * 0.15 = 1.32; ME = 8.8 * 11 = 96.8; cost = 10*45
@@ -73,12 +90,12 @@ describe('formula-math', () => {
       expect(totals.dm_kg).toBeCloseTo(8.8, 2);
     });
 
-    it('sums multiple ingredients and ignores unknown ids', () => {
+    it('sums multiple lines and ignores unknown ids', () => {
       const { totals } = computeTotals(
         [
-          { ingredientId: 'a', amountKg: 10 },
-          { ingredientId: 'b', amountKg: 5 },
-          { ingredientId: 'ghost', amountKg: 99 },
+          { lineKey: 'a', amountKg: 10 },
+          { lineKey: 'b', amountKg: 5 },
+          { lineKey: 'ghost', amountKg: 99 },
         ],
         byId,
       );
@@ -144,7 +161,7 @@ describe('formula-math', () => {
         fatKg: 0,
       });
       // current DM for 10kg of "a" (88%) = 8.8 → factor 2 → 20kg
-      const out = normalize([{ ingredientId: 'a', amountKg: 10 }], req, byId);
+      const out = normalize([{ lineKey: 'a', amountKg: 10 }], req, byId);
       expect(out[0].amountKg).toBeCloseTo(20, 1);
     });
   });

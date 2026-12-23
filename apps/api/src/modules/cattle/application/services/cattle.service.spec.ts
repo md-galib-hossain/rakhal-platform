@@ -33,6 +33,8 @@ describe('CattleService — RAKHAL-269 production status', () => {
     animalHold: { findMany: jest.Mock };
     cattleDisposition: { findFirst: jest.Mock; create: jest.Mock };
     breedingEvent: { count: jest.Mock };
+    milkLogEntry: { count: jest.Mock };
+    healthCase: { count: jest.Mock };
     $transaction: jest.Mock;
   };
   let logger: { setContext: jest.Mock; info: jest.Mock; warn: jest.Mock };

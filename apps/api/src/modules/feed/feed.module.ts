@@ -9,7 +9,6 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { FinanceV2AccountsModule } from '../finance-v2/accounts/finance-v2-accounts.module';
 import { FarmSettingsModule } from '../farm-settings/farm-settings.module';
 import { FeedConcentrationService } from './application/services/feed-concentration.service';
-import { FeedIngredientService } from './application/services/feed-ingredient.service';
 import { AuditModule } from 'src/modules/audit/audit.module';
 import { FeedRequirementsService } from './application/services/feed-requirements.service';
 import { FeedLookaheadService } from './application/services/feed-lookahead.service';
@@ -32,7 +31,7 @@ import { TaskModule } from '../task/task.module';
 import { FeedPlanFitSweepService } from './application/services/feed-plan-fit-sweep.service';
 
 /**
- * Feed Formulator (PRD §12 / API §8). Ingredient pricing + overrides, nutritional
+ * Feed Formulator (PRD §12 / API §8). Item-based formulation, nutritional
  * requirements, and concentration formulas. Reads `Cattle`
  * + `ReproductionProfile`/`Pregnancy` directly via Prisma — no cross-module service
  * coupling for those (no cycles, simple denormalized-field reads). Imports
@@ -69,7 +68,6 @@ import { FeedPlanFitSweepService } from './application/services/feed-plan-fit-sw
     RequirementOverrideController,
   ],
   providers: [
-    FeedIngredientService,
     FeedRequirementsService,
     FeedLookaheadService,
     RequirementSettingsService,
@@ -85,7 +83,6 @@ import { FeedPlanFitSweepService } from './application/services/feed-plan-fit-sw
     FeedPlanFitSweepService,
   ],
   exports: [
-    FeedIngredientService,
     RequirementSettingsService,
     FeedConcentrationService,
     FeedDistributionService,

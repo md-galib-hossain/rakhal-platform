@@ -1955,6 +1955,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feed/concentrations/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FeedController_listConcentrationsPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/feed/cost-summary": {
         parameters: {
             query?: never;
@@ -2125,86 +2141,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["FeedController_saveFeedDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/feed/ingredients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["FeedController_listIngredients"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/feed/ingredients/{id}/override": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["FeedController_setOverride"];
-        delete: operations["FeedController_resetOverride"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/feed/ingredients/custom": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["FeedController_createCustomIngredient"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/feed/ingredients/custom/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["FeedController_deactivateCustomIngredient"];
-        options?: never;
-        head?: never;
-        patch: operations["FeedController_updateCustomIngredient"];
-        trace?: never;
-    };
-    "/api/v1/feed/ingredients/paged": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["FeedController_listIngredientsPaged"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3571,22 +3507,6 @@ export interface paths {
         patch: operations["FeedItemController_reviseNutrition"];
         trace?: never;
     };
-    "/api/v1/inventory/feed-items/{id}/batches/{batchId}/nutrition/resync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["FeedItemController_resyncNutrition"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/inventory/feed-items/{id}/batches/{batchId}/nutrition/revert": {
         parameters: {
             query?: never;
@@ -3643,6 +3563,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["FeedItemController_byBatchCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/feed-items/formulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FeedItemController_formulation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4746,7 +4682,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["PayableController_payments"];
         put?: never;
         post: operations["PayableController_pay"];
         delete?: never;
@@ -5421,6 +5357,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SaleController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SaleController_payments"];
+        put?: never;
+        post: operations["SaleController_receivePayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7281,6 +7233,48 @@ export interface components {
                 };
             };
         };
+        BuyerListItemResponseDto: {
+            bankDetails: string | null;
+            baseFatPct: number;
+            basePricePerLitre: number;
+            buyerType: components["schemas"]["BuyerType"];
+            collectionDays: string[];
+            collectionTime: string | null;
+            contactPerson: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            email: string | null;
+            farmId: string;
+            fatBonusPer01Pct: number;
+            id: string;
+            /** Format: date-time */
+            lastPurchaseAt: string | null;
+            name: string;
+            /** @description Decimal string. */
+            outstanding: string;
+            paymentTermsDays: number;
+            phone: string | null;
+            sccPenaltyPer100k: number;
+            sccThreshold: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE";
+            /** @description Decimal string. */
+            totalPurchased: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BuyersSummaryResponseDto: {
+            activeBuyers: number;
+            totalBuyers: number;
+            /** @description Decimal string. */
+            totalOutstanding: string;
+            /** @description Decimal string. */
+            totalSales: string;
+        };
+        /** @enum {string} */
+        BuyerType: "DAIRY_COMPANY" | "COOPERATIVE" | "LOCAL_TRADER" | "DIRECT_CONSUMER";
         CancelScheduleResponseDto: {
             id: string;
             status: string;
@@ -7348,15 +7342,20 @@ export interface components {
             reason: string;
         };
         ConcentrationDetailDto: {
+            animal_group_id: string | null;
+            animal_group_name: string | null;
             balance_score: number | null;
             cattle_id: string | null;
             /** Format: date-time */
             created_at: string;
             duration_days: number | null;
+            group_member_count: number | null;
+            group_removed: boolean;
             id: string;
-            ingredients: components["schemas"]["ConcentrationLineDto"][];
             is_finalized: boolean;
             kind: components["schemas"]["FeedConcentrationKind"];
+            lines: components["schemas"]["ConcentrationLineDto"][];
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
             name: string;
             requirements: components["schemas"]["ConcentrationRequirementsDto"] | null;
             target_milk_l: number | null;
@@ -7364,22 +7363,19 @@ export interface components {
             target_weight_kg: number | null;
             totals: components["schemas"]["ConcentrationTotalsDto"];
         };
-        ConcentrationFinalizedIngredientDto: {
+        ConcentrationFinalizedItemDto: {
             effective_price_per_kg: number;
             id: string;
-            is_custom: boolean;
-            is_latest_version: boolean;
-            name_en: string;
+            name: string;
             nutrition: components["schemas"]["FeedStockNutritionDto"];
             source_concentration_id: string | null;
-            source_concentration_version: number | null;
         };
         ConcentrationFinalizeResponseDto: {
             concentration_id: string;
+            /** @description The zero-stock inventory feed item the finalized Concentrate Mixer is published as (null for a TMR). */
+            feed_item: components["schemas"]["ConcentrationFinalizedItemDto"] | null;
             /** @description Always null: finalize does not post to Finance itself. */
             finance: Record<string, never> | null;
-            /** @description The ingredient the finalized mix is published as. */
-            ingredient: components["schemas"]["ConcentrationFinalizedIngredientDto"] | null;
             /** @description The produced stock batch. */
             stock: components["schemas"]["FeedStockResponseDto"] | null;
         };
@@ -7394,7 +7390,6 @@ export interface components {
             available_kg: number | null;
             feed_item_id: string | null;
             feed_stock_id: string | null;
-            ingredient_id: string | null;
             name: string;
             /** @enum {string} */
             status: "IN_INVENTORY" | "MISSING";
@@ -7404,7 +7399,6 @@ export interface components {
             feedItemBatchId?: string;
             feedItemId?: string;
             feedStockId?: string;
-            ingredientId?: string;
         };
         ConcentrationLineDto: {
             adf_kg: number;
@@ -7417,7 +7411,6 @@ export interface components {
             feed_item_batch_id: string | null;
             feed_item_id: string | null;
             feed_stock_id: string | null;
-            ingredient_id: string | null;
             me_mj: number;
             name: string | null;
             ndf_kg: number;
@@ -7430,15 +7423,17 @@ export interface components {
         ConcentrationMissingLineDto: {
             amount_kg: number;
             feed_class: components["schemas"]["FeedClass"] | null;
+            feed_item_id: string | null;
+            feed_stock_id: string | null;
             feed_sub_type: components["schemas"]["FeedSubType"] | null;
-            ingredient_id: string | null;
             is_prepared_feed: boolean;
             name: string;
         };
         ConcentrationNormalizeItemDto: {
             amount_kg: number;
+            feed_item_batch_id: string | null;
             feed_item_id: string | null;
-            ingredient_id: string | null;
+            feed_stock_id: string | null;
         };
         ConcentrationNormalizeResponseDto: {
             balance_score: number;
@@ -7464,14 +7459,19 @@ export interface components {
             needed_kg: number;
         };
         ConcentrationSummaryDto: {
+            animal_group_id: string | null;
+            animal_group_name: string | null;
             balance_score: number | null;
             cattle_id: string | null;
             /** Format: date-time */
             created_at: string;
             duration_days: number | null;
+            group_member_count: number | null;
+            group_removed: boolean;
             id: string;
             is_finalized: boolean;
             kind: components["schemas"]["FeedConcentrationKind"];
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
             name: string;
             requirements: components["schemas"]["ConcentrationRequirementsDto"] | null;
             target_milk_l: number | null;
@@ -7576,32 +7576,6 @@ export interface components {
             sccPenaltyPer100k?: number;
             sccThreshold?: number;
         };
-        CreateCatalogueIngredientDto: {
-            adfPct?: number;
-            calciumPct?: number;
-            cpPct: number;
-            currentPricePerKg: number;
-            dmPct: number;
-            fatPct?: number;
-            /** @enum {string} */
-            feedClass: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
-            /** @enum {string} */
-            feedSubType?: "OTHER" | "GREEN_FODDER" | "ROUGHAGE" | "SILAGE" | "HAY" | "STRAW" | "GRAIN" | "OILCAKE" | "BY_PRODUCT" | "COMPOUND_PELLET" | "PREMIX" | "SUPPLEMENT";
-            isAvailableBd?: boolean;
-            meMjPerKgDm: number;
-            nameBn?: string;
-            nameEn: string;
-            ndfPct?: number;
-            /** @enum {string} */
-            nutritionSource?: "REFERENCE" | "MANUFACTURER" | "LAB" | "FARM_ESTIMATE";
-            nutritionSourceNote?: string;
-            phosphorusPct?: number;
-            rdpPct?: number;
-            rupPct?: number;
-            sourceRef?: string;
-            starchPct?: number;
-            tdnPct?: number;
-        };
         CreateCattleDto: {
             animalGroupId?: string;
             /** @enum {number} */
@@ -7636,6 +7610,7 @@ export interface components {
             weightKg?: number;
         };
         CreateConcentrationDto: {
+            animalGroupId?: string;
             cattleId?: string;
             durationDays?: number;
             items: components["schemas"]["ConcentrationItemDto"][];
@@ -7644,26 +7619,8 @@ export interface components {
             name: string;
             targetMilkL?: number;
             /** @enum {string} */
-            targetType?: "INDIVIDUAL" | "HERD";
+            targetType?: "INDIVIDUAL" | "HERD" | "GROUP";
             targetWeightKg?: number;
-        };
-        CreateCustomIngredientDto: {
-            adfPct?: number;
-            calciumPct?: number;
-            cpPct?: number;
-            dmPct?: number;
-            fatPct?: number;
-            meMjPerKgDm?: number;
-            name: string;
-            ndfPct?: number;
-            /** @enum {string} */
-            nutrientGroup?: "PROTEIN" | "ENERGY" | "FIBER";
-            phosphorusPct?: number;
-            pricePerKg: number;
-            rdpPct?: number;
-            rupPct?: number;
-            starchPct?: number;
-            tdnPct?: number;
         };
         CreateCustomTypeDto: Record<string, never>;
         CreateEquipmentDto: {
@@ -7697,7 +7654,6 @@ export interface components {
         };
         CreateFeedItemBatchDto: {
             batchCode?: string;
-            copyFromIngredientId?: string;
             costPerUnit: number;
             currentStock: number;
             notes?: string;
@@ -7706,20 +7662,20 @@ export interface components {
         };
         CreateFeedItemDto: {
             batchCode?: string;
-            costPerUnit: number;
-            currentStock: number;
+            costPerUnit?: number;
+            defaultCostPerUnit?: number;
             /** @enum {string} */
             feedClass: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
             /** @enum {string} */
             feedSubType?: "OTHER" | "GREEN_FODDER" | "ROUGHAGE" | "SILAGE" | "HAY" | "STRAW" | "GRAIN" | "OILCAKE" | "BY_PRODUCT" | "COMPOUND_PELLET" | "PREMIX" | "SUPPLEMENT";
-            ingredientId?: string;
+            initialStock?: number;
             kgPerUnit?: number;
             lowStockThreshold?: number;
             moisturePct?: number;
             name: string;
             notes?: string;
-            nutrition?: components["schemas"]["NutritionInputDto"];
-            purchaseDate: string;
+            nutrition: components["schemas"]["NutritionInputDto"];
+            purchaseDate?: string;
             supplier?: string;
             unitId: string;
         };
@@ -8132,6 +8088,81 @@ export interface components {
             platform: string;
             provider: string;
         };
+        DispatchBuyerRefDto: {
+            id: string;
+            name: string;
+        };
+        DispatchesSummaryResponseDto: {
+            cancelled: components["schemas"]["DispatchStatShareDto"];
+            delivered: components["schemas"]["DispatchStatShareDto"];
+            inTransit: components["schemas"]["DispatchStatShareDto"];
+            total: number;
+        };
+        DispatchListRowResponseDto: {
+            basePricePerLitre: number;
+            buyer: components["schemas"]["DispatchBuyerRefDto"];
+            buyerId: string;
+            calculatedAmount: number;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            discrepancyFlagged: boolean;
+            discrepancyL: number | null;
+            /** Format: date-time */
+            dispatchedAt: string;
+            dispatchNumber: string;
+            driverName: string | null;
+            farmId: string;
+            fatBonus: number;
+            fatPct: number | null;
+            id: string;
+            notes: string | null;
+            paidAmount: number;
+            /** Format: date-time */
+            paymentDueDate: string | null;
+            saleId: string | null;
+            scc: number | null;
+            sccPenalty: number;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
+        };
+        DispatchRowResponseDto: {
+            basePricePerLitre: number;
+            buyerId: string;
+            calculatedAmount: number;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            discrepancyFlagged: boolean;
+            discrepancyL: number | null;
+            /** Format: date-time */
+            dispatchedAt: string;
+            dispatchNumber: string;
+            driverName: string | null;
+            farmId: string;
+            fatBonus: number;
+            fatPct: number | null;
+            id: string;
+            notes: string | null;
+            paidAmount: number;
+            /** Format: date-time */
+            paymentDueDate: string | null;
+            saleId: string | null;
+            scc: number | null;
+            sccPenalty: number;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
+        };
+        DispatchStatShareDto: {
+            count: number;
+            pct: number;
+        };
         DisposeCattleDto: {
             date: string;
             price?: number;
@@ -8141,8 +8172,8 @@ export interface components {
         };
         DistributionItemDto: {
             actualKg?: number;
-            ingredientId: string;
             refusalKg?: number;
+            sourceId: string;
             stockId?: string;
         };
         EditEventDto: {
@@ -8304,6 +8335,17 @@ export interface components {
         FeedClass: "FORAGE" | "CONCENTRATE" | "MINERAL" | "VITAMIN" | "ADDITIVE" | "OTHER";
         /** @enum {string} */
         FeedConcentrationKind: "CONCENTRATE_TEMPLATE" | "FEED_MIXTURE";
+        FeedConfirmedSupplyDto: {
+            /** @description False when some feed in the supply has no nutrient data. */
+            complete: boolean;
+            cp_kg: number;
+            dm_kg: number;
+            fat_kg: number;
+            fat_measured: boolean;
+            me_mj: number;
+            ndf_kg: number;
+            ndf_measured: boolean;
+        };
         FeedCostSummaryDto: {
             cost_per_cow_per_day: number | null;
             cost_per_litre: number | null;
@@ -8325,12 +8367,13 @@ export interface components {
         };
         FeedDistributionLineDto: {
             actual_kg: number;
-            ingredient_id: string;
             line_cost: number;
             name: string;
             planned_kg: number;
             price_per_kg: number;
             refusal_kg: number;
+            /** @description The inventory item id (or the producing concentration id for a prepared batch). */
+            source_id: string;
         };
         FeedDistributionListItemDto: {
             cattle_id: string | null;
@@ -8510,7 +8553,7 @@ export interface components {
         FeedGridCowDto: {
             cattle_id: string;
             confirmed_offered_kg: number | null;
-            confirmed_supply: components["schemas"]["FeedSupplyDto"] | null;
+            confirmed_supply: components["schemas"]["FeedConfirmedSupplyDto"] | null;
             /** @description Carried-forward per-head quantity (last confirmed). */
             default_offered_kg: number | null;
             default_source: components["schemas"]["FeedSourceRefDto"] | null;
@@ -8535,10 +8578,12 @@ export interface components {
             dm_kg: number;
             /** @description What the engine says today. Present only when MANUAL. */
             dynamic_requirements?: components["schemas"]["RequirementProfileDto"];
+            fat_kg: number;
             /** @description Data-quality flags. */
             flags: string[];
             manual?: components["schemas"]["ManualInfoDto"] | null;
             me_mj: number;
+            ndf_kg: number;
             source: components["schemas"]["RequirementSource"];
         };
         /** @enum {string} */
@@ -8607,53 +8652,6 @@ export interface components {
             voided_at: string | null;
             voided_by: string | null;
         };
-        FeedIngredientOverrideResponseDto: {
-            /** Format: date-time */
-            createdAt: string;
-            createdBy: string;
-            customAdfPct: number | null;
-            customCalciumPct: number | null;
-            customCpPct: number | null;
-            customDmPct: number | null;
-            customFatPct: number | null;
-            customMeMjPerKgDm: number | null;
-            customNdfPct: number | null;
-            customPhosphorusPct: number | null;
-            customPricePerKg: number | null;
-            customRdpPct: number | null;
-            customRupPct: number | null;
-            customStarchPct: number | null;
-            customTdnPct: number | null;
-            farmId: string;
-            id: string;
-            ingredientId: string;
-            notes: string | null;
-            nutritionSource: components["schemas"]["NutritionSource"] | null;
-            sourceRef: string | null;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        FeedIngredientResponseDto: {
-            effective_price_per_kg: number;
-            feed_class: components["schemas"]["FeedClass"];
-            feed_sub_type: components["schemas"]["FeedSubType"] | null;
-            has_nutrition_override: boolean;
-            id: string;
-            is_available_bd: boolean;
-            is_custom: boolean;
-            name_bn: string | null;
-            name_en: string;
-            nutrient_group: components["schemas"]["FeedNutrientGroup"] | null;
-            nutrition: components["schemas"]["FeedNutritionDto"];
-            nutrition_source: string | null;
-            nutrition_source_type: components["schemas"]["IngredientNutritionSource"];
-            override_notes: string | null;
-            price_source: components["schemas"]["IngredientPriceSource"];
-            /** Format: date-time */
-            price_updated_at: string | null;
-            rakhal_price_per_kg: number;
-            source_ref: string | null;
-        };
         FeedIntakeTrendPointDto: {
             actual_dm_kg: number | null;
             date: string;
@@ -8707,47 +8705,9 @@ export interface components {
             name: string;
             unit: components["schemas"]["UnitResponseDto"];
         };
-        FeedItemDetailResponseDto: {
-            batches: components["schemas"]["FeedItemBatchDto"][];
-            /** @description Weighted average over the batches. */
-            costPerUnit: number;
-            /** Format: date-time */
-            createdAt: string;
-            createdBy: string;
-            /** @description Sum of the batches. */
-            currentStock: number;
-            defaultNutritionProfileId: string | null;
-            /** Format: date-time */
-            deletedAt: string | null;
-            farmId: string;
-            feedClass: components["schemas"]["FeedClass"];
-            feedSubType: components["schemas"]["FeedSubType"] | null;
-            id: string;
-            ingredientId: string | null;
-            /** @description Stock converted to kilograms; null when the unit has no kg weight. */
-            kgEquivalent: number | null;
-            kgPerUnit: number | null;
-            lowStockThreshold: number;
-            moisturePct: number | null;
-            name: string;
-            notes: string | null;
-            /** @description The item default profile. */
-            nutrition: components["schemas"]["FeedItemNutritionDto"] | null;
-            /** @description Nutrient keys whose value differs from the linked catalogue ingredient; null when the item is not linked. */
-            nutritionDiffersFromCatalogue: ("dmPct" | "cpPct" | "meMjPerKgDm" | "fatPct" | "ndfPct" | "adfPct" | "rdpPct" | "rupPct" | "starchPct" | "sugarsPct" | "calciumPct" | "phosphorusPct" | "tdnPct")[] | null;
-            /** Format: date-time */
-            purchaseDate: string;
-            stockStatus: components["schemas"]["StockStatus"];
-            supplier: string | null;
-            unit: components["schemas"]["UnitResponseDto"];
-            unitId: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
         FeedItemNutritionDto: {
             adfPct: number | null;
             calciumPct: number | null;
-            copiedFromIngredientId: string | null;
             cpPct: number;
             /** Format: date-time */
             createdAt: string;
@@ -8770,32 +8730,44 @@ export interface components {
         };
         FeedItemResponseDto: {
             batches: components["schemas"]["FeedItemBatchDto"][];
-            /** @description Weighted average over the batches. */
+            /** @description Newest lot's cost when any lot exists, else defaultCostPerUnit, else 0. */
             costPerUnit: number;
             /** Format: date-time */
             createdAt: string;
             createdBy: string;
-            /** @description Sum of the batches. */
+            /** @description Sum of the batches (0 for an item with no stock); for a promoted concentrate item also its prepared batches (see preparedStockKg). */
             currentStock: number;
-            defaultNutritionProfileId: string | null;
+            /** @description Reference price in Tk per unit, used when the item has no lot. */
+            defaultCostPerUnit: number | null;
             /** Format: date-time */
             deletedAt: string | null;
+            /** @description Same as costPerUnit (explicit name). */
+            effectiveCostPerUnit: number;
+            /** @description effectiveCostPerUnit / kg-per-unit; null when the unit has no kg weight. */
+            effectivePricePerKg: number | null;
             farmId: string;
             feedClass: components["schemas"]["FeedClass"];
             feedSubType: components["schemas"]["FeedSubType"] | null;
             id: string;
-            ingredientId: string | null;
+            /** @description currentStock > 0; never hides the item. */
+            inStock: boolean;
             /** @description Stock converted to kilograms; null when the unit has no kg weight. */
             kgEquivalent: number | null;
             kgPerUnit: number | null;
             lowStockThreshold: number;
-            moisturePct: number | null;
+            moisturePct: number;
             name: string;
             notes: string | null;
-            /** @description The item default profile. */
-            nutrition: components["schemas"]["FeedItemNutritionDto"] | null;
+            /** @description The item's current nutrition profile. */
+            nutrition: components["schemas"]["FeedItemNutritionDto"];
+            /** @description The item's current (immutable) nutrition profile. */
+            nutritionProfileId: string;
+            /** @description Items promoted from a concentrate only (sourceConcentrationId set): sum of the live prepared batches (FeedStock.currentStockKg) of that concentrate, in kg; null for every other item. Already counted into currentStock / inStock / stockStatus / kgEquivalent. */
+            preparedStockKg: number | null;
             /** Format: date-time */
             purchaseDate: string;
+            /** @description Set on the zero-stock item promoted from a finalized concentrate. */
+            sourceConcentrationId: string | null;
             stockStatus: components["schemas"]["StockStatus"];
             supplier: string | null;
             unit: components["schemas"]["UnitResponseDto"];
@@ -8810,8 +8782,6 @@ export interface components {
         };
         /** @enum {string} */
         FeedLookaheadKind: "dry_off" | "calving" | "peak_dim";
-        /** @enum {string} */
-        FeedNutrientGroup: "PROTEIN" | "ENERGY" | "FIBER";
         FeedNutrientRowDto: {
             delta_pct: number | null;
             key: components["schemas"]["FeedNutrientRowKey"];
@@ -8830,20 +8800,6 @@ export interface components {
         FeedNutrientSeverity: "ok" | "warn" | "bad" | "unknown";
         /** @enum {string} */
         FeedNutrientUnit: "kg" | "MJ" | "% of CP" | ": 1";
-        FeedNutritionDto: {
-            adf_pct: number;
-            calcium_pct: number;
-            cp_pct: number;
-            dm_pct: number;
-            fat_pct: number;
-            me_mj_per_kg_dm: number;
-            ndf_pct: number;
-            phosphorus_pct: number;
-            rdp_pct: number;
-            rup_pct: number;
-            starch_pct: number;
-            tdn_pct: number;
-        };
         FeedNutritionValuesDto: {
             adfPct: number | null;
             calciumPct: number | null;
@@ -9036,7 +8992,9 @@ export interface components {
         FeedRemainingRequirementDto: {
             cp_kg: number;
             dm_kg: number;
+            fat_kg: number;
             me_mj: number;
+            ndf_kg: number;
         };
         FeedRequirementBatchCowDto: {
             cattle_id: string;
@@ -9061,6 +9019,16 @@ export interface components {
             /** @description The requirement that applies (the manual one when MANUAL). */
             requirements: components["schemas"]["RequirementProfileDto"];
             source: components["schemas"]["RequirementSource"];
+        };
+        FeedRequirementGroupDto: {
+            animal_group_id: string;
+            animal_group_name: string | null;
+            data_source: components["schemas"]["RequirementCalcDataSourceDto"];
+            group_member_count: number | null;
+            group_removed: boolean;
+            mixed_group_warning: components["schemas"]["MixedGroupWarningDto"] | null;
+            /** @description Null when the group was deleted or has no active animals. */
+            requirements: components["schemas"]["RequirementProfileDto"] | null;
         };
         FeedRequirementHerdCalcDto: {
             data_source: components["schemas"]["RequirementCalcDataSourceDto"];
@@ -9151,7 +9119,7 @@ export interface components {
             me_mj: number;
         };
         /** @enum {string} */
-        FeedTargetType: "INDIVIDUAL" | "HERD";
+        FeedTargetType: "INDIVIDUAL" | "HERD" | "GROUP";
         FinalizeConcentrationDto: {
             batchQuantityKg?: number;
             financialAccountId?: string;
@@ -10120,10 +10088,6 @@ export interface components {
             financialAccountId: string;
             id: string;
         };
-        /** @enum {string} */
-        IngredientNutritionSource: "REFERENCE" | "MANUFACTURER" | "LAB" | "FARM_ESTIMATE";
-        /** @enum {string} */
-        IngredientPriceSource: "rakhal_market" | "farm_override";
         IntakeBreedingDto: {
             breedingDate: string;
             /** @enum {string} */
@@ -10695,6 +10659,13 @@ export interface components {
         };
         /** @enum {string} */
         MilkTrendRange: "7d" | "30d" | "3m" | "6m" | "1y" | "lifetime";
+        MixedGroupWarningDto: {
+            max_over_mean_pct: number;
+            member_count: number;
+            /** @enum {string} */
+            nutrient: "dm" | "cp" | "me";
+            underfed_members: number;
+        };
         ModulesCattleDto: {
             avg_daily_milk_target_range: string | null;
             id_format: string;
@@ -10957,7 +10928,6 @@ export interface components {
             feedClass?: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
             /** @enum {string} */
             feedSubType?: "OTHER" | "GREEN_FODDER" | "ROUGHAGE" | "SILAGE" | "HAY" | "STRAW" | "GRAIN" | "OILCAKE" | "BY_PRODUCT" | "COMPOUND_PELLET" | "PREMIX" | "SUPPLEMENT";
-            ingredientId?: string;
             kgPerUnit?: number;
             /** @enum {string} */
             kind: "FEED" | "MEDICINE" | "EQUIPMENT";
@@ -11003,6 +10973,27 @@ export interface components {
         };
         /** @enum {string} */
         ReceivableStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+        ReceivedPaymentResponseDto: {
+            /** @description Decimal string. */
+            amount: string;
+            financialAccountId: string;
+            id: string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: date-time */
+            transactionDate: string;
+        };
+        ReceiveSalePaymentDto: {
+            amount: number;
+            financialAccountId?: string;
+            /** @enum {string} */
+            method: "MFS" | "CASH" | "BANK_TRANSFER";
+            referenceNumber?: string;
+            transactionDate: string;
+        };
+        ReceiveSalePaymentResponseDto: {
+            payment: components["schemas"]["ReceivedPaymentResponseDto"];
+            receivable: components["schemas"]["SaleReceivableResponseDto"];
+        };
         /** @enum {string} */
         ReconciliationStatus: "OPEN" | "RESOLVED" | "IGNORED";
         /** @enum {string} */
@@ -11039,6 +11030,28 @@ export interface components {
             scc?: number;
             volumeDispatchedL: number;
             volumeReceivedL?: number;
+        };
+        RecordDispatchResponseDto: {
+            amountReceived: number;
+            buyerName: string;
+            calculatedAmount: number;
+            discrepancyFlagged: boolean;
+            discrepancyL: number | null;
+            dispatchNumber: string;
+            driverName: string | null;
+            id: string;
+            /** Format: date-time */
+            paymentDueDate: string | null;
+            /** @description Per-component price breakdown (base, fat bonus, SCC penalty, total). */
+            priceBreakdown: {
+                [key: string]: unknown;
+            };
+            saleId: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            tankUpdated: boolean;
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
         };
         RecordEventDto: {
             customTypeId?: string;
@@ -11147,8 +11160,8 @@ export interface components {
             reason?: string;
         };
         RefusalItemDto: {
-            ingredientId: string;
             refusalKg: number;
+            sourceId: string;
         };
         RegisterDeviceDto: {
             /** @enum {string} */
@@ -11427,10 +11440,6 @@ export interface components {
             newDueDateTime: string;
             reason?: string;
         };
-        ResetOverrideResponseDto: {
-            ingredient_id: string;
-            price_source: string;
-        };
         ResetPasswordDto: {
             newPassword: string;
             token: string;
@@ -11545,6 +11554,61 @@ export interface components {
         };
         /** @enum {string} */
         SafetyWithdrawalStatus: "ACTIVE" | "READY_FOR_RELEASE" | "RELEASED" | "CANCELLED";
+        SaleCustomerRefDto: {
+            id: string;
+            name: string;
+        };
+        SaleLineSummaryDto: {
+            description: string | null;
+            quantity: number;
+            type: components["schemas"]["SaleLineType"] | null;
+        };
+        /** @enum {string} */
+        SaleLineType: "MILK" | "ANIMAL" | "INVENTORY" | "MANURE";
+        SaleListRowResponseDto: {
+            customer: components["schemas"]["SaleCustomerRefDto"] | null;
+            /** @description Decimal string. */
+            dueAmount: string;
+            /** Format: date-time */
+            dueDate: string | null;
+            id: string;
+            lineSummary: components["schemas"]["SaleLineSummaryDto"];
+            /** @description Decimal string. */
+            paidAmount: string;
+            paymentStatus: components["schemas"]["ReceivableStatus"];
+            /** Format: date-time */
+            saleDate: string;
+            saleNumber: string;
+            status: components["schemas"]["SaleStatus"];
+            /** @description Decimal string. */
+            totalAmount: string;
+        };
+        SalePaymentResponseDto: {
+            /** @description Decimal string. */
+            amount: string;
+            financialAccountId: string;
+            method: components["schemas"]["PaymentMethod"];
+            paymentId: string;
+            referenceNumber: string | null;
+            /** Format: date-time */
+            transactionDate: string;
+        };
+        SaleReceivableResponseDto: {
+            /** Format: date-time */
+            closedAt: string | null;
+            customerId: string | null;
+            /** Format: date-time */
+            dueDate: string | null;
+            id: string;
+            /** @description Decimal string. */
+            outstanding: string;
+            saleId: string;
+            status: components["schemas"]["ReceivableStatus"];
+            /** @description Decimal string. */
+            totalAmount: string;
+        };
+        /** @enum {string} */
+        SaleStatus: "DRAFT" | "CONFIRMED" | "CANCELLED" | "REFUNDED" | "PARTIALLY_REFUNDED";
         SaveFeedDraftDto: {
             date: string;
             entries: components["schemas"]["FeedDraftEntryDto"][];
@@ -11697,22 +11761,6 @@ export interface components {
         };
         /** @enum {string} */
         SessionStatus: "ACTIVE" | "REVOKED" | "EXPIRED" | "COMPROMISED";
-        SetFeedOverrideDto: {
-            customAdfPct?: number;
-            customCalciumPct?: number;
-            customCpPct?: number;
-            customDmPct?: number;
-            customFatPct?: number;
-            customMeMjPerKgDm?: number;
-            customNdfPct?: number;
-            customPhosphorusPct?: number;
-            customPricePerKg?: number;
-            customRdpPct?: number;
-            customRupPct?: number;
-            customStarchPct?: number;
-            customTdnPct?: number;
-            notes?: string;
-        };
         SetOpeningBalanceDto: {
             openingBalance: number;
         };
@@ -11929,8 +11977,8 @@ export interface components {
             manual_headcount: number;
             per_cow: components["schemas"]["RequirementProfileDto"];
         };
-        TodayRequirementIngredientDto: {
-            ingredient_id: string;
+        TodayRequirementFeedDto: {
+            feed_id: string;
             name: string;
             total_kg: number;
         };
@@ -11949,7 +11997,7 @@ export interface components {
             total_kg: number;
         };
         TodayRequirementResponseDto: {
-            by_ingredient: components["schemas"]["TodayRequirementIngredientDto"][];
+            by_feed: components["schemas"]["TodayRequirementFeedDto"][];
             by_ration: components["schemas"]["TodayRequirementRationDto"][];
             grand_total_kg: number;
             has_active_ration: boolean;
@@ -12053,32 +12101,6 @@ export interface components {
             sccPenaltyPer100k?: number;
             sccThreshold?: number;
         };
-        UpdateCatalogueIngredientDto: {
-            adfPct?: number;
-            calciumPct?: number;
-            cpPct?: number;
-            currentPricePerKg?: number;
-            dmPct?: number;
-            fatPct?: number;
-            /** @enum {string} */
-            feedClass?: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
-            /** @enum {string} */
-            feedSubType?: "OTHER" | "GREEN_FODDER" | "ROUGHAGE" | "SILAGE" | "HAY" | "STRAW" | "GRAIN" | "OILCAKE" | "BY_PRODUCT" | "COMPOUND_PELLET" | "PREMIX" | "SUPPLEMENT";
-            isAvailableBd?: boolean;
-            meMjPerKgDm?: number;
-            nameBn?: string;
-            nameEn?: string;
-            ndfPct?: number;
-            /** @enum {string} */
-            nutritionSource?: "REFERENCE" | "MANUFACTURER" | "LAB" | "FARM_ESTIMATE";
-            nutritionSourceNote?: string;
-            phosphorusPct?: number;
-            rdpPct?: number;
-            rupPct?: number;
-            sourceRef?: string;
-            starchPct?: number;
-            tdnPct?: number;
-        };
         UpdateCattleDto: {
             /** @enum {number} */
             bcs?: 1 | 1.25 | 1.5 | 1.75 | 2 | 2.25 | 2.5 | 2.75 | 3 | 3.25 | 3.5 | 3.75 | 4 | 4.25 | 4.5 | 4.75 | 5;
@@ -12106,32 +12128,15 @@ export interface components {
             weightKg?: number;
         };
         UpdateConcentrationDto: {
+            animalGroupId?: string;
             cattleId?: string;
             durationDays?: number;
             items?: components["schemas"]["ConcentrationItemDto"][];
             name?: string;
             targetMilkL?: number;
             /** @enum {string} */
-            targetType?: "INDIVIDUAL" | "HERD";
+            targetType?: "INDIVIDUAL" | "HERD" | "GROUP";
             targetWeightKg?: number;
-        };
-        UpdateCustomIngredientDto: {
-            adfPct?: number;
-            calciumPct?: number;
-            cpPct?: number;
-            dmPct?: number;
-            fatPct?: number;
-            meMjPerKgDm?: number;
-            name?: string;
-            ndfPct?: number;
-            /** @enum {string} */
-            nutrientGroup?: "PROTEIN" | "ENERGY" | "FIBER";
-            phosphorusPct?: number;
-            pricePerKg?: number;
-            rdpPct?: number;
-            rupPct?: number;
-            starchPct?: number;
-            tdnPct?: number;
         };
         UpdateCustomTypeDto: Record<string, never>;
         UpdateEquipmentDto: {
@@ -12168,16 +12173,17 @@ export interface components {
         UpdateFeedItemDto: {
             costPerUnit?: number;
             currentStock?: number;
+            defaultCostPerUnit?: number;
             /** @enum {string} */
             feedClass?: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
             /** @enum {string} */
             feedSubType?: "OTHER" | "GREEN_FODDER" | "ROUGHAGE" | "SILAGE" | "HAY" | "STRAW" | "GRAIN" | "OILCAKE" | "BY_PRODUCT" | "COMPOUND_PELLET" | "PREMIX" | "SUPPLEMENT";
-            ingredientId?: string;
             kgPerUnit?: number;
             lowStockThreshold?: number;
             moisturePct?: number;
             name?: string;
             notes?: string;
+            nutrition?: components["schemas"]["NutritionInputDto"];
             purchaseDate?: string;
             supplier?: string;
             unitId?: string;
@@ -13553,7 +13559,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BuyerListItemResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13700,7 +13713,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchListRowResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13719,14 +13739,23 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchRowResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
     BuyerController_recordReceipt: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -13742,7 +13771,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchRowResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13759,7 +13794,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["DispatchesSummaryResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -13793,7 +13834,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["BuyersSummaryResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -15518,7 +15565,10 @@ export interface operations {
     FeedController_finalizeConcentration: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -15673,6 +15723,37 @@ export interface operations {
             };
         };
     };
+    FeedController_listConcentrationsPage: {
+        parameters: {
+            query: {
+                cursor?: string;
+                includeArchived: components["schemas"]["Object"];
+                kind?: "CONCENTRATE_TEMPLATE" | "FEED_MIXTURE";
+                limit: components["schemas"]["Object"];
+                search?: string;
+                sortOrder: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ConcentrationSummaryDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
     FeedController_costSummary: {
         parameters: {
             query?: {
@@ -15733,7 +15814,10 @@ export interface operations {
     FeedController_logDistribution: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15991,206 +16075,6 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["FeedGridDraftResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_listIngredients: {
-        parameters: {
-            query: {
-                cursor?: string;
-                feedClass?: ("OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE")[];
-                includeArchived: components["schemas"]["Object"];
-                limit: components["schemas"]["Object"];
-                priceMax?: number;
-                priceMin?: number;
-                search?: string;
-                sortOrder: "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedIngredientResponseDto"][];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_setOverride: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetFeedOverrideDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedIngredientOverrideResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_resetOverride: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["ResetOverrideResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_createCustomIngredient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCustomIngredientDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedIngredientResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_deactivateCustomIngredient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedIngredientResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_updateCustomIngredient: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCustomIngredientDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedIngredientResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedController_listIngredientsPaged: {
-        parameters: {
-            query: {
-                cursor?: string;
-                feedClass?: ("OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE")[];
-                includeArchived: components["schemas"]["Object"];
-                limit: components["schemas"]["Object"];
-                priceMax?: number;
-                priceMin?: number;
-                search?: string;
-                sortOrder: "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedIngredientResponseDto"][];
-                        meta: components["schemas"]["CursorPageMetaDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -16554,6 +16438,7 @@ export interface operations {
     FeedController_getRequirements: {
         parameters: {
             query?: {
+                animalGroupId?: string;
                 animalType?: "COW" | "HEIFER" | "DRY";
                 bcs?: number;
                 cattleId?: string;
@@ -16579,7 +16464,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["FeedRequirementsBatchDto"] | components["schemas"]["FeedRequirementCattleCalcDto"] | components["schemas"]["FeedRequirementHerdCalcDto"];
+                        data: components["schemas"]["FeedRequirementsBatchDto"] | components["schemas"]["FeedRequirementGroupDto"] | components["schemas"]["FeedRequirementCattleCalcDto"] | components["schemas"]["FeedRequirementHerdCalcDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -17055,7 +16940,10 @@ export interface operations {
     IncomeController_record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -17197,7 +17085,10 @@ export interface operations {
     PaymentController_record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -17249,7 +17140,10 @@ export interface operations {
     PaymentController_allocate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -17283,6 +17177,7 @@ export interface operations {
                 dueAfter?: string;
                 dueBefore?: string;
                 limit: components["schemas"]["Object"];
+                saleId?: string;
                 sortOrder: "asc" | "desc";
             };
             header?: never;
@@ -18899,6 +18794,7 @@ export interface operations {
                 cursor?: string;
                 feedClass?: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
                 includeArchived: components["schemas"]["Object"];
+                includePromoted?: boolean;
                 limit: components["schemas"]["Object"];
                 search?: string;
                 sortOrder: "asc" | "desc";
@@ -18969,7 +18865,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["FeedItemDetailResponseDto"];
+                        data: components["schemas"]["FeedItemResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -19136,33 +19032,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["FeedItemDetailResponseDto"];
-                        /** @enum {boolean} */
-                        success: true;
-                    };
-                };
-            };
-        };
-    };
-    FeedItemController_resyncNutrition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                batchId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["FeedItemDetailResponseDto"];
+                        data: components["schemas"]["FeedItemResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -19188,7 +19058,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["FeedItemDetailResponseDto"];
+                        data: components["schemas"]["FeedItemResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -19266,6 +19136,35 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["FeedItemBatchLookupDto"][];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    FeedItemController_formulation: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                feedClass?: "OTHER" | "VITAMIN" | "MINERAL" | "FORAGE" | "CONCENTRATE" | "ADDITIVE";
+                limit?: number;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FeedItemResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -20375,7 +20274,10 @@ export interface operations {
     MilkDispatchController_record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -20389,7 +20291,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["RecordDispatchResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -21480,6 +21388,7 @@ export interface operations {
                 from?: string;
                 limit: components["schemas"]["Object"];
                 paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+                search?: string;
                 sortOrder: "asc" | "desc";
                 supplierId?: string;
                 to?: string;
@@ -21501,7 +21410,10 @@ export interface operations {
     ExpenseController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -21534,7 +21446,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": Record<string, never>;
+                };
             };
         };
     };
@@ -21602,10 +21516,32 @@ export interface operations {
             };
         };
     };
-    PayableController_pay: {
+    PayableController_payments: {
         parameters: {
             query?: never;
             header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayableController_pay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -21655,6 +21591,7 @@ export interface operations {
                 from?: string;
                 limit: components["schemas"]["Object"];
                 paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
+                search?: string;
                 sortOrder: "asc" | "desc";
                 supplierId?: string;
                 to?: string;
@@ -21676,7 +21613,10 @@ export interface operations {
     PurchaseController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22607,14 +22547,24 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SaleListRowResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
     SaleController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22676,6 +22626,63 @@ export interface operations {
             };
         };
     };
+    SaleController_payments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SalePaymentResponseDto"][];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    SaleController_receivePayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveSalePaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ReceiveSalePaymentResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
     SaleController_refund: {
         parameters: {
             query?: never;
@@ -22700,7 +22707,10 @@ export interface operations {
     AnimalSaleController_sell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 cattleId: string;
             };
@@ -22725,7 +22735,10 @@ export interface operations {
     InventorySaleController_sell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22748,7 +22761,10 @@ export interface operations {
     ManureSaleController_sell: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Client-generated key (8-128 chars) for a write that may be retried, e.g. one queued offline. A repeat with the same key and body returns the first response (header `Idempotency-Replayed: true`); the same key with a different body is 422. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

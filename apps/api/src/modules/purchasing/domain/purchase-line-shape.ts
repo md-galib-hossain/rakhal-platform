@@ -17,7 +17,6 @@ export interface PurchaseLineDetailInput {
   /** Business UX Phase 2: create the item inside the purchase instead. */
   newItem?: {
     kind: string;
-    ingredientId?: string | null;
     nutrition?: unknown;
   } | null;
 }
@@ -44,12 +43,8 @@ export function validatePurchaseLineDetailShape(
   if (sources.length !== 1) {
     return 'A purchase line requires exactly one of medicineId, feedItemId, equipmentId, newItem';
   }
-  if (
-    line.newItem?.kind === 'FEED' &&
-    !line.newItem.ingredientId &&
-    !line.newItem.nutrition
-  ) {
-    return 'A new feed item needs a nutrition profile or a catalogue ingredientId to copy it from';
+  if (line.newItem?.kind === 'FEED' && !line.newItem.nutrition) {
+    return 'A new feed item needs a nutrition profile';
   }
   return null;
 }

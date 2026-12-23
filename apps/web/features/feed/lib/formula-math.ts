@@ -1,7 +1,7 @@
 /**
  * Client-side mirror of the backend's pure `formula-math.ts` (Repos/rakhal-backend
  * `src/modules/feed/domain/formula-math.ts`) — duplicated intentionally (not imported, this is a
- * separate Next.js app) so the ingredient table can show a *live* per-keystroke preview (contribution
+ * separate Next.js app) so the recipe table can show a *live* per-keystroke preview (contribution
  * per line, balance score, normalize) without a round trip per edit. The server-computed values from
  * `POST /feed/concentrations` / `POST /feed/concentrations/normalize` remain the source of truth on
  * save — this is a preview only. Kept in exact numeric lockstep with the backend: same rounding
@@ -10,13 +10,13 @@
  * As of the unified-nutrient-schema pass (2026-07-17), the backend's `ItemContribution` carries 12
  * nutrients (dm/cp/me/fat/ndf/rdp/rup/starch/adf/calcium/phosphorus/tdn — `rdp_kg`/`rup_kg` computed
  * off `cp_kg`, everything else off `dm_kg`, see the backend file's doc comment) and this mirror now
- * matches. The Figma ingredient table (`1065:35817`) only has DM/CP/ME/FAT/NDF columns (Protein/
+ * matches. The Figma recipe table (`1065:35817`) only has DM/CP/ME/FAT/NDF columns (Protein/
  * Energy/Fibers group headers) — `feed-mixture-table.tsx` intentionally still renders only those 5;
- * the other 7 are computed here (so a full-profile custom ingredient's cost/DM contribution is
+ * the other 7 are computed here (so a full-profile item's cost/DM contribution is
  * accurate) but have no column to render into yet without a new Figma frame.
  */
 
-export interface EffectiveIngredientNutrition {
+export interface EffectiveNutrition {
   dmPct: number;
   cpPct: number;
   meMjPerKgDm: number;
@@ -35,12 +35,12 @@ export interface EffectiveIngredientNutrition {
 }
 
 export interface FormulaLine {
-  ingredientId: string;
+  lineKey: string;
   amountKg: number;
 }
 
 export interface ItemContribution {
-  ingredientId: string;
+  lineKey: string;
   amountKg: number;
   dmKg: number;
   cpKg: number;
@@ -94,10 +94,12 @@ export function fromApiRequirements(r: {
 }
 
 const round = (v: number) => Math.round(v * 100) / 100;
+/** Minerals are a few grams a day: kg at 2 dp is noise, 4 dp keeps the gram (mirrors the backend). */
+const round4 = (v: number) => Math.round(v * 10000) / 10000;
 
 export function computeTotals(
   lines: FormulaLine[],
-  effectiveById: Map<string, EffectiveIngredientNutrition>,
+  effectiveById: Map<string, EffectiveNutrition>,
 ): { items: ItemContribution[]; totals: FormulaTotals } {
   const items: ItemContribution[] = [];
   const totals: FormulaTotals = {
@@ -117,12 +119,12 @@ export function computeTotals(
   };
 
   for (const line of lines) {
-    const eff = effectiveById.get(line.ingredientId);
+    const eff = effectiveById.get(line.lineKey);
     if (!eff) continue;
     const dm = line.amountKg * (eff.dmPct / 100);
     const cpKg = dm * (eff.cpPct / 100);
     const item: ItemContribution = {
-      ingredientId: line.ingredientId,
+      lineKey: line.lineKey,
       amountKg: round(line.amountKg),
       dmKg: round(dm),
       cpKg: round(cpKg),
@@ -134,25 +136,27 @@ export function computeTotals(
       rupKg: round(cpKg * ((eff.rupPct ?? 0) / 100)),
       starchKg: round(dm * ((eff.starchPct ?? 0) / 100)),
       adfKg: round(dm * ((eff.adfPct ?? 0) / 100)),
-      calciumKg: round(dm * ((eff.calciumPct ?? 0) / 100)),
-      phosphorusKg: round(dm * ((eff.phosphorusPct ?? 0) / 100)),
+      calciumKg: round4(dm * ((eff.calciumPct ?? 0) / 100)),
+      phosphorusKg: round4(dm * ((eff.phosphorusPct ?? 0) / 100)),
       tdnKg: round(dm * ((eff.tdnPct ?? 0) / 100)),
       costTk: round(line.amountKg * eff.pricePerKg),
     };
     items.push(item);
-    totals.dmKg += item.dmKg;
-    totals.cpKg += item.cpKg;
-    totals.meMj += item.meMj;
-    totals.fatKg += item.fatKg;
-    totals.ndfKg += item.ndfKg;
-    totals.rdpKg += item.rdpKg;
-    totals.rupKg += item.rupKg;
-    totals.starchKg += item.starchKg;
-    totals.adfKg += item.adfKg;
-    totals.calciumKg += item.calciumKg;
-    totals.phosphorusKg += item.phosphorusKg;
-    totals.tdnKg += item.tdnKg;
-    totals.totalCostTk += item.costTk;
+    // Totals come from the UNROUNDED values and are rounded once at the end (same as the backend), so the
+    // preview matches the saved recipe and the plan fit.
+    totals.dmKg += dm;
+    totals.cpKg += cpKg;
+    totals.meMj += dm * eff.meMjPerKgDm;
+    totals.fatKg += dm * ((eff.fatPct ?? 0) / 100);
+    totals.ndfKg += dm * ((eff.ndfPct ?? 0) / 100);
+    totals.rdpKg += cpKg * ((eff.rdpPct ?? 0) / 100);
+    totals.rupKg += cpKg * ((eff.rupPct ?? 0) / 100);
+    totals.starchKg += dm * ((eff.starchPct ?? 0) / 100);
+    totals.adfKg += dm * ((eff.adfPct ?? 0) / 100);
+    totals.calciumKg += dm * ((eff.calciumPct ?? 0) / 100);
+    totals.phosphorusKg += dm * ((eff.phosphorusPct ?? 0) / 100);
+    totals.tdnKg += dm * ((eff.tdnPct ?? 0) / 100);
+    totals.totalCostTk += line.amountKg * eff.pricePerKg;
   }
 
   return {
@@ -167,8 +171,8 @@ export function computeTotals(
       rupKg: round(totals.rupKg),
       starchKg: round(totals.starchKg),
       adfKg: round(totals.adfKg),
-      calciumKg: round(totals.calciumKg),
-      phosphorusKg: round(totals.phosphorusKg),
+      calciumKg: round4(totals.calciumKg),
+      phosphorusKg: round4(totals.phosphorusKg),
       tdnKg: round(totals.tdnKg),
       totalCostTk: round(totals.totalCostTk),
     },
@@ -188,14 +192,14 @@ export function balanceScore(totals: FormulaTotals, req: Requirements): number {
 export function normalize(
   lines: FormulaLine[],
   req: Requirements,
-  effectiveById: Map<string, EffectiveIngredientNutrition>,
+  effectiveById: Map<string, EffectiveNutrition>,
 ): FormulaLine[] {
   const { totals } = computeTotals(lines, effectiveById);
   if (totals.dmKg <= 0 || req.dmKg <= 0) {
     return lines.map((l) => ({ ...l, amountKg: round(l.amountKg) }));
   }
   const factor = req.dmKg / totals.dmKg;
-  return lines.map((l) => ({ ingredientId: l.ingredientId, amountKg: round(l.amountKg * factor) }));
+  return lines.map((l) => ({ lineKey: l.lineKey, amountKg: round(l.amountKg * factor) }));
 }
 
 /** 100 → success, 70-99 → warning, below → destructive — matches the Figma sample data exactly

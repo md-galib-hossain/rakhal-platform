@@ -80,10 +80,20 @@ export class FeedSupplyDto {
   complete!: boolean;
 }
 
+/** `FeedSupplyDto` plus fat and fibre (NDF). `*_measured` false = no fed feed had the figure: unknown, not 0 kg. */
+export class FeedConfirmedSupplyDto extends FeedSupplyDto {
+  @ApiProperty() fat_kg!: number;
+  @ApiProperty() ndf_kg!: number;
+  @ApiProperty() fat_measured!: boolean;
+  @ApiProperty() ndf_measured!: boolean;
+}
+
 export class FeedRemainingRequirementDto {
   @ApiProperty() dm_kg!: number;
   @ApiProperty() cp_kg!: number;
   @ApiProperty() me_mj!: number;
+  @ApiProperty() fat_kg!: number;
+  @ApiProperty() ndf_kg!: number;
 }
 
 // --- Grid ---------------------------------------------------------------------------------------------------
@@ -160,6 +170,8 @@ export class FeedGridCowRequirementDto {
   @ApiProperty() dm_kg!: number;
   @ApiProperty() cp_kg!: number;
   @ApiProperty() me_mj!: number;
+  @ApiProperty() fat_kg!: number;
+  @ApiProperty() ndf_kg!: number;
   @ApiProperty({ type: [String], description: 'Data-quality flags.' })
   flags!: string[];
   @ApiProperty({
@@ -186,8 +198,8 @@ export class FeedGridCowDto {
   @ApiProperty({ type: () => FeedSourceRefDto, nullable: true })
   default_source!: FeedSourceRefDto | null;
   @ApiProperty(NULLABLE_NUMBER) confirmed_offered_kg!: number | null;
-  @ApiProperty({ type: () => FeedSupplyDto, nullable: true })
-  confirmed_supply!: FeedSupplyDto | null;
+  @ApiProperty({ type: () => FeedConfirmedSupplyDto, nullable: true })
+  confirmed_supply!: FeedConfirmedSupplyDto | null;
   @ApiProperty({ type: () => FeedSupplyDto, nullable: true })
   planned_supply!: FeedSupplyDto | null;
   @ApiProperty({ type: () => FeedFitDto, nullable: true })

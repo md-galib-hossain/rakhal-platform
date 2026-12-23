@@ -2,17 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, Package, Wheat, X } from "lucide-react";
-import { toast } from "sonner";
+import { AlertTriangle, CalendarDays, CheckCircle2, Minus, Package, Sparkles, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rakhal/ui/ui/table";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
-import type { FeedIngredient } from "../types";
 import {
   balanceScore,
   balanceScoreBand,
   computeTotals,
-  type EffectiveIngredientNutrition,
+  type EffectiveNutrition,
   type FormulaLine,
   type FormulaTotals,
   type ItemContribution,
@@ -21,104 +19,75 @@ import {
 import type { CreateFeedFormItem } from "../schemas";
 import { formLineKey, itemStockKg, kgPerUnit } from "../lib/recipe-line";
 import { Chip } from "@rakhal/ui/ui/chip";
-import type { BatchLink } from "./batch-link-picker";
 import { useFeedStock } from "../hooks/use-feed";
-import { useFeedItemPagedList } from "@/features/inventory/hooks/use-inventory";
+import { useRequirementSettings } from "../hooks/use-requirement-settings";
+import { bandsFromSettings, nutrientFitRows, type FitNutrientId, type FitState } from "../lib/nutrient-fit";
+import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
+import { FeedItemStockBadge } from "./feed-item-stock-badge";
 
-export function toEffectiveMap(ingredients: FeedIngredient[]): Map<string, EffectiveIngredientNutrition> {
-  return new Map(
-    ingredients.map((ing) => [
-      ing.id,
-      {
-        dmPct: ing.nutrition.dm_pct,
-        cpPct: ing.nutrition.cp_pct,
-        meMjPerKgDm: ing.nutrition.me_mj_per_kg_dm,
-        fatPct: ing.nutrition.fat_pct,
-        ndfPct: ing.nutrition.ndf_pct,
-        rdpPct: ing.nutrition.rdp_pct,
-        rupPct: ing.nutrition.rup_pct,
-        starchPct: ing.nutrition.starch_pct,
-        adfPct: ing.nutrition.adf_pct,
-        calciumPct: ing.nutrition.calcium_pct,
-        phosphorusPct: ing.nutrition.phosphorus_pct,
-        tdnPct: ing.nutrition.tdn_pct,
-        pricePerKg: ing.effective_price_per_kg,
-      },
-    ]),
-  );
-}
-
-/** Keeps its own text so the field can be emptied. Capped to max available stock if inventory-backed. */
-function AmountInput({
-  value,
-  max,
-  onChange,
-}: {
-  value: number;
-  max?: number;
-  onChange: (v: number) => void;
-}) {
+/** Keeps its own text so the field can be emptied. Never capped by stock: formulation does not depend on
+ * what is on hand (ADR-026) — a TMR's stock is checked at finalize, not here. */
+function AmountInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [text, setText] = useState(value === 0 ? "" : String(value));
-  const t = useTranslations("feed");
   // Resync during render (not in an effect) when the parent's value diverges from what the text means.
   if ((Number(text) || 0) !== value) setText(value === 0 ? "" : String(value));
 
-  const isExceeded = max != null && value > max;
-
   return (
-    <div className="flex flex-col gap-0.5">
-      <input
-        type="number"
-        inputMode="decimal"
-        min={0}
-        max={max}
-        step="0.01"
-        data-amount-input
-        placeholder="0"
-        value={text}
-        onChange={(e) => {
-          const raw = e.target.value;
-          let num = Number(raw) || 0;
-          if (max != null && num > max) {
-            num = max;
-            setText(String(max));
-            toast.warning(t("exceedsStockWarning", { stock: max }));
-          } else {
-            setText(raw);
-          }
-          onChange(num);
-        }}
-        onFocus={(e) => e.currentTarget.select()}
-        className={cn(
-          "w-full border-0 bg-transparent p-0 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
-          isExceeded && "text-destructive font-semibold",
-        )}
-      />
-      {max != null ? (
-        <span
-          className={cn(
-            "text-xs leading-tight",
-            isExceeded ? "text-destructive font-medium" : "text-muted-foreground",
-          )}
-        >
-          {t("stockLimit", { stock: numberFmt(max) })}
-        </span>
-      ) : null}
-    </div>
+    <input
+      type="number"
+      inputMode="decimal"
+      min={0}
+      step="0.01"
+      data-amount-input
+      placeholder="0"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(Number(e.target.value) || 0);
+      }}
+      onFocus={(e) => e.currentTarget.select()}
+      className="w-full rounded-sm border-0 bg-transparent p-0 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    />
   );
 }
 
 const numberFmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
-/** Per-line cell: the computed kg/mj contribution plus the ingredient's own raw nutrient rate
+/** Per-line cell: the computed kg/mj contribution plus the item's own raw nutrient rate
  * (its fixed DM%/CP%/Fat%/NDF% or ME MJ/kg-DM) as a small annotation underneath — user request
  * 2026-07-17: "how much % DM does Napier grass have, and how much kg does that turn into at the
  * amount added". The computed value already answers the kg question; `rate` answers the %/rate one. */
-function NutrientCell({ value, rate, toneClass }: { value: number; rate: string | null; toneClass: string }) {
+const FIT_STYLE: Record<FitState, { tone: string; Icon: typeof CheckCircle2 }> = {
+  ok: { tone: "border-success bg-success-tint text-success", Icon: CheckCircle2 },
+  warn: { tone: "border-warning bg-warning-tint text-warning", Icon: AlertTriangle },
+  bad: { tone: "border-destructive bg-destructive-tint text-destructive", Icon: XCircle },
+  unknown: { tone: "border-border bg-muted text-muted-foreground", Icon: Minus },
+};
+
+/** One nutrient: name, signed percent (or a dash when unmeasured), status text and icon. Colour is never the only signal. */
+function FitChip({ label, deltaPct, state, stateLabel }: { label: string; deltaPct: number | null; state: FitState; stateLabel: string }) {
+  const { tone, Icon } = FIT_STYLE[state];
+  const value = deltaPct == null ? "—" : `${deltaPct > 0 ? "+" : ""}${deltaPct}%`;
+  return (
+    <li className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm", tone)}>
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className="font-medium">{label}</span>
+      <span className="font-semibold">{value}</span>
+      <span className="text-xs">{stateLabel}</span>
+    </li>
+  );
+}
+
+/** Minerals are tiny in kg (0.0056), so they show in grams (W9). */
+const MINERAL_KEYS = new Set<string>(["calciumKg", "phosphorusKg"]);
+const gramsFmt = (kg: number) => `${(Math.round(kg * 10000) / 10).toString()} g`;
+
+/** `value === null` = the nutrient is not measured for this item: a dash, never a fake 0 (W6). */
+function NutrientCell({ value, rate, toneClass, asGrams = false }: { value: number | null; rate: string | null; toneClass: string; asGrams?: boolean }) {
   return (
     <TableCell className={cn("text-center", toneClass)}>
       <div className="flex flex-col items-center leading-tight">
-        <span>{numberFmt(value)}</span>
+        <span>{value == null ? "—" : asGrams ? gramsFmt(value) : numberFmt(value)}</span>
         {rate != null ? <span className="text-xs text-muted-foreground">{rate}</span> : null}
       </div>
     </TableCell>
@@ -154,10 +123,10 @@ const GROUP_STYLES = {
 const GROUP_ORDER = ["protein", "energy", "fibers", "minerals"] as const;
 
 /**
- * "Total Mixed Ration (TMR)" ingredient table (Figma `1065:35817` for the base layout; extended 2026-07-17
+ * "Total Mixed Ration (TMR)" item table (Figma `1065:35817` for the base layout; extended 2026-07-17
  * follow-up to show all 12 nutrients the backend computes, per the user's own reference
  * spreadsheet — no Figma frame exists for the wider table, built with the same column/tint pattern
- * as the original 5). Ingredient Name/Amount/DM columns + Protein (CP/RDP/RUP) + Energy (ME/FAT/
+ * as the original 5). Item Name/Amount/DM columns + Protein (CP/RDP/RUP) + Energy (ME/FAT/
  * Starch/TDN) + Fibers (NDF/ADF) + Minerals (Calcium/Phosphorus) + Cost, followed by Total Feed
  * Amount / Daily Total Amount (per cow) / Daily Total Requirement rows. Only DM/CP/ME/Fat/NDF have a
  * real per-cow requirement target (`requirements.ts`) — those cells in the last row are tinted
@@ -179,14 +148,13 @@ export function FeedMixtureTable({
   onDurationDaysChange,
   onAmountChange,
   onRemove,
-  onBatchLinkChange,
   readOnly = false,
   showPerCow = true,
   serverContributions,
   serverTotals,
 }: {
   items: CreateFeedFormItem[];
-  effectiveById: Map<string, EffectiveIngredientNutrition>;
+  effectiveById: Map<string, EffectiveNutrition>;
   requirements: Requirements | null;
   /** Number of animals the formula is fed to — real `assigned_count` for a Group target, 1 for
    * Individual — used to divide Total Feed Amount into a real per-cow daily figure. */
@@ -196,9 +164,6 @@ export function FeedMixtureTable({
   onDurationDaysChange?: (days: number) => void;
   onAmountChange?: (lineKey: string, amountKg: number) => void;
   onRemove?: (lineKey: string) => void;
-  /** RAKHAL-422/RFE-112 — per-line inventory-batch link callback. Omitted (as the read-only detail
-   * sheet does) hides the `BatchLinkPicker` entirely rather than rendering a disabled control. */
-  onBatchLinkChange?: (lineKey: string, link: BatchLink | undefined, lotEffective?: EffectiveIngredientNutrition) => void;
   readOnly?: boolean;
   /** A Concentrate Mixer has no cow/group target at all (see `concentration-card.tsx`'s doc comment)
    * so a "per cow" daily figure is meaningless for it — `cowCount` would otherwise silently default
@@ -208,7 +173,7 @@ export function FeedMixtureTable({
   showPerCow?: boolean;
   /** Already-computed per-line/total figures straight from `GET /feed/concentrations/:id` (the
    * detail sheet) — used instead of the live client-side formula-math preview, which needs each
-   * ingredient's effective nutrition (not fetched for a read-only view). */
+   * item's effective nutrition (not fetched for a read-only view). */
   serverContributions?: ItemContribution[];
   serverTotals?: FormulaTotals;
 }) {
@@ -228,20 +193,20 @@ export function FeedMixtureTable({
   }
 
   const lines: FormulaLine[] = useMemo(
-    () => items.map((i) => ({ ingredientId: formLineKey(i), amountKg: i.amountKg })),
+    () => items.map((i) => ({ lineKey: formLineKey(i), amountKg: i.amountKg })),
     [items],
   );
   const computed = useMemo(() => computeTotals(lines, effectiveById), [lines, effectiveById]);
   const contributions = serverContributions ?? computed.items;
   const totals = serverTotals ?? computed.totals;
-  const contributionById = useMemo(() => new Map(contributions.map((c) => [c.ingredientId, c])), [contributions]);
+  const contributionById = useMemo(() => new Map(contributions.map((c) => [c.lineKey, c])), [contributions]);
 
   /** Raw summed kg across every line — e.g. two 50kg lines = 100kg. */
   const totalAmountKg = useMemo(() => items.reduce((sum, i) => sum + i.amountKg, 0), [items]);
 
-  /** DM as a % of the *mix's* total kg (not an ingredient's own fixed DM% rate, which is a different
+  /** DM as a % of the *mix's* total kg (not an item's own fixed DM% rate, which is a different
    * number shown per-line) — e.g. 7kg DM out of 100kg total feed = 7%. Only meaningful on the totals
-   * rows, where "amount" means the whole mix rather than one ingredient. */
+   * rows, where "amount" means the whole mix rather than one item. */
   function dmPctOf(dmKg: number, amountKg: number) {
     return amountKg > 0 ? (dmKg / amountKg) * 100 : 0;
   }
@@ -253,6 +218,17 @@ export function FeedMixtureTable({
     return `${numberFmt(dmKg > 0 ? (nutrientTotal / dmKg) * 100 : 0)}%`;
   }
 
+  /** Nutrients no used line measures: the totals show a dash, not a 0 that looks like a real result (W6). */
+  const unmeasured = useMemo(() => {
+    const out = new Set<string>();
+    const used = items.filter((i) => i.amountKg > 0).map((i) => effectiveById.get(formLineKey(i)));
+    if (used.length === 0 || used.some((e) => e == null)) return out;
+    for (const col of NUTRIENT_COLUMNS) {
+      if (used.every((e) => e![col.rateKey] == null)) out.add(col.key);
+    }
+    return out;
+  }, [items, effectiveById]);
+
   const dailyTotals = useMemo(() => {
     const divisor = cowCount > 0 ? cowCount : 1;
     const out = {} as Record<(typeof NUTRIENT_COLUMNS)[number]["key"] | "dmKg" | "amountKg" | "costTk", number>;
@@ -263,27 +239,39 @@ export function FeedMixtureTable({
     return out;
   }, [totals, cowCount, totalAmountKg]);
 
-  const feedItemsQuery = useFeedItemPagedList({});
+  const lineItemIds = useMemo(() => items.flatMap((i) => (i.feedItemId ? [i.feedItemId] : [])), [items]);
+  // Only the recipe's own items are needed here — looked up by id so a line beyond the picker's first page still resolves.
+  const itemById = useFeedItemsByIds(lineItemIds);
   const feedStockQuery = useFeedStock();
 
+  /** kg on hand per line key — informational only (a badge and, for a TMR, a finalize hint). */
   const inventoryStockMap = useMemo(() => {
     const map = new Map<string, number>();
-    for (const fi of feedItemsQuery.items ?? []) {
+    for (const fi of itemById.values()) {
       map.set(fi.id, itemStockKg(fi));
       for (const batch of fi.batches ?? []) {
-        if (batch.currentStock != null) {
-          const kg = kgPerUnit(fi);
-          map.set(`${fi.id}:${batch.id}`, kg && kg > 0 ? batch.currentStock * kg : batch.currentStock);
-        }
+        const kg = kgPerUnit(fi);
+        map.set(`${fi.id}:${batch.id}`, kg && kg > 0 ? batch.currentStock * kg : batch.currentStock);
       }
     }
-    for (const s of feedStockQuery.data ?? []) {
-      map.set(s.id, s.current_stock_kg);
+    for (const st of feedStockQuery.data ?? []) {
+      map.set(`stock:${st.id}`, st.current_stock_kg);
     }
     return map;
-  }, [feedItemsQuery.items, feedStockQuery.data]);
+  }, [itemById, feedStockQuery.data]);
 
   const score = requirements ? balanceScore(totals, requirements) : null;
+  const settings = useRequirementSettings();
+  /** Over/under per nutrient next to the score (the score caps each nutrient at 100%, so it hides an excess). */
+  const fitRows = useMemo(() => {
+    if (!requirements) return [];
+    const missing = new Set<FitNutrientId>();
+    // No per-line profile (a saved recipe read from the server) cannot say "unmeasured", so a total of exactly 0
+    // for NDF or fat with feed in the mix is shown as not measured too, never as "100% short".
+    if (unmeasured.has("ndfKg") || totals.ndfKg === 0) missing.add("ndf");
+    if (unmeasured.has("fatKg") || totals.fatKg === 0) missing.add("fat");
+    return nutrientFitRows(totals, requirements, missing, bandsFromSettings(settings.data?.effective));
+  }, [requirements, totals, unmeasured, settings.data]);
   const band = score != null ? balanceScoreBand(score) : null;
 
   function cellTone(actual: number, required: number | undefined) {
@@ -307,7 +295,7 @@ export function FeedMixtureTable({
             <CalendarDays className="size-4 text-primary shrink-0" aria-hidden />
             <span>{t("makingForDays")}:</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div className="flex items-center rounded-lg border border-input bg-background px-2.5 py-1 shadow-2xs focus-within:ring-2 focus-within:ring-primary/20">
               <input
                 type="number"
@@ -325,7 +313,7 @@ export function FeedMixtureTable({
                 {t("daysLabel", { count: effectiveDays })}
               </span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {[1, 3, 7, 14, 30].map((preset) => (
                 <button
                   key={preset}
@@ -358,7 +346,7 @@ export function FeedMixtureTable({
             <TableHeader>
               <TableRow className="bg-muted hover:bg-muted">
                 <TableHead rowSpan={2} className="align-middle">
-                  {t("ingredientName")}
+                  {t("itemName")}
                 </TableHead>
                 <TableHead rowSpan={2} className="align-middle">
                   {t("amount")}
@@ -400,44 +388,33 @@ export function FeedMixtureTable({
                 const c = contributionById.get(lineKey);
                 const eff = effectiveById.get(lineKey);
 
-                const isInventory = Boolean(item.feedItemId || item.feedStockId);
-                const stockKey = item.feedItemId
-                  ? item.feedItemBatchId
-                    ? `${item.feedItemId}:${item.feedItemBatchId}`
-                    : item.feedItemId
-                  : (item.feedStockId ?? "");
-                const maxStockKg = isInventory ? (inventoryStockMap.get(stockKey) ?? item.availableStockKg ?? null) : null;
+                const fi = item.feedItemId ? itemById.get(item.feedItemId) : undefined;
+                const maxStockKg = inventoryStockMap.get(lineKey) ?? null;
                 const batchNeededKg = item.amountKg * effectiveDays;
-                const isBatchExceeded = maxStockKg != null && batchNeededKg > maxStockKg;
+                // Informational only: a recipe can always be saved; a TMR is only *finalized* from stock on hand.
+                const isBatchExceeded = maxStockKg != null && maxStockKg > 0 && batchNeededKg > maxStockKg;
 
                 return (
                   <TableRow key={lineKey}>
                     <TableCell className="font-medium text-foreground">
                       <div className="flex flex-col gap-1">
-                        <span className="truncate">{item.ingredientName}</span>
-                        {isInventory ? (
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <Chip variant="teal" className="w-fit px-1.5 py-0 text-xs font-medium gap-1">
-                              <Package className="size-2.5 shrink-0" aria-hidden />
-                              {tFeed("sourceInventory")}
+                        <span className="truncate">{item.name}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {fi ? (
+                            <FeedItemStockBadge item={fi} />
+                          ) : item.feedStockId && maxStockKg != null ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                              <Package className="size-3 shrink-0" aria-hidden />
+                              {tFeed("stockAmount", { stock: numberFmt(maxStockKg) })}
+                            </span>
+                          ) : null}
+                          {fi?.sourceConcentrationId || item.feedStockId ? (
+                            <Chip variant="purple" className="w-fit gap-1 px-1.5 py-0 text-xs font-medium">
+                              <Sparkles className="size-2.5 shrink-0" aria-hidden />
+                              {tFeed("concentrateMixTag")}
                             </Chip>
-                            {maxStockKg != null ? (
-                              <span
-                                className={cn(
-                                  "text-xs font-medium",
-                                  maxStockKg <= 0 || isBatchExceeded ? "text-destructive" : "text-muted-foreground",
-                                )}
-                              >
-                                {maxStockKg > 0 ? tFeed("stockAmount", { stock: numberFmt(maxStockKg) }) : tFeed("outOfStockBadge")}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <Chip variant="info" className="w-fit px-1.5 py-0 text-xs font-medium gap-1">
-                            <Wheat className="size-2.5 shrink-0" aria-hidden />
-                            {tFeed("sourceCatalogue")}
-                          </Chip>
-                        )}
+                          ) : null}
+                        </div>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -452,33 +429,24 @@ export function FeedMixtureTable({
                             </span>
                           ) : null}
                           {isBatchExceeded ? (
-                            <span className="text-xs text-destructive font-medium">
+                            <span className="text-xs font-medium text-warning">
                               {t("batchStockWarning", { days: effectiveDays, stock: numberFmt(maxStockKg), needed: numberFmt(batchNeededKg) })}
                             </span>
                           ) : null}
                         </div>
                       ) : (
                         <div className="flex flex-col gap-1">
-                          <div
-                            className={cn(
-                              "flex min-h-9 w-28 items-center gap-1 rounded-lg bg-card px-2 py-1 shadow-xs border",
-                              isBatchExceeded ? "border-destructive ring-1 ring-destructive/40" : "border-border/60",
-                            )}
-                          >
-                            <AmountInput
-                              value={item.amountKg}
-                              max={maxStockKg != null && effectiveDays > 1 ? maxStockKg / effectiveDays : (maxStockKg ?? undefined)}
-                              onChange={(v) => onAmountChange?.(lineKey, v)}
-                            />
-                            <span className="text-xs text-muted-foreground shrink-0 self-center">kg</span>
+                          <div className="flex min-h-9 w-28 items-center gap-1 rounded-lg border border-border/60 bg-card px-2 py-1 shadow-xs">
+                            <AmountInput value={item.amountKg} onChange={(v) => onAmountChange?.(lineKey, v)} />
+                            <span className="shrink-0 self-center text-xs text-muted-foreground">kg</span>
                           </div>
                           {effectiveDays > 1 ? (
-                            <span className="text-xs font-semibold text-primary leading-tight">
+                            <span className="text-xs font-semibold leading-tight text-primary">
                               {t("itemBatchTotal", { days: effectiveDays, amount: numberFmt(batchNeededKg) })}
                             </span>
                           ) : null}
                           {isBatchExceeded ? (
-                            <span className="text-xs text-destructive font-medium leading-tight">
+                            <span className="text-xs font-medium leading-tight text-warning">
                               {t("batchStockWarning", { days: effectiveDays, stock: numberFmt(maxStockKg), needed: numberFmt(batchNeededKg) })}
                             </span>
                           ) : null}
@@ -491,7 +459,8 @@ export function FeedMixtureTable({
                       return (
                         <NutrientCell
                           key={col.key}
-                          value={c?.[col.key] ?? 0}
+                          value={eff && rate == null ? null : (c?.[col.key] ?? 0)}
+                          asGrams={MINERAL_KEYS.has(col.key)}
                           rate={rate != null ? `${numberFmt(rate)}${col.unit === "%" ? "%" : ` ${col.unit}`}` : null}
                           toneClass={GROUP_STYLES[col.group].text}
                         />
@@ -542,8 +511,9 @@ export function FeedMixtureTable({
                 {NUTRIENT_COLUMNS.map((col) => (
                   <NutrientCell
                     key={col.key}
-                    value={dailyTotals[col.key]}
-                    rate={totalsRate(col, dailyTotals[col.key], dailyTotals.dmKg)}
+                    value={unmeasured.has(col.key) ? null : dailyTotals[col.key]}
+                    asGrams={MINERAL_KEYS.has(col.key)}
+                    rate={unmeasured.has(col.key) ? null : totalsRate(col, dailyTotals[col.key], dailyTotals.dmKg)}
                     toneClass={GROUP_STYLES[col.group].text}
                   />
                 ))}
@@ -606,8 +576,9 @@ export function FeedMixtureTable({
                   {NUTRIENT_COLUMNS.map((col) => (
                     <NutrientCell
                       key={col.key}
-                      value={totals[col.key] * effectiveDays}
-                      rate={totalsRate(col, totals[col.key], totals.dmKg)}
+                      value={unmeasured.has(col.key) ? null : totals[col.key] * effectiveDays}
+                      asGrams={MINERAL_KEYS.has(col.key)}
+                      rate={unmeasured.has(col.key) ? null : totalsRate(col, totals[col.key], totals.dmKg)}
                       toneClass={cn(GROUP_STYLES[col.group].text, "font-bold")}
                     />
                   ))}
@@ -662,6 +633,24 @@ export function FeedMixtureTable({
           >
             {t("percentCompleted", { score })}
           </p>
+        </div>
+      ) : null}
+
+      {score != null && fitRows.length > 0 ? (
+        <div className="flex flex-col gap-2" data-testid="nutrient-fit">
+          <p className="text-sm font-medium text-foreground">{t("fitTitle")}</p>
+          <ul className="flex flex-wrap gap-2">
+            {fitRows.map((row) => (
+              <FitChip
+                key={row.id}
+                label={t(`fit.${row.id}`)}
+                deltaPct={row.deltaPct}
+                state={row.state}
+                stateLabel={t(`fitState.${row.state}`)}
+              />
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">{t("fitNote")}</p>
         </div>
       ) : null}
     </div>

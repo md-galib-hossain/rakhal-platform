@@ -6,6 +6,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { TelegramIcon } from './notification-icons.tsx';
+import { PushStatusRow } from './PushStatusRow.tsx';
 import type { NotificationChannels } from './notification-types.ts';
 import { useNotifications } from './useNotifications.ts';
 
@@ -116,6 +117,9 @@ export const NotificationPreferencesView = memo(function NotificationPreferences
       contentContainerStyle={{ gap: tokens.spacing.lg, paddingVertical: tokens.spacing.sm, paddingBottom: 60 }}
       testID={testID}
     >
+      {/* 0. Push on this phone (WP12b) */}
+      <PushStatusRow />
+
       {/* 1. Delivery Channels */}
       <View style={{ gap: tokens.spacing.sm }}>
         <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 16 }}>

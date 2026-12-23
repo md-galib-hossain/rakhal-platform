@@ -324,7 +324,7 @@ export type FeedProgramShapeGuards = [
   >,
   Assert<
     Same<
-      Extract<NonNullable<Ration['concentration']>, { ingredients: unknown }>,
+      Extract<NonNullable<Ration['concentration']>, { lines: unknown }>,
       ConcentrationDetailDto
     >
   >,

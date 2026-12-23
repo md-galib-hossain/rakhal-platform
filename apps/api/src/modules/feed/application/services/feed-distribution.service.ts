@@ -9,12 +9,12 @@ import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { FarmClockService } from 'src/common/farm-time/farm-clock.service';
 import { getCursorArgs, toCursorPage } from 'src/common/pagination';
 import { activeHerd } from 'src/modules/cattle/domain/herd-scope';
-import { resolveKgPerUnit } from 'src/modules/inventory/application/services/unit.service';
 import {
   FeedDrawPlan,
   FeedItemService,
 } from 'src/modules/inventory/application/services/feed-item.service';
 import { blendNutrition } from '../../domain/nutrition-profile';
+import { lineKey, RecipeLineRef } from '../../domain/recipe-line';
 import { LogDistributionDto } from '../../presentation/dto/log-distribution.dto';
 import { PatchRefusalDto } from '../../presentation/dto/patch-refusal.dto';
 import {
@@ -32,14 +32,14 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Feed Distribution Tracking (PRD §12.5, V1.5). Logs the actual quantities of a
  * concentration formula distributed to its group (or, since Phase 12.4, a single cow) on a day —
  * pre-filled from the formula's planned amounts, with optional refusal/leftover — and computes cost
- * from actual quantities at the farm's effective ingredient prices. Three independent stock-decrement
- * paths, all best-effort/optional: (1) decrementing a matching `FeedItem` by its real `ingredientId`
- * FK, converting through `kgPerUnit` for a non-kg unit (§15.3); (2) a per-line `stockId` override for
- * a real `FeedStock` lot (rarely used by the frontend today, kept for a future raw-ingredient-level
- * stock flow); (3) the concentration's own finalized batch lot
+ * from actual quantities at the farm's effective feed prices. Three independent stock-decrement
+ * paths: (1) a recipe line naming an inventory `FeedItem` draws it FIFO across its lots (an item
+ * promoted from a concentrate is skipped — it is held as the concentrate's own batch, path 3),
+ * converting through `kgPerUnit` for a non-kg unit (§15.3); (2) a per-line `stockId` override for
+ * a real `FeedStock` lot; (3) the concentration's own finalized batch lot
  * (`FeedStock.sourceConcentrationId`), auto-decremented by the distribution's total actual kg — this
  * is the path "Feed Today" (Phase 12.4) actually relies on, since a TMR's finalize produces one
- * aggregate-batch lot, not a per-ingredient breakdown. Reads
+ * aggregate-batch lot, not a per-line breakdown. Reads
  * `FeedConcentration`/`FeedItem`/`Cattle`/`MilkLogEntry` directly via Prisma (the feed-module pattern —
  * no cross-module service coupling).
  */
@@ -70,83 +70,91 @@ export class FeedDistributionService {
     }
     if (concentration.items.length === 0) {
       throw new BadRequestException(
-        'Concentration has no ingredient lines to distribute',
+        'Concentration has no feed lines to distribute',
       );
     }
 
-    // RAKHAL-447: a recipe line may name only an inventory product (no catalogue ingredient); such a
-    // line is keyed by its product id — the same `ingredientId ?? feedItemId` grouping key a
-    // distribution line stores — and a caller's `items[]` override addresses it by that key.
+    // W1: a recipe that targets an Animal Group feeds every CURRENT member. The recipe's amounts are per cow, so every
+    // amount in this distribution (planned, actual, refusal, and so the stock it draws) is multiplied by the member count.
+    let memberIds: string[] = [];
+    if (concentration.targetType === 'GROUP') {
+      if (!concentration.animalGroupId) {
+        throw new BadRequestException(
+          'This recipe has no animal group: choose a group first',
+        );
+      }
+      memberIds = await this.feedRequirements.groupMemberIds(
+        farmId,
+        concentration.animalGroupId,
+      );
+      if (memberIds.length === 0) {
+        throw new BadRequestException(
+          'The animal group has no active animals to feed',
+        );
+      }
+    }
+    const headcount = memberIds.length > 0 ? memberIds.length : 1;
+
+    // M28: a recipe line is an inventory item or a prepared batch. A distribution line is keyed by that
+    // source id (`FeedDistributionItem.sourceId`) and a caller's `items[]` override addresses it by it.
     const keyOf = (i: {
-      ingredientId: string | null;
       feedItemId: string | null;
-    }): string => i.ingredientId ?? (i.feedItemId as string);
-    const linkByKey = new Map(
-      concentration.items
-        .filter((i) => i.feedItemId)
-        .map((i) => [
-          keyOf(i),
-          { feedItemId: i.feedItemId, feedItemBatchId: i.feedItemBatchId },
-        ]),
+      feedStockId: string | null;
+    }): string => (i.feedItemId ?? i.feedStockId) as string;
+    const refByKey = new Map<string, RecipeLineRef>(
+      concentration.items.map((i) => [
+        keyOf(i),
+        {
+          feedItemId: i.feedItemId,
+          feedItemBatchId: i.feedItemBatchId,
+          feedStockId: i.feedStockId,
+        },
+      ]),
     );
-    const productOnlyKeys = new Set(
-      concentration.items.filter((i) => !i.ingredientId).map(keyOf),
-    );
-    const recipeIds = concentration.items.map(keyOf);
+    const recipeIds = [...refByKey.keys()];
     const validIds = new Set(recipeIds);
-    const overrides = new Map(
-      (dto.items ?? []).map((i) => [i.ingredientId, i]),
-    );
+    const overrides = new Map((dto.items ?? []).map((i) => [i.sourceId, i]));
     // User request 2026-09-23: a farm feeds whatever's actually in front of the cow, not only the
-    // fixed recipe — a `dto.items` line naming an ingredient outside the concentration is now a
-    // real EXTRA line (`plannedKg: 0`, built below), not rejected as before. Still requires the
-    // ingredient to actually exist (checked via `nameById` after the lookup, since
-    // `effectiveMap`/`ingredientNames` silently return nothing for a bad id rather than throwing).
+    // fixed recipe — a `dto.items` line naming an inventory item outside the concentration is a real
+    // EXTRA line (`plannedKg: 0`, built below). It must exist (checked via `nameByKey` below).
     const extraIds = [...overrides.keys()].filter((id) => !validIds.has(id));
-    const ingredientIds = [...new Set([...recipeIds, ...extraIds])];
-
-    const catalogueIds = ingredientIds.filter((id) => !productOnlyKeys.has(id));
-    const [effById, nameById, productNames] = await Promise.all([
-      this.effectiveMap(farmId, catalogueIds),
-      this.ingredientNames(catalogueIds),
-      productOnlyKeys.size
-        ? this.prisma.feedItem.findMany({
-            where: { farmId, id: { in: [...productOnlyKeys] } },
-            select: { id: true, name: true },
-          })
-        : [],
-    ]);
-    for (const p of productNames) nameById.set(p.id, p.name);
-
     for (const id of extraIds) {
-      if (!nameById.has(id)) {
-        throw new NotFoundException(`Ingredient ${id} not found`);
+      refByKey.set(id, { feedItemId: id, feedStockId: null });
+    }
+    const allRefs = [...refByKey.values()];
+    const [effByKey, nameByKey] = await Promise.all([
+      this.lotResolver.effectiveLines(farmId, allRefs),
+      this.lotResolver.lineNames(farmId, allRefs),
+    ]);
+    for (const id of extraIds) {
+      if (!nameByKey.has(lineKey(refByKey.get(id) as RecipeLineRef))) {
+        throw new NotFoundException(`Feed item ${id} not found`);
       }
     }
 
     const buildLine = (
-      ingredientId: string,
+      sourceId: string,
       plannedKg: number,
       actualKg: number,
       refusalKg: number,
       stockId: string | undefined,
     ) => {
-      const eff = effById.get(ingredientId);
+      const ref = refByKey.get(sourceId) as RecipeLineRef;
+      const eff = effByKey.get(lineKey(ref));
       const price = eff?.pricePerKg ?? 0;
       return {
-        ingredientId,
-        linkedFeedItemId: linkByKey.get(ingredientId)?.feedItemId ?? null,
-        pinnedBatchId: linkByKey.get(ingredientId)?.feedItemBatchId ?? null,
-        ingredientName: nameById.get(ingredientId) ?? ingredientId,
+        sourceId,
+        linkedFeedItemId: ref.feedItemId,
+        pinnedBatchId: ref.feedItemBatchId ?? null,
+        feedName: nameByKey.get(lineKey(ref)) ?? sourceId,
         plannedKg: round2(plannedKg),
         actualKg: round2(actualKg),
         refusalKg: round2(refusalKg),
         pricePerKg: round2(price),
         lineCost: round2(actualKg * price),
         stockId,
-        // RAKHAL-327/328 follow-up: freeze the SAME live `effectiveMap()` lookup already made to
-        // price this line, so a later edit to the ingredient's nutrients in the catalogue can't
-        // silently rewrite this historical distribution's nutrient totals.
+        // RAKHAL-327/328 follow-up: freeze the SAME lookup already made to price this line, so a later
+        // edit to the item's nutrients can't silently rewrite this historical distribution's totals.
         ...(eff
           ? {
               dmPct: eff.dmPct,
@@ -170,9 +178,9 @@ export class FeedDistributionService {
       const override = overrides.get(keyOf(item));
       return buildLine(
         keyOf(item),
-        item.amountKg,
-        override?.actualKg ?? item.amountKg,
-        override?.refusalKg ?? 0,
+        item.amountKg * headcount,
+        (override?.actualKg ?? item.amountKg) * headcount,
+        (override?.refusalKg ?? 0) * headcount,
         override?.stockId,
       );
     });
@@ -181,20 +189,20 @@ export class FeedDistributionService {
       return buildLine(
         id,
         0,
-        override.actualKg ?? 0,
-        override.refusalKg ?? 0,
+        (override.actualKg ?? 0) * headcount,
+        (override.refusalKg ?? 0) * headcount,
         override.stockId,
       );
     });
-    // RAKHAL-446: a line whose ingredient is linked to a purchased `FeedItem` is priced and profiled
-    // from the real lots FIFO would draw (cost-weighted price, kg-weighted nutrient blend), not from
-    // the catalogue; the plan is applied per lot inside the transaction below.
-    const drawPlans = await this.planFeedItemDraws(farmId, userId, [
+    // RAKHAL-446: a line naming an inventory item is priced and profiled from the real lots FIFO would
+    // draw (cost-weighted price, kg-weighted nutrient blend); the plan is applied per lot inside the
+    // transaction below.
+    const drawPlans = await this.planFeedItemDraws(farmId, [
       ...recipeLines,
       ...extraLines,
     ]);
     const lines = [...recipeLines, ...extraLines].map((line) => {
-      const plan = drawPlans.get(line.ingredientId);
+      const plan = drawPlans.get(line.sourceId);
       if (!plan)
         return { ...line, feedItemBatchId: null, nutritionProfileId: null };
       const single = plan.pieces.length === 1 ? plan.pieces[0] : null;
@@ -226,7 +234,7 @@ export class FeedDistributionService {
     });
 
     // Real FK-backed decrement (user request 2026-07-17) — a line can name a specific `FeedStock`
-    // lot instead of relying on the FeedItem ingredientId-match below. Validated up-front so a
+    // lot. Validated up-front so a
     // shortfall is caught before the distribution row is created.
     const stockRequests = lines
       .filter((l): l is typeof l & { stockId: string } => l.stockId != null)
@@ -255,7 +263,7 @@ export class FeedDistributionService {
 
     // The TMR/Concentrate Mixer's own finalized batch (Phase 12.4, 2026-07-18) — distinct from the
     // per-line `stockId` overrides above: `finalize()` produces ONE `FeedStock` lot representing
-    // this whole concentration's total batch kg, not a per-ingredient breakdown, so decrementing it
+    // this whole concentration's total batch kg, not a per-line breakdown, so decrementing it
     // can't go through the per-item path. Auto-resolve the oldest lot with stock remaining (FIFO,
     // MVP simplification — doesn't split across multiple lots if one alone can't cover it) and
     // decrement it by the total actual kg fed. This is what makes "Finalize, then feed cows from
@@ -307,8 +315,8 @@ export class FeedDistributionService {
     const itemsForCreate = lines.map((line) => ({
       feedItemBatchId: line.feedItemBatchId,
       nutritionProfileId: line.nutritionProfileId,
-      ingredientId: line.ingredientId,
-      ingredientName: line.ingredientName,
+      sourceId: line.sourceId,
+      feedName: line.feedName,
       plannedKg: line.plannedKg,
       actualKg: line.actualKg,
       refusalKg: line.refusalKg,
@@ -357,6 +365,17 @@ export class FeedDistributionService {
         },
         include: { items: true },
       });
+      // W1: one per-cow breakdown row for every current member of a group recipe (offered = this cow's share).
+      if (memberIds.length > 0) {
+        await tx.feedDistributionCattleItem.createMany({
+          data: memberIds.map((cattleId) => ({
+            distributionId: dist.id,
+            cattleId,
+            offeredKg: round2(totals.actualKg / memberIds.length),
+            refusalKg: round2(totals.refusalKg / memberIds.length),
+          })),
+        });
+      }
       for (const plan of drawPlans.values()) {
         for (const piece of plan.pieces) {
           await this.feedItems.applyFeedDraw(
@@ -441,10 +460,10 @@ export class FeedDistributionService {
     return {
       plan,
       feedItem: plan.feedItem,
-      // `FeedDistributionItem.ingredientId` is a required grouping key, not an FK — an item with no
-      // catalogue ingredient keys on its own id. Void finds the sibling line by `feedItemBatchId`.
-      ingredientId: plan.feedItem.ingredientId ?? plan.feedItem.id,
-      ingredientName: plan.feedItem.name,
+      // `FeedDistributionItem.sourceId` is a grouping key, not an FK — an inventory item keys on its
+      // own id. Void finds the sibling line by `feedItemBatchId`.
+      sourceId: plan.feedItem.id,
+      feedName: plan.feedItem.name,
       pricePerKg: round2(plan.pricePerKg),
     };
   }
@@ -490,18 +509,18 @@ export class FeedDistributionService {
     });
     if (!row) throw new NotFoundException('Feed distribution not found');
 
-    const byIngredient = new Map(dto.items.map((i) => [i.ingredientId, i]));
-    for (const id of byIngredient.keys()) {
-      if (!row.items.some((it) => it.ingredientId === id)) {
+    const bySource = new Map(dto.items.map((i) => [i.sourceId, i]));
+    for (const id of bySource.keys()) {
+      if (!row.items.some((it) => it.sourceId === id)) {
         throw new BadRequestException(
-          `Ingredient ${id} is not part of this distribution`,
+          `Feed source ${id} is not part of this distribution`,
         );
       }
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       for (const item of row.items) {
-        const patch = byIngredient.get(item.ingredientId);
+        const patch = bySource.get(item.sourceId);
         if (!patch) continue;
         await tx.feedDistributionItem.update({
           where: { id: item.id },
@@ -648,7 +667,7 @@ export class FeedDistributionService {
     }
 
     let distributions: {
-      items: { ingredientId: string; actualKg: number; dmPct: number | null }[];
+      items: { sourceId: string; actualKg: number; dmPct: number | null }[];
     }[];
     let headcount = 1;
 
@@ -689,8 +708,7 @@ export class FeedDistributionService {
     }
 
     // RAKHAL-327/328 follow-up: read each line's FROZEN `dmPct` snapshot (taken at logging time,
-    // `create()`/`FeedFeedingGridService#confirm`) instead of re-resolving the live catalogue via
-    // `effectiveMap()` — a farmer editing an ingredient's nutrients later can no longer silently
+    // `create()`/`FeedFeedingGridService#confirm`) instead of re-resolving the live item — a farmer editing an item's nutrients later can no longer silently
     // rewrite a past DMI comparison. Lines predating this snapshot (`dmPct === null`) are excluded
     // rather than re-derived, matching this column's "no backfill, don't fabricate" convention.
     const dmKgTotal = allItems.reduce((sum, i) => {
@@ -973,33 +991,47 @@ export class FeedDistributionService {
   }
 
   /**
-   * Feed item decrement (§15.3): match each line's ingredient by its real
-   * `ingredientId` FK to an active `FeedItem` and subtract the actual kg
-   * (floored at 0), converting through the resolved kg-per-unit
-   * (`resolveKgPerUnit()`) for a non-kg-unit item (bag/sack) instead of
-   * skipping it — previously this only matched by lowercased ingredient name
-   * and only decremented kg-unit rows, so e.g. a bag-unit "Wheat bran"
-   * purchase never moved on a feed log at all. A row with no resolvable
-   * kg-per-unit (a COUNT/VOLUME item with no farmer-entered `kgPerUnit`)
-   * still can't be converted and is skipped (kept, not floor-guessed).
+   * Feed item decrement (§15.3): a recipe/extra line naming an inventory `FeedItem` draws it FIFO
+   * across its lots, converting through the resolved kg-per-unit for a non-kg-unit item (bag/sack), and
+   * fails loudly (BadRequest from `previewDraw`) on a shortfall or a missing kg-per-unit. An item
+   * promoted from a concentrate (`sourceConcentrationId`) has no lots of its own — it is held as the
+   * concentrate's prepared batch, decremented separately via the distribution's own stock — so it is
+   * skipped here.
    */
   private async planFeedItemDraws(
     farmId: string,
-    userId: string,
     lines: {
-      ingredientId: string;
+      sourceId: string;
       actualKg: number;
       linkedFeedItemId?: string | null;
       pinnedBatchId?: string | null;
+      stockId?: string;
     }[],
   ): Promise<Map<string, FeedDrawPlan>> {
     const plans = new Map<string, FeedDrawPlan>();
-    // RAKHAL-447: a recipe line that names its inventory product (and optionally one lot) draws from
-    // exactly that — no guessing through the catalogue ingredient — and fails loudly on a shortfall.
+    const linkedIds = [
+      ...new Set(
+        lines.map((l) => l.linkedFeedItemId).filter((id): id is string => !!id),
+      ),
+    ];
+    const promoted = linkedIds.length
+      ? await this.prisma.feedItem.findMany({
+          where: {
+            farmId,
+            id: { in: linkedIds },
+            sourceConcentrationId: { not: null },
+          },
+          select: { id: true },
+        })
+      : [];
+    const promotedIds = new Set(promoted.map((p) => p.id));
     for (const line of lines) {
       if (!line.linkedFeedItemId || line.actualKg <= 0) continue;
+      if (promotedIds.has(line.linkedFeedItemId)) continue;
+      // An explicit per-line prepared-batch override draws from that batch, not from the item's lots.
+      if (line.stockId) continue;
       plans.set(
-        line.ingredientId,
+        line.sourceId,
         await this.feedItems.previewDraw(
           farmId,
           line.linkedFeedItemId,
@@ -1009,66 +1041,14 @@ export class FeedDistributionService {
         ),
       );
     }
-    const ingredientIds = [...new Set(lines.map((l) => l.ingredientId))];
-    const feedItems = await this.prisma.feedItem.findMany({
-      where: { farmId, deletedAt: null, ingredientId: { in: ingredientIds } },
-      select: {
-        id: true,
-        ingredientId: true,
-        unit: {
-          select: { symbol: true, dimension: true, conversionToBase: true },
-        },
-        kgPerUnit: true,
-      },
-    });
-    const byIngredient = new Map(
-      feedItems
-        .filter((f) => f.ingredientId != null)
-        .map((f) => [f.ingredientId as string, f]),
-    );
-
-    for (const line of lines) {
-      const f = byIngredient.get(line.ingredientId);
-      if (!f || line.actualKg <= 0 || plans.has(line.ingredientId)) continue;
-      const kgPerUnit = resolveKgPerUnit(f.unit, f.kgPerUnit);
-      if (!kgPerUnit || kgPerUnit <= 0) {
-        this.log.warn('Skipping forage decrement — no resolvable kg-per-unit', {
-          farmId,
-          feedItemId: f.id,
-          ingredientId: line.ingredientId,
-        });
-        continue;
-      }
-      plans.set(
-        line.ingredientId,
-        await this.feedItems.previewDraw(farmId, f.id, line.actualKg),
-      );
-    }
     return plans;
   }
 
-  /** Public single-id wrapper around `effectiveMap()` (RAKHAL-327/328 follow-up) — lets
-   * `FeedFeedingGridService#confirm`'s `FEED_ITEM` path freeze the same live nutrition lookup
-   * this service uses internally, without duplicating the ingredient+override query here. */
-  async getEffectiveNutrition(farmId: string, ingredientId: string) {
-    const map = await this.effectiveMap(farmId, [ingredientId]);
-    return map.get(ingredientId) ?? null;
-  }
-
-  // Delegates to the shared `FeedLotResolver` (RAKHAL-443) — no `deletedAt` filter, so historical
-  // lines keep pricing even if the ingredient was archived after the distribution was logged.
-  private effectiveMap(farmId: string, ingredientIds: string[]) {
-    return this.lotResolver.effectiveIngredients(farmId, ingredientIds);
-  }
-
-  // No `deletedAt` filter (RAKHAL-310) — same historical-resolve rationale as
-  // `effectiveMap()` above.
-  private async ingredientNames(ids: string[]) {
-    const rows = await this.prisma.feedIngredient.findMany({
-      where: { id: { in: [...new Set(ids)] } },
-      select: { id: true, nameEn: true },
-    });
-    return new Map(rows.map((r) => [r.id, r.nameEn]));
+  /** Public single-id wrapper (RAKHAL-327/328 follow-up) — lets `FeedFeedingGridService#confirm`'s
+   * `FEED_ITEM` path freeze the same live nutrition lookup this service uses internally. */
+  async getEffectiveNutrition(farmId: string, feedItemId: string) {
+    const map = await this.lotResolver.effectiveItems(farmId, [feedItemId]);
+    return map.get(feedItemId) ?? null;
   }
 
   private mapDistribution(
@@ -1088,8 +1068,8 @@ export class FeedDistributionService {
       notes: row.notes,
       forage_decrements: decrements?.length ?? null,
       items: row.items.map((i) => ({
-        ingredient_id: i.ingredientId,
-        name: i.ingredientName,
+        source_id: i.sourceId,
+        name: i.feedName,
         planned_kg: i.plannedKg,
         actual_kg: i.actualKg,
         refusal_kg: i.refusalKg,

@@ -14,6 +14,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  Image,
   ImageBackground,
   Pressable,
   RefreshControl,
@@ -60,6 +61,32 @@ import {
 } from './home-model.ts';
 
 const HOME_BANNER = homeBanner as ImageSourcePropType;
+
+/**
+ * Hero banner frame. Normal font: the text sits on the picture (fixed aspect ratio). Large font: the text takes the
+ * space it needs and the picture is shown below it, decorative only.
+ */
+function HeroFrame({ large, children }: { large: boolean; children: ReactNode }) {
+  if (!large) {
+    return (
+      <ImageBackground source={HOME_BANNER} resizeMode="contain" style={{ width: '100%', aspectRatio: 1013 / 304, justifyContent: 'center' }}>
+        {children}
+      </ImageBackground>
+    );
+  }
+  return (
+    <>
+      {children}
+      <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: '100%', aspectRatio: 1013 / 304 }}>
+        <Image
+          source={HOME_BANNER}
+          resizeMode="contain"
+          style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+        />
+      </View>
+    </>
+  );
+}
 
 function chunkRows<T>(items: readonly T[], columns: number): Array<Array<T | null>> {
   const rows: Array<Array<T | null>> = [];
@@ -490,12 +517,9 @@ export function HomeScreen() {
       </View>
 
       {/* Raw Wavy Banner (home-banner.png, tight-cropped 1013x304): no box, no border, no background, no overlay effect */}
-      <View testID="home-hero-banner">
-        <ImageBackground
-          source={HOME_BANNER}
-          resizeMode="contain"
-          style={{ width: '100%', aspectRatio: 1013 / 304, justifyContent: 'center' }}
-        >
+      <View testID="home-hero-banner" style={isLargeFont ? { gap: tokens.spacing.sm } : undefined}>
+        {/* Large font: the text cannot fit inside the fixed-aspect banner, so it stacks above the picture instead. */}
+        <HeroFrame large={isLargeFont}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('home.a11y.filterTile', {
@@ -505,13 +529,13 @@ export function HomeScreen() {
             onPress={() => navigateCattleFilter('ALL')}
             testID="home-hero-total"
             style={{
-              flex: 1,
+              flex: isLargeFont ? undefined : 1,
               justifyContent: 'center',
-              paddingHorizontal: tokens.spacing.lg,
+              paddingHorizontal: isLargeFont ? 0 : tokens.spacing.lg,
               paddingVertical: tokens.spacing.sm,
             }}
           >
-            <View style={{ maxWidth: '64%', gap: tokens.spacing.xs }}>
+            <View style={{ maxWidth: isLargeFont ? '100%' : '64%', gap: tokens.spacing.xs }}>
               {/* Today's Temperature */}
               <View
                 testID="home-banner-weather"
@@ -536,13 +560,14 @@ export function HomeScreen() {
 
               {/* Total Cattle + Disposed */}
               <View style={{ gap: 2 }}>
-                <Text role="label" style={{ color: colorsLight.foreground }}>
+                {/* On the picture (normal font) the text is always light-theme dark; off it (large font) it follows the theme. */}
+                <Text role="label" style={{ color: isLargeFont ? colors.foreground : colorsLight.foreground }}>
                   {t('home.banner.totalCattle')}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacing.sm }}>
                   <Text
                     role="stat"
-                    style={{ color: colorsLight.foreground, fontVariant: ['tabular-nums'] }}
+                    style={{ color: isLargeFont ? colors.foreground : colorsLight.foreground, fontVariant: ['tabular-nums'] }}
                     testID="home-hero-total-count"
                   >
                     {format.numberSafe(herdCounts.totalActive)}
@@ -566,7 +591,7 @@ export function HomeScreen() {
               </View>
             </View>
           </Pressable>
-        </ImageBackground>
+        </HeroFrame>
       </View>
 
       {/* Section 1: Quick Overview (6 non-overlapping tiles) */}

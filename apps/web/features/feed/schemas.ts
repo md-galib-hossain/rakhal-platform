@@ -1,9 +1,9 @@
 import { z } from "zod";
-import type { EffectiveIngredientNutrition } from "./lib/formula-math";
+import type { EffectiveNutrition } from "./lib/formula-math";
 
 /**
  * "Create New Feed Formulator" wizard — Figma Step 1 "Estimated Daily Requirements of Cow Group"
- * (`1065:35227`) + Step 2 ingredient table / Feed Mixture (`1065:35817`), file
+ * (`1065:35227`) + Step 2 item table / Feed Mixture (`1065:35817`), file
  * `SCfMPdxP6vgW1uTxfqCtz7`. One flat schema for both steps (`trigger()` a step's fields before
  * advancing) — same shape as `finance/schemas.ts#recordTransactionFormSchema`.
  *
@@ -32,29 +32,28 @@ import type { EffectiveIngredientNutrition } from "./lib/formula-math";
 export const feedTargetTypes = ["INDIVIDUAL", "GROUP", "HERD"] as const;
 export const feedConcentrationKinds = ["CONCENTRATE_TEMPLATE", "FEED_MIXTURE"] as const;
 
+/** One recipe line in the form. Backed by exactly one of an inventory item (`feedItemId`, optionally pinned
+ * to one lot) or a prepared batch (`feedStockId`) — identify it with `formLineKey`. Stock never gates it. */
 export const createFeedConcentrationItemSchema = z.object({
-  /** Optional since RAKHAL-447: a line may name only an inventory product (`feedItemId`), whose lot
-   * carries its own nutrition. Identify a line with `formLineKey`, never by this field alone. */
-  ingredientId: z.string().optional(),
-  ingredientName: z.string(),
+  /** Display name (client only, never sent). */
+  name: z.string(),
   amountKg: z.number().min(0),
-  /** RAKHAL-447 — pin the line to one lot of `feedItemId`; absent = the FIFO head at the time of use. */
-  feedItemBatchId: z.string().optional(),
-  /** Client-only preview of the linked lot's nutrition + price (never sent): drives the live totals for a
-   * lot-backed line, which the catalogue map can't supply. */
-  lotEffective: z.custom<EffectiveIngredientNutrition>().optional(),
-  /** RAKHAL-422 — optional link to a specific inventory batch. At most one is ever set; the
-   * `BatchLinkPicker` UI enforces this by construction (a single-select control), so no `.refine`
-   * is added here — the backend validates the pair authoritatively regardless. */
   feedItemId: z.string().optional(),
+  /** Pin the line to one lot of `feedItemId`; absent = the FIFO head at the time of use. */
+  feedItemBatchId: z.string().optional(),
   feedStockId: z.string().optional(),
+  /** Client-only preview of the line's nutrition + price (never sent): drives the live totals. */
+  effective: z.custom<EffectiveNutrition>().optional(),
+  /** Client-only: kg on hand, shown as an informational badge (never a limit). */
   availableStockKg: z.number().optional(),
+  /** Client-only: the item was promoted from a finalized Concentrate Mixer ("concentrate mix" tag). */
+  isConcentrateMix: z.boolean().optional(),
 });
 
 export const createFeedFormSchema = z
   .object({
     kind: z.enum(feedConcentrationKinds),
-    name: z.string().trim().min(1),
+    name: z.string().trim().min(1, { message: "errNameRequired" }),
     durationDays: z.number().int().min(1).optional(),
     targetType: z.enum(feedTargetTypes),
     cattleId: z.string().optional(),
@@ -64,11 +63,11 @@ export const createFeedFormSchema = z
     items: z.array(createFeedConcentrationItemSchema),
   })
   .refine((v) => v.kind !== "FEED_MIXTURE" || v.targetType !== "INDIVIDUAL" || Boolean(v.cattleId), {
-    message: "An animal must be selected",
+    message: "errCattleRequired",
     path: ["cattleId"],
   })
   .refine((v) => v.kind !== "FEED_MIXTURE" || v.targetType !== "GROUP" || Boolean(v.groupId), {
-    message: "A group must be selected",
+    message: "errGroupRequired",
     path: ["groupId"],
   });
 
@@ -80,8 +79,9 @@ export type CreateFeedFormItem = z.infer<typeof createFeedConcentrationItemSchem
  * every field but `concentrationId` is optional, since a farmer confirming exactly the planned
  * amounts needs to enter nothing at all beyond opening the dialog. */
 export const logDistributionItemSchema = z.object({
-  ingredientId: z.string().min(1),
-  ingredientName: z.string(),
+  /** The item id (or prepared-batch id) the line is keyed by — `POST /feed/distributions` `sourceId`. */
+  sourceId: z.string().min(1),
+  name: z.string(),
   plannedKg: z.number(),
   actualKg: z.number().min(0),
   refusalKg: z.number().min(0).optional(),

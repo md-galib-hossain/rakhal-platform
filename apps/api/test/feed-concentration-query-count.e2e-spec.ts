@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
-import { concentrateDerivedIngredientId } from './utils/feed';
+import { postFeedItem, concentrateDerivedFeedItemId } from './utils/feed';
 
 /**
  * Listing rations must not scale its database round-trips with the number of rations (RD-079).
@@ -45,21 +45,16 @@ describe('Feed Formulator — list query count (e2e)', () => {
     // Three distinct ingredients so the rations do not all share one id — a union that
     // collapses to a single id would hide a per-row lookup.
     for (let i = 0; i < 3; i++) {
-      const res = await request(server())
-        .post(api('/feed/ingredients/custom'))
-        .set(...auth(owner))
-        .send({
-          name: `E2E QueryCount Ingredient ${Date.now()}-${i}`,
-          nutrientGroup: 'ENERGY',
-          pricePerKg: 8 + i,
-          dmPct: 90,
-          cpPct: 10,
-          meMjPerKgDm: 9,
-        })
-        .expect(201);
+      const res = await postFeedItem(ctx, owner, {
+        name: `E2E QueryCount Ingredient ${Date.now()}-${i}`,
+        pricePerKg: 8 + i,
+        dmPct: 90,
+        cpPct: 10,
+        meMjPerKgDm: 9,
+      });
       ingredientIds.push(res.body.data.id as string);
     }
-    concentrateIngredientId = await concentrateDerivedIngredientId(ctx, owner);
+    concentrateIngredientId = await concentrateDerivedFeedItemId(ctx, owner);
   }, 60_000);
 
   afterAll(async () => {
@@ -81,18 +76,18 @@ describe('Feed Formulator — list query count (e2e)', () => {
         targetWeightKg: 450,
         targetMilkL: 12,
         items: [
-          { ingredientId, amountKg: 5 },
-          { ingredientId: concentrateIngredientId, amountKg: 0 },
+          { feedItemId: ingredientId, amountKg: 5 },
+          { feedItemId: concentrateIngredientId, amountKg: 0 },
         ],
       })
       .expect(201);
     createdConcentrationIds.push(res.body.data.id as string);
   }
 
-  /** Ingredient-pricing lookups made while running `fn`. */
+  /** Item and lot lookups (the pricing seam) made while running `fn`. */
   async function pricingQueries(fn: () => Promise<unknown>): Promise<number> {
-    const ing = jest.spyOn(prisma.feedIngredient, 'findMany');
-    const ovr = jest.spyOn(prisma.feedIngredientOverride, 'findMany');
+    const ing = jest.spyOn(prisma.feedItem, 'findMany');
+    const ovr = jest.spyOn(prisma.feedItemBatch, 'findMany');
     try {
       await fn();
       return ing.mock.calls.length + ovr.mock.calls.length;
@@ -109,7 +104,7 @@ describe('Feed Formulator — list query count (e2e)', () => {
       .query({ kind: 'FEED_MIXTURE' })
       .expect(200);
 
-  it('does not add ingredient-pricing queries as rations are added', async () => {
+  it('does not add item-pricing queries as rations are added', async () => {
     await createRation(ingredientIds[0]);
     const withFew = await pricingQueries(listRations);
 
@@ -126,11 +121,11 @@ describe('Feed Formulator — list query count (e2e)', () => {
   it('prices a whole page with a bounded number of lookups', async () => {
     const count = await pricingQueries(listRations);
 
-    // Two lookups — ingredients and their farm overrides — for the entire page, however many
+    // A few lookups — items and their lots — for the entire page, however many
     // rations it holds. Asserted as a small bound rather than exactly 2 so a legitimate extra
     // lookup elsewhere in the path does not fail this for the wrong reason.
     expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThanOrEqual(4);
+    expect(count).toBeLessThanOrEqual(6);
   });
 
   it('still returns a correctly priced ration after the batching change', async () => {

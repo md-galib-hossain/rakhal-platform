@@ -1,4 +1,19 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { IdempotencyService } from 'src/common/idempotency/application/idempotency.service';
+import {
+  ApiIdempotencyKey,
+  unwrapIdempotent,
+} from 'src/common/idempotency/idempotency.http';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
@@ -41,7 +56,10 @@ import {
   SubscriptionGuard,
 )
 export class IncomeController {
-  constructor(private readonly income: IncomeService) {}
+  constructor(
+    private readonly income: IncomeService,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Get('categories')
   @RequirePermission('finance.read')
@@ -63,12 +81,25 @@ export class IncomeController {
   @Post()
   @RequirePermission('finance.create')
   @ApiEnvelopeResponse(IncomeResponseDto, { status: 201 })
-  record(
+  @ApiIdempotencyKey()
+  async record(
     @CurrentFarmId() farmId: string,
     @CurrentUserId() userId: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
     @Body() dto: RecordOtherIncomeDto,
   ) {
-    return this.income.recordOtherIncome(farmId, userId, dto);
+    const outcome = await this.idempotency.run(
+      {
+        farmId,
+        userId,
+        endpoint: 'finance.recordIncome',
+        key: idempotencyKey,
+        body: dto,
+      },
+      () => this.income.recordOtherIncome(farmId, userId, dto),
+    );
+    return unwrapIdempotent(res, outcome);
   }
 
   @Get()

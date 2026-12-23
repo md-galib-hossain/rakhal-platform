@@ -287,7 +287,6 @@ describe('RAKHAL-362 — Atomicity + invariant e2e suite', () => {
       );
       if (currentVolumeL >= 5) {
         await sellMilk.execute(owner.farmId, ownerUserId, {
-          tankId: tank.id,
           volumeL: 5,
           pricePerLitre: 60,
           saleDate: new Date().toISOString(),

@@ -7,6 +7,9 @@ import { Plus, Receipt, ShoppingCart, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
 import { Button } from "@rakhal/ui/ui/button";
 import { Can } from "@/lib/auth/permissions";
+import { useSession } from "@/lib/auth/use-session";
+import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { useMounted } from "@/lib/hooks/use-mounted";
 import { usePeriod } from "@/lib/hooks/use-period";
 import { SuppliersView } from "@/features/suppliers/components/suppliers-view";
 import { useCanAddSupplier } from "@/features/suppliers/hooks";
@@ -31,7 +34,7 @@ type PurchasingTabKey = (typeof PURCHASING_TABS)[number];
  * Suppliers tab (own summary cards, own table) hides them.
  *
  * One primary button per tab: Record Purchase / Record Expense (`purchasing.create`), Add Supplier
- * (`purchasing.create` OR `settings.update` — `POST /settings/suppliers` itself needs the latter).
+ * (`settings.update`, which is what `POST /settings/suppliers` needs).
  * The read views stay gated on `purchasing.read` (`permission-catalogue.ts`).
  */
 export function PurchasingView() {
@@ -44,10 +47,12 @@ export function PurchasingView() {
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false);
   const [supplierDialogOpen, setSupplierDialogOpen] = useState(false);
   const [status, setStatus] = useState<PayableStatus | undefined>(undefined);
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const period = usePeriod("this_month");
   const canAddSupplier = useCanAddSupplier();
 
-  const listFilters = { paymentStatus: status, from: period.from.toISOString(), to: period.to.toISOString() };
+  const listFilters = { search: debouncedSearch || undefined, paymentStatus: status, from: period.from.toISOString(), to: period.to.toISOString() };
   const isLedgerTab = tab !== "suppliers";
 
   return (
@@ -97,7 +102,7 @@ export function PurchasingView() {
 
         {isLedgerTab ? (
           <div className="pt-3 pb-3">
-            <PurchasingFiltersBar status={status} onStatusChange={setStatus} period={period} />
+            <PurchasingFiltersBar status={status} onStatusChange={setStatus} period={period} search={search} onSearchChange={setSearch} />
           </div>
         ) : null}
 
@@ -124,7 +129,12 @@ export function PurchasingView() {
   );
 }
 
+/** Shown only once the session has loaded and still says no. `<Can>` is false while the session is loading (and for the
+ * first client paint), so using its bare fallback flashed "no permission" at users who do have it. */
 function PurchasingPermissionDenied() {
   const t = useTranslations("purchasing");
+  const { data: session } = useSession();
+  const mounted = useMounted();
+  if (!mounted || !session) return null;
   return <p className="py-8 text-center text-sm text-muted-foreground">{t("permissionDenied")}</p>;
 }

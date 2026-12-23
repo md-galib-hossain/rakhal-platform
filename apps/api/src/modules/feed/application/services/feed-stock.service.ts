@@ -62,7 +62,7 @@ export class FeedStockService {
   }
 
   /** Produce a new stock lot from a just-finalized concentration (called from
-   * `FeedConcentrationService.finalize` — one action produces both the frozen ingredient and the
+   * `FeedConcentrationService.finalize` — one action produces both the promoted item and the
    * stock lot). */
   async produceFromConcentration(
     farmId: string,
@@ -288,7 +288,6 @@ export class FeedStockService {
           values: values as unknown as NutritionValues,
           nutritionSource: nutritionSource ?? 'LAB',
           sourceRef: sourceRef ?? row.nutritionProfile.sourceRef,
-          copiedFromIngredientId: row.nutritionProfile.copiedFromIngredientId,
           supersedesId: row.nutritionProfileId,
         },
         tx,

@@ -10,27 +10,25 @@ import { Chip } from "@rakhal/ui/ui/chip";
 import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { ConfirmDialog } from "@rakhal/ui/shared/confirm-dialog";
-import { useResyncFeedBatchNutrition, useRevertFeedBatchNutrition } from "../hooks/use-inventory";
+import { useRevertFeedBatchNutrition } from "../hooks/use-inventory";
 import { OPTIONAL_NUTRIENT_KEYS, type FeedItem, type FeedItemBatch } from "../types";
 import { FeedBatchNutritionDialog } from "./feed-batch-nutrition-dialog";
+import { formatQuantity } from "@/lib/format";
 
 /**
  * Batch list + per-batch nutrition panel for the feed item detail sheet (RFE-122, ADR-026). Lots are
  * shown in the order they will be used (oldest purchase first); the first lot that still has stock is
  * flagged "Next to use". Each lot shows its own cost and nutrition profile, expandable to every
- * measured nutrient. Editing appends a new profile (revert restores the previous one); a feed linked to
- * a catalogue ingredient whose head profile has drifted from it offers a one-click re-sync.
+ * measured nutrient. Editing appends a new profile (revert restores the previous one).
  */
 export function FeedBatchList({ feedItem }: { feedItem: FeedItem }) {
   const t = useTranslations("inventory.feed.batches");
   const tFields = useTranslations("inventory.feed.nutrition");
   const revert = useRevertFeedBatchNutrition();
-  const resync = useResyncFeedBatchNutrition();
   const [editing, setEditing] = useState<FeedItemBatch | null>(null);
   const [reverting, setReverting] = useState<FeedItemBatch | null>(null);
 
   const nextToUse = feedItem.batches.find((b) => b.currentStock > 0)?.id;
-  const differs = feedItem.nutritionDiffersFromCatalogue ?? [];
 
   async function run(action: () => Promise<unknown>, success: string) {
     try {
@@ -48,7 +46,7 @@ export function FeedBatchList({ feedItem }: { feedItem: FeedItem }) {
   return (
     <div className="flex flex-col gap-3">
       {feedItem.batches.map((batch, index) => {
-        const isHead = feedItem.nutrition?.id === batch.nutritionProfileId;
+        const isHead = feedItem.nutrition.id === batch.nutritionProfileId;
         const measured = OPTIONAL_NUTRIENT_KEYS.filter((key) => batch.nutrition[key] != null);
         return (
           <div key={batch.id} className="flex flex-col gap-3 rounded-xl border border-border p-4">
@@ -67,7 +65,7 @@ export function FeedBatchList({ feedItem }: { feedItem: FeedItem }) {
               <div>
                 <p className="text-xs text-muted-foreground">{t("stock")}</p>
                 <p className="font-medium text-foreground">
-                  {batch.currentStock} {feedItem.unit.symbol}
+                  {formatQuantity(batch.currentStock)} {feedItem.unit.symbol}
                 </p>
               </div>
               <div>
@@ -85,11 +83,6 @@ export function FeedBatchList({ feedItem }: { feedItem: FeedItem }) {
                 </p>
                 <Chip variant="muted">{tFields(`sources.${batch.nutrition.nutritionSource}`)}</Chip>
               </div>
-              {isHead && differs.length > 0 ? (
-                <p className="text-xs text-warning">
-                  {t("differsFromCatalogue", { fields: differs.map((k) => tFields(`fields.${k}`)).join(", ") })}
-                </p>
-              ) : null}
               <details>
                 <summary className="cursor-pointer select-none text-xs font-medium text-muted-foreground">{t("allNutrients")}</summary>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1 pt-2 text-xs sm:grid-cols-3">
@@ -120,17 +113,6 @@ export function FeedBatchList({ feedItem }: { feedItem: FeedItem }) {
                 {batch.nutrition.supersedesId ? (
                   <Button type="button" size="sm" variant="outline" onClick={() => setReverting(batch)}>
                     {t("revert")}
-                  </Button>
-                ) : null}
-                {isHead && feedItem.ingredientId && differs.length > 0 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={resync.isPending}
-                    onClick={() => void run(() => resync.mutateAsync({ id: feedItem.id, batchId: batch.id }), t("resyncedToast"))}
-                  >
-                    {t("resync")}
                   </Button>
                 ) : null}
               </div>

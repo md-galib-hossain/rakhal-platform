@@ -9,7 +9,8 @@
  * - Strictly ADR-007 compliant (zero drop shadows, 1px border separation, token fills, >= 48dp targets).
  */
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { BulkEventModal } from '../cattle/BulkEventModal.tsx';
 import { CattleIcon } from '../assets/icons/index.ts';
@@ -36,6 +37,8 @@ type EventsTabMode = 'record' | 'history';
 
 export function EventsScreenContent() {
   const { colors, tokens } = useTheme();
+  // Two tiles per row cut titles mid-word at large font ("Treatmen/t"), so tiles take the full row there.
+  const tileFullWidth = shouldStack(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const { permissions } = useAuth();
 
@@ -245,7 +248,7 @@ export function EventsScreenContent() {
                       onPress={() => handleOpenEventFirst(item)}
                       testID={`events-catalogue-${item.type}`}
                       style={{
-                        width: '48%',
+                        width: tileFullWidth ? '100%' : '48%',
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: tokens.spacing.sm,

@@ -151,7 +151,7 @@ describe('Settings + Finance (e2e)', () => {
           .expect(200)
       ).body.data;
 
-    const patchModules = (body: unknown) =>
+    const patchModules = (body: string | object) =>
       request(server())
         .patch(api('/settings/modules'))
         .set(...auth(owner))
@@ -183,7 +183,7 @@ describe('Settings + Finance (e2e)', () => {
     // T-20261209-galib-01: `active_sessions` was split out of `PATCH modules`
     // into the owner-only `PATCH settings/modules/milk-sessions` (a Manager
     // holding `settings.update` must not unlock extra milking sessions).
-    const patchMilkSessions = (body: unknown) =>
+    const patchMilkSessions = (body: string | object) =>
       request(server())
         .patch(api('/settings/modules/milk-sessions'))
         .set(...auth(owner))

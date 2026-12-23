@@ -50,7 +50,7 @@ describe('Feed lots in finance + dashboard (e2e, RAKHAL-448)', () => {
         name: `E2E-448 Hay ${Date.now()}-${Math.random()}`,
         feedClass: 'FORAGE',
         unitId: 'unit_kg',
-        currentStock: 10,
+        initialStock: 10,
         costPerUnit: 5,
         purchaseDate: '2026-01-10T00:00:00.000Z',
         nutrition: { dmPct: 88, cpPct: 9, meMjPerKgDm: 8.5 },

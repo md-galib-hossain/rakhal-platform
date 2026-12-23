@@ -51,7 +51,7 @@ export const FEED_DEFINITIONS: readonly MetricDefinition[] = [
   base(
     'feed.recorded_actual_kg',
     'kg',
-    'sum(FeedDistribution.totalActualKg) (farm/ration level, recorded actual). rows: per ingredient, largest first, capped',
+    'sum(FeedDistribution.totalActualKg) (farm/ration level, recorded actual). rows: per feed, largest first, capped',
     'non-voided distributions with distributedAt in period; farm-wide (ignores cow scope), not cow-scoped',
     'state=missing when no distribution recorded (never 0)',
   ),

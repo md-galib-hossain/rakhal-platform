@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -18,6 +19,7 @@ import {
   PaymentMethod,
 } from '@prisma/client';
 import { toBoolean, trimString } from 'src/common/dto';
+import { CursorPaginationQueryDto } from 'src/common/pagination';
 
 /** Query for `GET /feed/concentrations` (RAKHAL-310 — not cursor-paginated, this list is small and
  * farm-scoped, so it stays a plain array response; only the archived-toggle was missing). */
@@ -32,26 +34,33 @@ export class ListConcentrationsQueryDto {
   includeArchived = false;
 }
 
-/** One ingredient line in a concentration formula. */
-export class ConcentrationItemDto {
-  /** Required unless `feedItemId` is set (RAKHAL-447): a purchased product carries its own nutrition,
-   * so a line naming an inventory product needs no catalogue ingredient. */
+/** Query for `GET /feed/concentrations/page`: the same list as above, but cursor-paged and searchable by name
+ * (the plain array route returns every row of the farm, which is thousands on a busy one). */
+export class ListConcentrationsPageQueryDto extends CursorPaginationQueryDto {
+  @IsOptional()
+  @IsEnum(FeedConcentrationKind)
+  kind?: FeedConcentrationKind;
+
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  includeArchived = false;
+
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @IsNotEmpty()
-  ingredientId?: string;
+  @MaxLength(80)
+  search?: string;
+}
 
+/** One recipe line: exactly one of `feedItemId` (an inventory feed item, stocked or not) or `feedStockId` (a prepared batch). */
+export class ConcentrationItemDto {
   @IsNumber()
   @Min(0)
   amountKg!: number;
 
-  /** RAKHAL-422: optional link to a real inventory batch this line actually consumes on
-   * finalize (RAKHAL-423) — at most one of `feedItemId`/`feedStockId`, validated service-side
-   * against farm ownership. When both `feedItemId` and `ingredientId` are given the product's own
-   * ingredient must match (a line cannot claim to be maize while consuming bran). A `feedItemId`
-   * line takes its nutrition and price from the linked lot (RAKHAL-447). Absent (the default) = a
-   * virtual catalogue line, unchanged from before this ticket. */
+  /** The inventory feed item this line uses. Nutrition and price come from the item (its profile and
+   * effective price) — stock is NOT required to formulate. Mutually exclusive with `feedStockId`. */
   @IsOptional()
   @Transform(trimString)
   @IsString()
@@ -95,6 +104,12 @@ export class CreateConcentrationDto {
   @Transform(trimString)
   @IsString()
   cattleId?: string;
+
+  /** W1: required with `targetType: GROUP`; the live members of the group are the target. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  animalGroupId?: string;
 
   @IsOptional()
   @IsNumber()
@@ -164,6 +179,12 @@ export class UpdateConcentrationDto {
   @Transform(trimString)
   @IsString()
   cattleId?: string;
+
+  /** W1: required with `targetType: GROUP`; the live members of the group are the target. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  animalGroupId?: string;
 
   @IsOptional()
   @IsNumber()

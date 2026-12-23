@@ -38,7 +38,7 @@ import {
  * (`PUT /feed/requirement-settings`) — untouched by anything here.
  *
  * Reuses `RequirementSettingsService` directly rather than a parallel admin-side service,
- * the same pattern as `AdminFeedIngredientController` reusing `FeedIngredientService`: the
+ * the "consume the owning module's service" pattern: the
  * module that owns the data owns the logic, admin adds the guard and audit layer.
  *
  * Two rules this surface enforces, both from PRD §19.4:

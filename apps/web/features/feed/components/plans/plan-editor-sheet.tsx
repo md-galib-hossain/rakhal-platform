@@ -21,7 +21,7 @@ import { feedPlanFormSchema, type FeedPlanFormInput, type FeedPlanFormValues } f
 import { feedTargetTypes } from "../../schemas";
 import { RequirementTile } from "../requirement-tile";
 import { fromApiRequirements } from "../../lib/formula-math";
-import { useFeedItemPagedList } from "@/features/inventory/hooks/use-inventory";
+import { useFeedItemsByIds } from "@/features/inventory/hooks/use-inventory";
 import { PlanUnifiedItemPicker } from "./plan-unified-item-picker";
 import { PlanMixtureTable } from "./plan-mixture-table";
 import type { FeedItem } from "@/features/inventory/types";
@@ -53,7 +53,6 @@ function PlanEditorDialogBody({
   const [step, setStep] = useState<1 | 2>(1);
 
   const editPlan = useFeedPlan(planId ?? undefined);
-  const feedItemsPaged = useFeedItemPagedList({});
   const concentrations = useConcentrations();
   const groups = useAnimalGroups();
   const createPlan = useCreateFeedPlan();
@@ -96,6 +95,14 @@ function PlanEditorDialogBody({
   const targetWeightKg = form.watch("targetWeightKg");
   const targetMilkL = form.watch("targetMilkL");
   const lines = form.watch("lines") ?? [];
+  // Only the items on this plan are needed (nutrition + stock for the table) — looked up by id, so a plan
+  // item that sits beyond the first picker page still resolves.
+  const lineItemIds = useMemo(
+    () => lines.flatMap((l) => (l.lineType === "FEED_ITEM" && l.feedItemId ? [l.feedItemId] : [])),
+    [lines],
+  );
+  const lineItemsById = useFeedItemsByIds(lineItemIds);
+  const lineItems = useMemo(() => [...lineItemsById.values()], [lineItemsById]);
 
   const groupCattleQuery = useCattlePagedList(groupId ? { animalGroupId: groupId } : {});
   const groupCattle = groupCattleQuery.items;
@@ -481,7 +488,7 @@ function PlanEditorDialogBody({
 
                 <PlanMixtureTable
                   lines={lines}
-                  feedItems={feedItemsPaged.items ?? []}
+                  feedItems={lineItems}
                   concentrations={concentrations.data ?? []}
                   requirements={requirements}
                   previewFit={previewFit.data}

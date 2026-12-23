@@ -5,12 +5,12 @@
     "name": "Napier grass (fresh cut)",
     "feedClass": "FORAGE",
     "feedSubType": "ROUGHAGE",
-    "ingredientId": "feed_napier",
-    "defaultNutritionProfileId": "sd_np_napier",
     "unitId": "unit_kg",
     "lowStockThreshold": 300,
     "supplier": "Own plot + Gazipur Feed Traders",
-    "createdBy": "@user:worker"
+    "createdBy": "@user:worker",
+    "nutritionProfileId": "sd_np_napier",
+    "defaultCostPerUnit": 5
   },
   {
     "id": "sd_forage_ricestraw",
@@ -18,14 +18,14 @@
     "name": "Rice straw",
     "feedClass": "FORAGE",
     "feedSubType": "ROUGHAGE",
-    "ingredientId": "feed_rice_straw",
-    "defaultNutritionProfileId": "sd_np_ricestraw",
     "unitId": "unit_bag",
     "kgPerUnit": 20,
     "lowStockThreshold": 10,
     "supplier": "Gazipur Feed Traders",
     "notes": "LOW STOCK — order before next week",
-    "createdBy": "@user:manager"
+    "createdBy": "@user:manager",
+    "nutritionProfileId": "sd_np_ricestraw",
+    "defaultCostPerUnit": 160
   },
   {
     "id": "sd_forage_silage",
@@ -33,12 +33,12 @@
     "name": "Maize silage",
     "feedClass": "FORAGE",
     "feedSubType": "SILAGE",
-    "ingredientId": "feed_maize_silage",
-    "defaultNutritionProfileId": "sd_np_silage",
     "unitId": "unit_kg",
     "lowStockThreshold": 500,
     "supplier": "AgroTech BD",
-    "createdBy": "@user:manager"
+    "createdBy": "@user:manager",
+    "nutritionProfileId": "sd_np_silage",
+    "defaultCostPerUnit": 12
   },
   {
     "id": "sd_forage_wheatbran",
@@ -46,13 +46,13 @@
     "name": "Wheat bran",
     "feedClass": "CONCENTRATE",
     "feedSubType": "BY_PRODUCT",
-    "ingredientId": "feed_wheat_bran",
-    "defaultNutritionProfileId": "sd_np_wheatbran",
     "unitId": "unit_bag",
     "kgPerUnit": 40,
     "lowStockThreshold": 5,
     "supplier": "Gazipur Feed Traders",
-    "createdBy": "@user:manager"
+    "createdBy": "@user:manager",
+    "nutritionProfileId": "sd_np_wheatbran",
+    "defaultCostPerUnit": 1520
   },
   {
     "id": "sd_forage_mustardcake",
@@ -60,13 +60,13 @@
     "name": "Mustard oil cake",
     "feedClass": "CONCENTRATE",
     "feedSubType": "GRAIN",
-    "ingredientId": "feed_mustard_cake",
-    "defaultNutritionProfileId": "sd_np_mustardcake",
     "unitId": "unit_bag",
     "kgPerUnit": 35,
     "lowStockThreshold": 3,
     "supplier": "Gazipur Feed Traders",
-    "createdBy": "@user:owner"
+    "createdBy": "@user:owner",
+    "nutritionProfileId": "sd_np_mustardcake",
+    "defaultCostPerUnit": 1925
   },
   {
     "id": "sd_forage_mineral",
@@ -74,14 +74,14 @@
     "name": "Mineral & vitamin premix",
     "feedClass": "MINERAL",
     "feedSubType": "PREMIX",
-    "ingredientId": "feed_mineral_mix",
-    "defaultNutritionProfileId": "sd_np_mineral",
     "unitId": "unit_bag",
     "kgPerUnit": 5,
     "lowStockThreshold": 5,
     "supplier": "Rahman Pharmacy",
     "notes": "LOW STOCK",
-    "createdBy": "@user:owner"
+    "createdBy": "@user:owner",
+    "nutritionProfileId": "sd_np_mineral",
+    "defaultCostPerUnit": 400
   },
   {
     "id": "sd_forage_soybeanmeal",
@@ -89,13 +89,13 @@
     "name": "Soybean meal",
     "feedClass": "CONCENTRATE",
     "feedSubType": "GRAIN",
-    "ingredientId": "feed_soybean_meal",
-    "defaultNutritionProfileId": "sd_np_soybeanmeal",
     "unitId": "unit_bag",
     "kgPerUnit": 50,
     "lowStockThreshold": 4,
     "supplier": "Gazipur Feed Traders",
-    "createdBy": "@user:manager"
+    "createdBy": "@user:manager",
+    "nutritionProfileId": "sd_np_soybeanmeal",
+    "defaultCostPerUnit": 3500
   },
   {
     "id": "sd_forage_maizegrain",
@@ -103,13 +103,13 @@
     "name": "Crushed maize grain",
     "feedClass": "CONCENTRATE",
     "feedSubType": "GRAIN",
-    "ingredientId": "feed_maize_grain",
-    "defaultNutritionProfileId": "sd_np_maizegrain",
     "unitId": "unit_bag",
     "kgPerUnit": 50,
     "lowStockThreshold": 5,
     "supplier": "AgroTech BD",
-    "createdBy": "@user:manager"
+    "createdBy": "@user:manager",
+    "nutritionProfileId": "sd_np_maizegrain",
+    "defaultCostPerUnit": 2100
   },
   {
     "id": "sd_forage_molasses",
@@ -117,11 +117,11 @@
     "name": "Feed molasses",
     "feedClass": "CONCENTRATE",
     "feedSubType": "SUPPLEMENT",
-    "ingredientId": "feed_molasses",
-    "defaultNutritionProfileId": "sd_np_molasses",
     "unitId": "unit_kg",
     "lowStockThreshold": 50,
     "supplier": "Sugar Mill Dist. Gazipur",
-    "createdBy": "@user:owner"
+    "createdBy": "@user:owner",
+    "nutritionProfileId": "sd_np_molasses",
+    "defaultCostPerUnit": 28
   }
 ]

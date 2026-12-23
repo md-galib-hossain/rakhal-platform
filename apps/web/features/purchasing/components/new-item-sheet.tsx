@@ -1,17 +1,17 @@
 "use client"; // form state; hands the typed item back to the purchase line, nothing is saved here
 
-import { useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
-import { ArrowRightToLine, X } from "lucide-react";
+import { ArrowRightToLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { LabeledInput, LabeledSelectTrigger } from "@rakhal/ui/ui/labeled-field";
-import { Select, SelectContent, SelectItem } from "@rakhal/ui/ui/select";
-import { IngredientPicker } from "@/features/feed/components/ingredient-picker";
-import { useFeedIngredients } from "@/features/feed/hooks/use-feed";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel } from "@rakhal/ui/ui/select";
+import { NutritionFields } from "@/features/inventory/components/nutrition-fields";
+import { FEED_CATEGORY_GROUPS, feedCategoryOption, feedCategoryValue } from "@/features/inventory/feed-category";
+import type { NutritionDraft } from "@/features/inventory/nutrition";
 import { UnitPicker } from "@/features/inventory/components/unit-picker";
 import { useUnits } from "@/features/inventory/hooks/use-inventory";
 import type { MedicineCategory, MedicineType } from "@/features/inventory/types";
@@ -43,8 +43,8 @@ export interface NewItemResult {
  * in the same transaction as the purchase (so a failed purchase never leaves an orphan item).
  *
  * Kind decides the fields, mirroring `PurchaseNewItemDto`: Medicine = unit + type + category; Feed =
- * unit + a catalogue ingredient (the new item copies its nutrition — add a custom ingredient from the
- * picker if it is not listed); Equipment = just a name (unit optional).
+ * unit + category + the nutrition profile (DM/CP/ME required — the same `NutritionFields` the Create Feed
+ * Item sheet uses; the backend rejects a feed `newItem` without it); Equipment = just a name (unit optional).
  *
  * Non-modal: it opens on top of the purchase sheet (same reason as `QuickAddSupplierSheet`).
  */
@@ -78,7 +78,7 @@ function NewItemBody({
   const t = useTranslations("purchasing.newItem");
   const tMedicine = useTranslations("inventory.medicine");
   const { data: units } = useUnits();
-  const { data: ingredients } = useFeedIngredients();
+  const tFeed = useTranslations("inventory.feed");
 
   const form = useForm<NewItemDraft>({
     resolver: zodResolver(newItemDraftSchema),
@@ -90,8 +90,8 @@ function NewItemBody({
     },
   });
   const kind = form.watch("kind");
-  const ingredientId = form.watch("ingredientId");
-  const ingredientName = useMemo(() => ingredients?.find((ing) => ing.id === ingredientId)?.name_en, [ingredients, ingredientId]);
+  const feedClass = form.watch("feedClass");
+  const feedSubType = form.watch("feedSubType");
 
   function chooseKind(next: PurchaseNewItemKind) {
     form.setValue("kind", next);
@@ -99,8 +99,9 @@ function NewItemBody({
     // The detail fields belong to one kind — reset them so a switch never submits a stale value.
     form.setValue("medicineType", next === "MEDICINE" ? "OTHER" : undefined);
     form.setValue("medicineCategory", next === "MEDICINE" ? "OTHER" : undefined);
-    form.setValue("ingredientId", undefined);
     form.setValue("feedClass", undefined);
+    form.setValue("feedSubType", undefined);
+    form.setValue("nutrition", undefined);
   }
 
   function onSubmit(values: NewItemDraft) {
@@ -203,37 +204,55 @@ function NewItemBody({
           ) : null}
 
           {kind === "FEED" ? (
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium text-foreground">{t("ingredient")}</p>
-              {ingredientId ? (
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
-                  <span className="truncate text-foreground">{ingredientName ?? ingredientId}</span>
-                  <button
-                    type="button"
-                    aria-label={t("clearIngredient")}
-                    onClick={() => {
-                      form.setValue("ingredientId", undefined);
-                      form.setValue("feedClass", undefined);
-                    }}
-                    className="shrink-0 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                </div>
-              ) : (
-                <IngredientPicker
-                  placeholder={t("ingredientPlaceholder")}
-                  onSelect={(option) => {
-                    const picked = ingredients?.find((ing) => ing.id === option.id);
-                    // `ingredientId` last: its check needs `feedClass` already set, or the error sticks.
-                    if (picked) form.setValue("feedClass", picked.feed_class);
-                    if (!form.getValues("name")) form.setValue("name", option.nameEn, { shouldValidate: true });
-                    form.setValue("ingredientId", option.id, { shouldValidate: true });
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Select
+                  value={feedClass ? feedCategoryValue(feedClass, feedSubType as never) : ""}
+                  onValueChange={(value) => {
+                    const option = feedCategoryOption(value);
+                    if (!option) return;
+                    form.setValue("feedClass", option.feedClass, { shouldValidate: true });
+                    form.setValue("feedSubType", option.feedSubType, { shouldValidate: true });
                   }}
-                />
-              )}
-              {form.formState.errors.ingredientId ? <p className="text-sm text-destructive">{t("ingredientRequired")}</p> : null}
-              <p className="text-xs text-muted-foreground">{t("ingredientHint")}</p>
+                >
+                  <LabeledSelectTrigger label={t("feedCategory")} placeholder={t("feedCategoryPlaceholder")} />
+                  <SelectContent>
+                    {FEED_CATEGORY_GROUPS.map((group) => (
+                      <SelectGroup key={group.feedClass}>
+                        <SelectLabel>{tFeed(`classOptions.${group.feedClass}`)}</SelectLabel>
+                        {group.options.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.feedSubType ? tFeed(`subTypeOptions.${option.feedSubType}`) : tFeed(`categoryOptions.${option.value}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {form.formState.errors.feedClass ? <p className="text-xs text-destructive">{t("feedCategoryRequired")}</p> : null}
+              </div>
+              <p className="text-sm font-medium text-foreground">{t("nutrition")}</p>
+              <Controller
+                control={form.control}
+                name="nutrition"
+                render={({ field }) => {
+                  const bad = form.formState.errors.nutrition;
+                  const required = t("nutritionRequired");
+                  return (
+                    <NutritionFields
+                      value={(field.value ?? {}) as NutritionDraft}
+                      onChange={(next) => field.onChange(next)}
+                      idPrefix="purchase-item-nutrition"
+                      errors={{
+                        dmPct: bad?.dmPct || (bad && "message" in bad) ? required : undefined,
+                        cpPct: bad?.cpPct ? required : undefined,
+                        meMjPerKgDm: bad?.meMjPerKgDm ? required : undefined,
+                      }}
+                    />
+                  );
+                }}
+              />
+              <p className="text-xs text-muted-foreground">{t("nutritionHint")}</p>
             </div>
           ) : null}
 

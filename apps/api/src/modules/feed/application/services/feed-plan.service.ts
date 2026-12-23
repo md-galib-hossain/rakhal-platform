@@ -491,7 +491,7 @@ export class FeedPlanService {
     ]);
     const effective = await this.lotResolver.effectiveLines(
       farmId,
-      itemLines.map((l) => ({ ingredientId: null, feedItemId: l.feedItemId })),
+      itemLines.map((l) => ({ feedItemId: l.feedItemId })),
     );
     const itemById = new Map(items.map((i) => [i.id, i]));
 
@@ -614,7 +614,7 @@ export class FeedPlanService {
 
   /**
    * Every line must be feedable and deductible: a live bought `FeedItem` of this farm, or a live
-   * concentrate/TMR recipe of this farm (never a catalogue-only ingredient). A target may appear once.
+   * concentrate/TMR recipe of this farm (never a bare catalogue entry). A target may appear once.
    * Shortcut kinds are exactly one PREPARED line of the matching recipe kind.
    */
   private async validateLines(

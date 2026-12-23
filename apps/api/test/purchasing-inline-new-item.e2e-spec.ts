@@ -30,7 +30,6 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
   let prisma: PrismaService;
   let owner: AuthedUser;
   let unitId: string;
-  let ingredientId: string;
 
   const api = (p: string): string => `${ctx.prefix}${p}`;
   const server = () => ctx.app.getHttpServer();
@@ -51,10 +50,6 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
       select: { id: true },
     });
     unitId = unit.id;
-    const ingredient = await prisma.feedIngredient.findFirstOrThrow({
-      select: { id: true },
-    });
-    ingredientId = ingredient.id;
   }, 30_000);
 
   afterAll(async () => {
@@ -132,7 +127,7 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
     expect(await inventoryDebitFor(purchase.id)).toBe(1000);
   });
 
-  it('FEED newItem (copying a catalogue ingredient): one lot, stock = quantity, journal Dr 1200', async () => {
+  it('FEED newItem (typed nutrition): one lot, stock = quantity, journal Dr 1200', async () => {
     const name = unique('E2E-P2-Feed');
     const res = await post({
       lines: [
@@ -142,7 +137,7 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
             name,
             unitId,
             feedClass: 'CONCENTRATE',
-            ingredientId,
+            nutrition: { dmPct: 90, cpPct: 12, meMjPerKgDm: 10 },
           },
           quantity: 40,
           unitCost: 30,
@@ -163,7 +158,8 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
     expect(item.batches).toHaveLength(1);
     expect(item.batches[0].currentStock).toBe(40);
     expect(item.batches[0].costPerUnit).toBe(30);
-    expect(item.defaultNutritionProfileId).toBeTruthy();
+    expect(item.nutritionProfileId).toBeTruthy();
+    expect(item.defaultCostPerUnit).toBe(30); // the purchase price seeds the reference price
     expect(await inventoryDebitFor(purchase.id)).toBe(1200);
   });
 
@@ -272,7 +268,7 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
       expect(res.status).toBe(400);
     });
 
-    it('rejects a new FEED item with neither nutrition nor an ingredient', async () => {
+    it('rejects a new FEED item without nutrition', async () => {
       const name = unique('E2E-P2-NoNutrition');
       const res = await post({
         lines: [
@@ -538,7 +534,7 @@ describe('Purchasing — inline new item + correctness (e2e, Business UX Phase 2
       paidAmount: '1000.00',
     });
     expect(rows.get(part.id)).toMatchObject({
-      paymentStatus: 'UNPAID',
+      paymentStatus: 'PARTIALLY_PAID', // the up-front part counts as paid (owner option A)
       outstanding: '600.00',
       paidAmount: '400.00',
     });

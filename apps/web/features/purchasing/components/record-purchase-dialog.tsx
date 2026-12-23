@@ -1,6 +1,6 @@
 "use client"; // form state + line-item field array + mutation
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { todayLocalIso } from "@/lib/local-date";
 import { Controller, useFieldArray, useForm, type UseFormReturn } from "react-hook-form";
@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ArrowRightToLine, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/errors";
+import { useIdempotencyKey } from "../hooks/use-idempotency-key";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
@@ -17,9 +18,10 @@ import { Textarea } from "@rakhal/ui/ui/textarea";
 import { Label } from "@rakhal/ui/ui/label";
 import { Button } from "@rakhal/ui/ui/button";
 import { MoneyInput } from "@rakhal/ui/shared/money-input";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/constants/i18n";
 import { ItemPicker } from "./item-picker";
+import { toNutritionInput } from "@/features/inventory/nutrition";
 import { NewItemSheet, type NewItemResult } from "./new-item-sheet";
 import { SupplierPicker } from "./supplier-picker";
 import { useCreatePurchase } from "../hooks/use-purchasing";
@@ -83,7 +85,7 @@ function toLinePayload(line: PurchaseLineFormInput): CreatePurchaseLinePayload {
     batchCode: line.itemKind === "MEDICINE" ? line.batchCode?.trim() || undefined : undefined,
   };
   if (line.newItem) {
-    const { kind, name, unitId, medicineType, medicineCategory, ingredientId, feedClass } = line.newItem;
+    const { kind, name, unitId, medicineType, medicineCategory, feedClass, feedSubType, nutrition } = line.newItem;
     return {
       ...base,
       newItem: {
@@ -91,7 +93,7 @@ function toLinePayload(line: PurchaseLineFormInput): CreatePurchaseLinePayload {
         name: name.trim(),
         unitId: unitId || undefined,
         ...(kind === "MEDICINE" ? { medicineType, medicineCategory } : {}),
-        ...(kind === "FEED" ? { ingredientId, feedClass } : {}),
+        ...(kind === "FEED" ? { feedClass, feedSubType, nutrition: nutrition ? toNutritionInput(nutrition) : undefined } : {}),
       },
     };
   }
@@ -160,7 +162,10 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
   const t = useTranslations("purchasing.recordPurchase");
   const locale = useLocale() as Locale;
   const createPurchase = useCreatePurchase();
+  const idempotency = useIdempotencyKey();
   const [newItemLine, setNewItemLine] = useState<number | null>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const previousCount = useRef(1);
 
   const form = useForm<PurchaseFormInput>({
     resolver: zodResolver(purchaseFormSchema),
@@ -176,13 +181,23 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
   const paymentMode = form.watch("paymentMode");
   const partAmount = form.watch("paidAmount");
 
+  // A new card appears at the end of the sideways strip: bring it into view so the user sees where to type.
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (strip && fields.length > previousCount.current) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      strip.scrollTo({ left: strip.scrollWidth, behavior: reduce ? "auto" : "smooth" });
+    }
+    previousCount.current = fields.length;
+  }, [fields.length]);
+
   const total = computePurchaseTotal(lines.map((l) => ({ quantity: l.quantity || 0, unitCost: l.unitCost || 0 })));
   const paidNow = purchasePaidAmount(paymentMode, total, partAmount);
   const outstanding = computePurchaseOutstanding(total, paidNow);
 
   async function onSubmit(values: PurchaseFormInput) {
     try {
-      const purchase = await createPurchase.mutateAsync(toPayload(values));
+      const purchase = await createPurchase.mutateAsync({ dto: toPayload(values), idempotencyKey: idempotency.current() });
       const firstKind = values.lines[0]?.itemKind ?? "MEDICINE";
       toast.success(t("createdToast", { number: purchase.purchaseNumber }), {
         description: (
@@ -198,7 +213,16 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
       });
       onOpenChange(false);
     } catch (err) {
+      idempotency.afterFailure(err);
       toast.error(err instanceof ApiError ? err.message : t("genericError"));
+    }
+  }
+
+  /** A card with a problem can be off-screen in the strip: scroll the first one into view. */
+  function onInvalid(errors: typeof form.formState.errors) {
+    const first = errors.lines?.findIndex?.((line) => Boolean(line));
+    if (first !== undefined && first >= 0) {
+      document.getElementById(`purchase-line-${first}`)?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     }
   }
 
@@ -227,7 +251,7 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
       </div>
       <div className="border-t border-dashed border-border" />
 
-      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
+      <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 py-4">
           <div className="grid grid-cols-2 gap-3">
             <Controller
@@ -246,8 +270,22 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
             />
           </div>
 
-          <div className="rounded-xl bg-muted px-4 py-2.5 text-sm font-semibold text-foreground">{t("lines")}</div>
-          <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-muted py-2 pl-4 pr-2">
+            <span className="text-sm font-semibold text-foreground">
+              {t("lines")} <span className="font-normal text-muted-foreground">({formatNumber(fields.length, locale)})</span>
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={() => append(emptyLine(lines[lines.length - 1]?.itemKind ?? readLastKind()))}>
+              <Plus className="size-4" aria-hidden />
+              {t("addLine")}
+            </Button>
+          </div>
+          {/* One row, fixed height: more items add cards sideways instead of making the form taller. */}
+          <div
+            ref={stripRef}
+            role="region"
+            aria-label={t("itemsRegion")}
+            className="-mx-1 flex shrink-0 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto rounded-xl px-1 pb-3"
+          >
             {fields.map((field, index) => (
               <PurchaseLineRow
                 key={field.id}
@@ -261,17 +299,8 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
                 locale={locale}
               />
             ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => append(emptyLine(lines[lines.length - 1]?.itemKind ?? readLastKind()))}
-              className="self-start"
-            >
-              <Plus className="mr-1 size-4" aria-hidden />
-              {t("addLine")}
-            </Button>
           </div>
+          {fields.length > 1 ? <p className="-mt-2 text-xs text-muted-foreground">{t("scrollHint")}</p> : null}
 
           <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3">
             <span className="text-sm font-medium text-foreground">{t("purchaseTotal")}</span>
@@ -349,11 +378,11 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
         </div>
 
         <div className="border-t border-dashed border-border" />
-        <div className="flex gap-3 pt-5">
-          <Button type="button" variant="secondary" className="h-12 flex-1" onClick={() => onOpenChange(false)} disabled={createPurchase.isPending}>
+        <div className="grid grid-cols-2 gap-3 pt-5">
+          <Button type="button" variant="secondary" size="lg" className="h-12 w-full" onClick={() => onOpenChange(false)} disabled={createPurchase.isPending}>
             {t("cancel")}
           </Button>
-          <Button type="submit" className="h-12 flex-1" disabled={createPurchase.isPending}>
+          <Button type="submit" size="lg" className="h-12 w-full border border-primary" disabled={createPurchase.isPending}>
             {createPurchase.isPending ? "…" : t("record")}
           </Button>
         </div>
@@ -412,7 +441,13 @@ function PurchaseLineRow({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
+    <div id={`purchase-line-${index}`} className="flex w-[18.5rem] shrink-0 snap-start flex-col gap-3 rounded-xl border border-border bg-card p-3">
+      <div className="flex items-center justify-between">
+        <span className="rounded-full bg-success-tint px-2.5 py-0.5 text-xs font-semibold text-primary">{t("itemNumber", { number: formatNumber(index + 1, locale) })}</span>
+        <Button type="button" variant="ghost" size="icon" className="-my-1 -mr-1 size-8" onClick={onRemove} disabled={removeDisabled} aria-label={t("removeLine")}>
+          <Trash2 className="size-4 text-destructive" aria-hidden />
+        </Button>
+      </div>
       <ItemPicker
         kind={kind}
         onKindChange={(nextKind) => {
@@ -432,7 +467,7 @@ function PurchaseLineRow({
         onCreateNew={onCreateNew}
         error={itemIdError ? t("itemRequired") : undefined}
       />
-      <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+      <div className="grid grid-cols-2 items-end gap-2">
         <LabeledInput
           id={`lines.${index}.quantity`}
           type="number"
@@ -446,9 +481,6 @@ function PurchaseLineRow({
           name={`lines.${index}.unitCost`}
           render={({ field: costField }) => <MoneyInput id={`lines.${index}.unitCost`} label={t("unitCost")} value={costField.value} onChange={costField.onChange} />}
         />
-        <Button type="button" variant="ghost" size="icon" onClick={onRemove} disabled={removeDisabled} aria-label={t("removeLine")}>
-          <Trash2 className="size-4 text-destructive" aria-hidden />
-        </Button>
       </div>
       {kind === "MEDICINE" ? (
         <Controller
@@ -459,8 +491,8 @@ function PurchaseLineRow({
           )}
         />
       ) : null}
-      <p className="text-right text-xs text-muted-foreground">
-        {t("lineTotal")}: {formatMoney(lineTotal, locale)}
+      <p className="mt-auto border-t border-dashed border-border pt-2 text-right text-xs text-muted-foreground">
+        {t("lineTotal")}: <span className="font-semibold text-foreground">{formatMoney(lineTotal, locale)}</span>
       </p>
     </div>
   );

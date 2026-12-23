@@ -242,9 +242,13 @@ describe('Lactation comparison (e2e)', () => {
       .set(...auth(owner))
       .expect(200);
 
-    const bucket = (res.body.data as Array<{ bucketKey: string }>).find(
-      (b) => b.bucketKey === shed.id,
-    );
+    const bucket = (
+      res.body.data as Array<{
+        bucketKey: string;
+        cowCount: number;
+        avgPeakMilkYield: number;
+      }>
+    ).find((b) => b.bucketKey === shed.id);
     expect(bucket).toBeDefined();
     expect(bucket?.cowCount).toBe(2);
     expect(bucket?.avgPeakMilkYield).toBe(25);

@@ -31,6 +31,7 @@ import {
 } from '../src/modules/subscription/domain/subscription-features';
 import { DEFAULT_CHART_OF_ACCOUNTS } from '../src/modules/finance-v2/ledger/domain/default-chart-of-accounts';
 import { isAnomaly } from '../src/modules/milk/domain/milk-anomaly';
+import { seedStarterFeedItems } from '../src/modules/inventory/application/starter-feed-items';
 import { seedDemoDataset } from './seed-demo-data';
 import { seedTestAccounts } from './seed-test-accounts';
 
@@ -672,7 +673,7 @@ async function seedDemoFinance(
  * stored directly on Medicine/Equipment/FeedItem. `isSystemDefault` rows, `farmId: null`,
  * visible to every farm; a farm can additionally create its own custom `Unit` row (`farmId`
  * set) via `POST /inventory/units`. Same "system catalogue + farm-custom rows" seam as
- * `seedFeedIngredients` below. Stable ids so re-seeding is idempotent.
+ * the feed catalogue is no longer global. Stable ids so re-seeding is idempotent.
  */
 async function seedUnits(): Promise<void> {
   type UnitDef = {
@@ -820,283 +821,8 @@ async function seedIncomeCategories(): Promise<void> {
 }
 
 /**
- * Global feed-ingredient catalogue (PRD §4.1 / §12.1). These are Rakhal-Admin
- * defaults; until the Admin panel exists (RAKHAL-110) they ship as seeded
- * `isSystemDefault` rows. Values are plausible INRA/NRC/BAU references for common
- * Bangladesh dairy feeds — review/refine with the Admin nutritionist.
- */
-async function seedFeedIngredients(): Promise<void> {
-  type Ing = {
-    id: string;
-    nameEn: string;
-    nameBn: string;
-    feedClass: 'FORAGE' | 'CONCENTRATE' | 'MINERAL';
-    feedSubType:
-      | 'ROUGHAGE'
-      | 'SILAGE'
-      | 'GRAIN'
-      | 'BY_PRODUCT'
-      | 'SUPPLEMENT'
-      | 'PREMIX'
-      | 'OTHER';
-    dmPct: number;
-    cpPct: number;
-    meMjPerKgDm: number;
-    fatPct: number;
-    ndfPct: number;
-    price: number;
-    source: string;
-  };
-  // feedClass/feedSubType replace the old ROUGHAGE/CONCENTRATE/SILAGE/SUPPLEMENT/BY_PRODUCT
-  // category (feed_taxonomy_unification) — dcp/mineral_mix/salt were previously mistagged
-  // SUPPLEMENT for lack of a MINERAL category; now correctly FORAGE is the umbrella-consistent
-  // class name for roughage/silage, and minerals get their own class.
-  const ingredients: Ing[] = [
-    {
-      id: 'feed_napier',
-      nameEn: 'Napier grass',
-      nameBn: 'নেপিয়ার ঘাস',
-      feedClass: 'FORAGE',
-      feedSubType: 'ROUGHAGE',
-      dmPct: 20,
-      cpPct: 9,
-      meMjPerKgDm: 8.5,
-      fatPct: 2,
-      ndfPct: 65,
-      price: 5,
-      source: 'BAU',
-    },
-    {
-      id: 'feed_green_maize',
-      nameEn: 'Green maize fodder',
-      nameBn: 'কাঁচা ভুট্টা',
-      feedClass: 'FORAGE',
-      feedSubType: 'ROUGHAGE',
-      dmPct: 22,
-      cpPct: 9,
-      meMjPerKgDm: 9.5,
-      fatPct: 2.5,
-      ndfPct: 55,
-      price: 6,
-      source: 'INRA 2018',
-    },
-    {
-      id: 'feed_rice_straw',
-      nameEn: 'Rice straw',
-      nameBn: 'ধানের খড়',
-      feedClass: 'FORAGE',
-      feedSubType: 'ROUGHAGE',
-      dmPct: 90,
-      cpPct: 4,
-      meMjPerKgDm: 6.5,
-      fatPct: 1.5,
-      ndfPct: 75,
-      price: 8,
-      source: 'BAU',
-    },
-    {
-      id: 'feed_maize_silage',
-      nameEn: 'Maize silage',
-      nameBn: 'ভুট্টা সাইলেজ',
-      feedClass: 'FORAGE',
-      feedSubType: 'SILAGE',
-      dmPct: 30,
-      cpPct: 8,
-      meMjPerKgDm: 10,
-      fatPct: 3,
-      ndfPct: 45,
-      price: 12,
-      source: 'INRA 2018',
-    },
-    {
-      id: 'feed_wheat_bran',
-      nameEn: 'Wheat bran',
-      nameBn: 'গমের ভুসি',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'BY_PRODUCT',
-      dmPct: 88,
-      cpPct: 17,
-      meMjPerKgDm: 11.5,
-      fatPct: 4,
-      ndfPct: 40,
-      price: 38,
-      source: 'NRC 2001',
-    },
-    {
-      id: 'feed_rice_polish',
-      nameEn: 'Rice polish (bran)',
-      nameBn: 'চালের কুঁড়া',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'BY_PRODUCT',
-      dmPct: 90,
-      cpPct: 13,
-      meMjPerKgDm: 11,
-      fatPct: 12,
-      ndfPct: 25,
-      price: 35,
-      source: 'BAU',
-    },
-    {
-      id: 'feed_maize_grain',
-      nameEn: 'Maize grain (crushed)',
-      nameBn: 'ভুট্টার দানা',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'GRAIN',
-      dmPct: 88,
-      cpPct: 9,
-      meMjPerKgDm: 13.5,
-      fatPct: 4,
-      ndfPct: 11,
-      price: 42,
-      source: 'NRC 2001',
-    },
-    {
-      id: 'feed_soybean_meal',
-      nameEn: 'Soybean meal',
-      nameBn: 'সয়াবিন মিল',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'GRAIN',
-      dmPct: 90,
-      cpPct: 44,
-      meMjPerKgDm: 12.5,
-      fatPct: 1.5,
-      ndfPct: 13,
-      price: 70,
-      source: 'NRC 2001',
-    },
-    {
-      id: 'feed_mustard_cake',
-      nameEn: 'Mustard oil cake',
-      nameBn: 'সরিষার খৈল',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'GRAIN',
-      dmPct: 90,
-      cpPct: 32,
-      meMjPerKgDm: 11,
-      fatPct: 9,
-      ndfPct: 30,
-      price: 55,
-      source: 'BAU',
-    },
-    {
-      id: 'feed_sesame_cake',
-      nameEn: 'Sesame (til) oil cake',
-      nameBn: 'তিলের খৈল',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'GRAIN',
-      dmPct: 92,
-      cpPct: 35,
-      meMjPerKgDm: 11.5,
-      fatPct: 10,
-      ndfPct: 20,
-      price: 60,
-      source: 'BAU',
-    },
-    {
-      id: 'feed_khesari_bran',
-      nameEn: 'Khesari (lentil) bran',
-      nameBn: 'খেসারির ভুসি',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'BY_PRODUCT',
-      dmPct: 89,
-      cpPct: 18,
-      meMjPerKgDm: 10.5,
-      fatPct: 2,
-      ndfPct: 35,
-      price: 30,
-      source: 'BAU',
-    },
-    {
-      id: 'feed_molasses',
-      nameEn: 'Molasses',
-      nameBn: 'চিটাগুড়',
-      feedClass: 'CONCENTRATE',
-      feedSubType: 'SUPPLEMENT',
-      dmPct: 75,
-      cpPct: 4,
-      meMjPerKgDm: 12.5,
-      fatPct: 0,
-      ndfPct: 0,
-      price: 28,
-      source: 'INRA 2018',
-    },
-    {
-      id: 'feed_dcp',
-      nameEn: 'Di-calcium phosphate (DCP)',
-      nameBn: 'ডিসিপি',
-      feedClass: 'MINERAL',
-      feedSubType: 'PREMIX',
-      dmPct: 97,
-      cpPct: 0,
-      meMjPerKgDm: 0,
-      fatPct: 0,
-      ndfPct: 0,
-      price: 60,
-      source: 'NRC 2001',
-    },
-    {
-      id: 'feed_mineral_mix',
-      nameEn: 'Mineral & vitamin mixture',
-      nameBn: 'মিনারেল মিক্সচার',
-      feedClass: 'MINERAL',
-      feedSubType: 'PREMIX',
-      dmPct: 98,
-      cpPct: 0,
-      meMjPerKgDm: 0,
-      fatPct: 0,
-      ndfPct: 0,
-      price: 80,
-      source: 'NRC 2001',
-    },
-    {
-      id: 'feed_salt',
-      nameEn: 'Common salt',
-      nameBn: 'খাবার লবণ',
-      feedClass: 'MINERAL',
-      feedSubType: 'OTHER',
-      dmPct: 99,
-      cpPct: 0,
-      meMjPerKgDm: 0,
-      fatPct: 0,
-      ndfPct: 0,
-      price: 15,
-      source: 'NRC 2001',
-    },
-  ];
-
-  const now = new Date();
-  for (const i of ingredients) {
-    const data = {
-      nameEn: i.nameEn,
-      nameBn: i.nameBn,
-      feedClass: i.feedClass,
-      feedSubType: i.feedSubType,
-      dmPct: i.dmPct,
-      cpPct: i.cpPct,
-      meMjPerKgDm: i.meMjPerKgDm,
-      fatPct: i.fatPct,
-      ndfPct: i.ndfPct,
-      nutritionSourceNote: i.source,
-      nutritionSource: 'REFERENCE' as const,
-      currentPricePerKg: i.price,
-      priceUpdatedAt: now,
-      isAvailableBd: true,
-      isSystemDefault: true,
-      deletedAt: null,
-    };
-    await prisma.feedIngredient.upsert({
-      where: { id: i.id },
-      update: data,
-      create: { id: i.id, ...data },
-    });
-  }
-  console.log(`✔ feed ingredients seeded (${ingredients.length})`);
-}
-
-/**
  * Default reproductive (synchronization) protocols (RAKHAL-214, PRD §9.8). Global
- * `isSystemDefault` templates (farmId = null) any farm can apply or clone, mirroring
- * the feed-ingredient catalogue seam. Day numbers are protocol day offsets.
+ * `isSystemDefault` templates (farmId = null) any farm can apply or clone. Day numbers are protocol day offsets.
  */
 async function seedReproProtocols(): Promise<void> {
   type Step = {
@@ -1645,8 +1371,8 @@ async function seedDemoDashboardHistory(
             items: {
               create: [
                 {
-                  ingredientId: 'feed_napier',
-                  ingredientName: 'Napier grass',
+                  sourceId: concentration.id,
+                  feedName: 'Napier grass',
                   plannedKg: actualKg,
                   actualKg,
                   pricePerKg,
@@ -1724,9 +1450,8 @@ async function main(): Promise<void> {
   // Income categories (RAKHAL-350) — same global catalogue seam as Units.
   await seedIncomeCategories();
   // Moved ahead of the demo block: the full demo dataset (seedDemoDataset)
-  // references feed ingredients, repro protocols, subscription plans, and the
+  // references repro protocols, subscription plans, and the
   // legal documents by id, so those catalogues must exist before it runs.
-  await seedFeedIngredients();
   await seedReproProtocols();
   await seedSubscriptionPlans();
   await seedLegalConsent(null);
@@ -1760,6 +1485,8 @@ async function main(): Promise<void> {
       managerRoleId,
       workerRoleId,
     });
+    // Starter feed catalogue as zero-stock items (skips names the demo dataset already created).
+    await seedStarterFeedItems(prisma, demo.farmId, demo.ownerUserId);
     await seedDemoCattle(demo.farmId, demo.ownerUserId);
     await seedDemoDashboardHistory(demo.farmId, demo.ownerUserId);
   }

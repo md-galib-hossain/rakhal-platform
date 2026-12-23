@@ -916,7 +916,7 @@ export function parseCattleFeedProgram(raw: unknown): CattleFeedProgram | null {
       if (!line_id || !name) return null;
       return {
         line_id,
-        line_type: str(l.line_type) ?? 'INGREDIENT',
+        line_type: str(l.line_type) ?? 'FEED_ITEM',
         name,
         kg_per_day: num(l.kg_per_day) ?? 0,
         stock_ok: typeof l.stock_ok === 'boolean' ? l.stock_ok : true,

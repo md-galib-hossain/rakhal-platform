@@ -3,6 +3,10 @@
 Decision and rationale: [ADR-008](../decisions/ADR-008-single-vps-docker-deployment.md). This file is the
 "how". Everything here runs **on the VPS** unless it says "laptop".
 
+**Day-to-day releases during development (no real users yet): follow
+[deployment-dev-phase.md](deployment-dev-phase.md)** (merge to `main`, preview, deploy, one-off data steps, database
+change rules, release log).
+
 ```
 Cloudflare (DNS + proxy, SSL Full strict)
    -> Caddy :80/:443

@@ -13,7 +13,6 @@ import { AdminAnalyticsController } from '../controllers/admin-analytics.control
 import { AdminConfigController } from '../controllers/admin-config.controller';
 import { AdminInsightsController } from '../controllers/admin-insights.controller';
 import { AdminBillingController } from '../controllers/admin-billing.controller';
-import { AdminFeedIngredientController } from '../controllers/admin-feed-ingredient.controller';
 import { AdminReconciliationController } from '../controllers/admin-reconciliation.controller';
 import { AdminRequirementPresetController } from '../controllers/admin-requirement-preset.controller';
 import { AdminSystemController } from '../controllers/admin-system.controller';
@@ -48,7 +47,6 @@ const GUARDED_ADMIN_CONTROLLERS = [
   AdminInsightsController,
   AdminConfigController,
   AdminBillingController,
-  AdminFeedIngredientController,
   AdminReconciliationController,
   AdminRequirementPresetController,
   AdminSystemController,

@@ -29,6 +29,16 @@ export function formatNumber(value: number, locale: Locale, options?: Intl.Numbe
   return new Intl.NumberFormat(numberLocale[locale], options).format(value);
 }
 
+/**
+ * A stock quantity for display: at most 2 decimals, lakh grouping, Latin digits, so a stored float like
+ * 347.00001000000003 or 9.914286 never reaches the screen. Both locales group and print digits the same way,
+ * so `locale` only exists to keep the call shape of the other formatters.
+ */
+export function formatQuantity(value: number, locale: Locale = "en"): string {
+  if (!Number.isFinite(value)) return "";
+  return formatNumber(value, locale, { maximumFractionDigits: 2 });
+}
+
 /** Medium date, e.g. "9 Jul, 2026" (en) / "৯ জুল, ২০২৬"-style but with Latin digits in bn. */
 export function formatDate(date: Date | string, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
   const d = typeof date === "string" ? new Date(date) : date;

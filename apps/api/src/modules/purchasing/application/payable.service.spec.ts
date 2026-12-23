@@ -201,6 +201,46 @@ describe('PayableService', () => {
       );
     });
 
+    it('UNPAID stays UNPAID for a purchase paid nothing up front (payable = purchase total)', async () => {
+      mockFigures(
+        {
+          ...payable(),
+          purchase: { totalAmount: new Prisma.Decimal(30000) },
+        } as never,
+        0,
+      );
+      expect(await make().getStatus('farm-1', 'pay-1')).toBe(
+        PayableStatus.UNPAID,
+      );
+    });
+
+    it('PARTIALLY_PAID when part was paid up front and nothing allocated since (option A)', async () => {
+      // Purchase total 40,000, 10,000 paid at the counter, payable holds the 30,000 remainder.
+      mockFigures(
+        {
+          ...payable(),
+          purchase: { totalAmount: new Prisma.Decimal(40000) },
+        } as never,
+        0,
+      );
+      expect(await make().getStatus('farm-1', 'pay-1')).toBe(
+        PayableStatus.PARTIALLY_PAID,
+      );
+      expect((await make().getOutstanding('farm-1', 'pay-1')).toString()).toBe(
+        '30000',
+      );
+    });
+
+    it('an expense payable never has an up-front part (stays UNPAID until allocated)', async () => {
+      mockFigures(
+        { ...payable({ purchaseId: null }), purchase: null } as never,
+        0,
+      );
+      expect(await make().getStatus('farm-1', 'pay-1')).toBe(
+        PayableStatus.UNPAID,
+      );
+    });
+
     it('throws NotFoundException for a cross-farm/unknown payable id', async () => {
       prisma.payable.findFirst.mockResolvedValue(null);
       const service = make();
