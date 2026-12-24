@@ -354,3 +354,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, claude-code (e2e cleanup guard)
 
 - **An unset id in a Prisma filter matches every row.** An `afterAll` after a failed `beforeAll` removed every `FarmMember` row in a dev DB. `createTestApp()` now makes `deleteMany`/`updateMany` throw on a missing or `undefined` filter (raw SQL and `$transaction` callbacks are not covered). One Jest process also runs out of heap on the full suite: use `pnpm test:e2e --shard=1/10` ... `10/10`.
+
+## 2026-12-24, Claude Code (T-20261224-galib-09)
+
+- **A `SheetModal` does not move for the Android keyboard, so fields low in a long form are typed blind.** Jest cannot see this; type into the lowest field on the emulator. `ProtocolFormSheet` handles it locally: `scrollable={false}`, its own `ScrollView`, and a spacer of the keyboard height under it.
