@@ -120,7 +120,8 @@ export function HealthUpdateSheet({ visible, caseId, symptoms, onClose, onChange
       <FieldError message={tried && !progress ? t('health.update.error.progress') : null} testID="health-update-error-progress" />
 
       <TextField
-        label={t('health.field.temperature')}
+        label={`${t('health.field.temperature')} *`}
+        accessibilityName={t('health.field.temperature')}
         unit="°C"
         value={temperatureText}
         onChangeText={setTemperatureText}

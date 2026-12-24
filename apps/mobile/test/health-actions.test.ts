@@ -12,6 +12,7 @@ import {
   updateBody,
   type Medicine,
 } from '../src/health/case-actions-model.ts';
+import { parseCaseDetail } from '../src/health/health-model.ts';
 
 const UNITS = parseUnits([
   { id: 'ml', name: 'millilitre', symbol: 'ml', dimension: 'VOLUME', conversionToBase: '1' },
@@ -99,4 +100,14 @@ test('mortality body carries the required facts and drops empty ones', () => {
       additionalNotes: 'found in the morning',
     },
   );
+});
+
+test('a health update temperature sent as a decimal string is kept', () => {
+  const detail = parseCaseDetail({
+    id: 'h1',
+    cattle: { id: 'c1' },
+    healthUpdates: [{ id: 'u1', clinicalProgress: 'IMPROVING', temperature: '38.6', recordedAt: '2026-12-24T06:00:00.000Z' }],
+  });
+  const update = detail.events.find((e) => e.kind === 'update');
+  assert.equal(update?.kind === 'update' ? update.temperature : null, 38.6);
 });

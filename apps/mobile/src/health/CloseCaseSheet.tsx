@@ -191,7 +191,8 @@ export function CloseCaseSheet({ visible, detail, onClose, onChanged, onClosed }
             />
             <FieldError message={tried && !cause ? t('health.close.error.cause') : null} testID="health-close-error-cause" />
             <TextField
-              label={t('health.close.details')}
+              label={`${t('health.close.details')} *`}
+              accessibilityName={t('health.close.details')}
               value={notes}
               onChangeText={setNotes}
               multiline

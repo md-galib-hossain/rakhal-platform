@@ -174,6 +174,7 @@ export function LogTreatmentSheet({ visible, caseId, onClose, onChanged, onSaved
               {canPick ? (
                 <Choice
                   label={t('health.treat.source')}
+                  required
                   options={[
                     { value: 'inventory', label: t('health.treat.fromInventory') },
                     { value: 'typed', label: t('health.treat.typed') },
@@ -189,7 +190,8 @@ export function LogTreatmentSheet({ visible, caseId, onClose, onChanged, onSaved
 
               {line.manual ? (
                 <TextField
-                  label={t('health.treat.medicineName')}
+                  label={`${t('health.treat.medicineName')} *`}
+                  accessibilityName={t('health.treat.medicineName')}
                   value={line.name}
                   onChangeText={(name) => patch(line.key, { name })}
                   hint={t('health.treat.typedHint')}
@@ -233,7 +235,8 @@ export function LogTreatmentSheet({ visible, caseId, onClose, onChanged, onSaved
               )}
 
               <TextField
-                label={t('health.treat.dose')}
+                label={`${t('health.treat.dose')} *`}
+                accessibilityName={t('health.treat.dose')}
                 value={line.dose}
                 onChangeText={(dose) => patch(line.key, { dose })}
                 keyboardType="decimal-pad"

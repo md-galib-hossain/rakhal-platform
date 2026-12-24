@@ -3,8 +3,8 @@
  * line), a scrolling body, and a FIXED footer that never scrolls. `SheetModal scrollable={false}` so the footer stays put
  * above the keyboard and at 200% font. ADR-007: 1px border, no shadow.
  */
-import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, ScrollView, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { FOCUS_RING_OFFSET, FOCUS_RING_WIDTH } from '../components/internal/focus-ring.ts';
@@ -60,6 +60,18 @@ export function PurchasingSheetFrame({
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const showFooter = actions.length > 0;
+  // The sheet does not move for the Android keyboard (LESSONS 2026-12-24): a spacer of its height keeps the footer above.
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    if (!visible) return;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+      setKeyboard(0);
+    };
+  }, [visible]);
   return (
     <SheetModal
       visible={visible}
@@ -159,6 +171,7 @@ export function PurchasingSheetFrame({
             ))}
           </View>
         ) : null}
+        {keyboard > 0 ? <View style={{ height: keyboard }} testID={`${testID}-keyboard`} /> : null}
       </View>
     </SheetModal>
   );

@@ -375,3 +375,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, claude-code (mobile activity log)
 
 - **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
+
+## 2026-12-24, Claude Code (T4-S2)
+
+- **A Prisma `Decimal` reaches the app as a string.** A parser that accepts only numbers drops the value with no error (health update temperature). Accept both, and put a string in the test fixture.
