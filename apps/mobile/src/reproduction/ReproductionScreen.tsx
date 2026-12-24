@@ -41,6 +41,7 @@ import {
   type ReproStatus,
 } from './reproduction-model.ts';
 import { ProtocolsView } from './ProtocolsView.tsx';
+import { INSTANCE_TABS, STATUS_KEY, type InstanceTab } from './protocol-model.ts';
 import { useReproductionScreen } from './useReproductionScreen.ts';
 
 type ReproView = 'attention' | 'cows' | 'forecast' | 'protocols';
@@ -375,6 +376,7 @@ function ReproductionContent() {
   Object.assign(remembered, { view, group: pickedGroup, filter });
   const data = useReproductionScreen(filter);
   const [pulls, setPulls] = useState(0);
+  const [protocolTab, setProtocolTab] = useState<InstanceTab>('active');
   const { dashboard } = data;
 
   // Until the user picks one, show the first group that has work.
@@ -438,6 +440,18 @@ function ReproductionContent() {
           selected={group}
           onSelect={setPickedGroup}
           accessibilityLabel={t('repro.group.label')}
+        />
+      ) : null}
+      {view === 'protocols' ? (
+        <FilterChips
+          options={INSTANCE_TABS.map((key) => ({
+            key,
+            label: t(key === 'active' ? 'repro.proto.tab.active' : `repro.proto.tab.${STATUS_KEY[key]}`),
+            testID: `proto-tab-${key}`,
+          }))}
+          selected={protocolTab}
+          onSelect={setProtocolTab}
+          accessibilityLabel={t('repro.filter.label')}
         />
       ) : null}
       {view === 'cows' ? (
@@ -524,7 +538,7 @@ function ReproductionContent() {
     return (
       <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.xs + 2 }}>
         {item.kind === 'protocols' ? (
-          <ProtocolsView refreshKey={pulls} />
+          <ProtocolsView tab={protocolTab} refreshKey={pulls} />
         ) : item.kind === 'action' ? (
           <ActionCard row={item.row} />
         ) : item.kind === 'cow' ? (

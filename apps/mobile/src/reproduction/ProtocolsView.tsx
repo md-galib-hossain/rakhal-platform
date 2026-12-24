@@ -11,7 +11,6 @@ import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge, type StatusBadgeProps } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
-import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
@@ -19,7 +18,7 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { INSTANCE_TABS, STATUS_KEY, type Instance, type InstanceStatus, type InstanceTab } from './protocol-model.ts';
+import { STATUS_KEY, type Instance, type InstanceStatus, type InstanceTab } from './protocol-model.ts';
 import { ApplySheet, InstanceSheet, OUTCOME_LABEL } from './ProtocolSheets.tsx';
 import { useProtocols } from './useProtocols.ts';
 
@@ -32,13 +31,12 @@ const TONE: Record<InstanceStatus, StatusBadgeProps['tone']> = {
   FAILED: 'destructive',
 };
 
-export function ProtocolsView({ refreshKey }: { refreshKey: number }) {
+export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKey: number }) {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
 
-  const [tab, setTab] = useState<InstanceTab>('active');
   const [open, setOpen] = useState<Instance | null>(null);
   const [applying, setApplying] = useState<{ protocolId: string | null } | null>(null);
   const data = useProtocols(true, tab);
@@ -155,12 +153,6 @@ export function ProtocolsView({ refreshKey }: { refreshKey: number }) {
 
   return (
     <View style={{ gap: tokens.spacing.xs + 2 }} testID="proto-view">
-      <FilterChips
-        options={INSTANCE_TABS.map((key) => ({ key, label: t(key === 'active' ? 'repro.proto.tab.active' : `repro.proto.tab.${STATUS_KEY[key]}`), testID: `proto-tab-${key}` }))}
-        selected={tab}
-        onSelect={setTab}
-        accessibilityLabel={t('repro.filter.label')}
-      />
       {body}
       {open ? <InstanceSheet instance={open} animal={nameOf(open)} onClose={() => setOpen(null)} onChanged={() => void data.reload()} /> : null}
       {applying ? (

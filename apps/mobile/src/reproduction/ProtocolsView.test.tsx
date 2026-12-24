@@ -66,7 +66,7 @@ async function open(permissions: string[] = ['*']) {
   await mount(
     <h.Tree>
       <ToastProvider>
-        <ProtocolsView refreshKey={0} />
+        <ProtocolsView tab="active" refreshKey={0} />
       </ToastProvider>
     </h.Tree>,
     { locale: 'en' },
