@@ -352,6 +352,43 @@ describe('Voided documents and allocation rules (e2e, T-20261224-galib-01)', () 
     );
   });
 
+  it.each(['asc', 'desc'])(
+    'pages open receivables by due date (%s) one at a time without skipping or repeating',
+    async (sortOrder) => {
+      const day = new Date(Date.now() + 10 * 86_400_000);
+      // Two rows sharing a date, one other date and two with none.
+      for (const dueDate of [day, day, new Date(), null, null]) {
+        const { receivableId } = await createCreditSale(100);
+        await prisma.receivable.update({
+          where: { id: receivableId },
+          data: { dueDate },
+        });
+      }
+      const query = { open: 'true', sortBy: 'dueDate', sortOrder };
+      const all = (
+        await get<Row[]>('/finance/receivables', { ...query, limit: 100 })
+      ).map((r) => r.id);
+      expect(all.length).toBeGreaterThanOrEqual(5);
+
+      const paged: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const res = await request(server())
+          .get(api('/finance/receivables'))
+          .query({ ...query, limit: 1, ...(cursor ? { cursor } : {}) })
+          .set(...bearer(owner))
+          .expect(200);
+        const body = res.body as {
+          data: Row[];
+          meta: { hasNextPage: boolean; endCursor: string | null };
+        };
+        paged.push(...body.data.map((r) => r.id));
+        cursor = body.meta.hasNextPage ? body.meta.endCursor! : undefined;
+      } while (cursor && paged.length <= all.length);
+      expect(paged).toEqual(all);
+    },
+  );
+
   it('rejects a fixed asset bought in the future or worth more scrapped than new', async () => {
     const create = (body: object) =>
       request(server())
