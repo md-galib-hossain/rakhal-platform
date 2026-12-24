@@ -10880,6 +10880,7 @@ export interface components {
             financialAccountId?: string;
             /** @enum {string} */
             method: "CASH" | "BANK_TRANSFER" | "MFS";
+            notes?: string;
             referenceNumber?: string;
             transactionDate: string;
         };
@@ -11015,6 +11016,7 @@ export interface components {
             financialAccountId?: string;
             /** @enum {string} */
             method: "MFS" | "CASH" | "BANK_TRANSFER";
+            notes?: string;
             referenceNumber?: string;
             transactionDate: string;
         };
@@ -17206,7 +17208,9 @@ export interface operations {
                 dueAfter?: string;
                 dueBefore?: string;
                 limit: components["schemas"]["Object"];
+                open?: "true" | "false";
                 saleId?: string;
+                sortBy?: "createdAt" | "dueDate";
                 sortOrder: "asc" | "desc";
             };
             header?: never;

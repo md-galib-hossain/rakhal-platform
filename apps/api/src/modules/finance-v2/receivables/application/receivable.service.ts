@@ -285,6 +285,9 @@ export class ReceivableService {
     if (query.saleId) {
       where.saleId = query.saleId;
     }
+    if (query.open === 'true') {
+      where.closedAt = null;
+    }
     if (query.dueBefore || query.dueAfter) {
       where.dueDate = {
         ...(query.dueBefore ? { lte: new Date(query.dueBefore) } : {}),
@@ -294,7 +297,12 @@ export class ReceivableService {
 
     const rows = await this.prisma.receivable.findMany({
       where,
-      orderBy: [{ createdAt: query.sortOrder }, { id: query.sortOrder }],
+      orderBy: [
+        query.sortBy === 'dueDate'
+          ? { dueDate: { sort: query.sortOrder, nulls: 'last' } }
+          : { createdAt: query.sortOrder },
+        { id: query.sortOrder },
+      ],
       ...getCursorArgs(query),
       include: REFERENCE_SELECT,
     });

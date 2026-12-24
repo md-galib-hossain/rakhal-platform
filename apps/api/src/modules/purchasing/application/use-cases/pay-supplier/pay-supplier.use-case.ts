@@ -88,6 +88,7 @@ export class PaySupplierUseCase {
           method: dto.method,
           transactionDate: dto.transactionDate,
           referenceNumber: dto.referenceNumber,
+          notes: dto.notes,
         },
         tx,
       );

@@ -16,4 +16,5 @@ export interface PaySupplierInput {
   method: PaymentMethod;
   transactionDate: string;
   referenceNumber?: string;
+  notes?: string;
 }

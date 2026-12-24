@@ -18923,6 +18923,9 @@
             ],
             "type": "string"
           },
+          "notes": {
+            "type": "string"
+          },
           "referenceNumber": {
             "type": "string"
           },
@@ -19730,6 +19733,9 @@
               "CASH",
               "BANK_TRANSFER"
             ],
+            "type": "string"
+          },
+          "notes": {
             "type": "string"
           },
           "referenceNumber": {
@@ -34620,6 +34626,30 @@
             "name": "saleId",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "enum": [
+                "createdAt",
+                "dueDate"
+              ],
               "type": "string"
             }
           },

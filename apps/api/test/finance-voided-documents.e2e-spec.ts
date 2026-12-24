@@ -307,4 +307,64 @@ describe('Voided documents and allocation rules (e2e, T-20261224-galib-01)', () 
       open.reduce((s, r) => s + Number(r.outstanding), 0),
     );
   });
+
+  it('lists only open receivables, earliest due first, and keeps payment notes', async () => {
+    const paid = await createCreditSale(200);
+    const late = await createCreditSale(210);
+    const soon = await createCreditSale(220);
+    const due = (id: string, days: number) =>
+      prisma.receivable.update({
+        where: { id },
+        data: { dueDate: new Date(Date.now() + days * 86_400_000) },
+      });
+    await due(late.receivableId, 30);
+    await due(soon.receivableId, 3);
+    const res = await request(server())
+      .post(api(`/sales/${paid.sale.id}/payments`))
+      .set(...bearer(owner))
+      .send({
+        amount: 200,
+        method: 'CASH',
+        transactionDate: now(),
+        notes: 'at the gate',
+      })
+      .expect(201);
+    const paymentId = (res.body as { data: { payment: { id: string } } }).data
+      .payment.id;
+    expect(
+      (
+        await prisma.financePayment.findUniqueOrThrow({
+          where: { id: paymentId },
+        })
+      ).notes,
+    ).toBe('at the gate');
+
+    const rows = await get<Row[]>('/finance/receivables', {
+      open: 'true',
+      sortBy: 'dueDate',
+      sortOrder: 'asc',
+      limit: 100,
+    });
+    const ids = rows.map((r) => r.id);
+    expect(ids).not.toContain(paid.receivableId);
+    expect(ids.indexOf(soon.receivableId)).toBeLessThan(
+      ids.indexOf(late.receivableId),
+    );
+  });
+
+  it('rejects a fixed asset bought in the future or worth more scrapped than new', async () => {
+    const create = (body: object) =>
+      request(server())
+        .post(api('/finance/assets'))
+        .set(...bearer(owner))
+        .send({ name: 'E2E pump', purchasePrice: 1000, ...body });
+    await create({ purchaseDate: '2999-01-01' }).expect(400);
+    await create({ purchaseDate: '2020-01-01', salvageValue: 1001 }).expect(
+      400,
+    );
+    await create({ purchaseDate: '2020-01-01', salvageValue: 1000 }).expect(
+      201,
+    );
+    await prisma.fixedAsset.deleteMany({ where: { farmId } });
+  });
 });
