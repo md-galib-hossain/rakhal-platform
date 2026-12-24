@@ -1,5 +1,5 @@
 /**
- * Finance hub (T-20261224-galib-02). Same page format as Sales: KPI tiles that scroll away, then ONE sticky block
+ * Finance hub (T-20261224-galib-03). Same page format as Sales: KPI tiles that scroll away, then ONE sticky block
  * (title + filter, segment chips Overview | Transactions | Reports | Wallet) over a single FlatList. Reads need
  * `finance.read`; the Wallet needs `finance.accounts`; payable aging also needs `purchasing.read`. The receivable and
  * payable totals open the Sales invoices / Purchasing lists filtered to what is still owed: there is no second due

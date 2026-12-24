@@ -1,5 +1,5 @@
 /**
- * Finance sheets (T-20261224-galib-02): filter, transaction detail, wallet details and opening balance. All use the
+ * Finance sheets (T-20261224-galib-03): filter, transaction detail, wallet details and opening balance. All use the
  * pinned-footer frame (LESSONS 2026-12-16). Wallet writes are online only and guarded against a double tap.
  */
 import { useEffect, useRef, useState } from 'react';
