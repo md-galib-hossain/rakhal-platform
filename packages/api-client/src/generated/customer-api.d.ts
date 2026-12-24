@@ -11026,6 +11026,7 @@ export interface components {
             notes?: string;
             /** @enum {string} */
             paymentMethod?: "CASH" | "BANK_TRANSFER" | "MFS";
+            pricePerLitre?: number;
             referenceNumber?: string;
             scc?: number;
             volumeDispatchedL: number;

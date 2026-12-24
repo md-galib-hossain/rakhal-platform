@@ -108,13 +108,15 @@ export interface StockDraft {
   unit: string;
   quantity: number | null;
   unitPrice: number | null;
+  /** Last known purchase cost per unit, shown beside the selling price. */
+  costPrice: number | null;
   discount: number | null;
   notes: string;
   paid: PaidPart;
 }
 
 export function emptyStock(today: string): StockDraft {
-  return { kind: 'FEED', itemId: null, itemName: '', unit: '', quantity: null, unitPrice: null, discount: null, notes: '', paid: emptyPaid(today) };
+  return { kind: 'FEED', itemId: null, itemName: '', unit: '', quantity: null, unitPrice: null, costPrice: null, discount: null, notes: '', paid: emptyPaid(today) };
 }
 
 export function stockTotal(d: Pick<StockDraft, 'quantity' | 'unitPrice' | 'discount'>): number {
@@ -191,6 +193,10 @@ export interface MilkDraft {
   buyerName: string;
   litres: number | null;
   litresReceived: number | null;
+  /** ৳ per litre for this sale: prefilled from the buyer, editable. */
+  rate: number | null;
+  /** The buyer's saved rate, shown under the field when this sale differs. */
+  buyerRate: number | null;
   driver: string;
   reference: string;
   notes: string;
@@ -198,7 +204,7 @@ export interface MilkDraft {
 }
 
 export function emptyMilk(today: string): MilkDraft {
-  return { buyerId: null, buyerName: '', litres: null, litresReceived: null, driver: '', reference: '', notes: '', paid: emptyPaid(today) };
+  return { buyerId: null, buyerName: '', litres: null, litresReceived: null, rate: null, buyerRate: null, driver: '', reference: '', notes: '', paid: emptyPaid(today) };
 }
 
 export function validateMilk(d: MilkDraft, today: string): SellErrors {
@@ -206,14 +212,25 @@ export function validateMilk(d: MilkDraft, today: string): SellErrors {
     buyer: d.buyerId === null ? 'sales.err.buyer' : undefined,
     litres: d.litres === null || !(d.litres > 0) ? 'sales.err.litres' : undefined,
     litresReceived: d.litresReceived !== null && !(d.litresReceived >= 0) ? 'sales.err.litres' : undefined,
-    // The amount is priced by the server from the buyer's rate, so only the sign can be checked here.
-    received: receivedError(d.paid.received, null),
+    rate: d.rate === null || !(d.rate > 0) ? 'sales.err.rate' : undefined,
+    received: receivedError(d.paid.received, d.rate !== null && d.rate > 0 && d.litres !== null ? milkTotal(d) : null),
     date: dateError(d.paid.date, today),
   };
 }
 
+/** What the server will charge without quality data: the litres the buyer received (else sent) at this sale's rate. */
+export function milkTotal(d: Pick<MilkDraft, 'litres' | 'litresReceived' | 'rate'>): number {
+  return round2((d.litresReceived ?? d.litres ?? 0) * (d.rate ?? 0));
+}
+
+/** Money with paisa only when there are some (a rate of 62.50 must not show as 63). */
+export function rateText(money: (n: number, opts?: { fractionDigits?: number }) => string, rate: number): string {
+  return money(rate, { fractionDigits: Number.isInteger(rate) ? 0 : 2 });
+}
+
 export function buildMilkBody(d: MilkDraft): Record<string, unknown> {
   const body: Record<string, unknown> = { buyerId: d.buyerId, dispatchedAt: isoDay(d.paid.date), volumeDispatchedL: d.litres, ...paidFields(d.paid) };
+  if (d.rate !== null) body.pricePerLitre = d.rate;
   if (d.litresReceived !== null) body.volumeReceivedL = d.litresReceived;
   if (d.driver.trim()) body.driverName = d.driver.trim();
   if (d.notes.trim()) body.notes = d.notes.trim();
@@ -255,6 +272,8 @@ export interface BuyerOption {
   id: string;
   name: string;
   phone: string | null;
+  /** Saved price per litre. */
+  rate: number | null;
 }
 
 function rec(value: unknown): Record<string, unknown> | null {
@@ -265,8 +284,42 @@ export function parseBuyerOptions(data: unknown): BuyerOption[] {
   return (Array.isArray(data) ? data : []).flatMap((raw): BuyerOption[] => {
     const r = rec(raw);
     if (!r || typeof r.id !== 'string' || typeof r.name !== 'string') return [];
-    return [{ id: r.id, name: r.name, phone: typeof r.phone === 'string' && r.phone !== '' ? r.phone : null }];
+    return [{ id: r.id, name: r.name, phone: typeof r.phone === 'string' && r.phone !== '' ? r.phone : null, rate: typeof r.basePricePerLitre === 'number' ? r.basePricePerLitre : null }];
   });
+}
+
+/* ------------------------------------------------------------------ new buyer */
+
+export type BuyerType = 'DAIRY_COMPANY' | 'COOPERATIVE' | 'LOCAL_TRADER' | 'DIRECT_CONSUMER';
+export const BUYER_TYPES: readonly { key: BuyerType; labelKey: MessageKey }[] = [
+  { key: 'LOCAL_TRADER', labelKey: 'sales.buyer.typeTrader' },
+  { key: 'DAIRY_COMPANY', labelKey: 'sales.buyer.typeCompany' },
+  { key: 'COOPERATIVE', labelKey: 'sales.buyer.typeCooperative' },
+  { key: 'DIRECT_CONSUMER', labelKey: 'sales.buyer.typeConsumer' },
+];
+
+export interface BuyerDraft {
+  name: string;
+  phone: string;
+  type: BuyerType;
+  rate: number | null;
+}
+
+export function emptyBuyer(name: string): BuyerDraft {
+  return { name, phone: '', type: 'LOCAL_TRADER', rate: null };
+}
+
+export function validateBuyer(d: BuyerDraft): SellErrors {
+  return {
+    name: d.name.trim() === '' ? 'sales.err.buyerName' : undefined,
+    rate: d.rate === null || !(d.rate > 0) ? 'sales.err.rate' : undefined,
+  };
+}
+
+export function buildBuyerBody(d: BuyerDraft): Record<string, unknown> {
+  const body: Record<string, unknown> = { name: d.name.trim(), buyerType: d.type, basePricePerLitre: d.rate };
+  if (d.phone.trim()) body.phone = d.phone.trim();
+  return body;
 }
 
 export interface CategoryOption {

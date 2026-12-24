@@ -5,6 +5,10 @@ import {
   SELL_KINDS,
   animalPath,
   buildAnimalBody,
+  buildBuyerBody,
+  emptyBuyer,
+  milkTotal,
+  validateBuyer,
   buildIncomeBody,
   buildManureBody,
   buildMilkBody,
@@ -88,19 +92,32 @@ test('animal: the cow goes in the path, never the body; a registered buyer wins 
   assert.equal(validateAnimal({ ...ok, paid: { ...ok.paid, received: 90001 } }, TODAY).received, 'sales.err.receivedOver');
 });
 
-test('milk dispatch: buyer and litres required; the amount is priced by the server so only the sign is checked', () => {
+test('milk dispatch: buyer, litres and price required; received cannot exceed litres x price', () => {
   const d = emptyMilk(TODAY);
   assert.equal(validateMilk(d, TODAY).buyer, 'sales.err.buyer');
   assert.equal(validateMilk(d, TODAY).litres, 'sales.err.litres');
-  const ok = { ...d, buyerId: 'b1', litres: 100 };
+  const ok = { ...d, buyerId: 'b1', litres: 100, rate: 60 };
+  assert.equal(validateMilk(d, TODAY).rate, 'sales.err.rate');
+  assert.equal(milkTotal(ok), 6000);
+  assert.equal(milkTotal({ ...ok, litresReceived: 98 }), 5880);
   assert.equal(hasErrors(validateMilk(ok, TODAY)), false);
-  assert.equal(hasErrors(validateMilk({ ...ok, paid: { ...ok.paid, received: 99999 } }, TODAY)), false);
+  assert.equal(validateMilk({ ...ok, paid: { ...ok.paid, received: 6001 } }, TODAY).received, 'sales.err.receivedOver');
   assert.equal(validateMilk({ ...ok, paid: { ...ok.paid, received: -1 } }, TODAY).received, 'sales.err.received');
-  assert.deepEqual(buildMilkBody(ok), { buyerId: 'b1', dispatchedAt: '2026-12-23T00:00:00.000Z', volumeDispatchedL: 100 });
+  assert.deepEqual(buildMilkBody(ok), { buyerId: 'b1', dispatchedAt: '2026-12-23T00:00:00.000Z', volumeDispatchedL: 100, pricePerLitre: 60 });
   const full = buildMilkBody({ ...ok, litresReceived: 98, driver: ' Rahim ', reference: 'R1', paid: { received: 300, method: 'CASH', date: TODAY } });
-  assert.deepEqual(full, { buyerId: 'b1', dispatchedAt: '2026-12-23T00:00:00.000Z', volumeDispatchedL: 100, amountReceived: 300, paymentMethod: 'CASH', volumeReceivedL: 98, driverName: 'Rahim', referenceNumber: 'R1' });
+  assert.deepEqual(full, { buyerId: 'b1', dispatchedAt: '2026-12-23T00:00:00.000Z', volumeDispatchedL: 100, amountReceived: 300, paymentMethod: 'CASH', pricePerLitre: 60, volumeReceivedL: 98, driverName: 'Rahim', referenceNumber: 'R1' });
   // A reference without a payment means nothing and is not sent.
   assert.equal('referenceNumber' in buildMilkBody({ ...ok, reference: 'R1' }), false);
+});
+
+test('new buyer: name and a positive price per litre are required; blank phone is not sent', () => {
+  const d = emptyBuyer('  ');
+  assert.equal(validateBuyer(d).name, 'sales.err.buyerName');
+  assert.equal(validateBuyer(d).rate, 'sales.err.rate');
+  const ok = { ...emptyBuyer(' Karim '), rate: 62.5 };
+  assert.equal(hasErrors(validateBuyer(ok)), false);
+  assert.deepEqual(buildBuyerBody(ok), { name: 'Karim', buyerType: 'LOCAL_TRADER', basePricePerLitre: 62.5 });
+  assert.equal(parseBuyerOptions([{ id: 'b1', name: 'A', basePricePerLitre: 62.5 }])[0]!.rate, 62.5);
 });
 
 test('other income: category and a positive amount, plain date', () => {
@@ -115,8 +132,8 @@ test('other income: category and a positive amount, plain date', () => {
 
 test('picker payloads: buyers and categories parse, junk is dropped', () => {
   assert.deepEqual(parseBuyerOptions([{ id: 'b1', name: 'Milk Vita', phone: '017' }, { id: 'b2', name: 'X', phone: null }, { name: 'no id' }, 5]), [
-    { id: 'b1', name: 'Milk Vita', phone: '017' },
-    { id: 'b2', name: 'X', phone: null },
+    { id: 'b1', name: 'Milk Vita', phone: '017', rate: null },
+    { id: 'b2', name: 'X', phone: null, rate: null },
   ]);
   assert.deepEqual(parseBuyerOptions(null), []);
   assert.deepEqual(parseCategoryOptions([{ id: 'k1', name: 'Subsidy', isSystem: false }, { id: 2 }, { id: 'k3', name: 'Old', isActive: false }]), [{ id: 'k1', name: 'Subsidy' }]);

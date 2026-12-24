@@ -445,9 +445,11 @@ export class BuyerService {
     const dispatchedAt = new Date(dto.dispatchedAt);
 
     const pricedVolume = dto.volumeReceivedL ?? dto.volumeDispatchedL;
+    const basePricePerLitre = dto.pricePerLitre ?? buyer.basePricePerLitre;
+
     const breakdown = computeMilkPrice({
       volumeL: pricedVolume,
-      basePricePerLitre: buyer.basePricePerLitre,
+      basePricePerLitre,
       fatPct: dto.fatPct ?? null,
       baseFatPct: buyer.baseFatPct,
       fatBonusPer01Pct: buyer.fatBonusPer01Pct,
@@ -501,7 +503,7 @@ export class BuyerService {
             scc: dto.scc,
             discrepancyL,
             discrepancyFlagged,
-            basePricePerLitre: buyer.basePricePerLitre,
+            basePricePerLitre,
             fatBonus: breakdown.fatBonus,
             sccPenalty: breakdown.sccPenalty,
             calculatedAmount: breakdown.total,
