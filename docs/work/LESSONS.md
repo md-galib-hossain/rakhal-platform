@@ -363,3 +363,11 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **Android can cut off a wrapped badge label** ("Awaiting" for "Awaiting treatment") at 100% and 200% font; the box is sized for the whole label. `textBreakStrategy="simple"` did not help; pass `singleLine` for a short status word. Jest cannot see this; look on the device.
 - **A cached list that says "Synced" can still be empty.** A farm with over 10,000 animals needs more than 100 pages: the old page guard threw, and page 101 is also rate limited (100 requests a minute per route). `pullEntity` now waits out the 429.
+
+## 2026-12-24, claude-code (activity log hash chain)
+
+- **Read-then-insert chaining needs a lock, and `@default(now())` is the wrong order key under one.** Concurrent `record()` calls forked the chain (20 writes, 7 distinct `prevHash`). Postgres `now()` is the transaction start time, so a writer that waited for the lock can still sort before the row it chained to: set `createdAt` in code, after the lock, strictly increasing. Chains forked before the fix still fail `verify-chain`.
+
+## 2026-12-24, claude-code (full e2e run wiped dev memberships)
+
+- **`deleteMany({ where: { userId: undefined } })` deletes every row.** `notification-scheduler.e2e-spec.ts` `beforeAll` threw (`Could not generate a unique farm slug`, the dev DB is full of throwaway farms), then `afterAll` ran `farmMember.deleteMany` with an unset id and removed all memberships in the dev DB (demo logins then fail with "No farms for ..."). Guard every cleanup on the id being set. Not fixed yet; do not run the full suite against a dev DB you care about.
