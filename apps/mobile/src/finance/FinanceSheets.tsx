@@ -9,6 +9,7 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
+import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -93,12 +94,18 @@ export function TransactionSheet({ row, onClose }: { row: TransactionRow | null;
     <PurchasingSheetFrame visible title={t(typeKey(row.type))} subtitle={row.reference ?? undefined} onClose={onClose} testID="finance-transaction">
       {row.reversed ? <StatusBadge tone="neutral" label={t('finance.reversed')} /> : null}
       <InfoLine label={t('finance.detail.amount')} value={format.moneySafe(row.amount)} strong testID="finance-transaction-amount" />
-      <InfoLine
-        label={t(cashKey(row.cash))}
-        value={format.moneySafe(Math.abs(row.cash))}
-        tone={row.cash < -0.004 ? 'destructiveText' : row.cash > 0.004 ? 'primaryText' : 'foreground'}
-        testID="finance-transaction-cash"
-      />
+      {cashKey(row.cash) === 'finance.cash.none' ? (
+        <Text role="label" color="mutedForeground" testID="finance-transaction-cash">
+          {t('finance.cash.none')}
+        </Text>
+      ) : (
+        <InfoLine
+          label={t(cashKey(row.cash))}
+          value={format.moneySafe(Math.abs(row.cash))}
+          tone={row.cash < 0 ? 'destructiveText' : 'primaryText'}
+          testID="finance-transaction-cash"
+        />
+      )}
       <InfoLine label={t('finance.detail.date')} value={format.dateTimeSafe(new Date(row.at))} />
       {row.party ? <InfoLine label={t('finance.detail.party')} value={row.party} /> : null}
       {row.accounts.length > 0 ? <InfoLine label={t('finance.detail.account')} value={row.accounts.join(', ')} /> : null}

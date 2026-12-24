@@ -341,12 +341,13 @@ export interface PurchasingKpis {
 export function parseSummary(raw: unknown): PurchasingKpis | null {
   const kpis = rec(rec(raw)?.kpis);
   if (!kpis) return null;
-  const orders = rec(kpis.purchaseOrders);
+  // Each figure is `{ current, previous, changePct }` (PurchasingSummaryService).
+  const current = (key: string) => num(rec(kpis[key])?.current);
   return {
-    totalPurchases: num(kpis.totalPurchases),
-    paid: num(kpis.paidAmount),
-    payable: num(kpis.payable),
-    orders: orders ? num(orders.current) : 0,
+    totalPurchases: current('totalPurchases'),
+    paid: current('paidAmount'),
+    payable: current('payable'),
+    orders: current('purchaseOrders'),
   };
 }
 

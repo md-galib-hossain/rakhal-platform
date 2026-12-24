@@ -8,6 +8,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { BarLine, DayHeader, GroupRow, Section } from '../components/display/GroupList.tsx';
@@ -65,6 +66,8 @@ import {
   useWallet,
   type Wallet,
 } from './useFinance.ts';
+
+const FOG_HEIGHT = 16;
 
 type Row =
   | { kind: 'controls'; key: 'controls' }
@@ -442,6 +445,12 @@ function FinanceContent() {
     testID: `finance-report-${entry.key}`,
   }));
 
+  // Another tab or report is another list: it starts at the top, not where the last one was scrolled to.
+  const listRef = useRef<FlatList<Row>>(null);
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [tab, report]);
+
   // A tab this account cannot open must not stay selected.
   useEffect(() => {
     if (!tabs.includes(tab)) setTab('overview');
@@ -490,6 +499,18 @@ function FinanceContent() {
           )}
         </View>
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('finance.tabs.label')} testID="finance-tabs" />
+      </View>
+      {/* Soft fog under the sticky controls, as on Purchasing: no shadow (ADR-007). */}
+      <View pointerEvents="none" testID="finance-sticky-fog" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
+        <Svg width="100%" height={FOG_HEIGHT}>
+          <Defs>
+            <LinearGradient id="financeStickyFog" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
+              <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height={FOG_HEIGHT} fill="url(#financeStickyFog)" />
+        </Svg>
       </View>
     </View>
   );
@@ -634,6 +655,7 @@ function FinanceContent() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-finance">
       <FlatList<Row>
+        ref={listRef}
         testID="finance-list"
         data={rows}
         keyExtractor={(row) => row.key}

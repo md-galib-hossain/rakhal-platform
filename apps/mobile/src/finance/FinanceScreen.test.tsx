@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { act } from 'react';
+import { FlatList } from 'react-native';
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
@@ -183,6 +184,35 @@ describe('FinanceScreen', () => {
     await press('finance-txn-t2');
     await waitFor(() => expect(screen.getByTestId('finance-transaction-cash').props.children).toBe('৳300'));
     expect(screen.getByTestId('finance-transaction-amount').props.children).toBe('৳300');
+  });
+
+  it('a row that moved no cash says so without an amount', async () => {
+    await open();
+    await ready();
+    await waitFor(() => expect(screen.getByTestId('finance-txn-t1')).toBeTruthy());
+    await press('finance-txn-t1');
+    await waitFor(() => expect(screen.getByTestId('finance-transaction-cash').props.children).toBe('No cash moved'));
+    expect(screen.queryByText('৳0')).toBeNull();
+  });
+
+  it('keeps the soft fog under the sticky controls', async () => {
+    await open();
+    await ready();
+    expect(screen.getByTestId('finance-sticky-fog', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('switching tab or report starts the list at the top again', async () => {
+    const scroll = jest.spyOn(FlatList.prototype, 'scrollToOffset');
+    await open();
+    await ready();
+    scroll.mockClear();
+    await press('finance-tab-reports');
+    expect(scroll).toHaveBeenLastCalledWith({ offset: 0, animated: false });
+    await waitFor(() => expect(screen.getByTestId('finance-report-cashFlow')).toBeTruthy());
+    scroll.mockClear();
+    await press('finance-report-cashFlow');
+    expect(scroll).toHaveBeenLastCalledWith({ offset: 0, animated: false });
+    scroll.mockRestore();
   });
 
   it('profit and loss names the seeded accounts in the app language and keeps the farm own ones', async () => {
