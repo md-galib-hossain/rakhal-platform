@@ -1,6 +1,5 @@
-"use client"; // receivable lookup + payment-history fan-out + sheet state
+"use client"; // receivable lookup + payment history + sheet state
 
-import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowRightToLine, Ban, Banknote } from "lucide-react";
@@ -26,7 +25,7 @@ const VOIDED_STATUSES: InvoiceRow["status"][] = ["CANCELLED", "REFUNDED", "PARTI
 /**
  * Invoice detail — opened by clicking an Invoices row (or an invoice number elsewhere). Shows who it
  * was sold to (a link to the buyer's page), what was sold, the server-derived total / paid / due and
- * the payments taken against it, oldest first. Actions: **Receive payment** (`finance.create`, while
+ * the payments taken against it, oldest first. Actions: **Receive payment** (`sales.create`, while
  * something is due) and **Cancel / Refund** (`finance.reverse`, the same void mechanism the table's row
  * action uses). Cross-links go to the Dispatches tab (milk sales), Finance receivables and the Activity
  * Log. The payments come from the sale's `Receivable` (`useReceivableForSale`); a sale paid in full on
@@ -50,11 +49,8 @@ export function InvoiceDetailSheet({
   const tLineType = useTranslations("sales.overview.byProduct.lineType");
   const tMethods = useTranslations("finance.settlementsV2.methodOptions");
   const receivable = useReceivableForSale(open ? invoice?.id : undefined);
-  // `usePaymentHistory` has no per-document endpoint behind it: it loads every payment, then each one's
-  // allocations (one request each). Run it only when the user asks, never just by opening the sheet.
-  const [historyFor, setHistoryFor] = useState<string | null>(null);
-  const wantHistory = open && invoice != null && historyFor === invoice.id;
-  const history = usePaymentHistory("RECEIVABLE", wantHistory ? receivable.data?.id : undefined);
+  // Only a sale with a receivable has payments to list.
+  const history = usePaymentHistory("RECEIVABLE", receivable.data ? invoice?.id : undefined);
   const { data: accounts } = useFinancialAccounts();
   const accountName = new Map((accounts ?? []).map((a) => [a.id, a.name]));
 
@@ -143,10 +139,6 @@ export function InvoiceDetailSheet({
                 <p className="text-sm text-muted-foreground">{t("loading")}</p>
               ) : !receivable.data ? (
                 <p className="text-sm text-muted-foreground">{t("paidAtSale")}</p>
-              ) : !wantHistory ? (
-                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setHistoryFor(invoice.id)}>
-                  {t("showPayments")}
-                </Button>
               ) : history.isLoading ? (
                 <p className="text-sm text-muted-foreground">{t("loading")}</p>
               ) : history.rows.length === 0 ? (
@@ -196,7 +188,7 @@ export function InvoiceDetailSheet({
                 </Button>
               </Can>
               {due > 0 ? (
-                <Can I="finance.create">
+                <Can I="sales.create">
                   <Button type="button" className="h-12 flex-1" onClick={() => onReceive(invoice)}>
                     <Banknote className="mr-1.5 size-4" aria-hidden />
                     {t("receivePayment")}

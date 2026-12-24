@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { z } from "zod";
 
 /**
@@ -148,5 +149,8 @@ export const createAssetSchema = z.object({
   purchasePrice: z.number().min(0),
   usefulLifeYears: z.number().int().min(1).optional(),
   salvageValue: z.number().min(0).optional(),
-});
+})
+  // Same two rules as the API's `CreateFixedAssetDto`.
+  .refine((v) => v.purchaseDate <= format(new Date(), "yyyy-MM-dd"), { message: "future date", path: ["purchaseDate"] })
+  .refine((v) => v.salvageValue == null || v.salvageValue <= v.purchasePrice, { message: "above price", path: ["salvageValue"] });
 export type CreateAssetInput = z.infer<typeof createAssetSchema>;

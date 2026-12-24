@@ -334,3 +334,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-23, Claude Code session (T-20261223-galib-01, sales UX)
 
 - **Render a picker sheet beside the form sheet, not inside its body.** A `SheetModal` placed in the children of another sheet's scroller sits under that `ScrollView` in the tree, so footer checks (`hasScrollAncestor`) fail for the inner sheet. Keep only the `SelectRow` in the body and mount the picker as a sibling.
+
+## 2026-12-24, Claude Code (T-20261224-galib-01)
+
+- **API unit jest finds only the architecture spec inside a worktree under `.claude/`.** `pnpm exec jest` in
+  `apps/api` reports 1 suite / 5 tests and looks green. Fix:
+  `pnpm exec jest --testMatch "**/*.spec.ts" "**/!(*.e2e-spec).spec.ts"`.
+

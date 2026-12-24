@@ -23,6 +23,7 @@ export interface ReceiveSalePaymentInput {
   method: PaymentMethod;
   transactionDate: string;
   referenceNumber?: string;
+  notes?: string;
 }
 
 export interface ReceiveSalePaymentResult {
@@ -93,6 +94,7 @@ export class ReceiveSalePaymentUseCase {
           method: input.method,
           transactionDate: input.transactionDate,
           referenceNumber: input.referenceNumber,
+          notes: input.notes,
         },
         tx,
       );

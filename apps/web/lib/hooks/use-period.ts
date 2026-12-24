@@ -2,7 +2,8 @@
 
 import { useCallback, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { parseAsIsoDate, parseAsStringEnum, useQueryStates } from "nuqs";
+import { createParser, parseAsStringEnum, useQueryStates } from "nuqs";
+import { endOfDay, format, isValid, parse, startOfDay } from "date-fns";
 import type { Locale } from "@/lib/constants/i18n";
 import { formatDate } from "@/lib/format";
 import {
@@ -11,6 +12,17 @@ import {
   type PeriodPreset,
   type PeriodRange,
 } from "@/lib/period/presets";
+
+/** A `yyyy-MM-dd` URL day in the browser's own calendar. `parseAsIsoDate` reads and writes UTC days, which moves a
+ * Bangladesh local midnight to the day before. */
+const parseAsLocalDay = createParser({
+  parse(value) {
+    const date = parse(value, "yyyy-MM-dd", new Date());
+    return isValid(date) ? date : null;
+  },
+  serialize: (date: Date) => format(date, "yyyy-MM-dd"),
+  eq: (a: Date, b: Date) => a.getTime() === b.getTime(),
+});
 
 export interface UsePeriodResult extends PeriodRange {
   preset: PeriodPreset;
@@ -42,13 +54,13 @@ export function usePeriod(defaultPreset: Exclude<PeriodPreset, "custom"> = "this
 
   const [state, setState] = useQueryStates({
     preset: parseAsStringEnum<PeriodPreset>(PERIOD_PRESET_VALUES).withDefault(defaultPreset),
-    from: parseAsIsoDate,
-    to: parseAsIsoDate,
+    from: parseAsLocalDay,
+    to: parseAsLocalDay,
   });
 
   const range = useMemo<PeriodRange>(() => {
     if (state.preset === "custom" && state.from && state.to) {
-      return { from: state.from, to: state.to };
+      return { from: startOfDay(state.from), to: endOfDay(state.to) };
     }
     return presetToRange(state.preset === "custom" ? defaultPreset : state.preset);
   }, [state.preset, state.from, state.to, defaultPreset]);

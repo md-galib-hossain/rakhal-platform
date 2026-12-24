@@ -556,8 +556,13 @@ export class FinancialAccountService {
    * `NotFoundException` for an unknown/cross-farm id, `BadRequestException`
    * for an archived one.
    */
-  async assertAccountActive(farmId: string, id: string): Promise<void> {
-    const account = await this.getOrThrow(farmId, id);
+  /** Pass the caller's `tx`: a farm's first payment creates the wallet inside it, invisible from outside. */
+  async assertAccountActive(
+    farmId: string,
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    const account = await this.getOrThrow(farmId, id, tx);
     if (account.deletedAt) {
       throw new BadRequestException(
         'This financial account is archived and cannot receive new transactions',
@@ -597,8 +602,9 @@ export class FinancialAccountService {
   private async getOrThrow(
     farmId: string,
     id: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<FinancialAccountWithDetail> {
-    const account = await this.prisma.financialAccount.findFirst({
+    const account = await (tx ?? this.prisma).financialAccount.findFirst({
       where: { id, farmId },
       include: DETAIL_INCLUDE,
     });

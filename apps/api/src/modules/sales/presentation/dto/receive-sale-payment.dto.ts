@@ -36,4 +36,9 @@ export class ReceiveSalePaymentDto {
   @Transform(trimString)
   @IsString()
   referenceNumber?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  notes?: string;
 }

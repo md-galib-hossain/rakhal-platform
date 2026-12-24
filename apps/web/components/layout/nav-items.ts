@@ -72,7 +72,7 @@ export const navItems: NavItem[] = [
   { labelKey: "sales", href: "/sales", icon: Receipt, group: "business" },
   { labelKey: "purchasing", href: "/purchasing", icon: ShoppingCart, group: "business" },
   { labelKey: "inventory", href: "/inventory", icon: Warehouse, group: "business" },
-  { labelKey: "finance", href: "/finance", icon: Wallet, group: "finance" },
+  { labelKey: "finance", href: "/finance", icon: Wallet, group: "finance", permission: "finance.read" },
   { labelKey: "scoreboard", href: "/scoreboard", icon: Trophy, group: "insights", premiumFlag: "scoreboard.read" },
   { labelKey: "reports", href: "/reports", icon: BarChart3, group: "insights" },
   { labelKey: "taskHub", href: "/tasks", icon: ListChecks, group: "workspace" },

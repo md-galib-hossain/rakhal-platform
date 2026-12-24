@@ -97,7 +97,8 @@ export class AgingService {
         FROM "${Prisma.raw(table)}" d
         LEFT JOIN allocation_sums a ON a.doc_id = d.id
         WHERE d."farmId" = ${farmId}
-          ${table === 'Payable' ? Prisma.sql`AND d."closedAt" IS NULL` : Prisma.empty}
+          -- Closed = settled, or its sale / bill was voided. Neither is owed.
+          AND d."closedAt" IS NULL
       )
       SELECT
         ${Prisma.raw(bucketCase)} AS bucket,

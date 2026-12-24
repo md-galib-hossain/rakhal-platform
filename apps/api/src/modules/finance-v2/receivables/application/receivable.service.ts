@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Receivable } from '@prisma/client';
+import { Prisma, Receivable, SaleStatus } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { gt, gte, isZero, subtract, toStorage } from 'src/common/money';
@@ -15,6 +15,17 @@ export type ReceivableWithDerived = Receivable & {
   outstanding: string;
   status: ReceivableStatus;
 };
+
+/** A list / detail row also names what is owed and by whom. */
+export type ReceivableRow = ReceivableWithDerived & {
+  documentReference: string | null;
+  partyName: string | null;
+};
+
+const REFERENCE_SELECT = {
+  sale: { select: { saleNumber: true } },
+  customer: { select: { name: true } },
+} satisfies Prisma.ReceivableSelect;
 
 type PrismaClientLike = PrismaService | Prisma.TransactionClient;
 
@@ -154,7 +165,16 @@ export class ReceivableService {
     amount: Prisma.Decimal.Value,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
-    const outstanding = await this.getOutstanding(farmId, receivableId, tx);
+    const { receivable, outstanding } = await this.getFigures(
+      farmId,
+      receivableId,
+      tx,
+    );
+    if (receivable.closedAt) {
+      throw new BadRequestException(
+        'This receivable is closed (settled or its sale was voided) — nothing to collect',
+      );
+    }
     if (gt(amount, outstanding)) {
       throw new BadRequestException(
         'Allocation exceeds the receivable outstanding amount — a receivable cannot be over-allocated',
@@ -190,16 +210,23 @@ export class ReceivableService {
     });
   }
 
-  async findOne(
-    farmId: string,
-    receivableId: string,
-  ): Promise<ReceivableWithDerived> {
+  async findOne(farmId: string, receivableId: string): Promise<ReceivableRow> {
     const { receivable, allocated, outstanding } = await this.getFigures(
       farmId,
       receivableId,
     );
     const status = this.deriveStatus(receivable, allocated, outstanding);
-    return { ...receivable, outstanding: outstanding.toString(), status };
+    const refs = await this.prisma.receivable.findFirst({
+      where: { id: receivableId, farmId },
+      select: REFERENCE_SELECT,
+    });
+    return {
+      ...receivable,
+      outstanding: outstanding.toString(),
+      status,
+      documentReference: refs?.sale?.saleNumber ?? null,
+      partyName: refs?.customer?.name ?? null,
+    };
   }
 
   /** Payments allocated to one receivable, oldest first. Backs the sale's payment history. */
@@ -243,13 +270,23 @@ export class ReceivableService {
   async listReceivables(
     farmId: string,
     query: ListReceivablesQueryDto,
-  ): Promise<CursorPage<ReceivableWithDerived>> {
-    const where: Prisma.ReceivableWhereInput = { farmId };
+  ): Promise<CursorPage<ReceivableRow>> {
+    // A voided sale closes its receivable but the row stays, so hide it: a cancelled
+    // invoice is not owed.
+    const where: Prisma.ReceivableWhereInput = {
+      farmId,
+      sale: {
+        status: { notIn: [SaleStatus.CANCELLED, SaleStatus.REFUNDED] },
+      },
+    };
     if (query.customerId) {
       where.customerId = query.customerId;
     }
     if (query.saleId) {
       where.saleId = query.saleId;
+    }
+    if (query.open === 'true') {
+      where.closedAt = null;
     }
     if (query.dueBefore || query.dueAfter) {
       where.dueDate = {
@@ -260,8 +297,14 @@ export class ReceivableService {
 
     const rows = await this.prisma.receivable.findMany({
       where,
-      orderBy: [{ createdAt: query.sortOrder }, { id: query.sortOrder }],
+      orderBy: [
+        query.sortBy === 'dueDate'
+          ? { dueDate: { sort: query.sortOrder, nulls: 'last' } }
+          : { createdAt: query.sortOrder },
+        { id: query.sortOrder },
+      ],
       ...getCursorArgs(query),
+      include: REFERENCE_SELECT,
     });
 
     const page = toCursorPage(rows, query);
@@ -282,7 +325,14 @@ export class ReceivableService {
       const allocated = allocatedById.get(receivable.id) ?? 0;
       const outstanding = this.computeOutstanding(receivable, allocated);
       const status = this.deriveStatus(receivable, allocated, outstanding);
-      return { ...receivable, outstanding: outstanding.toString(), status };
+      const { sale, customer, ...row } = receivable;
+      return {
+        ...row,
+        outstanding: outstanding.toString(),
+        status,
+        documentReference: sale?.saleNumber ?? null,
+        partyName: customer?.name ?? null,
+      };
     });
 
     return { items, meta: page.meta };
@@ -319,6 +369,7 @@ export class ReceivableService {
     receivable: Receivable,
     allocated: Prisma.Decimal.Value,
   ): Prisma.Decimal {
+    if (receivable.closedAt) return toStorage(0);
     const raw = subtract(receivable.totalAmount, allocated);
     // Clamp defensively — outstanding should never go negative
     // (over-allocation is rejected before it can happen via
@@ -332,6 +383,9 @@ export class ReceivableService {
     allocated: Prisma.Decimal.Value,
     outstanding: Prisma.Decimal.Value,
   ): ReceivableStatus {
+    // Closed owes nothing: settled, or the sale was voided (same rule as the sale list).
+    if (receivable.closedAt) return ReceivableStatus.PAID;
+
     let status: ReceivableStatus;
     if (isZero(allocated)) {
       status = ReceivableStatus.UNPAID;

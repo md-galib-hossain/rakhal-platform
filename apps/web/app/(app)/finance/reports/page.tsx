@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { PageCard } from "@rakhal/ui/shared/page-card";
+import { FinanceAccess } from "@/features/finance/components/finance-access";
 import { ReportsView } from "@/features/finance/components/reports/reports-view";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,7 +18,9 @@ export default async function FinanceReportsPage() {
   const t = await getTranslations("finance.reportsPage");
   return (
     <PageCard title={t("title")}>
-      <ReportsView />
+      <FinanceAccess>
+        <ReportsView />
+      </FinanceAccess>
     </PageCard>
   );
 }

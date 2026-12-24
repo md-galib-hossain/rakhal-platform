@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsDateString, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString } from 'class-validator';
 import { CursorPaginationQueryDto } from 'src/common/pagination';
 import { trimString } from 'src/common/dto';
 
@@ -21,6 +21,16 @@ export class ListReceivablesQueryDto extends CursorPaginationQueryDto {
   @Transform(trimString)
   @IsString()
   saleId?: string;
+
+  /** `true`: only money still to be collected (not settled, not voided). */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  open?: 'true' | 'false';
+
+  /** `dueDate`: order by due date (undated last) instead of creation time. */
+  @IsOptional()
+  @IsIn(['createdAt', 'dueDate'])
+  sortBy?: 'createdAt' | 'dueDate';
 
   /** Only receivables due on/before this date (ISO 8601). */
   @IsOptional()

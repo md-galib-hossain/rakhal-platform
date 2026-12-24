@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowRightToLine } from "lucide-react";
-import { ApiError } from "@/lib/api/errors";
 import { useIdempotencyKey } from "../hooks/use-idempotency-key";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { LabeledInput, LabeledSelectTrigger } from "@rakhal/ui/ui/labeled-field";
@@ -75,8 +74,7 @@ function RecordExpenseDialogBody({ onOpenChange }: { onOpenChange: (open: boolea
       toast.success(t("createdToast"));
       onOpenChange(false);
     } catch (err) {
-      idempotency.afterFailure(err);
-      toast.error(err instanceof ApiError ? err.message : t("genericError"));
+      idempotency.handleFailure(err, { genericError: t("genericError"), close: () => onOpenChange(false) });
     }
   }
 

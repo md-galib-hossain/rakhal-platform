@@ -9,6 +9,7 @@ import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { SourceReference } from "@/components/shared/source-reference";
 import { useTransactionsList } from "./hooks";
+import { sourceLink } from "./source-link";
 import type { TransactionRow, TransactionsFilters } from "./types";
 
 const STATUS_VARIANT: Record<TransactionRow["status"], ChipProps["variant"]> = {
@@ -20,9 +21,8 @@ const STATUS_VARIANT: Record<TransactionRow["status"], ChipProps["variant"]> = {
  * | Status`, cursor "load more". `Amount` renders `cashAmount` when it is genuinely non-zero (a real
  * cash movement), falling back to the neutral `amount` (document gross) for a cash-neutral row (a
  * credit sale) — same heuristic `overview/recent-transactions-panel.tsx` (RAKHAL-383) already
- * established, kept consistent rather than inventing a second convention. `Reference` links to
- * `source.href` when the backend provides one (drill-through wiring itself is RAKHAL-392's own
- * scope — this just doesn't waste the field the backend already sends). */
+ * established, kept consistent rather than inventing a second convention. `Reference` links to the
+ * existing list page for its source (`source-link.ts`). */
 export function TransactionsTable({ filters }: { filters: TransactionsFilters }) {
   const t = useTranslations("finance.transactionsV2");
   const query = useTransactionsList(filters);
@@ -45,7 +45,8 @@ export function TransactionsTable({ filters }: { filters: TransactionsFilters })
         header: t("columns.reference"),
         cell: ({ row }) => {
           const { reference, source } = row.original;
-          return <SourceReference label={reference ?? t("noReference")} href={source.href} />;
+          const href = sourceLink(source.type, reference, row.original.transactionDate);
+          return <SourceReference label={reference ?? t("noReference")} href={href} />;
         },
       },
       {

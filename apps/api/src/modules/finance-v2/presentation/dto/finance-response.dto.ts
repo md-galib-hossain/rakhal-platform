@@ -182,6 +182,18 @@ export class ReceivableResponseDto {
   status!: ReceivableStatus;
 }
 
+/** A receivable list / detail row. */
+export class ReceivableRowResponseDto extends ReceivableResponseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Sale number of the invoice.',
+  })
+  documentReference!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Buyer name.' })
+  partyName!: string | null;
+}
+
 // ─── Transfers (read-only: creation is disabled) ───────────────────────────
 
 export class TransferResponseDto {
@@ -231,8 +243,10 @@ export type FinanceShapeGuards = [
   Assert<Same<Ret<Pay, 'findAll'>, PaymentResponseDto[]>>,
   Assert<Same<Ret<Pay, 'findOne'>, PaymentWithAllocationsResponseDto>>,
   Assert<Same<Ret<Pay, 'allocatePayment'>, PaymentAllocationDto[]>>,
-  Assert<Same<Ret<Rec, 'findOne'>, ReceivableResponseDto>>,
-  Assert<Same<Ret<Rec, 'listReceivables'>, CursorPage<ReceivableResponseDto>>>,
+  Assert<Same<Ret<Rec, 'findOne'>, ReceivableRowResponseDto>>,
+  Assert<
+    Same<Ret<Rec, 'listReceivables'>, CursorPage<ReceivableRowResponseDto>>
+  >,
   Assert<Same<Ret<TransferService, 'findAll'>, TransferResponseDto[]>>,
   Assert<Same<Ret<TransferService, 'findOne'>, TransferResponseDto>>,
 ];
