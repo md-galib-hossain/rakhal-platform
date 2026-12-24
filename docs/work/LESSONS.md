@@ -382,3 +382,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
   "পরিশোধের তারিখ" at normal font (fine at 200%, after a fresh relaunch, accessibility tree complete).
   `flexGrow: 1` on the label (keeping `flexShrink: 1`) fixed it. Do not use `flex: 1` there: a long value
   then squeezes the label to one glyph per line.
+
+## 2026-12-24, Claude Code (T4-S2)
+
+- **A Prisma `Decimal` reaches the app as a string.** A parser that accepts only numbers drops the value with no error (health update temperature). Accept both, and put a string in the test fixture.

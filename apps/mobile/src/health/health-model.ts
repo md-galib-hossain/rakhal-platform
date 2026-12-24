@@ -303,7 +303,8 @@ function caseEvents(r: Raw, base: SickCase, tasks: CaseTask[]): CaseEvent[] {
       id: `update-${String(u.id)}`,
       at: str(u.recordedAt) ?? '',
       progress: str(u.clinicalProgress) ?? 'STABLE',
-      temperature: num(u.temperature),
+      // A Prisma Decimal: it arrives as a string.
+      temperature: num(typeof u.temperature === 'string' && u.temperature !== '' ? Number(u.temperature) : u.temperature),
       observation: str(u.observation),
       actor: readableActor(u.recordedBy),
     });
