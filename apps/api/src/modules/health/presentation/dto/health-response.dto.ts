@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiExtraModels, ApiProperty } from '@nestjs/swagger';
 import {
   AppearanceStatus,
   AppetiteStatus,
@@ -896,6 +896,7 @@ export class HealthGridCellDto {
   @ApiProperty({ ...DATE_TIME, nullable: true }) doneAt!: Date | null;
 }
 
+@ApiExtraModels(HealthGridCellDto)
 export class HealthGridRowDto {
   @ApiProperty() runKey!: string;
   @ApiProperty({ enum: ['CASE', 'ENROLLMENT'] })

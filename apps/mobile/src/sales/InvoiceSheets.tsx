@@ -16,7 +16,7 @@ import { TextField } from '../components/forms/TextField.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { todayIso } from '../cattle/cattle-detail-model.ts';
 import { useFormat } from '../i18n/useFormat.ts';
-import { NumberField } from '../inventory/NumberField.tsx';
+import { TakaField } from './sell/TakaField.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -125,14 +125,13 @@ export function ReceiveSheet({ visible, target, onClose, onReceived }: { visible
       actions={[{ label: t('sales.receive.submit'), onPress: () => void submit(), loading: submitting, disabled: offline, testID: 'sales-receive-submit' }]}
     >
       <InfoLine label={t('sales.detail.due')} value={format.moneySafe(target.due)} strong tone="destructiveText" testID="sales-receive-due" />
-      <NumberField
+      <TakaField
         label={`${t('sales.receive.amount')} *`}
         value={draft.amount}
         onChange={(v) => {
           setDraft((d) => ({ ...d, amount: v }));
           setErrors((e) => ({ ...e, amount: undefined }));
         }}
-        decimals={2}
         error={errors.amount ? t(errors.amount) : undefined}
         testID="sales-receive-amount"
       />

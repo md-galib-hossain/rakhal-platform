@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act } from 'react';
 import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
@@ -144,6 +145,7 @@ function makeHandler(opts: Opts = {}): { handler: Handler; urls: string[]; sent:
     if (method !== 'GET') {
       if (opts.failReceive && /\/sales\/s1\/payments$/.test(url)) return fail(400, 'Payment exceeds the outstanding amount');
       sent.push({ method, url, body });
+      if (/\/buyers$/.test(url)) return ok({ id: 'b9', name: 'Karim Sweets', phone: null, basePricePerLitre: 70 });
       return ok({ id: 'new' });
     }
     if (/\/sales\/summary/.test(url)) return ok(SUMMARY);
@@ -152,7 +154,7 @@ function makeHandler(opts: Opts = {}): { handler: Handler; urls: string[]; sent:
     }
     if (/\/sales\/s\d+\/payments$/.test(url)) return ok([]);
     if (/\/sales(\?|$)/.test(url)) return listReply(SALES);
-    if (/\/buyers(\?|$)/.test(url)) return listReply([{ id: 'b1', name: 'Milk Vita', phone: '01711000111' }]);
+    if (/\/buyers(\?|$)/.test(url)) return listReply([{ id: 'b1', name: 'Milk Vita', phone: '01711000111', basePricePerLitre: 62.5 }]);
     if (/\/finance\/income\/categories/.test(url)) return ok([{ id: 'k1', name: 'Subsidy', isSystem: false, farmId: 'farm-1' }]);
     if (/\/buyers\/dispatches\/summary/.test(url)) return ok(DISPATCH_SUMMARY);
     if (/\/buyers\/dispatches(\?|$)/.test(url)) return listReply(DISPATCHES);
@@ -472,4 +474,64 @@ describe('SalesScreen', () => {
     expect(sent[0]!.url).toMatch(/\/finance\/income$/);
     expect(sent[0]!.body).toMatchObject({ categoryId: 'k1', amount: 5000 });
   });
+
+  it('Milk sale: the buyer price is prefilled per litre, editable, and sent with the dispatch', async () => {
+    const { sent } = await open();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-new')),
+      () => expect(screen.getByTestId('sales-sell-milk')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-sell-milk')),
+      () => expect(screen.getByTestId('sales-milk-buyer')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-milk-buyer')),
+      () => expect(screen.getByTestId('sales-milk-buyer-sheet-b1')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-milk-buyer-sheet-b1')),
+      () => expect(screen.getByTestId('sales-milk-rate').props.value).toBe('62.5'),
+    );
+    fireEvent.changeText(screen.getByTestId('sales-milk-litres'), '40');
+    await waitFor(() => expect(screen.getByTestId('sales-milk-total').props.children).toBe('৳2,500'));
+    fireEvent.changeText(screen.getByTestId('sales-milk-rate'), '65');
+    await waitFor(() => expect(screen.getByTestId('sales-milk-total').props.children).toBe('৳2,600'));
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-milk-save')),
+      () => expect(sent.length).toBeGreaterThan(0),
+    );
+    expect(sent[0]!.url).toMatch(/\/milk\/dispatch$/);
+    expect(sent[0]!.body).toMatchObject({ buyerId: 'b1', volumeDispatchedL: 40, pricePerLitre: 65 });
+  });
+
+  it('a new buyer can be added from the picker and is selected with their price', async () => {
+    const { sent } = await open();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-new')),
+      () => expect(screen.getByTestId('sales-sell-milk')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-sell-milk')),
+      () => expect(screen.getByTestId('sales-milk-buyer')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-milk-buyer')),
+      () => expect(screen.getByTestId('sales-milk-buyer-sheet-add')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-milk-buyer-sheet-add')),
+      () => expect(screen.getByTestId('sales-buyer-form-save')).toBeTruthy(),
+    );
+    expect(hasScrollAncestor(screen.getByTestId('sales-buyer-form-save'))).toBe(false);
+    await fireEvent.changeText(screen.getByTestId('sales-buyer-form-name'), 'Karim Sweets');
+    await fireEvent.changeText(screen.getByTestId('sales-buyer-form-rate'), '70');
+    await waitFor(() => expect(screen.getByTestId('sales-buyer-form-rate').props.value).toBe('70'));
+    await fireEvent.press(screen.getByTestId('sales-buyer-form-save'));
+    await act(async () => {});
+    await waitFor(() => expect(screen.getByTestId('sales-milk-rate').props.value).toBe('70'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toMatchObject({ name: 'Karim Sweets', buyerType: 'LOCAL_TRADER', basePricePerLitre: 70 });
+  }, 20_000);
+
 });

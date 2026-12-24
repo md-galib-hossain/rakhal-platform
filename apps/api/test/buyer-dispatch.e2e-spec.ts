@@ -379,6 +379,32 @@ describe('Buyer dispatch → tank decrement + Sale/Receivable linkage (e2e)', ()
       })
       .expect(400);
   });
+
+  it('prices a dispatch at the agreed pricePerLitre instead of the buyer rate', async () => {
+    const dispatch = await request(server())
+      .post(api('/milk/dispatch'))
+      .set(...auth(owner))
+      .send({
+        buyerId,
+        dispatchedAt: new Date().toISOString(),
+        volumeDispatchedL: 10,
+        pricePerLitre: 62.5,
+      })
+      .expect(201);
+
+    expect(dispatch.body.data.calculatedAmount).toBeCloseTo(625, 2);
+
+    await request(server())
+      .post(api('/milk/dispatch'))
+      .set(...auth(owner))
+      .send({
+        buyerId,
+        dispatchedAt: new Date().toISOString(),
+        volumeDispatchedL: 10,
+        pricePerLitre: 0,
+      })
+      .expect(400);
+  });
 });
 
 function round2(n: number): number {

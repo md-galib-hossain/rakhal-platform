@@ -33,6 +33,14 @@ export class RecordDispatchDto {
   @Min(0)
   volumeReceivedL?: number;
 
+  /** ৳ per litre agreed for this dispatch. Omitted = the buyer's saved rate.
+   * Fat bonus and SCC penalty still apply on top of it. */
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  pricePerLitre?: number;
+
   @IsOptional()
   @Transform(({ value }) => Number(value))
   @IsNumber()

@@ -330,3 +330,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **A confirm button and the sheet title can share a label ("Archive").** `getByText` then finds two; press the last one (`getAllByText(...).at(-1)`) or give the button a testID.
 - **A plan line can be a prepared recipe with no local nutrition, so plan fit comes from `POST /feed/plans/preview-fit`, not from local maths.** Minerals arrive in kg, the grid shows grams (x1000).
 - **A `justifyContent: 'space-between'` row of "title + add button" runs the button off the screen at 200% font or in Bangla.** Give the row `flexWrap: 'wrap'` with `columnGap`/`rowGap` so the button drops under the title. Two-per-row tiles (`width: '48%'`) break titles mid-word at large font: use `shouldStack(fontScale)` to make them full width, and let KPI labels take 2 lines there instead of `numberOfLines={1}`. Audit each screen at 200% in en and bn, light and dark, before calling a header done.
+
+## 2026-12-23, Claude Code session (T-20261223-galib-01, sales UX)
+
+- **Render a picker sheet beside the form sheet, not inside its body.** A `SheetModal` placed in the children of another sheet's scroller sits under that `ScrollView` in the tree, so footer checks (`hasScrollAncestor`) fail for the inner sheet. Keep only the `SelectRow` in the body and mount the picker as a sibling.

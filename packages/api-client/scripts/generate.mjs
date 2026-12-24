@@ -25,7 +25,7 @@ const spec = JSON.parse(readFileSync(specPath, "utf8"));
 // Known backend gaps: a $ref to a schema that apps/api never registered (missing @ApiExtraModels). openapi-typescript
 // refuses unresolved refs, so each is replaced by an empty schema (typed `unknown`). Any ref NOT listed here fails the
 // run, so a new gap cannot slip in; remove an entry once the backend registers the schema.
-const KNOWN_UNRESOLVED = new Set(["#/components/schemas/HealthGridCellDto"]);
+const KNOWN_UNRESOLVED = new Set();
 
 function resolves(ref) {
   let cur = spec;

@@ -1,0 +1,49 @@
+name: Mobile
+
+# Path-filtered CI for apps/mobile (docs/work/claims/T5.md). Runs only when the mobile app, a package it depends on
+# (api-client, domain, config), or the install/build config changes. ci.yml excludes @rakhal/mobile so it is not
+# checked twice; web.yml and visual.yml no longer trigger on mobile-only packages.
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "packages/api-client/**"
+      - "packages/domain/**"
+      - "packages/config/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
+      - ".github/workflows/mobile.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/api-client/**"
+      - "packages/domain/**"
+      - "packages/config/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
+      - ".github/workflows/mobile.yml"
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # No `version:` here: package.json's "packageManager" is the single source (see web.yml).
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `...` also runs the workspace packages @rakhal/mobile depends on (api-client, domain, config): lint, typecheck,
+      # node tests and jest. No device and no EAS build here (ADR-005 #7).
+      - run: pnpm turbo run lint typecheck test --filter=@rakhal/mobile...
