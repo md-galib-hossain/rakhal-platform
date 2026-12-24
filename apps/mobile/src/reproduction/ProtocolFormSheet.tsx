@@ -3,7 +3,7 @@
  * button and a backdrop tap no longer close the sheet, so a long step list is not lost by accident; Cancel does.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Keyboard, ScrollView, Switch, View } from 'react-native';
 
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -63,6 +63,18 @@ export function ProtocolFormSheet({
   const [dirty, setDirty] = useState(false);
   const nextKey = useRef(1000);
 
+  // The sheet does not move for the Android keyboard. Giving up its height here shrinks the list, and Android then
+  // scrolls the focused field into view.
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+
   const load = useCallback(async () => {
     if (!protocolId) return;
     setFailed(false);
@@ -106,9 +118,14 @@ export function ProtocolFormSheet({
         if (!dirty) onClose();
       }}
       dismissable={!busy}
+      scrollable={false}
       testID="proto-form-sheet"
     >
-      <View style={{ gap: tokens.spacing.sm, padding: tokens.spacing.md }}>
+      <ScrollView
+        style={{ flexShrink: 1 }}
+        contentContainerStyle={{ gap: tokens.spacing.sm, padding: tokens.spacing.md }}
+        keyboardShouldPersistTaps="handled"
+      >
         <SheetTitle>{t(protocolId ? 'repro.proto.form.editTitle' : 'repro.proto.form.new')}</SheetTitle>
 
         {failed ? (
@@ -227,7 +244,8 @@ export function ProtocolFormSheet({
           </>
         )}
         <Button label={t('common.cancel')} variant="secondary" onPress={onClose} disabled={busy} testID="proto-form-cancel" />
-      </View>
+      </ScrollView>
+      <View style={{ height: keyboard }} />
     </SheetModal>
   );
 }
