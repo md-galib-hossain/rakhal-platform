@@ -356,6 +356,22 @@ export function MoreScreen() {
         </Card>
       ) : null}
 
+      {can(permissions, 'activity.read') ? (
+        <Card testID="more-activity-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
+          <Heading role="h2">{t('activity.title')}</Heading>
+          <Text role="body" color="mutedForeground">
+            {t('activity.openHint')}
+          </Text>
+          <Button
+            label={t('activity.open')}
+            variant="secondary"
+            size="md"
+            onPress={() => router.push('/activity')}
+            testID="more-open-activity"
+          />
+        </Card>
+      ) : null}
+
       {/* Detailed Sync & Offline Status Section */}
       <Card testID="more-sync-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
