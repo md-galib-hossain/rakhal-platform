@@ -33,7 +33,7 @@ import { CattleBulkDock } from './CattleBulkDock.tsx';
 import { CattleCard } from './CattleCard.tsx';
 import { CattleFilterSheet } from './CattleFilterSheet.tsx';
 import { CattleHighlightsBar, CattleCategoryChips } from './CattleHighlightsBar.tsx';
-import { FilterIcon, SearchIcon, UsersIcon } from './CattleIcons.tsx';
+import { FilterIcon, SearchIcon } from './CattleIcons.tsx';
 import { UpcomingEventsSheet } from './UpcomingEventsSheet.tsx';
 import {
   computeCategoryCounts,
@@ -271,42 +271,17 @@ export function CattleList({
           backgroundColor: colors.card,
         }}
       >
-        {/* 1. All Animals Section Header + Add Animal Button */}
-        {/* Wraps: at large font or in Bangla the button drops under the count instead of running off the edge. */}
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            columnGap: tokens.spacing.sm,
-            rowGap: tokens.spacing.xs,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flexShrink: 0, maxWidth: '100%' }}>
-            {status === 'ready' && displayedItems.length > 0 ? (
-              <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }} testID="cattle-count" accessibilityLiveRegion="polite">
-                {t('cattle.count', { count: format.numberSafe(displayedItems.length) })}
-              </Text>
-            ) : (
-              <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }}>
-                {t('cattle.highlights.allAnimals')}
-              </Text>
-            )}
-          </View>
-
-          {/* Action buttons: Add New Animal */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, maxWidth: '100%' }}>
-            <Button
-              label={t('cattle.actions.addAnimal')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={handleAddAnimalPress}
-              testID="cattle-add-animal-btn"
-            />
-          </View>
+        {/* 1. All Animals Section Header */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+          {status === 'ready' && displayedItems.length > 0 ? (
+            <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }} testID="cattle-count" accessibilityLiveRegion="polite">
+              {t('cattle.count', { count: format.numberSafe(displayedItems.length) })}
+            </Text>
+          ) : (
+            <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }}>
+              {t('cattle.highlights.allAnimals')}
+            </Text>
+          )}
         </View>
 
         {/* 2. Horizontal Category Filter Chips */}
@@ -316,12 +291,13 @@ export function CattleList({
           onSelectCategory={setSelectedCategory}
         />
 
-        {/* 3. Single Row: Search Input + Filters Button + Groups Button */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
+        {/* 3. Single Row: Search + Filters + Groups + Add. At large font the buttons wrap instead of squeezing the search box. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
           {/* Search Input Bar */}
           <View
             style={{
               flex: 1,
+              minWidth: 100,
               flexDirection: 'row',
               alignItems: 'center',
               minHeight: tokens.touchTarget.min,
@@ -444,7 +420,6 @@ export function CattleList({
               flexShrink: 0,
             }}
           >
-            <UsersIcon size={15} color={filterState.animalGroupId ? colors.primary : colors.foreground} />
             <Text
               role="body"
               color={filterState.animalGroupId ? 'primary' : 'foreground'}
@@ -453,16 +428,18 @@ export function CattleList({
             >
               {t('cattle.actions.openGroups')}
             </Text>
-            {animalGroups.length > 0 ? (
-              <Text
-                role="caption"
-                color={filterState.animalGroupId ? 'primary' : 'mutedForeground'}
-                style={{ fontSize: 11, fontWeight: '700' }}
-              >
-                ({animalGroups.length})
-              </Text>
-            ) : null}
           </PressableSurface>
+
+          <Button
+            label={t('cattle.actions.addAnimalShort')}
+            accessibilityLabel={t('cattle.actions.addAnimal')}
+            leadingIcon="plus"
+            variant="primary"
+            size="md"
+            fullWidth={false}
+            onPress={handleAddAnimalPress}
+            testID="cattle-add-animal-btn"
+          />
         </View>
 
         {/* Active Filter Dismissible Chips Row */}
