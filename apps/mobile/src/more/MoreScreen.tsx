@@ -360,7 +360,7 @@ export function MoreScreen() {
       <Card testID="more-sync-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Heading role="h2">{t('more.sync')}</Heading>
-          <StatusBadge label={pillLabel} tone={pill.tone} testID="more-sync-badge" singleLine />
+          <StatusBadge label={pillLabel} tone={pill.tone} testID="more-sync-badge" />
         </View>
 
         <Text role="body" color="mutedForeground" testID="more-last-updated">

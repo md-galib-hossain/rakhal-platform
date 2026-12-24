@@ -13,7 +13,6 @@ paths:
   - apps/mobile/test/pull-large-farm.test.ts
   - apps/mobile/src/health/SickBayCard.tsx
   - apps/mobile/src/health/CaseDetailSheet.tsx
-  - apps/mobile/src/more/MoreScreen.tsx
 started: 2026-12-24
 updated: 2026-12-24
 ---
