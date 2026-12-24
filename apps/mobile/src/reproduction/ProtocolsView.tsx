@@ -1,6 +1,6 @@
 /**
- * The Protocols view of the Reproduction page: "Cows on protocol" (by status) and the templates to apply. Creating and
- * editing templates stays on the web for now.
+ * The Protocols view of the Reproduction page: "Cows on protocol" (by status) and the templates: apply any, create,
+ * edit and delete the farm's own.
  */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge, type StatusBadgeProps } from '../components/display/StatusBadge.tsx';
+import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -18,8 +19,9 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { STATUS_KEY, type Instance, type InstanceStatus, type InstanceTab } from './protocol-model.ts';
-import { ApplySheet, InstanceSheet, OUTCOME_LABEL } from './ProtocolSheets.tsx';
+import { STATUS_KEY, type Instance, type InstanceStatus, type InstanceTab, type Protocol } from './protocol-model.ts';
+import { ProtocolFormSheet } from './ProtocolFormSheet.tsx';
+import { ApplySheet, InstanceSheet, OUTCOME_LABEL, useWrite } from './ProtocolSheets.tsx';
 import { useProtocols } from './useProtocols.ts';
 
 const TONE: Record<InstanceStatus, StatusBadgeProps['tone']> = {
@@ -35,12 +37,17 @@ export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKe
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
-  const { permissions } = useAuth();
+  const { client, permissions } = useAuth();
+  const { busy, run } = useWrite();
 
   const [open, setOpen] = useState<Instance | null>(null);
   const [applying, setApplying] = useState<{ protocolId: string | null } | null>(null);
+  const [editing, setEditing] = useState<{ protocolId: string | null } | null>(null);
+  const [deleting, setDeleting] = useState<Protocol | null>(null);
   const data = useProtocols(true, tab);
   const canApply = can(permissions, 'reproduction.create');
+  const canEdit = can(permissions, 'reproduction.update');
+  const canDelete = can(permissions, 'reproduction.delete');
 
   // Pull to refresh on the page (the key changes) refetches this view too.
   const reload = useRef(data.reload);
@@ -69,6 +76,12 @@ export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKe
     padding: tokens.spacing.sm,
     gap: tokens.spacing.xs,
   } as const;
+
+  const remove = async (protocol: Protocol) => {
+    const ok = await run(() => client.delete(`/reproduction/protocols/${protocol.id}`), 'repro.proto.form.deleted');
+    setDeleting(null);
+    if (ok) void data.reload();
+  };
 
   const nameOf = (i: Instance) => data.names[i.cattleId] ?? t('repro.proto.animal');
   const heading = (key: MessageKey) => (
@@ -113,6 +126,9 @@ export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKe
         })}
 
         {heading('repro.proto.library')}
+        {canApply ? (
+          <Button label={t('repro.proto.form.new')} variant="secondary" onPress={() => setEditing({ protocolId: null })} testID="proto-new" />
+        ) : null}
         {data.protocols.map((p) => (
           <View key={p.id} style={card}>
             <Text role="body" color="foreground" style={{ fontWeight: '600' }}>
@@ -132,8 +148,30 @@ export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKe
                 {p.description}
               </Text>
             ) : null}
-            {canApply ? (
-              <View style={{ alignItems: 'flex-end' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: tokens.spacing.xs }}>
+              {p.editable && canDelete ? (
+                <Button
+                  label={t('repro.proto.form.delete')}
+                  accessibilityLabel={`${t('repro.proto.form.delete')}, ${p.name}`}
+                  variant="secondary"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() => setDeleting(p)}
+                  testID={`proto-library-delete-${p.id}`}
+                />
+              ) : null}
+              {p.editable && canEdit ? (
+                <Button
+                  label={t('repro.proto.form.edit')}
+                  accessibilityLabel={`${t('repro.proto.form.edit')}, ${p.name}`}
+                  variant="secondary"
+                  size="md"
+                  fullWidth={false}
+                  onPress={() => setEditing({ protocolId: p.id })}
+                  testID={`proto-library-edit-${p.id}`}
+                />
+              ) : null}
+              {canApply ? (
                 <Button
                   label={t('repro.proto.apply')}
                   accessibilityLabel={`${t('repro.proto.apply')}, ${p.name}`}
@@ -143,8 +181,8 @@ export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKe
                   onPress={() => setApplying({ protocolId: p.id })}
                   testID={`proto-library-apply-${p.id}`}
                 />
-              </View>
-            ) : null}
+              ) : null}
+            </View>
           </View>
         ))}
       </>
@@ -155,6 +193,21 @@ export function ProtocolsView({ tab, refreshKey }: { tab: InstanceTab; refreshKe
     <View style={{ gap: tokens.spacing.xs + 2 }} testID="proto-view">
       {body}
       {open ? <InstanceSheet instance={open} animal={nameOf(open)} onClose={() => setOpen(null)} onChanged={() => void data.reload()} /> : null}
+      {editing ? (
+        <ProtocolFormSheet protocolId={editing.protocolId} onClose={() => setEditing(null)} onSaved={() => void data.reload()} />
+      ) : null}
+      <ConfirmSheet
+        visible={deleting !== null}
+        title={t('repro.proto.form.deleteTitle')}
+        message={t('repro.proto.form.deleteMessage', { name: deleting?.name ?? '' })}
+        confirmLabel={t('repro.proto.form.delete')}
+        tone="destructive"
+        loading={busy}
+        onConfirm={() => {
+          if (deleting) void remove(deleting);
+        }}
+        onCancel={() => setDeleting(null)}
+      />
       {applying ? (
         <ApplySheet
           protocols={data.protocols}
