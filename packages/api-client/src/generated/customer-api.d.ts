@@ -11589,6 +11589,15 @@ export interface components {
             id: string;
             name: string;
         };
+        SaleDeliveryDto: {
+            dispatchNumber: string;
+            driverName: string | null;
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "CANCELLED";
+            volumeDispatchedL: number;
+            volumeReceivedL: number | null;
+        };
         SaleLineSummaryDto: {
             description: string | null;
             quantity: number;
@@ -11598,6 +11607,7 @@ export interface components {
         SaleLineType: "MILK" | "ANIMAL" | "INVENTORY" | "MANURE";
         SaleListRowResponseDto: {
             customer: components["schemas"]["SaleCustomerRefDto"] | null;
+            delivery: components["schemas"]["SaleDeliveryDto"] | null;
             /** @description Decimal string. */
             dueAmount: string;
             /** Format: date-time */
@@ -22571,6 +22581,7 @@ export interface operations {
             query: {
                 cursor?: string;
                 customerId?: string;
+                deliveryStatus?: "PENDING" | "DELIVERED" | "CANCELLED";
                 from?: string;
                 includeDrafts: components["schemas"]["Object"];
                 limit: components["schemas"]["Object"];

@@ -33,6 +33,7 @@ const SALES = [
     paymentStatus: 'PARTIALLY_PAID',
     dueDate: '2099-01-01T00:00:00.000Z',
     lineSummary: { type: 'MILK', description: 'Milk 30 L', quantity: '30' },
+    delivery: { id: 'd1', dispatchNumber: 'DSP-000001', volumeDispatchedL: 100, volumeReceivedL: null, driverName: null, status: 'PENDING' },
   },
   {
     id: 's2',
@@ -82,39 +83,6 @@ const SUMMARY = {
   topBuyers: [{ customerId: 'c1', name: 'Karim Dairy', amount: '1800', invoiceCount: 2 }],
 };
 
-const DISPATCHES = [
-  {
-    id: 'd1',
-    dispatchNumber: 'DSP-000001',
-    buyerId: 'b1',
-    buyer: { id: 'b1', name: 'Milk Vita' },
-    dispatchedAt: '2026-12-20T06:00:00.000Z',
-    volumeDispatchedL: 100,
-    volumeReceivedL: null,
-    driverName: null,
-    calculatedAmount: 6000,
-    saleId: null,
-    status: 'PENDING',
-    cancelledAt: null,
-  },
-  {
-    id: 'd2',
-    dispatchNumber: 'DSP-000002',
-    buyerId: 'b1',
-    buyer: { id: 'b1', name: 'Milk Vita' },
-    dispatchedAt: '2026-12-19T06:00:00.000Z',
-    volumeDispatchedL: 80,
-    volumeReceivedL: 79,
-    driverName: 'Rahim',
-    calculatedAmount: 4800,
-    saleId: 's9',
-    status: 'DELIVERED',
-    cancelledAt: null,
-  },
-];
-
-const DISPATCH_SUMMARY = { total: 2, delivered: { count: 1, pct: 50 }, inTransit: { count: 1, pct: 50 }, cancelled: { count: 0, pct: 0 } };
-
 function listReply(list: unknown[]) {
   return {
     status: 200,
@@ -156,8 +124,6 @@ function makeHandler(opts: Opts = {}): { handler: Handler; urls: string[]; sent:
     if (/\/sales(\?|$)/.test(url)) return listReply(SALES);
     if (/\/buyers(\?|$)/.test(url)) return listReply([{ id: 'b1', name: 'Milk Vita', phone: '01711000111', basePricePerLitre: 62.5 }]);
     if (/\/finance\/income\/categories/.test(url)) return ok([{ id: 'k1', name: 'Subsidy', isSystem: false, farmId: 'farm-1' }]);
-    if (/\/buyers\/dispatches\/summary/.test(url)) return ok(DISPATCH_SUMMARY);
-    if (/\/buyers\/dispatches(\?|$)/.test(url)) return listReply(DISPATCHES);
     return ok([]);
   };
   return { handler, urls, sent };
@@ -325,9 +291,8 @@ describe('SalesScreen', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('a read-only role (sales.read) can look but has no Receive, no reverse and no Dispatches tab', async () => {
+  it('a read-only role (sales.read) can look but has no Receive and no reverse', async () => {
     await openInvoices({ permissions: ['sales.read'] });
-    expect(screen.queryByTestId('sales-tab-dispatches')).toBeNull();
     await tapUntil(
       () => fireEvent.press(screen.getByTestId('sales-invoice-s1')),
       () => expect(screen.getByTestId('sales-detail-status')).toBeTruthy(),
@@ -351,27 +316,15 @@ describe('SalesScreen', () => {
     expect(urls.some((u) => /\/sales/.test(u))).toBe(false);
   });
 
-  it('Dispatches tab lists dispatches and shows the in-transit and delivered counts', async () => {
-    await open();
-    await waitFor(() => expect(screen.getByTestId('sales-tab-dispatches')).toBeTruthy());
-    fireEvent.press(screen.getByTestId('sales-tab-dispatches'));
-    await waitFor(() => expect(screen.getByTestId('sales-dispatch-d1')).toBeTruthy());
-    expect(within(screen.getByTestId('sales-dispatch-d1')).getByText('In transit')).toBeTruthy();
-    expect(within(screen.getByTestId('sales-dispatch-d2')).getByText('Delivered')).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('sales-dispatch-kpis-delivered-value').props.children).toBe('1'));
-  });
-
-  it('Confirm receipt PATCHes the litres with an Idempotency-Key and the driver', async () => {
-    const { h, sent } = await open();
-    await waitFor(() => expect(screen.getByTestId('sales-tab-dispatches')).toBeTruthy());
-    fireEvent.press(screen.getByTestId('sales-tab-dispatches'));
-    await waitFor(() => expect(screen.getByTestId('sales-dispatch-d1')).toBeTruthy());
+  it('a milk invoice shows litres and delivery status, and Confirm receipt PATCHes with an Idempotency-Key', async () => {
+    const { h, sent } = await openInvoices();
+    expect(screen.getByTestId('sales-invoice-s1').props.accessibilityLabel).toContain('In transit');
     await tapUntil(
-      () => fireEvent.press(screen.getByTestId('sales-dispatch-d1')),
-      () => expect(screen.getByTestId('sales-dispatch-receipt')).toBeTruthy(),
+      () => fireEvent.press(screen.getByTestId('sales-invoice-s1')),
+      () => expect(screen.getByTestId('sales-delivery-receipt')).toBeTruthy(),
     );
     await tapUntil(
-      () => fireEvent.press(screen.getByTestId('sales-dispatch-receipt')),
+      () => fireEvent.press(screen.getByTestId('sales-delivery-receipt')),
       () => expect(screen.getByTestId('sales-receipt-submit')).toBeTruthy(),
     );
     expect(hasScrollAncestor(screen.getByTestId('sales-receipt-submit'))).toBe(false);
@@ -387,6 +340,23 @@ describe('SalesScreen', () => {
     expect(sent[0]!.body).toMatchObject({ volumeReceivedL: 100, driverName: 'Rahim' });
     const req = h.api.requests.find((r) => r.method === 'PATCH')!;
     expect(req.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('choosing Milk in the filters offers delivery states and sends both to the server', async () => {
+    const { urls } = await openInvoices();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-filters-button')),
+      () => expect(screen.getByTestId('sales-filter-product-MILK')).toBeTruthy(),
+    );
+    expect(screen.queryByTestId('sales-filter-delivery-PENDING')).toBeNull();
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-filter-product-MILK')),
+      () => expect(screen.getByTestId('sales-filter-delivery-PENDING')).toBeTruthy(),
+    );
+    await tapUntil(
+      () => fireEvent.press(screen.getByTestId('sales-filter-delivery-PENDING')),
+      () => expect(urls.some((u) => /lineType=MILK/.test(u) && /deliveryStatus=PENDING/.test(u))).toBe(true),
+    );
   });
 
   it('renders in Bangla at 200% font with real words, never a raw key', async () => {

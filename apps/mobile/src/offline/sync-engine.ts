@@ -45,6 +45,8 @@ export interface EngineDeps {
   pullIntervalMs?: number;
   /** How long to wait before re-probing after finding the device offline (default 30 s). */
   offlineRecheckMs?: number;
+  /** Called after the server accepted a queued write, so screens showing that data can reload. */
+  onSent?: (row: OutboxRow) => void;
 }
 
 const defaultTimers: Timers = {
@@ -128,6 +130,7 @@ export function createSyncEngine(deps: EngineDeps) {
       switch (outcome.kind) {
         case 'done':
           await outbox.complete(row.localId, outcome.result);
+          deps.onSent?.(row);
           break;
         case 'conflict':
           await outbox.markConflict(row.localId, outcome.conflict, outcome.result);

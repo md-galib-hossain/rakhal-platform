@@ -10,6 +10,8 @@ import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
+import { Button } from '../components/actions/Button.tsx';
+import { ReceiptSheet } from './DispatchSheets.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
@@ -25,13 +27,17 @@ import { DateField } from '../purchasing/Pickers.tsx';
 import { FieldHeader, InfoLine, PurchasingSheetFrame, type FooterAction } from '../purchasing/PurchasingSheetFrame.tsx';
 import { parseDay } from '../purchasing/purchasing-model.ts';
 import {
+  DISPATCH_STATUS_KEY,
+  DISPATCH_TONE,
   INVOICE_DISPLAY_KEY,
   INVOICE_TONE,
   LINE_TYPE_KEY,
   PAY_METHODS,
   addDays,
   buildReceiveBody,
+  canConfirmReceipt,
   canReceive,
+  shortfall,
   emptyReceive,
   invoiceDisplay,
   messageOf,
@@ -240,6 +246,7 @@ function InvoiceDetailContent({ row, onClose, onChanged }: { row: InvoiceRow; on
   const payments = useSalePayments(row.id);
   const [receiveTarget, setReceiveTarget] = useState<ReceiveTarget | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -288,7 +295,7 @@ function InvoiceDetailContent({ row, onClose, onChanged }: { row: InvoiceRow; on
         <StatusBadge tone={INVOICE_TONE[display]} label={t(INVOICE_DISPLAY_KEY[display])} testID="sales-detail-status" />
         <View style={{ gap: tokens.spacing.xs }}>
           <InfoLine label={t('sales.detail.date')} value={day(row.date)} />
-          {row.lineType ? <InfoLine label={t('sales.detail.product')} value={`${t(LINE_TYPE_KEY[row.lineType])}${row.lineDescription ? ` · ${row.lineDescription}` : ''}`} /> : null}
+          {row.lineType ? <InfoLine label={t('sales.detail.product')} value={`${t(LINE_TYPE_KEY[row.lineType])}${row.lineDescription && !row.delivery ? ` · ${row.lineDescription}` : ''}`} /> : null}
           <InfoLine label={t('sales.detail.total')} value={format.moneySafe(row.total)} strong testID="sales-detail-total" />
           <InfoLine label={t('sales.detail.paid')} value={format.moneySafe(row.paid)} testID="sales-detail-paid" />
           <InfoLine
@@ -300,6 +307,27 @@ function InvoiceDetailContent({ row, onClose, onChanged }: { row: InvoiceRow; on
           />
           {row.dueDate && row.due > 0.004 && row.status === 'CONFIRMED' ? <InfoLine label={t('sales.detail.dueDate')} value={day(row.dueDate)} /> : null}
         </View>
+        {row.delivery ? (
+          <View style={{ gap: tokens.spacing.xs }} testID="sales-detail-delivery">
+            <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
+              {t('sales.detail.delivery')}
+            </Text>
+            <View style={{ alignSelf: 'flex-start' }}>
+              <StatusBadge tone={DISPATCH_TONE[row.delivery.status]} label={t(DISPATCH_STATUS_KEY[row.delivery.status])} testID="sales-delivery-status" />
+            </View>
+            <InfoLine label={t('sales.dispatch.sent')} value={`${format.numberSafe(row.delivery.litres, { fractionDigits: 2 })} ${t('sales.unit.litre')}`} />
+            <InfoLine label={t('sales.dispatch.received')} value={row.delivery.received === null ? '–' : `${format.numberSafe(row.delivery.received, { fractionDigits: 2 })} ${t('sales.unit.litre')}`} />
+            {shortfall(row.delivery.litres, row.delivery.received) !== 0 ? (
+              <Text role="label" color="mutedForeground" testID="sales-delivery-gap">
+                {t(shortfall(row.delivery.litres, row.delivery.received) > 0 ? 'sales.receipt.short' : 'sales.receipt.over', { litres: format.numberSafe(Math.abs(shortfall(row.delivery.litres, row.delivery.received)), { fractionDigits: 2 }) })}
+              </Text>
+            ) : null}
+            <InfoLine label={t('sales.dispatch.driver')} value={row.delivery.driver ?? '–'} />
+            {can(permissions, 'finance.update') && canConfirmReceipt(row.delivery) ? (
+              <Button label={t('sales.dispatch.confirmReceipt')} variant="secondary" size="md" onPress={() => setReceiptOpen(true)} disabled={offline} testID="sales-delivery-receipt" />
+            ) : null}
+          </View>
+        ) : null}
         <PaymentList payments={payments.data ?? []} status={payments.status} />
       </PurchasingSheetFrame>
       <ReceiveSheet
@@ -312,10 +340,19 @@ function InvoiceDetailContent({ row, onClose, onChanged }: { row: InvoiceRow; on
           onChanged();
         }}
       />
+      <ReceiptSheet
+        visible={receiptOpen}
+        row={row.delivery}
+        onClose={() => setReceiptOpen(false)}
+        onSaved={() => {
+          setReceiptOpen(false);
+          onChanged();
+        }}
+      />
       <ConfirmSheet
         visible={confirm}
         title={t(action === 'refund' ? 'sales.detail.refundTitle' : 'sales.detail.cancelTitle')}
-        message={t(action === 'refund' ? 'sales.detail.refundMessage' : 'sales.detail.cancelMessage')}
+        message={`${t(action === 'refund' ? 'sales.detail.refundMessage' : 'sales.detail.cancelMessage')}${row.delivery ? ` ${t('sales.detail.deliveryCancels')}` : ''}`}
         confirmLabel={t(action === 'refund' ? 'sales.detail.refund' : 'sales.detail.cancel')}
         tone="destructive"
         loading={busy}
