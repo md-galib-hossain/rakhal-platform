@@ -123,11 +123,11 @@ export function CaseDetailSheet({ caseId, onClose }: { caseId: string | null; on
       {detail ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
-            <StatusBadge tone={PRIORITY_TONES[detail.priority]} label={t(PRIORITY_KEYS[detail.priority])} />
-            <StatusBadge tone={STATUS_TONES_BY_CASE[detail.status]} label={t(STATUS_KEYS[detail.status])} />
+            <StatusBadge tone={PRIORITY_TONES[detail.priority]} label={t(PRIORITY_KEYS[detail.priority])} singleLine />
+            <StatusBadge tone={STATUS_TONES_BY_CASE[detail.status]} label={t(STATUS_KEYS[detail.status])} singleLine />
           </View>
           {detail.withholding && detail.safeDate ? (
-            <StatusBadge tone="warning" label={t('health.detail.safeFrom', { date: date(detail.safeDate) })} />
+            <StatusBadge tone="warning" label={t('health.detail.safeFrom', { date: date(detail.safeDate) })} singleLine />
           ) : null}
 
           <View style={{ gap: tokens.spacing.sm }}>

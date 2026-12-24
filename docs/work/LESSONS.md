@@ -358,3 +358,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, Claude Code (T-20261224-galib-09)
 
 - **A `SheetModal` does not move for the Android keyboard, so fields low in a long form are typed blind.** Jest cannot see this; type into the lowest field on the emulator. `ProtocolFormSheet` handles it locally: `scrollable={false}`, its own `ScrollView`, and a spacer of the keyboard height under it.
+
+## 2026-12-24, Claude Code (T4-FIX)
+
+- **Android can cut off a wrapped badge label** ("Awaiting" for "Awaiting treatment") at 100% and 200% font; the box is sized for the whole label. `textBreakStrategy="simple"` did not help; pass `singleLine` for a short status word. Jest cannot see this; look on the device.
+- **A cached list that says "Synced" can still be empty.** A farm with over 10,000 animals needs more than 100 pages: the old page guard threw, and page 101 is also rate limited (100 requests a minute per route). `pullEntity` now waits out the 429.
