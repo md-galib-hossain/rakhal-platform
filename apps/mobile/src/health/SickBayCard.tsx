@@ -71,7 +71,7 @@ export function SickBayCard({ item, onOpen }: { item: SickCase; onOpen: (id: str
             </Text>
           ) : null}
         </View>
-        <StatusBadge tone={PRIORITY_TONES[item.priority]} label={priority} />
+        <StatusBadge tone={PRIORITY_TONES[item.priority]} label={priority} singleLine />
       </View>
 
       <View style={{ gap: 2 }}>
@@ -86,8 +86,8 @@ export function SickBayCard({ item, onOpen }: { item: SickCase; onOpen: (id: str
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm, alignItems: 'center' }}>
-        <StatusBadge tone={STATUS_TONES_BY_CASE[item.status]} label={status} />
-        {held ? <StatusBadge tone="warning" label={held} /> : null}
+        <StatusBadge tone={STATUS_TONES_BY_CASE[item.status]} label={status} singleLine />
+        {held ? <StatusBadge tone="warning" label={held} singleLine /> : null}
         <Text role="caption" color="mutedForeground">
           {day}
         </Text>

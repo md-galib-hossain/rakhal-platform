@@ -163,9 +163,13 @@ export function createSyncEngine(deps: EngineDeps) {
     let partial = false;
     for (const spec of buildPullSpecs(now())) {
       try {
-        await pullEntity(deps.api, deps.db, farmId, spec, now());
+        await pullEntity(deps.api, deps.db, farmId, spec, now(), {
+          pause: (ms) => new Promise<void>((resolve) => timers.set(resolve, ms)),
+          cancelled: () => stopped,
+        });
       } catch (error) {
         if (error instanceof NetworkError) return 'offline';
+        if (stopped) break;
         partial = true;
         lastError = error instanceof Error ? error.message : 'Could not refresh';
       }
