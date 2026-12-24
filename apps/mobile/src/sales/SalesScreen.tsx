@@ -503,17 +503,10 @@ function SalesContent() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="sales-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        {/* flexWrap + a title that never shrinks: at 200% font the button drops to its own line instead of squeezing the title. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: tokens.spacing.sm, rowGap: tokens.spacing.xs }}>
-          <Text role="title" color="foreground" style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }} accessibilityRole="header">
-            {t('sales.title')}
-          </Text>
-          {canSell ? <Button label={t('sales.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setSellOpen(true)} testID="sales-new" /> : null}
-          {tab === 'invoices' ? null : filterButton}
-        </View>
-        {tab === 'invoices' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
+        {/* One row: search (invoices only), filter, "+ Sale". At large font the controls wrap instead of squeezing the search box. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          {tab === 'invoices' ? (
+            <View style={{ flex: 1, minWidth: 140 }}>
               <SearchField
                 value={localSearch}
                 onChangeText={(text) => {
@@ -524,9 +517,10 @@ function SalesContent() {
                 testID="sales-search"
               />
             </View>
-            {filterButton}
-          </View>
-        ) : null}
+          ) : null}
+          {filterButton}
+          {canSell ? <Button label={t('sales.newShort')} accessibilityLabel={t('sales.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setSellOpen(true)} testID="sales-new" /> : null}
+        </View>
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('sales.tabs.label')} testID="sales-tabs" />
       </View>
     </View>

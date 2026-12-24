@@ -19,7 +19,7 @@ import type { SupplierRow } from "../types";
  * Supplier detail — opened by clicking a Suppliers row. Totals and the outstanding balance come from
  * the aggregate row (`GET /purchasing/suppliers`, never recomputed here); the five newest purchases are
  * loaded on open (`GET /purchasing/purchases?supplierId=`) and each one that still owes money has its
- * own **Pay** (`MakePaymentDialog`, `finance.create`). **Record purchase** (`purchasing.create`) hands
+ * own **Pay** (`MakePaymentDialog`, `purchasing.create`). **Record purchase** (`purchasing.create`) hands
  * the supplier to the parent, which opens Record Purchase with this supplier pre-selected.
  */
 export function SupplierDetailSheet({
@@ -116,7 +116,7 @@ export function SupplierDetailSheet({
                             ) : null}
                           </div>
                           {row.status !== "VOIDED" && Number(row.outstanding) > 0 ? (
-                            <Can I="finance.create">
+                            <Can I="purchasing.create">
                               <Button size="sm" variant="secondary" onClick={() => setPayTarget(row)}>
                                 <Banknote className="mr-1 size-3.5" aria-hidden />
                                 {t("pay")}

@@ -9,7 +9,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowRightToLine, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ApiError } from "@/lib/api/errors";
 import { useIdempotencyKey } from "../hooks/use-idempotency-key";
 import { Sheet, SheetContent, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
@@ -213,8 +212,7 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
       });
       onOpenChange(false);
     } catch (err) {
-      idempotency.afterFailure(err);
-      toast.error(err instanceof ApiError ? err.message : t("genericError"));
+      idempotency.handleFailure(err, { genericError: t("genericError"), close: () => onOpenChange(false) });
     }
   }
 

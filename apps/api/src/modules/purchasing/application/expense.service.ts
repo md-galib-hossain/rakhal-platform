@@ -222,6 +222,7 @@ export class ExpenseService {
       await this.financialAccountService.assertAccountActive(
         farmId,
         dto.financialAccountId,
+        client,
       );
       const account = await client.financialAccount.findFirst({
         where: { id: dto.financialAccountId, farmId },

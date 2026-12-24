@@ -8,22 +8,12 @@ import { DataTable } from "@rakhal/ui/shared/data-table";
 import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { Can } from "@/lib/auth/permissions";
-import { useExpensesLookup, usePurchasesLookup } from "../../hooks/use-finance-v2";
-import { useSuppliers } from "@/features/settings/hooks/use-workspace";
 import { PaymentStatusBadge } from "./payment-status-badge";
 import type { Payable } from "../../types-v2";
 
 /**
- * RAKHAL-358 — Payables list, V2. Mirrors `ReceivablesTable` exactly on the liability side. A
- * `Payable` is raised from exactly one of a `Purchase` (`purchaseId` set) or an `Expense`
- * (`expenseId` set) — see `payable.prisma`'s own doc comment — so the reference column checks
- * `purchaseId` first, falling back to `expenseId`'s lookup, mirroring `PayableService`'s own
- * "exactly one of the two" invariant rather than assuming purchases only. **RAKHAL-386** — the
- * "supplier" column now joins `Payable.supplierId` (a real `Supplier` FK since RAKHAL-365) against
- * `useSuppliers()` (settings feature's own small un-paginated directory, `GET /settings/suppliers`)
- * instead of rendering the raw id string — closes the "No supplier" placeholder gap the ticket's AC
- * names. Neither `Purchase` nor `Expense` carries a supplier join of its own, but `Payable.supplierId`
- * is set directly regardless of which document raised it, so this one lookup covers both cases.
+ * RAKHAL-358 — Payables list, V2. Mirrors `ReceivablesTable` on the liability side: the API names the purchase (or
+ * expense) and the supplier on every row.
  */
 export function PayablesTable({
   items,
@@ -42,39 +32,24 @@ export function PayablesTable({
 }) {
   const t = useTranslations("finance.settlementsV2.payables");
   const tHistory = useTranslations("finance.settlementsV2.paymentHistory");
-  const { data: purchases } = usePurchasesLookup();
-  const { data: expenses } = useExpensesLookup();
-  const { data: suppliers } = useSuppliers();
-  const purchaseById = useMemo(() => new Map((purchases ?? []).map((p) => [p.id, p])), [purchases]);
-  const expenseById = useMemo(() => new Map((expenses ?? []).map((e) => [e.id, e])), [expenses]);
-  const supplierById = useMemo(() => new Map((suppliers?.suppliers ?? []).map((s) => [s.id, s])), [suppliers]);
-
   const columns = useMemo<ColumnDef<Payable, unknown>[]>(
     () => [
       {
         id: "reference",
         header: t("columns.reference"),
-        cell: ({ row }) => {
-          const purchase = row.original.purchaseId ? purchaseById.get(row.original.purchaseId) : undefined;
-          const expense = row.original.expenseId ? expenseById.get(row.original.expenseId) : undefined;
-          const label = purchase?.purchaseNumber ?? expense?.description ?? t("noReference");
-          return (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-foreground">{label}</span>
-              <span className="text-xs text-muted-foreground">
-                <DateText date={row.original.createdAt} />
-              </span>
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-foreground">{row.original.documentReference ?? t("noReference")}</span>
+            <span className="text-xs text-muted-foreground">
+              <DateText date={row.original.createdAt} />
+            </span>
+          </div>
+        ),
       },
       {
         id: "supplier",
         header: t("columns.customer"),
-        cell: ({ row }) => {
-          const supplier = row.original.supplierId ? supplierById.get(row.original.supplierId) : undefined;
-          return <span className="text-sm text-foreground">{supplier?.name ?? t("noCustomer")}</span>;
-        },
+        cell: ({ row }) => <span className="text-sm text-foreground">{row.original.partyName ?? t("noCustomer")}</span>,
       },
       {
         id: "total",
@@ -105,7 +80,7 @@ export function PayablesTable({
               {tHistory("viewAction")}
             </Button>
             {row.original.status !== "PAID" ? (
-              <Can I="finance.create">
+              <Can I="purchasing.create">
                 <Button size="sm" variant="secondary" onClick={() => onMakePayment(row.original)}>
                   {t("makePayment")}
                 </Button>
@@ -115,7 +90,7 @@ export function PayablesTable({
         ),
       },
     ],
-    [t, tHistory, purchaseById, expenseById, supplierById, onMakePayment, onViewHistory],
+    [t, tHistory, onMakePayment, onViewHistory],
   );
 
   return (

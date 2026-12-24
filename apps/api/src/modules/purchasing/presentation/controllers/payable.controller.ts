@@ -25,6 +25,11 @@ import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/
 import { RequirePermission } from 'src/modules/permission/presentation/decorators/require-permission.decorator';
 import { PayableService } from '../../application/payable.service';
 import { PaySupplierUseCase } from '../../application/use-cases/pay-supplier/pay-supplier.use-case';
+import {
+  ApiEnvelopeResponse,
+  ApiPaginatedResponse,
+} from 'src/common/swagger/api-envelope';
+import { PayableRowResponseDto } from '../dto/payable-response.dto';
 import { ListPayablesQueryDto } from '../dto/list-payables-query.dto';
 import { PaySupplierDto } from '../dto/pay-supplier.dto';
 
@@ -58,12 +63,14 @@ export class PayableController {
 
   @Get()
   @RequirePermission('purchasing.read')
+  @ApiPaginatedResponse(PayableRowResponseDto)
   list(@CurrentFarmId() farmId: string, @Query() query: ListPayablesQueryDto) {
     return this.payables.listPayables(farmId, query);
   }
 
   @Get(':id')
   @RequirePermission('purchasing.read')
+  @ApiEnvelopeResponse(PayableRowResponseDto)
   findOne(@CurrentFarmId() farmId: string, @Param('id') id: string) {
     return this.payables.findOne(farmId, id);
   }

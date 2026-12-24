@@ -18923,6 +18923,9 @@
             ],
             "type": "string"
           },
+          "notes": {
+            "type": "string"
+          },
           "referenceNumber": {
             "type": "string"
           },
@@ -18936,6 +18939,92 @@
           "transactionDate"
         ],
         "type": "object"
+      },
+      "PayableRowResponseDto": {
+        "properties": {
+          "closedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documentReference": {
+            "description": "Purchase number, or the description of an expense.",
+            "nullable": true,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "expenseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "farmId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "outstanding": {
+            "description": "Decimal string.",
+            "type": "string"
+          },
+          "partyName": {
+            "description": "Supplier name.",
+            "nullable": true,
+            "type": "string"
+          },
+          "purchaseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayableStatus"
+              }
+            ]
+          },
+          "supplierId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "totalAmount": {
+            "description": "Decimal string.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "purchaseId",
+          "expenseId",
+          "supplierId",
+          "totalAmount",
+          "dueDate",
+          "closedAt",
+          "createdAt",
+          "outstanding",
+          "status",
+          "documentReference",
+          "partyName"
+        ],
+        "type": "object"
+      },
+      "PayableStatus": {
+        "enum": [
+          "UNPAID",
+          "PARTIALLY_PAID",
+          "PAID",
+          "OVERDUE"
+        ],
+        "type": "string"
       },
       "PaymentAllocationDto": {
         "properties": {
@@ -19549,7 +19638,7 @@
         ],
         "type": "object"
       },
-      "ReceivableResponseDto": {
+      "ReceivableRowResponseDto": {
         "properties": {
           "closedAt": {
             "format": "date-time",
@@ -19561,6 +19650,11 @@
             "type": "string"
           },
           "customerId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "documentReference": {
+            "description": "Sale number of the invoice.",
             "nullable": true,
             "type": "string"
           },
@@ -19577,6 +19671,11 @@
           },
           "outstanding": {
             "description": "Computed from the payment allocations on every read, never stored. Decimal string.",
+            "type": "string"
+          },
+          "partyName": {
+            "description": "Buyer name.",
+            "nullable": true,
             "type": "string"
           },
           "saleId": {
@@ -19604,7 +19703,9 @@
           "closedAt",
           "createdAt",
           "outstanding",
-          "status"
+          "status",
+          "documentReference",
+          "partyName"
         ],
         "type": "object"
       },
@@ -19632,6 +19733,9 @@
               "CASH",
               "BANK_TRANSFER"
             ],
+            "type": "string"
+          },
+          "notes": {
             "type": "string"
           },
           "referenceNumber": {

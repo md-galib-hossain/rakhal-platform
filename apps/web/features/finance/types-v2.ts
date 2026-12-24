@@ -111,6 +111,10 @@ export interface Receivable {
   createdAt: string;
   outstanding: string;
   status: SettlementStatusV2;
+  /** Sale number of the invoice. */
+  documentReference: string | null;
+  /** Buyer name. */
+  partyName: string | null;
 }
 
 /** Mirrors `PayableWithDerived` (`PayableService.findOne`/`listPayables`) — same derived-status
@@ -127,12 +131,20 @@ export interface Payable {
   createdAt: string;
   outstanding: string;
   status: SettlementStatusV2;
+  /** Purchase number, or the description of an expense. */
+  documentReference: string | null;
+  /** Supplier name. */
+  partyName: string | null;
 }
 
 /** Cursor-list filters — mirrors `ListReceivablesQueryDto`. `status` is deliberately not filterable
  * here either (see that DTO's own doc comment — it's derived per-row, not a `WHERE`-able column). */
 export interface ListReceivablesFilters {
   customerId?: string;
+  /** `"true"`: only money still to be collected. */
+  open?: "true";
+  sortBy?: "dueDate";
+  sortOrder?: "asc" | "desc";
   dueBefore?: string;
   dueAfter?: string;
 }
@@ -205,38 +217,25 @@ export interface AllocatePaymentPayload {
   allocations: AllocatePaymentLinePayload[];
 }
 
-/**
- * Minimal read-only lookups for decorating a Receivable/Payable row with a human reference —
- * `Receivable`/`Payable` themselves carry only `saleId`/`purchaseId`/`expenseId` scalars (no join),
- * per those models' own "no generic Customer/Supplier entity yet" doc comments. Mirrors the exact
- * subset of `Sale`/`Purchase`/`Expense` fields the settlements table actually displays — not a full
- * `SaleWithLines`/etc. type, which would drag in every `SaleLine` detail type this ticket doesn't
- * need. See `use-finance-v2.ts#useSalesLookup`/`usePurchasesLookup`/`useExpensesLookup`'s own doc
- * comments for the N+1-avoidance strategy (one un-paginated list call each, like `AccountPicker`'s
- * own `listAccounts`).
- */
-export interface SaleSummary {
-  id: string;
-  saleNumber: string;
-  customerId: string | null;
-  totalAmount: string;
-  saleDate: string;
-}
-
-export interface PurchaseSummary {
-  id: string;
-  purchaseNumber: string;
-  supplierId: string | null;
-  totalAmount: string;
-  purchaseDate: string;
-}
-
-export interface ExpenseSummary {
-  id: string;
-  category: string;
-  description: string;
+/** One row of `GET /sales/:id/payments` and `GET /purchasing/payables/:id/payments`. */
+export interface DocumentPayment {
+  paymentId: string;
+  /** Decimal-as-string: the part of the payment allocated to this document. */
   amount: string;
-  expenseDate: string;
+  method: import("@/lib/types/payment").PaymentMethod;
+  transactionDate: string;
+  referenceNumber: string | null;
+  financialAccountId: string;
+}
+
+/** Body of `POST /sales/:id/payments` and `POST /purchasing/payables/:id/payments`. */
+export interface SettlementPayload {
+  financialAccountId: string;
+  amount: number;
+  method: import("@/lib/types/payment").PaymentMethod;
+  transactionDate: string;
+  referenceNumber?: string;
+  notes?: string;
 }
 
 /**

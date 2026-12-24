@@ -161,6 +161,7 @@ export class PaymentService {
     await this.financialAccountService.assertAccountActive(
       farmId,
       financialAccountId,
+      client,
     );
 
     const account = await client.financialAccount.findFirst({
@@ -310,6 +311,15 @@ export class PaymentService {
       if (hasReceivable === hasPayable) {
         throw new BadRequestException(
           'Each allocation must set exactly one of receivableId or payableId',
+        );
+      }
+      // Money in settles what customers owe; money out settles what the farm owes.
+      if (
+        (hasReceivable && payment.direction === PaymentDirection.OUTGOING) ||
+        (hasPayable && payment.direction === PaymentDirection.INCOMING)
+      ) {
+        throw new BadRequestException(
+          'An incoming payment can only be allocated to a receivable, an outgoing payment only to a payable',
         );
       }
       if (!gt(line.amount, 0)) {

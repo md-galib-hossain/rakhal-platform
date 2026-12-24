@@ -32,4 +32,8 @@ export class PaySupplierDto {
   @IsOptional()
   @IsString()
   referenceNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
