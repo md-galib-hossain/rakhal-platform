@@ -37,6 +37,7 @@ import { useNotificationContext } from '../notifications/NotificationContext.tsx
 import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useCattleDetail } from './useCattleDetail.ts';
+import { isReproRecordKey } from '../reproduction/reproduction-model.ts';
 import { WorkspaceHeader } from './workspace/WorkspaceHeader.tsx';
 import { WorkspaceStats } from './workspace/WorkspaceStats.tsx';
 import { SectionSwitcher, type WorkspaceSectionKey } from './workspace/SectionSwitcher.tsx';
@@ -66,7 +67,7 @@ function Notice({ text, testID }: { text: string; testID: string }) {
   );
 }
 
-function DetailContent({ id }: { id: string }) {
+function DetailContent({ id, initialRecord }: { id: string; initialRecord: string | null }) {
   const { t } = useLocale();
   const format = useFormat();
   const { colors } = useTheme();
@@ -81,8 +82,9 @@ function DetailContent({ id }: { id: string }) {
     useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
-  const [recordEventOpen, setRecordEventOpen] = useState(false);
-  const [recordEventTarget, setRecordEventTarget] = useState<string | null>(null);
+  // `initialRecord` (from `?record=`) opens that event form as soon as the animal has loaded.
+  const [recordEventOpen, setRecordEventOpen] = useState(initialRecord !== null);
+  const [recordEventTarget, setRecordEventTarget] = useState<string | null>(initialRecord);
   const [logMilkOpen, setLogMilkOpen] = useState(false);
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -90,6 +92,12 @@ function DetailContent({ id }: { id: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineSheetOpen, setOfflineSheetOpen] = useState(false);
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
+
+  // The param stays on the route and Back remounts this screen, so clear it once used or the form reopens.
+  useEffect(() => {
+    if (initialRecord !== null) router.setParams({ record: undefined });
+    // Only the value the screen was opened with.
+  }, []);
 
   const handleInnerScrollActiveChange = useCallback((active: boolean) => {
     setOuterScrollEnabled(!active);
@@ -579,10 +587,13 @@ function DetailContent({ id }: { id: string }) {
 }
 
 export function CattleDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, record } = useLocalSearchParams<{ id: string; record?: string }>();
   return (
     <PermissionGate permission={CATTLE_PERMISSION}>
-      <DetailContent id={Array.isArray(id) ? (id[0] ?? '') : (id ?? '')} />
+      <DetailContent
+        id={Array.isArray(id) ? (id[0] ?? '') : (id ?? '')}
+        initialRecord={isReproRecordKey(record) ? record : null}
+      />
     </PermissionGate>
   );
 }
