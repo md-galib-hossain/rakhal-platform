@@ -1,5 +1,5 @@
 import Svg, { Path } from 'react-native-svg';
-import type { IconProps } from './types.ts';
+import type { IconProps } from '../assets/icons/types.ts';
 
 /** Reproduction: a heart, drawn as a stroke so it takes the tab colour. */
 export function ReproductionIcon({ size = 24, color = 'currentColor', focused = false }: IconProps) {

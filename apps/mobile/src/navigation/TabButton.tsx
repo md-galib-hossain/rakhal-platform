@@ -24,7 +24,6 @@ import {
   MilkIcon,
   MoreIcon,
   PurchasingIcon,
-  ReproductionIcon,
   SalesIcon,
   SettingsIcon,
   TasksIcon,
@@ -34,6 +33,7 @@ import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { ReproductionIcon } from '../reproduction/ReproductionIcon.tsx';
 import { splitsWord } from './label-wrap.ts';
 import type { MoreItemKey, TabConfig, TabKey } from './nav-config.ts';
 
