@@ -1,18 +1,19 @@
 ---
 id: T4-FIX
 title: Healthcare device findings (clipped status badge, date picker footer, empty animal list on large farms)
-status: active
+status: review
 agent: claude
 harness: claude-code
 branch: fix/mobile-t4-device-findings
 paths:
-  - apps/mobile/src/components/display/StatusBadge.tsx
-  - apps/mobile/src/components/display/StatusBadge.test.tsx
   - apps/mobile/src/components/picker/DatePickerSheet.tsx
   - apps/mobile/src/components/picker/DatePicker.test.tsx
   - apps/mobile/src/offline/pull.ts
   - apps/mobile/src/offline/sync-engine.ts
   - apps/mobile/test/pull-large-farm.test.ts
+  - apps/mobile/src/health/SickBayCard.tsx
+  - apps/mobile/src/health/CaseDetailSheet.tsx
+  - apps/mobile/src/more/MoreScreen.tsx
 started: 2026-12-24
 updated: 2026-12-24
 ---
