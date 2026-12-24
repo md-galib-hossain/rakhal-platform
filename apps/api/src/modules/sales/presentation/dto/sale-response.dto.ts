@@ -16,6 +16,18 @@ export class SaleLineSummaryDto {
   @ApiProperty() quantity!: number;
 }
 
+export class SaleDeliveryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() dispatchNumber!: string;
+  @ApiProperty() volumeDispatchedL!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  volumeReceivedL!: number | null;
+  @ApiProperty({ type: String, nullable: true })
+  driverName!: string | null;
+  @ApiProperty({ enum: ['PENDING', 'DELIVERED', 'CANCELLED'] })
+  status!: 'PENDING' | 'DELIVERED' | 'CANCELLED';
+}
+
 /** One row of `GET /sales`. Documents `SaleListRow`. */
 export class SaleListRowResponseDto {
   @ApiProperty() id!: string;
@@ -34,6 +46,8 @@ export class SaleListRowResponseDto {
   dueDate!: Date | null;
   @ApiProperty({ type: () => SaleLineSummaryDto })
   lineSummary!: SaleLineSummaryDto;
+  @ApiProperty({ type: () => SaleDeliveryDto, nullable: true })
+  delivery!: SaleDeliveryDto | null;
 }
 
 /** One payment taken against a sale, oldest first (`GET /sales/:id/payments`). */

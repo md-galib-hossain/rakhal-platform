@@ -143,6 +143,7 @@ export class VoidSaleUseCase {
       where: { id: saleId },
       data: { status: SaleStatus.CANCELLED },
     });
+    await this.cancelDelivery(client, farmId, saleId);
 
     this.log.info('Sale cancelled', { farmId, saleId });
     // Re-derived from `sale` (already read on this `client`) rather than
@@ -215,6 +216,7 @@ export class VoidSaleUseCase {
       where: { id: saleId },
       data: { status: SaleStatus.REFUNDED },
     });
+    await this.cancelDelivery(client, farmId, saleId);
 
     this.log.info('Sale refunded', {
       farmId,
@@ -223,6 +225,18 @@ export class VoidSaleUseCase {
     });
     // Same "re-derive on `tx`" discipline `cancelWithClient` uses above.
     return { ...sale, status: SaleStatus.REFUNDED };
+  }
+
+  /** A voided milk sale's delivery is cancelled with it: the milk is back in the tank. */
+  private async cancelDelivery(
+    client: Prisma.TransactionClient,
+    farmId: string,
+    saleId: string,
+  ): Promise<void> {
+    await client.milkDispatch.updateMany({
+      where: { farmId, saleId, cancelledAt: null },
+      data: { cancelledAt: new Date() },
+    });
   }
 
   private async getVoidableSaleOrThrow(

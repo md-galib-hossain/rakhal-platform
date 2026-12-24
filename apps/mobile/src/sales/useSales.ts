@@ -7,17 +7,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { todayIso } from '../cattle/cattle-detail-model.ts';
 import {
-  dispatchQuery,
   invoiceQuery,
-  parseDispatchRow,
-  parseDispatchSummary,
   parseInvoiceRow,
   parsePage,
   parsePayments,
   parseSalesSummary,
   summaryQuery,
-  type DispatchRow,
-  type DispatchSummary,
   type InvoiceRow,
   type PaymentView,
   type SalesFilters,
@@ -108,10 +103,6 @@ export function useInvoices(search: string, filters: SalesFilters, enabled: bool
   return usePagedList('/sales', parseInvoiceRow, invoiceQuery, search, filters, enabled);
 }
 
-export function useDispatches(filters: SalesFilters, enabled: boolean): PagedList<DispatchRow> {
-  return usePagedList('/buyers/dispatches', parseDispatchRow, dispatchQuery, '', filters, enabled);
-}
-
 export interface Loaded<T> {
   status: LoadStatus;
   data: T | null;
@@ -175,10 +166,6 @@ export function useSalesSummary(filters: SalesFilters, enabled: boolean): Loaded
 }
 
 const NO_QUERY: Record<string, QueryValue> = {};
-export function useDispatchSummary(enabled: boolean): Loaded<DispatchSummary> {
-  return useLoaded('/buyers/dispatches/summary', NO_QUERY, parseDispatchSummary, enabled, 'dispatch-summary');
-}
-
 const parsePaymentList = (raw: unknown): PaymentView[] | null => (Array.isArray(raw) ? parsePayments(raw) : null);
 
 /** Payments taken against one sale, oldest first. Nothing is fetched until a sale is open. */
