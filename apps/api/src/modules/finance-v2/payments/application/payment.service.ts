@@ -161,6 +161,7 @@ export class PaymentService {
     await this.financialAccountService.assertAccountActive(
       farmId,
       financialAccountId,
+      client,
     );
 
     const account = await client.financialAccount.findFirst({

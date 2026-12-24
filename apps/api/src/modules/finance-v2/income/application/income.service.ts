@@ -145,6 +145,7 @@ export class IncomeService {
     await this.financialAccountService.assertAccountActive(
       farmId,
       financialAccountId,
+      client,
     );
     const account = await client.financialAccount.findFirst({
       where: { id: financialAccountId, farmId },
