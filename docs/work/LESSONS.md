@@ -350,6 +350,12 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A hand-written fixture can hide a wrong payload shape.** Purchasing KPI tiles show 0 on the device while Jest is green: the fixture has plain numbers, the API sends `{current, previous, changePct}`. Copy test payloads from a real response.
 
+## 2026-12-24, Claude Code (T-20261224-galib-07)
+
+- **`format.number` / `numberSafe` round to whole numbers unless told otherwise.** 4.5 L received read as
+  "5 L" next to "1 L less than sent". Pass `{ fractionDigits: 2 }` for litres. Component tests with whole-litre
+  fixtures do not show it.
+
 ## 2026-12-24, Claude Code (T4)
 
 - **`POST /health/cases` creates the case but no `AnimalEvent`, so a report sent there never shows in the animal timeline or Events history.** Send sickness through `POST /cattle/{id}/events` with `type: ILLNESS`, which creates both. Before moving a write to another route, compare what each route creates.

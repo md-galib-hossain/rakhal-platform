@@ -1,6 +1,6 @@
 /**
  * Sales model (T-20261222-galib-12): pure TypeScript, no React, runs under `node --test`.
- * Parsers for the real payloads of `/sales`, `/sales/summary`, `/sales/:id/payments` and `/buyers/dispatches`
+ * Parsers for the real payloads of `/sales`, `/sales/summary`, `/sales/:id/payments` and a milk sale's delivery
  * (see docs/mobile/sales-findings-2026-12-22.md), query builders, the badge rules, the receive-payment form and the
  * request bodies. Money arrives as decimal strings on sales and as numbers on dispatches; both are parsed once here.
  * Sales writes are online-only (ADR-006 section 2) and carry an `Idempotency-Key`.
@@ -38,19 +38,15 @@ function rec(value: unknown): Record<string, unknown> | null {
 
 /* ------------------------------------------------------------------ tabs + filters */
 
-export type SalesTab = 'overview' | 'invoices' | 'dispatches';
+export type SalesTab = 'overview' | 'invoices';
 export const SALES_TABS: readonly { key: SalesTab; labelKey: MessageKey }[] = [
   { key: 'overview', labelKey: 'sales.tab.overview' },
   { key: 'invoices', labelKey: 'sales.tab.invoices' },
-  { key: 'dispatches', labelKey: 'sales.tab.dispatches' },
 ];
 
-/** The tabs this account may open: Overview and Invoices need `sales.read`, Dispatches reads `/buyers/*` (`finance.read`). */
-export function visibleSalesTabs(canSales: boolean, canFinance: boolean): SalesTab[] {
-  const tabs: SalesTab[] = [];
-  if (canSales) tabs.push('overview', 'invoices');
-  if (canFinance) tabs.push('dispatches');
-  return tabs;
+/** The tabs this account may open: both read `/sales` (`sales.read`). */
+export function visibleSalesTabs(canSales: boolean): SalesTab[] {
+  return canSales ? ['overview', 'invoices'] : [];
 }
 
 export type InvoiceFilter = 'ALL' | 'DUE' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
@@ -71,17 +67,29 @@ export const DISPATCH_FILTERS: readonly { key: DispatchFilter; labelKey: Message
   { key: 'CANCELLED', labelKey: 'sales.dispatch.cancelled' },
 ];
 
+export type ProductFilter = 'ALL' | LineType;
+export const PRODUCT_FILTERS: readonly { key: ProductFilter; labelKey: MessageKey }[] = [
+  { key: 'ALL', labelKey: 'sales.filter.all' },
+  { key: 'MILK', labelKey: 'sales.lineType.milk' },
+  { key: 'MANURE', labelKey: 'sales.lineType.manure' },
+  { key: 'INVENTORY', labelKey: 'sales.lineType.inventory' },
+  { key: 'ANIMAL', labelKey: 'sales.lineType.animal' },
+];
+
 export interface SalesFilters {
   period: PeriodPreset;
   invoice: InvoiceFilter;
-  dispatch: DispatchFilter;
+  product: ProductFilter;
+  /** Applies only while `product` is MILK. */
+  delivery: DispatchFilter;
 }
-export const DEFAULT_SALES_FILTERS: SalesFilters = { period: 'month', invoice: 'ALL', dispatch: 'ALL' };
+export const DEFAULT_SALES_FILTERS: SalesFilters = { period: 'month', invoice: 'ALL', product: 'ALL', delivery: 'ALL' };
 
 export function activeFilterCount(f: SalesFilters, tab: SalesTab): number {
   let n = f.period !== DEFAULT_SALES_FILTERS.period ? 1 : 0;
   if (tab === 'invoices' && f.invoice !== 'ALL') n += 1;
-  if (tab === 'dispatches' && f.dispatch !== 'ALL') n += 1;
+  if (tab === 'invoices' && f.product !== 'ALL') n += 1;
+  if (tab === 'invoices' && f.product === 'MILK' && f.delivery !== 'ALL') n += 1;
   return n;
 }
 
@@ -94,18 +102,8 @@ export function invoiceQuery(search: string, f: SalesFilters, cursor: string | n
     cursor: cursor ?? undefined,
     q: search.trim() === '' ? undefined : search.trim(),
     paymentStatus: f.invoice === 'ALL' || f.invoice === 'DUE' ? undefined : f.invoice,
-    from: range?.from,
-    to: range?.to,
-  };
-}
-
-export function dispatchQuery(_search: string, f: SalesFilters, cursor: string | null, today: string): Query {
-  const range = f.period === 'all' ? null : periodRange(f.period, today);
-  return {
-    limit: 20,
-    sortOrder: 'desc',
-    cursor: cursor ?? undefined,
-    status: f.dispatch === 'ALL' ? undefined : f.dispatch,
+    lineType: f.product === 'ALL' ? undefined : f.product,
+    deliveryStatus: f.product === 'MILK' && f.delivery !== 'ALL' ? f.delivery : undefined,
     from: range?.from,
     to: range?.to,
   };
@@ -147,6 +145,8 @@ export interface InvoiceRow {
   dueDate: string | null;
   lineType: LineType | null;
   lineDescription: string | null;
+  /** The milk delivery behind this sale; null for every other sale. */
+  delivery: Delivery | null;
 }
 
 const SALE_STATUSES: readonly string[] = ['DRAFT', 'CONFIRMED', 'CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED'];
@@ -172,6 +172,7 @@ export function parseInvoiceRow(raw: unknown): InvoiceRow | null {
     dueDate: strOrNull(r.dueDate),
     lineType: LINE_TYPES.includes(type) ? (type as LineType) : null,
     lineDescription: line ? strOrNull(line.description) : null,
+    delivery: parseDelivery(r.delivery),
   };
 }
 
@@ -280,38 +281,29 @@ export function bucketLabel(bucket: string): string {
   return /^\d{4}-\d{2}-\d{2}/.test(bucket) ? bucket.slice(5, 10) : bucket.slice(0, 7);
 }
 
-/* ------------------------------------------------------------------ dispatches */
+/* ------------------------------------------------------------------ deliveries */
 
 export type DispatchStatus = 'PENDING' | 'DELIVERED' | 'CANCELLED';
 
-export interface DispatchRow {
+export interface Delivery {
   id: string;
   number: string;
-  buyerName: string | null;
-  date: string;
   litres: number;
   received: number | null;
   driver: string | null;
-  amount: number;
-  saleId: string | null;
   status: DispatchStatus;
 }
 
-export function parseDispatchRow(raw: unknown): DispatchRow | null {
+export function parseDelivery(raw: unknown): Delivery | null {
   const r = rec(raw);
   if (!r || typeof r.id !== 'string') return null;
-  const buyer = rec(r.buyer);
   const status = str(r.status);
   return {
     id: r.id,
     number: str(r.dispatchNumber),
-    buyerName: buyer ? strOrNull(buyer.name) : null,
-    date: dayOf(strOrNull(r.dispatchedAt)),
     litres: num(r.volumeDispatchedL),
     received: typeof r.volumeReceivedL === 'number' ? r.volumeReceivedL : null,
     driver: strOrNull(r.driverName),
-    amount: num(r.calculatedAmount),
-    saleId: strOrNull(r.saleId),
     status: status === 'DELIVERED' || status === 'CANCELLED' ? status : 'PENDING',
   };
 }
@@ -327,29 +319,8 @@ export const DISPATCH_TONE: Record<DispatchStatus, 'success' | 'warning' | 'neut
   CANCELLED: 'neutral',
 };
 
-export interface DispatchSummary {
-  total: number;
-  delivered: number;
-  inTransit: number;
-  cancelled: number;
-}
-
-export function parseDispatchSummary(raw: unknown): DispatchSummary | null {
-  const r = rec(raw);
-  if (!r) return null;
-  const count = (v: unknown): number => {
-    const x = rec(v);
-    return x ? num(x.count) : 0;
-  };
-  return { total: num(r.total), delivered: count(r.delivered), inTransit: count(r.inTransit), cancelled: count(r.cancelled) };
-}
-
-/** Receipt can be confirmed while the dispatch is not cancelled (a second confirmation corrects the figure). */
-export function canConfirmReceipt(row: Pick<DispatchRow, 'status'>): boolean {
-  return row.status !== 'CANCELLED';
-}
-
-export function canCancelDispatch(row: Pick<DispatchRow, 'status'>): boolean {
+/** Receipt can be confirmed while the delivery is not cancelled (a second confirmation corrects the figure). */
+export function canConfirmReceipt(row: Pick<Delivery, 'status'>): boolean {
   return row.status !== 'CANCELLED';
 }
 
@@ -395,7 +366,7 @@ export interface ReceiptDraft {
   driver: string;
 }
 
-export function emptyReceipt(row: Pick<DispatchRow, 'litres' | 'received' | 'driver'>): ReceiptDraft {
+export function emptyReceipt(row: Pick<Delivery, 'litres' | 'received' | 'driver'>): ReceiptDraft {
   return { litres: row.received ?? row.litres, driver: row.driver ?? '' };
 }
 
