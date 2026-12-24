@@ -215,3 +215,14 @@ Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/s
 
 - Check by hand: New recipe, TMR, "A group", pick a group; the "average of N animals" line and, for a mixed group, the warning text appear; Save posts `GROUP` + `animalGroupId`; the detail sheet shows "Made for the group". Delete the group in Animals and reopen the recipe: "This group was removed".
 - Covered by jest only (`FormulatorScreen.test.tsx`, node `formulator-model.test.ts`); not run on a device. TalkBack not run (a new control and label were added: the group picker buttons and the group note).
+
+## Healthcare page and sickness report (T4)
+
+Demo Farm only; delete the cases you create.
+
+1. More > Healthcare: the bottom bar stays; five figures match the web stat strip; the title, search and chips stick while the list scrolls.
+2. Open a case: read only, with history. Back closes the sheet.
+3. Report sickness from the page, from an animal (Overview and Record event) and from Events: the same sheet, footer pinned with the keyboard open and at 200% font.
+4. Stop the API, report for a cow, restart: the header pill shows one waiting, then exactly one case exists.
+5. Pick a cow with an open case for the chosen condition: the warning shows and Report is disabled.
+6. Bangla, dark theme, 200% font on the page and both sheets. TalkBack once (new labels: case card, filter button, animal row).
