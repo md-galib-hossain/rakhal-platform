@@ -344,3 +344,11 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, Claude Code (T4)
 
 - **`POST /health/cases` creates the case but no `AnimalEvent`, so a report sent there never shows in the animal timeline or Events history.** Send sickness through `POST /cattle/{id}/events` with `type: ILLNESS`, which creates both. Before moving a write to another route, compare what each route creates.
+
+## 2026-12-24, claude-code (activity log hash chain)
+
+- **Read-then-insert chaining needs a lock, and `@default(now())` is the wrong order key under one.** Concurrent `record()` calls forked the chain (20 writes, 7 distinct `prevHash`). Postgres `now()` is the transaction start time, so a writer that waited for the lock can still sort before the row it chained to: set `createdAt` in code, after the lock, strictly increasing. Chains forked before the fix still fail `verify-chain`.
+
+## 2026-12-24, claude-code (full e2e run wiped dev memberships)
+
+- **`deleteMany({ where: { userId: undefined } })` deletes every row.** `notification-scheduler.e2e-spec.ts` `beforeAll` threw (`Could not generate a unique farm slug`, the dev DB is full of throwaway farms), then `afterAll` ran `farmMember.deleteMany` with an unset id and removed all memberships in the dev DB (demo logins then fail with "No farms for ..."). Guard every cleanup on the id being set. Not fixed yet; do not run the full suite against a dev DB you care about.
