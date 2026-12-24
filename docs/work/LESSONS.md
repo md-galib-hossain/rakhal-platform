@@ -341,3 +341,6 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
   `apps/api` reports 1 suite / 5 tests and looks green. Fix:
   `pnpm exec jest --testMatch "**/*.spec.ts" "**/!(*.e2e-spec).spec.ts"`.
 
+## 2026-12-24, claude-code (mobile activity log)
+
+- **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
