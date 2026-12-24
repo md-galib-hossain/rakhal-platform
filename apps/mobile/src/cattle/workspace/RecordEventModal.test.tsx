@@ -229,8 +229,8 @@ describe('RecordEventModal', () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(h.writes()).toHaveLength(1));
-    expect(h.writes()[0]?.url).toContain('/health/cases');
-    expect(h.writes()[0]?.body).toMatchObject({ cattleId: 'c1', condition: 'MASTITIS', careType: 'CURATIVE', priority: 'MEDIUM' });
+    expect(h.writes()[0]?.url).toContain('/cattle/c1/events');
+    expect(h.writes()[0]?.body).toMatchObject({ type: 'ILLNESS', payload: { condition: 'MASTITIS', careType: 'CURATIVE', severity: 'MEDIUM' } });
   });
 
   it('opens DatePickerSheet with time wheel when tapping the date-time trigger for HEAT', async () => {

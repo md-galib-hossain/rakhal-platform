@@ -21,8 +21,8 @@ import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
+import { canReportSickness } from '../../health/health-model.ts';
 import { ReportSicknessSheet } from '../../health/ReportSicknessSheet.tsx';
-import { can } from '../../permissions/can.ts';
 import { buildTreatmentPayload, useEventFormLookups } from './event-form-lookups.ts';
 import {
   ArrowLeftIcon,
@@ -516,7 +516,7 @@ export function RecordEventModal({
   ];
 
   const visibleOptions = EVENT_OPTIONS.filter((opt) => {
-    if (opt.key === 'ILLNESS' && !can(permissions, 'healthcare.report-sickness')) return false;
+    if (opt.key === 'ILLNESS' && !canReportSickness(permissions)) return false;
     if (selectedCategory !== 'ALL' && opt.category !== selectedCategory) return false;
     // Hide reproduction for non-females
     if (opt.category === 'REPRODUCTION' && detail.gender !== 'FEMALE') return false;

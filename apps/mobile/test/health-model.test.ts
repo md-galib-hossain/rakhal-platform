@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildReportBody,
+  buildReportWrite,
+  canReportSickness,
+  seenAtFrom,
   buildSickBayQuery,
   dayOfIllness,
   emptyReportForm,
@@ -114,22 +116,38 @@ test('report: animal and condition are required', () => {
   assert.deepEqual(validateReport({ ...emptyReportForm(COW), condition: 'FEVER' }), {});
 });
 
-test('report body carries the DTO fields, stamps the day seen and drops empty ones', () => {
-  const bare = buildReportBody({ ...emptyReportForm(COW), condition: 'FEVER' }, NOW);
-  assert.deepEqual(bare, {
-    cattleId: 'c1',
-    condition: 'FEVER',
-    careType: 'CURATIVE',
-    priority: 'MEDIUM',
-    startDate: '2026-12-24T06:00:00.000Z',
-  });
-  const full = buildReportBody(
-    { ...emptyReportForm(COW), condition: 'MASTITIS', symptoms: ['Fever'], otherSymptoms: 'Shivering, Fever, ', temperature: '40', note: ' hot udder ' },
+test('the report is an ILLNESS animal event, stamped when saved, without empty fields', () => {
+  const bare = buildReportWrite({ ...emptyReportForm(COW), condition: 'FEVER' }, NOW);
+  assert.equal(bare.path, '/cattle/c1/events');
+  assert.deepEqual(Object.keys(bare.body).sort(), ['eventAt', 'payload', 'type']);
+  assert.equal(bare.body.type, 'ILLNESS');
+  assert.equal(bare.body.eventAt, '2026-12-24T06:00:00.000Z');
+  const { animalLabel, ...payload } = bare.body.payload as Record<string, unknown>;
+  assert.equal(typeof animalLabel, 'string');
+  assert.deepEqual(payload, { condition: 'FEVER', severity: 'MEDIUM', careType: 'CURATIVE' });
+
+  const full = buildReportWrite(
+    { ...emptyReportForm(COW), condition: 'MASTITIS', symptoms: ['Fever'], otherSymptoms: 'Shivering, Fever, ', temperature: '40', note: ' hot udder ', seenAt: NOW - 86_400_000 },
     NOW,
   );
-  assert.deepEqual(full.symptoms, ['Fever', 'Shivering']);
-  assert.equal(full.temperature, 40);
-  assert.equal(full.note, 'hot udder');
+  const sent = full.body.payload as Record<string, unknown>;
+  assert.deepEqual(sent.symptoms, ['Fever', 'Shivering']);
+  assert.equal(sent.temperature, 40);
+  assert.equal(full.body.notes, 'hot udder');
+  assert.equal(full.body.eventAt, '2026-12-23T06:00:00.000Z');
+});
+
+test('a picked time is read on the phone clock and cannot be in the future', () => {
+  assert.equal(seenAtFrom('2026-12-20', 7, 30), new Date(2026, 11, 20, 7, 30).getTime());
+  const form = { ...emptyReportForm(COW), condition: 'FEVER' as const };
+  assert.equal(validateReport({ ...form, seenAt: NOW + 60_000 }, NOW).seenAt, 'health.report.error.future');
+  assert.equal(validateReport({ ...form, seenAt: NOW }, NOW).seenAt, undefined);
+});
+
+test('reporting needs both cattle.event and healthcare.report-sickness', () => {
+  assert.equal(canReportSickness(['cattle.event', 'healthcare.report-sickness']), true);
+  assert.equal(canReportSickness(['healthcare.report-sickness']), false);
+  assert.equal(canReportSickness(['cattle.event']), false);
 });
 
 test('only an open case with the same condition blocks a new report', () => {

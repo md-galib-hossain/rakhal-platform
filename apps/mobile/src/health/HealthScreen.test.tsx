@@ -172,8 +172,24 @@ describe('ReportSicknessSheet', () => {
     await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(1));
     const rows = await h.sync().list();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ endpoint: 'health.createCase', method: 'POST', path: '/health/cases' });
-    expect(rows[0]?.body).toMatchObject({ cattleId: 'c1', condition: 'FEVER', symptoms: ['Coughing'] });
+    expect(rows[0]).toMatchObject({ endpoint: 'health.createCase', method: 'POST', path: '/cattle/c1/events' });
+    expect(rows[0]?.body).toMatchObject({ type: 'ILLNESS', payload: { condition: 'FEVER', severity: 'MEDIUM', symptoms: ['Coughing'] } });
+  });
+
+  it('the seen time defaults to now and takes a backdated pick', async () => {
+    const { handler } = server({ cases: [], writeFails: true });
+    const { h, onQueued } = await openSheet(handler);
+    expect(screen.getByTestId('health-report-when').props.accessibilityLabel).toBe('Date & time: Now');
+    await fireEvent.press(screen.getByTestId('health-report-when'));
+    expect(screen.getByTestId('health-report-date-sheet')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('health-report-condition-FEVER'));
+    const before = Date.now();
+    await fireEvent.press(screen.getByTestId('health-report-save'));
+    await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(1));
+    const [row] = await h.sync().list();
+    const eventAt = Date.parse((row?.body as { eventAt: string }).eventAt);
+    expect(eventAt).toBeGreaterThanOrEqual(before);
+    expect(eventAt).toBeLessThanOrEqual(Date.now());
   });
 
   it('blocks a second report of a condition that already has an open case', async () => {

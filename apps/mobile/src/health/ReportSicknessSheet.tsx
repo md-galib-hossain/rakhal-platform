@@ -1,18 +1,20 @@
 /**
  * Report sickness (T4): the one mobile sickness form, opened from the Healthcare page, the animal screen and Events.
  * Fields are `CreateHealthCaseDto`'s; the write is queued in the outbox (`health.createCase`), so it works offline
- * and the outbox key stops a retry creating two cases. Two PHONES reporting the same animal offline can still create
- * two (ADR-006): the sheet says so. When online, an open case for the same condition blocks the save (the server
- * would answer 409), as on web.
+ * and the outbox key stops a retry creating two cases. It is recorded as an ILLNESS animal event, so it shows on the
+ * timeline. The event API only WARNS about an open case for the same condition (it saves a second one), so the block
+ * below is the only guard: it needs a connection, and two phones reporting offline create two (the sheet says so).
  */
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
+import { DatePickerSheet } from '../components/picker/DatePickerSheet.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { AnimalPickerModal } from '../events/AnimalPickerModal.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -31,13 +33,14 @@ import {
   PRIORITY_HINT_KEYS,
   PRIORITY_KEYS,
   SYMPTOMS,
-  buildReportBody,
+  buildReportWrite,
   cowName,
   dayOfIllness,
   emptyReportForm,
   findBlockingCase,
   parseSickBayPage,
   readTemperature,
+  seenAtFrom,
   validateReport,
   type Cow,
   type ReportForm,
@@ -65,6 +68,7 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const [openCases, setOpenCases] = useState<SickCase[]>([]);
   // Synchronous guard: two taps in one frame must queue one report.
   const saving = useRef(false);
@@ -93,7 +97,7 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
       .then((res) => {
         if (active) setOpenCases(parseSickBayPage(res.data, res.meta).items.filter((c) => c.cow.id === pickedId));
       })
-      .catch(() => undefined); // offline: the server still refuses a duplicate when the report is sent
+      .catch(() => undefined); // offline: not checked, a duplicate is saved with a warning on the event
     return () => {
       active = false;
     };
@@ -104,6 +108,8 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
   const temperature = readTemperature(form.temperature);
   const blocking = findBlockingCase(openCases, form.condition);
   const shownCase = blocking ?? openCases[0];
+  const picker = new Date(form.seenAt ?? Date.now());
+  const seenText = form.seenAt === null ? t('health.report.seenNow') : format.dateTimeSafe(form.seenAt);
 
   const save = async () => {
     if (saving.current) return;
@@ -117,8 +123,7 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
       await sync.enqueue({
         endpoint: 'health.createCase',
         method: 'POST',
-        path: '/health/cases',
-        body: buildReportBody(form, Date.now()),
+        ...buildReportWrite(form, Date.now()),
       });
       // `saving` stays set: this sheet is finished until it opens again.
       onQueued(t(offline ? 'health.report.savedOffline' : 'health.report.saved'));
@@ -207,6 +212,38 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
                 })}
               />
             </View>
+          ) : null}
+        </View>
+
+        <View style={{ gap: tokens.spacing.xs }}>
+          <FieldHeader label={t('cattle.eventForm.dateTime')} required />
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={`${t('cattle.eventForm.dateTime')}: ${seenText}`}
+            pressedStyle="overlay"
+            onPress={() => setDateOpen(true)}
+            testID="health-report-when"
+            style={{
+              minHeight: tokens.touchTarget.min,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: tokens.spacing.sm,
+              paddingHorizontal: tokens.spacing.md,
+              paddingVertical: tokens.spacing.sm,
+              borderRadius: tokens.radius.md,
+              borderWidth: 1,
+              borderColor: errors.seenAt ? colors.destructive : colors.inputBorder,
+            }}
+          >
+            <Text role="body" style={{ flex: 1 }}>
+              {seenText}
+            </Text>
+            <Glyph name="chevronRight" size={16} color="mutedForeground" />
+          </PressableSurface>
+          {errors.seenAt ? (
+            <Text role="caption" color="destructiveText" testID="health-report-error-seenAt" accessibilityLiveRegion="polite">
+              {t(errors.seenAt)}
+            </Text>
           ) : null}
         </View>
 
@@ -318,6 +355,7 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
           value={form.note}
           onChangeText={(note) => set({ note })}
           multiline
+          maxLength={2000}
           optional
           testID="health-report-note"
         />
@@ -326,6 +364,19 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
           {t('health.report.duplicateHelp')}
         </Text>
       </PurchasingSheetFrame>
+
+      <DatePickerSheet
+        visible={visible && dateOpen}
+        onClose={() => setDateOpen(false)}
+        mode="single"
+        value={farmDayKey(picker.getTime())}
+        maxDate={farmDayKey(Date.now())}
+        showTime
+        hour={picker.getHours()}
+        minute={picker.getMinutes()}
+        onConfirmDateTime={(day, hour, minute) => set({ seenAt: seenAtFrom(day ?? farmDayKey(picker.getTime()), hour, minute) })}
+        testID="health-report-date-sheet"
+      />
 
       {/* Beside the form sheet, not inside its scroller (LESSONS 2026-12-23). */}
       {pickerOpen ? (

@@ -21,13 +21,12 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
-import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { PurchasingKpiRow, type KpiTile } from '../purchasing/PurchasingKpiRow.tsx';
 import { PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
 import { CaseDetailSheet } from './CaseDetailSheet.tsx';
-import { PRIORITIES, PRIORITY_KEYS, STATUS_FILTERS, STATUS_FILTER_KEYS, type HealthPriority, type StatusFilter } from './health-model.ts';
+import { PRIORITIES, PRIORITY_KEYS, STATUS_FILTERS, STATUS_FILTER_KEYS, type HealthPriority, type StatusFilter, canReportSickness } from './health-model.ts';
 import { ReportSicknessSheet } from './ReportSicknessSheet.tsx';
 import { SickBayCard } from './SickBayCard.tsx';
 import { useHealthScreen } from './useHealthScreen.ts';
@@ -59,7 +58,7 @@ function HealthContent() {
   const [openCase, setOpenCase] = useState<string | null>(null);
 
   const data = useHealthScreen(status, priority, search);
-  const canReport = can(permissions, 'healthcare.report-sickness');
+  const canReport = canReportSickness(permissions);
   const hasQuery = search !== '' || priority !== null || status !== 'ALL';
 
   useEffect(() => {

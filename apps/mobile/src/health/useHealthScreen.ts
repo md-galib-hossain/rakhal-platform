@@ -103,11 +103,11 @@ export function useHealthScreen(status: StatusFilter, priority: HealthPriority |
   }, [snapshot.waiting, refresh]);
 
   const loadMore = useCallback(() => {
-    if (!page.hasMore || !page.nextCursor || loadingMore) return;
+    if (!page.hasMore || !page.nextCursor || loadingMore || refreshing) return;
     setLoadingMore(true);
     setMoreFailed(false);
     void fetchPage(page.nextCursor);
-  }, [fetchPage, page, loadingMore]);
+  }, [fetchPage, page, loadingMore, refreshing]);
 
   return { load, items, summary, late, hasMore: page.hasMore, loadingMore, moreFailed, refreshing, reload, refresh, loadMore };
 }

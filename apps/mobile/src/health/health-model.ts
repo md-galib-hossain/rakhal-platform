@@ -5,6 +5,7 @@
  */
 import { farmDayKey } from '@rakhal/domain';
 import { parseDecimalInput } from '../components/forms/decimal-input.ts';
+import { can } from '../permissions/can.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 
 export const HEALTH_PAGE_SIZE = 20;
@@ -384,10 +385,12 @@ export interface ReportForm {
   otherSymptoms: string;
   temperature: string;
   note: string;
+  /** When the sickness was seen, as picked by the worker. `null` = the moment of saving. */
+  seenAt: number | null;
 }
 
 export function emptyReportForm(cow: Cow | null): ReportForm {
-  return { cow, condition: null, priority: 'MEDIUM', careType: 'CURATIVE', symptoms: [], otherSymptoms: '', temperature: '', note: '' };
+  return { cow, condition: null, priority: 'MEDIUM', careType: 'CURATIVE', symptoms: [], otherSymptoms: '', temperature: '', note: '', seenAt: null };
 }
 
 /** `empty` is fine (not measured); `invalid` blocks the save. */
@@ -402,21 +405,38 @@ export interface ReportErrors {
   cow?: MessageKey;
   condition?: MessageKey;
   temperature?: MessageKey;
+  seenAt?: MessageKey;
 }
 
-export function validateReport(form: ReportForm): ReportErrors {
+/** The picker's day and clock time, read on the phone's clock (as the event form does). */
+export function seenAtFrom(day: string, hour: number, minute: number): number {
+  const [y = 0, m = 1, d = 1] = day.split('-').map(Number);
+  return new Date(y, m - 1, d, hour, minute).getTime();
+}
+
+export function validateReport(form: ReportForm, now: number = Date.now()): ReportErrors {
   const errors: ReportErrors = {};
   if (!form.cow) errors.cow = 'health.report.error.cow';
   if (!form.condition) errors.condition = 'health.report.error.condition';
   if (readTemperature(form.temperature).state === 'invalid') errors.temperature = 'health.report.error.temperature';
+  if (form.seenAt !== null && form.seenAt > now) errors.seenAt = 'health.report.error.future';
   return errors;
 }
 
 /**
- * `POST /health/cases` body. `startDate` is stamped when the worker saves, so a report that waits on the phone keeps
- * the day it was seen, not the day it was sent. Call only when `validateReport` returned no error.
+ * The event API refuses without both (route guard `cattle.event`, then the ILLNESS type's own permission).
  */
-export function buildReportBody(form: ReportForm, now: number): Record<string, unknown> {
+export function canReportSickness(permissions: Parameters<typeof can>[0]): boolean {
+  return can(permissions, 'cattle.event') && can(permissions, 'healthcare.report-sickness');
+}
+
+/**
+ * `POST /cattle/{id}/events`, type ILLNESS, as web records it: the case AND the animal's timeline entry.
+ * `eventAt` is stamped when the worker saves, so a report that waits on the phone keeps the day it was seen.
+ * `payload.animalLabel` is only for the phone's sync list; the server drops fields the case does not know.
+ * Call only when `validateReport` returned no error.
+ */
+export function buildReportWrite(form: ReportForm, now: number): { path: string; body: Record<string, unknown> } {
   const temperature = readTemperature(form.temperature);
   const typed = form.otherSymptoms
     .split(',')
@@ -425,18 +445,24 @@ export function buildReportBody(form: ReportForm, now: number): Record<string, u
   const symptoms = [...new Set([...form.symptoms, ...typed])];
   const note = form.note.trim();
   return {
-    cattleId: form.cow?.id,
-    condition: form.condition,
-    careType: form.careType,
-    priority: form.priority,
-    startDate: new Date(now).toISOString(),
-    ...(symptoms.length ? { symptoms } : null),
-    ...(temperature.state === 'ok' ? { temperature: temperature.value } : null),
-    ...(note ? { note } : null),
+    path: `/cattle/${encodeURIComponent(form.cow?.id ?? '')}/events`,
+    body: {
+      type: 'ILLNESS',
+      eventAt: new Date(form.seenAt ?? now).toISOString(),
+      payload: {
+        condition: form.condition,
+        severity: form.priority,
+        careType: form.careType,
+        ...(symptoms.length ? { symptoms } : null),
+        ...(temperature.state === 'ok' ? { temperature: temperature.value } : null),
+        ...(form.cow ? { animalLabel: [form.cow.tagNumber, form.cow.name].filter(Boolean).join(' · ') } : null),
+      },
+      ...(note ? { notes: note } : null),
+    },
   };
 }
 
-/** The open case that would make the server refuse the report (409): same condition. */
+/** An open case with the same condition. The event API would still save a second one (warning only), so the form blocks. */
 export function findBlockingCase(cases: readonly SickCase[], condition: HealthCondition | null): SickCase | undefined {
   return condition ? cases.find((c) => c.condition === condition) : undefined;
 }
