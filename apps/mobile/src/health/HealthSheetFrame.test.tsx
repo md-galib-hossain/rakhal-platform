@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, screen } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 
@@ -22,9 +23,11 @@ describe('HealthSheetFrame', () => {
       return { remove: () => {} };
     }) as never);
     await mount(
-      <HealthSheetFrame visible title="Sheet" onClose={() => {}} testID="frame">
-        {null}
-      </HealthSheetFrame>,
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 400, height: 800 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <HealthSheetFrame visible title="Sheet" onClose={() => {}} testID="frame">
+          {null}
+        </HealthSheetFrame>
+      </SafeAreaProvider>,
     );
     expect(screen.queryByTestId('frame-keyboard')).toBeNull();
     await act(async () => listeners.keyboardDidShow?.({ endCoordinates: { height: 300 } }));
