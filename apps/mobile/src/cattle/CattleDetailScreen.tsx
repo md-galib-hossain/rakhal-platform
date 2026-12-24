@@ -17,6 +17,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
+import { canReportSickness } from '../health/health-model.ts';
 import { can } from '../permissions/can.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
@@ -392,6 +393,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
             }}
             onSeeAllTimeline={() => setActiveSection('timeline')}
             onLogMilk={() => setLogMilkOpen(true)}
+            canReportSickness={canReportSickness(permissions)}
             onRefreshTasks={() => {
               void refreshTasks();
             }}

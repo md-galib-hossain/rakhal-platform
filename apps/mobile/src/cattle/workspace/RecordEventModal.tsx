@@ -21,7 +21,9 @@ import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
-import { buildTreatmentPayload, parseSymptomsList, useEventFormLookups } from './event-form-lookups.ts';
+import { canReportSickness } from '../../health/health-model.ts';
+import { ReportSicknessSheet } from '../../health/ReportSicknessSheet.tsx';
+import { buildTreatmentPayload, useEventFormLookups } from './event-form-lookups.ts';
 import {
   ArrowLeftIcon,
   CalendarClockIcon,
@@ -110,17 +112,6 @@ const BACKEND_TYPE_MAP: Record<string, string> = {
   CUSTOM: 'CUSTOM',
 };
 
-const CONDITIONS = [
-  { id: 'MASTITIS', labelEn: 'Mastitis', labelBn: 'ওলান প্রদাহ' },
-  { id: 'FEVER', labelEn: 'Fever', labelBn: 'জ্বর' },
-  { id: 'LAMENESS', labelEn: 'Lameness', labelBn: 'খুড়া রোগ' },
-  { id: 'METRITIS', labelEn: 'Metritis', labelBn: 'জরায়ু প্রদাহ' },
-  { id: 'KETOSIS', labelEn: 'Ketosis', labelBn: 'কিটোসিস' },
-  { id: 'MILK_FEVER', labelEn: 'Milk Fever', labelBn: 'মিল্ক ফিভার' },
-  { id: 'INJURY', labelEn: 'Injury', labelBn: 'আঘাত' },
-  { id: 'OTHER', labelEn: 'Other', labelBn: 'অন্যান্য' },
-] as const;
-
 function generateIdempotencyKey(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
@@ -141,9 +132,9 @@ export function RecordEventModal({
   testID = 'record-event-modal',
 }: RecordEventModalProps) {
   const { colors } = useTheme();
-  const { t, locale, digits } = useLocale();
+  const { t, digits } = useLocale();
   const format = useFormat();
-  const { client } = useAuth();
+  const { client, permissions } = useAuth();
   const sync = useSync();
   const { medicines, sheds, customTypes, units } = useEventFormLookups(
     visible,
@@ -251,11 +242,6 @@ export function RecordEventModal({
   const [disposeReason, setDisposeReason] = useState('');
   const [customTypeId, setCustomTypeId] = useState('');
 
-  // ILLNESS fields
-  const [condition, setCondition] = useState<string>('MASTITIS');
-  const [severity, setSeverity] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'>('MEDIUM');
-  const [symptoms, setSymptoms] = useState('');
-
   // VACCINATION / DEWORMING / TREATMENT fields
   const [outsideInventory, setOutsideInventory] = useState(false);
   const [selectedMedicineId, setSelectedMedicineId] = useState('');
@@ -280,7 +266,6 @@ export function RecordEventModal({
     setSireNameOrCode('');
     setInseminator('');
     setServiceCost('');
-    setSymptoms('');
     setOutsideInventory(false);
     setSelectedMedicineId('');
     setMedicineName('');
@@ -453,16 +438,6 @@ export function RecordEventModal({
           setSubmitting(false);
           return;
         }
-      } else if (currentEventKey === 'ILLNESS') {
-        if (!condition) {
-          setError(t('cattle.eventForm.error.conditionRequired'));
-          setSubmitting(false);
-          return;
-        }
-        payload.condition = condition;
-        payload.severity = severity;
-        const parsedSymptoms = parseSymptomsList(symptoms);
-        if (parsedSymptoms) payload.symptoms = parsedSymptoms;
       } else if (currentEventKey === 'VACCINATION' || currentEventKey === 'DEWORMING' || currentEventKey === 'TREATMENT') {
         if (!outsideInventory && !selectedMedicineId) {
           setError(t('cattle.eventForm.error.medicineRequired'));
@@ -541,6 +516,7 @@ export function RecordEventModal({
   ];
 
   const visibleOptions = EVENT_OPTIONS.filter((opt) => {
+    if (opt.key === 'ILLNESS' && !canReportSickness(permissions)) return false;
     if (selectedCategory !== 'ALL' && opt.category !== selectedCategory) return false;
     // Hide reproduction for non-females
     if (opt.category === 'REPRODUCTION' && detail.gender !== 'FEMALE') return false;
@@ -575,6 +551,22 @@ export function RecordEventModal({
         return t('cattle.eventForm.title');
     }
   };
+
+  // Sickness has one form (Healthcare's), queued in the outbox so it also works offline.
+  if (currentEventKey === 'ILLNESS') {
+    return (
+      <ReportSicknessSheet
+        visible={visible}
+        cow={{ id: detail.id, tagNumber: detail.tagNumber, name: detail.name }}
+        onClose={handleClose}
+        onQueued={(message) => {
+          sync.invalidate(['events', 'cattle', 'dashboard'], { pull: true });
+          handleClose();
+          onSuccess(message);
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -1603,119 +1595,6 @@ export function RecordEventModal({
                       </PressableSurface>
                     );
                   })}
-                </View>
-              </View>
-            ) : null}
-
-            {/* 7. ILLNESS / SICKNESS */}
-            {currentEventKey === 'ILLNESS' ? (
-              <View style={{ gap: 14 }}>
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.illness.condition')}
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {CONDITIONS.map((cond) => {
-                      const isSel = condition === cond.id;
-                      const label = locale === 'bn' ? cond.labelBn : cond.labelEn;
-                      return (
-                        <PressableSurface
-                          key={cond.id}
-                          accessibilityRole="button"
-                          pressedStyle="overlay"
-                          testID={`condition-${cond.id.toLowerCase()}`}
-                          onPress={() => setCondition(cond.id)}
-                          style={{
-                            minHeight: 40,
-                            paddingHorizontal: 12,
-                            borderRadius: radius.full,
-                            backgroundColor: isSel ? colors.primary : colors.muted,
-                            borderWidth: 1,
-                            borderColor: isSel ? colors.primary : colors.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text
-                            role="caption"
-                            style={{
-                              fontWeight: '600',
-                              color: isSel ? colors.primaryForeground : colors.foreground,
-                            }}
-                          >
-                            {label}
-                          </Text>
-                        </PressableSurface>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {/* Severity */}
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.illness.severity')}
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((sev) => {
-                      const isSel = severity === sev;
-                      return (
-                        <PressableSurface
-                          key={sev}
-                          accessibilityRole="button"
-                          pressedStyle="overlay"
-                          testID={`severity-${sev.toLowerCase()}`}
-                          onPress={() => setSeverity(sev)}
-                          style={{
-                            flexGrow: 1,
-                            minHeight: 44,
-                            paddingHorizontal: 12,
-                            paddingVertical: 8,
-                            borderRadius: radius.md,
-                            backgroundColor: isSel ? colors.primary : colors.muted,
-                            borderWidth: 1,
-                            borderColor: isSel ? colors.primary : colors.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text
-                            role="caption"
-                            style={{
-                              fontWeight: '600',
-                              color: isSel ? colors.primaryForeground : colors.foreground,
-                            }}
-                          >
-                            {sev}
-                          </Text>
-                        </PressableSurface>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {/* Symptoms description */}
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.illness.symptoms')}
-                  </Text>
-                  <TextInput
-                    value={symptoms}
-                    onChangeText={setSymptoms}
-                    placeholder="e.g. Swollen udder, reduced feed intake"
-                    placeholderTextColor={colors.mutedForeground}
-                    testID="input-illness-symptoms"
-                    style={{
-                      minHeight: 46,
-                      borderWidth: 1,
-                      borderColor: colors.inputBorder,
-                      borderRadius: radius.md,
-                      paddingHorizontal: 12,
-                      backgroundColor: colors.card,
-                      color: colors.foreground,
-                      fontSize: 15,
-                    }}
-                  />
                 </View>
               </View>
             ) : null}

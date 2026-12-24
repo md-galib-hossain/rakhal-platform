@@ -341,3 +341,6 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
   `apps/api` reports 1 suite / 5 tests and looks green. Fix:
   `pnpm exec jest --testMatch "**/*.spec.ts" "**/!(*.e2e-spec).spec.ts"`.
 
+## 2026-12-24, Claude Code (T4)
+
+- **`POST /health/cases` creates the case but no `AnimalEvent`, so a report sent there never shows in the animal timeline or Events history.** Send sickness through `POST /cattle/{id}/events` with `type: ILLNESS`, which creates both. Before moving a write to another route, compare what each route creates.
