@@ -1,7 +1,7 @@
 ---
 id: T4-FIX
 title: Healthcare device findings (clipped status badge, date picker footer, empty animal list on large farms)
-status: review
+status: done
 agent: claude
 harness: claude-code
 branch: fix/mobile-t4-device-findings
