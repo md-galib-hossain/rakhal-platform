@@ -8,22 +8,12 @@ import { DataTable } from "@rakhal/ui/shared/data-table";
 import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { Can } from "@/lib/auth/permissions";
-import { useSalesV2 } from "../../hooks/use-finance-v2";
 import { PaymentStatusBadge } from "./payment-status-badge";
 import type { Receivable } from "../../types-v2";
 
 /**
- * RAKHAL-358 — Receivables list, V2. Columns per the ticket brief: sale reference, customer, total,
- * outstanding (server-computed), status (derived, shown as a badge only — never an editable
- * input, `FINANCE_V2_DESIGN.md` §4.6). `Receivable` itself carries only `saleId`/`customerId`
- * scalars (no join), so the "sale reference"/"customer" columns are decorated client-side from
- * `useSalesV2()`'s small un-paginated `GET /sales` list, looked up by `saleId` — **RAKHAL-386**
- * switched this from RAKHAL-358's original `useSalesLookup()` (narrower `SaleSummary`, no `customer`
- * field) to `useSalesV2()`'s full `Sale` shape specifically to get the real joined `customer.name`
- * (`Sale.customerId` is a real `MilkBuyer` FK since RAKHAL-364) instead of the raw id string this
- * column previously rendered — closes the "No customer"/raw-id-placeholder gap the ticket's AC
- * names. Falls back to a placeholder only if the lookup hasn't loaded yet or the sale was somehow
- * not found (never silently blank).
+ * RAKHAL-358 — Receivables list, V2. Sale reference, buyer, total, outstanding and derived status (a badge, never
+ * an input). The API names the sale and the buyer on every row.
  */
 export function ReceivablesTable({
   items,
@@ -42,33 +32,24 @@ export function ReceivablesTable({
 }) {
   const t = useTranslations("finance.settlementsV2.receivables");
   const tHistory = useTranslations("finance.settlementsV2.paymentHistory");
-  const { data: sales } = useSalesV2();
-  const saleById = useMemo(() => new Map((sales ?? []).map((s) => [s.id, s])), [sales]);
-
   const columns = useMemo<ColumnDef<Receivable, unknown>[]>(
     () => [
       {
         id: "reference",
         header: t("columns.reference"),
-        cell: ({ row }) => {
-          const sale = saleById.get(row.original.saleId);
-          return (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-foreground">{sale?.saleNumber ?? t("noReference")}</span>
-              <span className="text-xs text-muted-foreground">
-                <DateText date={row.original.createdAt} />
-              </span>
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-foreground">{row.original.documentReference ?? t("noReference")}</span>
+            <span className="text-xs text-muted-foreground">
+              <DateText date={row.original.createdAt} />
+            </span>
+          </div>
+        ),
       },
       {
         id: "customer",
         header: t("columns.customer"),
-        cell: ({ row }) => {
-          const sale = saleById.get(row.original.saleId);
-          return <span className="text-sm text-foreground">{sale?.customer?.name ?? t("noCustomer")}</span>;
-        },
+        cell: ({ row }) => <span className="text-sm text-foreground">{row.original.partyName ?? t("noCustomer")}</span>,
       },
       {
         id: "total",
@@ -98,8 +79,8 @@ export function ReceivablesTable({
             <Button size="sm" variant="ghost" onClick={() => onViewHistory(row.original)}>
               {tHistory("viewAction")}
             </Button>
-            {row.original.status !== "PAID" ? (
-              <Can I="finance.create">
+            {row.original.status !== "PAID" && row.original.saleId ? (
+              <Can I="sales.create">
                 <Button size="sm" variant="secondary" onClick={() => onReceivePayment(row.original)}>
                   {t("receivePayment")}
                 </Button>
@@ -109,7 +90,7 @@ export function ReceivablesTable({
         ),
       },
     ],
-    [t, tHistory, saleById, onReceivePayment, onViewHistory],
+    [t, tHistory, onReceivePayment, onViewHistory],
   );
 
   return (

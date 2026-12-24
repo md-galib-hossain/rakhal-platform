@@ -96,7 +96,7 @@ export function CreateAssetDialog({ trigger }: { trigger: React.ReactNode }) {
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  error={fieldState.error?.message}
+                  error={fieldState.error ? (field.value ? t("futureDate") : fieldState.error.message) : undefined}
                 />
               )}
             />
@@ -130,6 +130,7 @@ export function CreateAssetDialog({ trigger }: { trigger: React.ReactNode }) {
               type="number"
               step="0.01"
               min={0}
+              error={form.formState.errors.salvageValue ? t("salvageTooHigh") : undefined}
               {...form.register("salvageValue", { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) })}
             />
           </div>

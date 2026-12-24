@@ -13,7 +13,7 @@ import {
   ApiEnvelopeResponse,
   ApiPaginatedResponse,
 } from 'src/common/swagger/api-envelope';
-import { ReceivableResponseDto } from 'src/modules/finance-v2/presentation/dto/finance-response.dto';
+import { ReceivableRowResponseDto } from 'src/modules/finance-v2/presentation/dto/finance-response.dto';
 
 /**
  * Finance V2 → Receivables (RAKHAL-340, `FINANCE_V2_DESIGN.md` §4.3, §4.6).
@@ -48,7 +48,7 @@ export class ReceivableController {
 
   @Get()
   @RequirePermission('finance.read')
-  @ApiPaginatedResponse(ReceivableResponseDto)
+  @ApiPaginatedResponse(ReceivableRowResponseDto)
   list(
     @CurrentFarmId() farmId: string,
     @Query() query: ListReceivablesQueryDto,
@@ -58,7 +58,7 @@ export class ReceivableController {
 
   @Get(':id')
   @RequirePermission('finance.read')
-  @ApiEnvelopeResponse(ReceivableResponseDto)
+  @ApiEnvelopeResponse(ReceivableRowResponseDto)
   findOne(@CurrentFarmId() farmId: string, @Param('id') id: string) {
     return this.receivables.findOne(farmId, id);
   }

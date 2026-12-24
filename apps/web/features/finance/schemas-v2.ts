@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYMENT_METHODS } from "@/lib/types/payment";
 
 /**
  * RAKHAL-356 — zod schemas for the Finance V2 Accounts + Rakhal Balance screen. Kept in a separate
@@ -23,3 +24,15 @@ export const editAccountSchema = z.object({
 });
 export type EditAccountInput = z.infer<typeof editAccountSchema>;
 
+/** Receive / Make Payment form: never more than what is still owed. */
+export function settlementSchema(outstanding: number, overpayMessage: string) {
+  return z.object({
+    financialAccountId: z.string().min(1),
+    amount: z.number().positive().max(outstanding, overpayMessage),
+    method: z.enum(PAYMENT_METHODS),
+    transactionDate: z.string().min(1),
+    referenceNumber: z.string().optional(),
+    notes: z.string().optional(),
+  });
+}
+export type SettlementInput = z.infer<ReturnType<typeof settlementSchema>>;

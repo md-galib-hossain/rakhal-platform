@@ -65,7 +65,7 @@ export function ProfitLossReportView({ range }: { range: PeriodRange }) {
         </div>
         <div className="flex items-center justify-between border-t border-border pt-1.5">
           <span className="text-sm font-semibold text-foreground">{t("totalExpenses")}</span>
-          <MoneyText amount={Number(data.expenses.total)} colorize className="text-sm font-semibold" />
+          <MoneyText amount={Number(data.expenses.total)} className="text-sm font-semibold" />
         </div>
       </div>
 

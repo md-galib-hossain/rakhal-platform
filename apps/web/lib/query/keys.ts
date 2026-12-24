@@ -128,28 +128,11 @@ export const qk = {
      * `GET /purchasing/payables`). */
     receivablesV2: (filters: Record<string, string | undefined>) => ["finance", "v2", "receivables", "list", filters] as const,
     payablesV2: (filters: Record<string, string | undefined>) => ["finance", "v2", "payables", "list", filters] as const,
-    /** RAKHAL-358 — un-paginated Payments list + one payment's own detail (with allocations). */
-    paymentsV2: () => ["finance", "v2", "payments", "list"] as const,
-    paymentDetailV2: (id: string) => ["finance", "v2", "payments", "detail", id] as const,
-    /** RAKHAL-358 — read-only reference lookups (`GET /sales`, `GET /purchasing/purchases`,
-     * `GET /purchasing/expenses`), used only to decorate a Receivable/Payable row with a human
-     * sale/purchase/expense reference — see `types-v2.ts#SaleSummary`'s doc comment. */
-    salesLookupV2: () => ["finance", "v2", "sales-lookup"] as const,
-    purchasesLookupV2: () => ["finance", "v2", "purchases-lookup"] as const,
-    expensesLookupV2: () => ["finance", "v2", "expenses-lookup"] as const,
+    /** One document's payment history (`GET /sales/:id/payments`, `GET /purchasing/payables/:id/payments`). */
+    paymentHistoryV2: (kind: string, documentId: string) => ["finance", "v2", "payments", kind, documentId] as const,
     /** RAKHAL-357 — Record Sale wizard: milk tank availability + Other Income categories. */
     milkAvailabilityV2: (tankId: string | undefined) => ["finance", "v2", "milk-availability", tankId] as const,
     incomeCategoriesV2: () => ["finance", "v2", "income-categories"] as const,
-    /** RAKHAL-360 — redesigned Ledger view's "business document list" segments. `salesV2`/
-     * `purchasesV2` are deliberately separate keys from RAKHAL-358's `salesLookupV2`/
-     * `purchasesLookupV2` above even though both hit the same `GET /sales`/`GET /purchasing/
-     * purchases` endpoints — this ticket's queryFn types the response as the full `Sale`/`Purchase`
-     * shape (incl. `lines[]`) the Ledger's Sales/Purchases segments need to build a "what was
-     * sold/bought" description, not the narrower `SaleSummary`/`PurchaseSummary` those two keys
-     * cache; sharing one key across two differently-typed queryFns would be unsound. `paymentsV2`
-     * is reused as-is (`FinancePayment[]`, identical shape both tickets need). */
-    salesV2: () => ["finance", "v2", "sales", "list"] as const,
-    purchasesV2: () => ["finance", "v2", "purchases", "list"] as const,
     /** RAKHAL-383 — Finance Overview, first real consumer of RAKHAL-380's period-scoped `qk`
      * convention. `summaryPositionV2` deliberately carries **no period argument** — Row A
      * (`position.*`) must never refetch when the `DateRangePicker` changes, so its query key stays

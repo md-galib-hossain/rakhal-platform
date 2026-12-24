@@ -124,6 +124,7 @@ describe('PaymentService', () => {
       expect(financialAccountService.assertAccountActive).toHaveBeenCalledWith(
         'farm-1',
         'fa-1',
+        prisma,
       );
       expect(ledgerAccountService.findByCode).toHaveBeenCalledWith(
         'farm-1',

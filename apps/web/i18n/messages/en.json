@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "Rakhal",
+    "earlierAttemptMayBeRecorded": "Your earlier attempt may already be recorded. Check the list before entering it again.",
     "loading": "Loading…",
     "error": "Error",
     "retry": "Retry",
@@ -5076,6 +5077,10 @@
     }
   },
   "finance": {
+    "noAccess": {
+      "title": "No access to Finance",
+      "description": "Ask the farm owner to give you access to finance."
+    },
     "voidDocument": {
       "cancelButton": "Cancel",
       "genericError": "Something went wrong. Please try again.",
@@ -5451,7 +5456,9 @@
         "saving": "Saving…",
         "submit": "Add Asset",
         "successToast": "Asset added.",
-        "genericError": "Could not add asset."
+        "genericError": "Could not add asset.",
+        "futureDate": "Purchase date cannot be in the future.",
+        "salvageTooHigh": "Salvage value cannot be more than the purchase price."
       }
     },
     "wallet": {
@@ -5826,7 +5833,8 @@
         "saving": "Saving…",
         "submit": "Receive Payment",
         "successToast": "Payment received.",
-        "genericError": "Could not record payment."
+        "genericError": "Could not record payment.",
+        "overpay": "Amount cannot be more than what is owed."
       },
       "makePaymentDialog": {
         "title": "Make Payment",
@@ -5840,7 +5848,8 @@
         "saving": "Saving…",
         "submit": "Make Payment",
         "successToast": "Payment made.",
-        "genericError": "Could not record payment."
+        "genericError": "Could not record payment.",
+        "overpay": "Amount cannot be more than what is owed."
       },
       "paymentHistory": {
         "title": "Payment History",
@@ -8581,8 +8590,7 @@
         "viewDispatches": "View dispatches",
         "viewFinance": "View in Finance",
         "viewActivity": "View in Activity Log",
-        "receivePayment": "Receive payment",
-        "showPayments": "Show payment history"
+        "receivePayment": "Receive payment"
       }
     },
     "dispatches": {

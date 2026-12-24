@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/lib/query/keys";
+import { invalidateMoneyQueries } from "@/lib/query/invalidate-money";
 import { toPeriodKey, type PeriodRange } from "@/lib/period/presets";
 import { purchasingApi } from "../api";
 import type { CreatePurchasePayload, ExpensesListFilters, PayPayablePayload, PurchasingListFilters, RecordExpensePayload } from "../types";
@@ -80,7 +81,8 @@ export function useCreateExpense() {
   return useMutation({
     mutationFn: ({ dto, idempotencyKey }: { dto: RecordExpensePayload; idempotencyKey: string }) =>
       purchasingApi.createExpense(dto, idempotencyKey),
-    onSuccess: () => invalidatePurchasingLists(queryClient),
+    // On error too: a lost response may still have been written.
+    onSettled: () => invalidateMoneyQueries(queryClient),
   });
 }
 
@@ -89,8 +91,8 @@ export function useCreatePurchase() {
   return useMutation({
     mutationFn: ({ dto, idempotencyKey }: { dto: CreatePurchasePayload; idempotencyKey: string }) =>
       purchasingApi.createPurchase(dto, idempotencyKey),
-    onSuccess: () => {
-      invalidatePurchasingLists(queryClient);
+    onSettled: () => {
+      invalidateMoneyQueries(queryClient);
       // A purchase increments real Medicine/FeedItem/Equipment stock (`PurchaseService`'s atomic
       // stock-increment side effect) — the Inventory module's own lists must refresh too, or a
       // farmer who just bought stock sees stale numbers there until an unrelated navigation.
@@ -128,9 +130,6 @@ export function usePayPayable() {
   return useMutation({
     mutationFn: ({ payableId, dto, idempotencyKey }: { payableId: string; dto: PayPayablePayload; idempotencyKey: string }) =>
       purchasingApi.payPayable(payableId, dto, idempotencyKey),
-    onSuccess: () => {
-      invalidatePurchasingLists(queryClient);
-      void queryClient.invalidateQueries({ queryKey: ["finance"] });
-    },
+    onSettled: () => invalidateMoneyQueries(queryClient),
   });
 }

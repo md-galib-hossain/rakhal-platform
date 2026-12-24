@@ -1,4 +1,4 @@
-"use client"; // fan-out payment-detail fetch + sheet state
+"use client"; // per-document payment fetch + sheet state
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
@@ -16,9 +16,8 @@ import type { Payable, Receivable, SettlementStatusV2 } from "../../types-v2";
  * payments per document, across different accounts" claim visibly: every payment allocated to this
  * document, oldest first, each row showing the account it hit and the running outstanding balance
  * right after it — so a farmer scanning down the list can see the balance actually decreasing
- * payment-by-payment rather than jumping straight to a final number. Backed by `usePaymentHistory`
- * (see that hook's own doc comment for the documented N+1 fan-out this needs, given the backend has
- * no `receivableId`/`payableId` filter on `GET /finance/payments` yet).
+ * payment-by-payment rather than jumping straight to a final number. Backed by the sale's / payable's own payments
+ * route.
  */
 export function PaymentHistorySheet({
   kind,
@@ -33,7 +32,8 @@ export function PaymentHistorySheet({
 }) {
   const t = useTranslations("finance.settlementsV2.paymentHistory");
   const tMethods = useTranslations("finance.settlementsV2.methodOptions");
-  const { rows, isLoading, isError } = usePaymentHistory(kind, document?.id);
+  const documentId = document && "saleId" in document ? document.saleId : document?.id;
+  const { rows, isLoading, isError } = usePaymentHistory(kind, documentId);
   const { data: accounts } = useFinancialAccounts();
   const accountById = new Map((accounts ?? []).map((a) => [a.id, a]));
 

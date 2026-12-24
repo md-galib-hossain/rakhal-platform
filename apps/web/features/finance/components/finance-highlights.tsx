@@ -50,14 +50,15 @@ function KpiTile({
 
 /** `changePct: null` renders "—", never "0%"/"∞" — RAKHAL-383's own AC, matches
  * `PeriodSummaryService`'s own `changePct` doc comment (division-by-zero-previous case). */
-function ChangePill({ changePct }: { changePct: number | null }) {
+export function ChangePill({ changePct, higherIsBad = false }: { changePct: number | null; higherIsBad?: boolean }) {
   if (changePct == null) {
     return <span className="inline-flex items-center text-xs font-medium text-muted-foreground">—</span>;
   }
-  const positive = changePct >= 0;
-  const Icon = positive ? TrendingUp : TrendingDown;
+  const rising = changePct >= 0;
+  const Icon = rising ? TrendingUp : TrendingDown;
+  const good = higherIsBad ? changePct <= 0 : rising;
   return (
-    <span className={cn("inline-flex items-center gap-0.5 text-xs font-medium", positive ? "text-success" : "text-destructive")}>
+    <span className={cn("inline-flex items-center gap-0.5 text-xs font-medium", good ? "text-success" : "text-destructive")}>
       <Icon className="size-3" aria-hidden />
       {formatSignedPct(changePct)}
     </span>
@@ -137,7 +138,7 @@ export function FinanceHighlights() {
         ) : periodQuery.data ? (
           <div className="flex flex-col gap-3 sm:flex-row">
             <KpiTile label={t("rowB.revenue")} value={<MoneyText amount={periodQuery.data.revenue.current} />} subtitle={<ChangePill changePct={periodQuery.data.revenue.changePct} />} />
-            <KpiTile label={t("rowB.expenses")} value={<MoneyText amount={periodQuery.data.expenses.current} />} subtitle={<ChangePill changePct={periodQuery.data.expenses.changePct} />} />
+            <KpiTile label={t("rowB.expenses")} value={<MoneyText amount={periodQuery.data.expenses.current} />} subtitle={<ChangePill changePct={periodQuery.data.expenses.changePct} higherIsBad />} />
             <KpiTile label={t("rowB.netProfit")} value={<MoneyText amount={periodQuery.data.netProfit.current} colorize />} subtitle={<ChangePill changePct={periodQuery.data.netProfit.changePct} />} />
             <KpiTile label={t("rowB.netCashFlow")} value={<MoneyText amount={periodQuery.data.netCashFlow.current} colorize />} subtitle={<ChangePill changePct={periodQuery.data.netCashFlow.changePct} />} />
           </div>

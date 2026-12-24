@@ -6,7 +6,6 @@ import { z } from "zod";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowRightToLine } from "lucide-react";
-import { ApiError } from "@/lib/api/errors";
 import { todayLocalIso } from "@/lib/local-date";
 import { Button } from "@rakhal/ui/ui/button";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
@@ -91,8 +90,7 @@ function PayPayableBody({
       toast.success(t("successToast"));
       onOpenChange(false);
     } catch (err) {
-      idempotency.afterFailure(err);
-      toast.error(err instanceof ApiError ? err.message : t("genericError"));
+      idempotency.handleFailure(err, { genericError: t("genericError"), close: () => onOpenChange(false) });
     }
   }
 
