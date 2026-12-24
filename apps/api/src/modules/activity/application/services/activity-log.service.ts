@@ -54,16 +54,26 @@ export class ActivityLogService {
     this.log = logger.setContext(ActivityLogService.name);
   }
 
-  /** Append an immutable entry, chained to the farm's previous entry hash. */
+  /**
+   * Append an immutable entry, chained to the farm's previous entry hash.
+   *
+   * Appends are serialised per farm: without the advisory lock, concurrent writes read the same
+   * last hash and fork the chain. `createdAt` is set here (not by the DB default, which is the
+   * transaction *start* time and may predate the lock) and kept strictly increasing, so the order
+   * `record` chains in is the order {@link verifyChain} reads in.
+   */
   async record(input: RecordActivityInput): Promise<ActivityLog> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`activity-log:${input.farmId}`}))`;
       const last = await tx.activityLog.findFirst({
         where: { farmId: input.farmId },
         orderBy: { createdAt: 'desc' },
-        select: { hash: true },
+        select: { hash: true, createdAt: true },
       });
       const prevHash = last?.hash ?? null;
-      const timestamp = new Date();
+      const timestamp = new Date(
+        Math.max(Date.now(), last ? last.createdAt.getTime() + 1 : 0),
+      );
       const taggedValues = input.taggedValues ?? null;
       const hash = this.computeHash(input, timestamp, taggedValues, prevHash);
 
@@ -71,6 +81,7 @@ export class ActivityLogService {
         data: {
           farmId: input.farmId,
           timestamp,
+          createdAt: timestamp,
           module: input.module,
           eventTitle: input.eventTitle,
           actionDetails: input.actionDetails,

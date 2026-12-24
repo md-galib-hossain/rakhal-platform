@@ -1,3 +1,4 @@
+import { guardBulkWrites } from './bulk-write-guard';
 import { installLegacyReproShim } from './legacy-repro-shim';
 import {
   INestApplication,
@@ -86,6 +87,7 @@ export async function createTestApp(
   );
 
   await app.init();
+  guardBulkWrites(app.get(PrismaService));
   return { app, prefix: `/${apiPrefix}` };
 }
 
