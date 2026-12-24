@@ -24,7 +24,7 @@ import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { PurchasingKpiRow, type KpiTile } from '../purchasing/PurchasingKpiRow.tsx';
-import { PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { CaseDetailSheet } from './CaseDetailSheet.tsx';
 import { PRIORITIES, PRIORITY_KEYS, STATUS_FILTERS, STATUS_FILTER_KEYS, type HealthPriority, type StatusFilter, canReportSickness } from './health-model.ts';
 import { ReportSicknessSheet } from './ReportSicknessSheet.tsx';
@@ -248,7 +248,7 @@ function HealthContent() {
         refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
       />
 
-      <PurchasingSheetFrame visible={filterOpen} title={t('health.field.priority')} onClose={() => setFilterOpen(false)} testID="health-filters">
+      <HealthSheetFrame visible={filterOpen} title={t('health.field.priority')} onClose={() => setFilterOpen(false)} testID="health-filters">
         <ChipGroup accessibilityLabel={t('health.field.priority')}>
           <Chip
             label={t('health.filter.allPriorities')}
@@ -272,7 +272,7 @@ function HealthContent() {
             />
           ))}
         </ChipGroup>
-      </PurchasingSheetFrame>
+      </HealthSheetFrame>
       <CaseDetailSheet
         caseId={openCase}
         onClose={() => setOpenCase(null)}

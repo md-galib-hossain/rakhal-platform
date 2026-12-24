@@ -15,7 +15,8 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { FieldHeader, PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { FieldHeader } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { Choice, FieldError, useOffline, useWriteError } from './action-common.tsx';
 import {
   MAX_TREATMENT_LINES,
@@ -125,7 +126,7 @@ export function LogTreatmentSheet({ visible, caseId, onClose, onChanged, onSaved
 
   return (
     <>
-      <PurchasingSheetFrame
+      <HealthSheetFrame
         visible={visible}
         title={t('health.treat.title')}
         onClose={onClose}
@@ -296,7 +297,7 @@ export function LogTreatmentSheet({ visible, caseId, onClose, onChanged, onSaved
           error={fee.ok ? undefined : t('health.action.error.amount')}
           testID="health-treat-vet-cost"
         />
-      </PurchasingSheetFrame>
+      </HealthSheetFrame>
 
       {/* Beside the form sheet, not inside its scroller (LESSONS 2026-12-23). */}
       <MedicinePickerSheet

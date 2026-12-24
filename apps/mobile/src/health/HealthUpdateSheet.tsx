@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
-import { PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { Choice, FieldError, SymptomToggles, useOffline, useWriteError } from './action-common.tsx';
 import {
   APPEARANCES,
@@ -97,7 +97,7 @@ export function HealthUpdateSheet({ visible, caseId, symptoms, onClose, onChange
   };
 
   return (
-    <PurchasingSheetFrame
+    <HealthSheetFrame
       visible={visible}
       title={t('health.update.title')}
       onClose={onClose}
@@ -157,6 +157,6 @@ export function HealthUpdateSheet({ visible, caseId, symptoms, onClose, onChange
         optional
         testID="health-update-note"
       />
-    </PurchasingSheetFrame>
+    </HealthSheetFrame>
   );
 }

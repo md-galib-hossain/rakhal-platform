@@ -8,7 +8,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { parseMedicines, type Medicine } from './case-actions-model.ts';
 
 export function MedicinePickerSheet({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (medicine: Medicine) => void }) {
@@ -47,7 +47,7 @@ export function MedicinePickerSheet({ visible, onClose, onPick }: { visible: boo
   }, [visible, search, client]);
 
   return (
-    <PurchasingSheetFrame visible={visible} title={t('health.treat.pickMedicine')} onClose={onClose} testID="health-medicine-picker">
+    <HealthSheetFrame visible={visible} title={t('health.treat.pickMedicine')} onClose={onClose} testID="health-medicine-picker">
       <SearchField value={search} onChangeText={setSearch} placeholder={t('health.treat.searchMedicine')} testID="health-medicine-search" />
       {state.phase === 'loading' ? <ActivityIndicator accessibilityLabel={t('inventory.loading')} /> : null}
       {state.phase === 'error' ? (
@@ -93,6 +93,6 @@ export function MedicinePickerSheet({ visible, onClose, onPick }: { visible: boo
           </PressableSurface>
         );
       })}
-    </PurchasingSheetFrame>
+    </HealthSheetFrame>
   );
 }

@@ -16,7 +16,8 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { InfoLine, PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { InfoLine } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { CloseCaseSheet } from './CloseCaseSheet.tsx';
 import { HealthUpdateSheet } from './HealthUpdateSheet.tsx';
 import { LogTreatmentSheet } from './LogTreatmentSheet.tsx';
@@ -145,7 +146,7 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
 
   return (
     <>
-      <PurchasingSheetFrame
+      <HealthSheetFrame
         visible={caseId !== null}
         title={detail ? cowName(detail.cow) : t('health.detail.title')}
         subtitle={detail ? [detail.cow.tagNumber, detail.caseCode].filter(Boolean).join(' · ') : undefined}
@@ -246,7 +247,7 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
             </View>
           </>
         ) : null}
-      </PurchasingSheetFrame>
+      </HealthSheetFrame>
       {detail ? (
         <>
           <LogTreatmentSheet visible={action === 'treat'} caseId={detail.id} onClose={() => setAction(null)} onChanged={changed} onSaved={saved} />

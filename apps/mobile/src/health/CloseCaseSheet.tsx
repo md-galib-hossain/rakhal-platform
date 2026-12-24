@@ -10,7 +10,8 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { InfoLine, PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { InfoLine } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { Choice, FieldError, SymptomToggles, useOffline, useWriteError } from './action-common.tsx';
 import { DEATH_CAUSES, DISPOSAL_METHODS, mortalityBody, readFee } from './case-actions-model.ts';
 import { cowName, type CaseDetail } from './health-model.ts';
@@ -123,7 +124,7 @@ export function CloseCaseSheet({ visible, detail, onClose, onChanged, onClosed }
 
   return (
     <>
-      <PurchasingSheetFrame
+      <HealthSheetFrame
         visible={visible}
         title={t('health.close.title')}
         onClose={onClose}
@@ -238,9 +239,9 @@ export function CloseCaseSheet({ visible, detail, onClose, onChanged, onClosed }
             />
           </>
         )}
-      </PurchasingSheetFrame>
+      </HealthSheetFrame>
 
-      <PurchasingSheetFrame
+      <HealthSheetFrame
         visible={visible && confirming}
         title={t('health.close.confirmTitle', { name })}
         onClose={() => setConfirming(false)}
@@ -251,7 +252,7 @@ export function CloseCaseSheet({ visible, detail, onClose, onChanged, onClosed }
         testID="health-close-confirm-sheet"
       >
         <Text role="body">{t('health.close.deathWarning')}</Text>
-      </PurchasingSheetFrame>
+      </HealthSheetFrame>
     </>
   );
 }

@@ -22,7 +22,7 @@ import { useSync } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { FieldHeader, PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { FieldHeader } from '../purchasing/PurchasingSheetFrame.tsx';
 import {
   CARE_TYPES,
   CARE_TYPE_KEYS,
@@ -46,6 +46,7 @@ import {
   type ReportForm,
   type SickCase,
 } from './health-model.ts';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 
 export interface ReportSicknessSheetProps {
   visible: boolean;
@@ -152,7 +153,7 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
 
   return (
     <>
-      <PurchasingSheetFrame
+      <HealthSheetFrame
         visible={visible}
         title={t('health.report.title')}
         onClose={onClose}
@@ -363,7 +364,7 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
         <Text role="caption" color="mutedForeground" testID="health-report-duplicate-help">
           {t('health.report.duplicateHelp')}
         </Text>
-      </PurchasingSheetFrame>
+      </HealthSheetFrame>
 
       <DatePickerSheet
         visible={visible && dateOpen}
