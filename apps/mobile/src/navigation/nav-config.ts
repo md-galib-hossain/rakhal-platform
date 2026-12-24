@@ -17,6 +17,7 @@ export type TabKey =
   | 'inventory'
   | 'purchasing'
   | 'sales'
+  | 'finance'
   | 'feed'
   | 'tasks'
   | 'formulator'
@@ -35,6 +36,7 @@ export interface TabConfig {
     | '/inventory'
     | '/purchasing'
     | '/sales'
+    | '/finance'
     | '/feed'
     | '/tasks'
     | '/formulator'
@@ -64,6 +66,7 @@ export const TABS: readonly TabConfig[] = [
     permission: 'purchasing.read',
   },
   { key: 'sales', routeName: 'sales', href: '/sales', labelKey: 'nav.sales', permission: 'sales.read' },
+  { key: 'finance', routeName: 'finance', href: '/finance', labelKey: 'nav.finance', permission: 'finance.read' },
   { key: 'tasks', routeName: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'formulator', routeName: 'formulator', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
   { key: 'more', routeName: 'more', href: '/more', labelKey: 'nav.more', permission: null },
@@ -81,7 +84,7 @@ export function tabByHref(href: string): TabConfig | undefined {
 /** Tabs drawn in the bottom bar itself. Every other tab, plus the extra screens, lives in the More sheet. */
 export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'feed'];
 
-export type MoreItemKey = 'inventory' | 'purchasing' | 'sales' | 'tasks' | 'events' | 'formulator' | 'settings';
+export type MoreItemKey = 'inventory' | 'purchasing' | 'sales' | 'finance' | 'tasks' | 'events' | 'formulator' | 'settings';
 
 /** An area of the More sheet: related items shown together under one header. */
 export type MoreGroupKey = 'farm' | 'business' | 'app';
@@ -90,7 +93,7 @@ export interface MoreItem {
   key: MoreItemKey;
   group: MoreGroupKey;
   /** Where the item goes. Inventory, Purchasing, Tasks, Events, Formulator and Settings are hidden tabs (the bottom bar stays). */
-  href: '/inventory' | '/purchasing' | '/sales' | '/tasks' | '/events' | '/formulator' | '/more';
+  href: '/inventory' | '/purchasing' | '/sales' | '/finance' | '/tasks' | '/events' | '/formulator' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -100,7 +103,7 @@ export interface MoreGroup {
   labelKey: MessageKey;
 }
 
-/** Areas in display order. Business holds the money side (Purchasing, Sales, Inventory). */
+/** Areas in display order. Business holds the money side (Purchasing, Sales, Finance, Inventory). */
 export const MORE_GROUPS: readonly MoreGroup[] = [
   { key: 'farm', labelKey: 'nav.group.farm' },
   { key: 'business', labelKey: 'nav.group.business' },
@@ -114,6 +117,7 @@ export const MORE_ITEMS: readonly MoreItem[] = [
   { key: 'formulator', group: 'farm', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
   { key: 'purchasing', group: 'business', href: '/purchasing', labelKey: 'nav.purchasing', permission: 'purchasing.read' },
   { key: 'sales', group: 'business', href: '/sales', labelKey: 'nav.sales', permission: 'sales.read' },
+  { key: 'finance', group: 'business', href: '/finance', labelKey: 'nav.finance', permission: 'finance.read' },
   { key: 'inventory', group: 'business', href: '/inventory', labelKey: 'nav.inventory', permission: 'inventory.read' },
   { key: 'settings', group: 'app', href: '/more', labelKey: 'nav.settings', permission: null },
 ];

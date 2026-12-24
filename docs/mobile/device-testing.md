@@ -215,3 +215,14 @@ Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/s
 
 - Check by hand: New recipe, TMR, "A group", pick a group; the "average of N animals" line and, for a mixed group, the warning text appear; Save posts `GROUP` + `animalGroupId`; the detail sheet shows "Made for the group". Delete the group in Animals and reopen the recipe: "This group was removed".
 - Covered by jest only (`FormulatorScreen.test.tsx`, node `formulator-model.test.ts`); not run on a device. TalkBack not run (a new control and label were added: the group picker buttons and the group note).
+
+## Finance (T-20261224-galib-02), NOT yet checked on a device
+
+- Jest and node tests pass; the screen has **not** been seen on the emulator (other sessions held it). Only More > Finance (the menu item and icon, English, light) was seen.
+- Run the API and Metro from the branch worktree on free ports (used: API `PORT=5017`, Metro `--port 8087` with `EXPO_PUBLIC_API_PORT=5017`). Demo Farm only: opening the Wallet tab calls `GET /finance/accounts/farm-account`, which creates a wallet on a farm that has none.
+- To check by hand, in English and Bangla, light and dark, font scale 1 and 2:
+  1. More > Finance: balance / to collect / to pay tiles, period figures with their change line, last 5 transactions.
+  2. Tap "To collect": Sales > Invoices opens with "With due" and All time. Tap "To pay": Purchasing opens the same way. Go back to Finance and tap again after changing the filter.
+  3. Transactions: scroll past 20 rows, filter by type and period, open a row.
+  4. Reports: profit and loss, cash flow (the demo farm has hundreds of accounts: check scrolling), both agings.
+  5. Wallet: details, edit sheet, opening balance sheet (footer pinned above the keyboard).
