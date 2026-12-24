@@ -8,7 +8,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
-import { ReproductionScreen } from './ReproductionScreen.tsx';
+import { ReproductionScreen, forgetReproductionChips } from './ReproductionScreen.tsx';
 import { parseCowPage, parseDashboard } from './reproduction-model.ts';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: j
 
 afterEach(() => {
   (router.push as jest.Mock).mockClear();
+  forgetReproductionChips();
   restoreMount();
 });
 
@@ -80,6 +81,12 @@ describe('reproduction model', () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ cattle_id: `h${i}` }));
     const parsed = parseDashboard({ action_required: { in_heat_now: many } });
     expect(parsed.capped).toMatchObject({ inHeat: true, readyForAi: false });
+  });
+
+  it('shows a past calving as overdue although the server says 0 days remaining', () => {
+    const row = { cattle_id: 'c9', expected_date: '2030-01-01T00:00:00.000Z', days_remaining: 0 };
+    const parsed = parseDashboard({ action_required: { calving_next_7_days: [row] } }, Date.parse('2030-01-11T06:00:00.000Z'));
+    expect(parsed.actions.calving[0]!.days).toBe(-10);
   });
 
   it('reads the cursor from meta', () => {

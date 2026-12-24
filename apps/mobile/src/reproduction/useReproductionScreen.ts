@@ -27,6 +27,7 @@ export function useReproductionScreen(filter: CowFilter) {
   const dashboardSeq = useRef(0);
   const cowsSeq = useRef(0);
   const focusedOnce = useRef(false);
+  const firstPageInFlight = useRef(false);
 
   const loadDashboard = useCallback(async () => {
     const run = (dashboardSeq.current += 1);
@@ -44,6 +45,7 @@ export function useReproductionScreen(filter: CowFilter) {
   const loadCows = useCallback(
     async (cursor: string | null) => {
       const run = (cowsSeq.current += 1);
+      firstPageInFlight.current = cursor === null;
       try {
         const res = await client.get<unknown>('/reproduction/cows', {
           query: {
@@ -63,7 +65,10 @@ export function useReproductionScreen(filter: CowFilter) {
         if (cursor !== null) setMoreFailed(true);
         else setCowsStatus((s) => (s === 'ready' ? 'ready' : 'error'));
       } finally {
-        if (run === cowsSeq.current) setLoadingMore(false);
+        if (run === cowsSeq.current) {
+          firstPageInFlight.current = false;
+          setLoadingMore(false);
+        }
       }
     },
     [client, filter],
@@ -95,7 +100,7 @@ export function useReproductionScreen(filter: CowFilter) {
   }, [loadDashboard, loadCows]);
 
   const loadMore = useCallback(() => {
-    if (!page.hasMore || !page.nextCursor || loadingMore) return;
+    if (!page.hasMore || !page.nextCursor || loadingMore || firstPageInFlight.current) return;
     setLoadingMore(true);
     setMoreFailed(false);
     void loadCows(page.nextCursor);

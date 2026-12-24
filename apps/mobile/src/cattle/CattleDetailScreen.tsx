@@ -93,6 +93,12 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const [offlineSheetOpen, setOfflineSheetOpen] = useState(false);
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
 
+  // The param stays on the route and Back remounts this screen, so clear it once used or the form reopens.
+  useEffect(() => {
+    if (initialRecord !== null) router.setParams({ record: undefined });
+    // Only the value the screen was opened with.
+  }, []);
+
   const handleInnerScrollActiveChange = useCallback((active: boolean) => {
     setOuterScrollEnabled(!active);
   }, []);

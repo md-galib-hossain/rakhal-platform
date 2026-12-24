@@ -11,8 +11,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: jest.fn(() => true) },
-  useLocalSearchParams: () => ({ id: 'c1' }),
+  router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), setParams: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: jest.fn(() => ({ id: 'c1' })),
 }));
 
 const router = (jest.requireMock('expo-router') as { router: { back: jest.Mock; replace: jest.Mock; canGoBack: jest.Mock } }).router;
@@ -78,6 +78,15 @@ async function open(h: ReturnType<typeof syncHarness>, locale: 'en' | 'bn' = 'en
 }
 
 describe('CattleDetailScreen', () => {
+  it('opens the record form named by ?record= and clears the param so Back cannot reopen it', async () => {
+    const expo = jest.requireMock('expo-router') as { useLocalSearchParams: jest.Mock; router: { setParams: jest.Mock } };
+    expo.useLocalSearchParams.mockImplementation(() => ({ id: 'c1', record: 'HEAT' }));
+    await open(syncHarness({ handler: server({}) }));
+    await waitFor(() => expect(screen.getByTestId('record-event-modal')).toBeTruthy());
+    expect(expo.router.setParams).toHaveBeenCalledWith({ record: undefined });
+    expo.useLocalSearchParams.mockImplementation(() => ({ id: 'c1' }));
+  });
+
   it('shows the live profile and overview', async () => {
     const h = syncHarness({ handler: server({}) });
     await open(h);

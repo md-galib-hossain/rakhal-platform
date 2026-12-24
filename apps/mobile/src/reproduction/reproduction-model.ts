@@ -131,10 +131,11 @@ export function parseDashboard(raw: unknown, now: number = Date.now()): ReproDas
         ...actionRows(a.pregnancy_check_due, 'pregnancyCheck', aiDate),
         ...actionRows(a.pregnancy_recheck_due, 'pregnancyCheck', aiDate, true),
       ],
-      calving: actionRows(a.calving_next_7_days, 'calving', (r) => ({
-        days: num(r.days_remaining),
-        date: str(r.expected_date),
-      })),
+      // Counted from the date: the server's `days_remaining` stops at 0, which would hide an overdue calving.
+      calving: actionRows(a.calving_next_7_days, 'calving', (r) => {
+        const date = str(r.expected_date);
+        return { date, days: date ? daysFromToday(date, now) : num(r.days_remaining) };
+      }),
       dryOff: actionRows(a.dryoff_due_14_days, 'dryOff', (r) => ({ date: str(r.dryoff_target_date) })),
     },
     forecast: list(root.calving_forecast_30_days).flatMap((r) => {

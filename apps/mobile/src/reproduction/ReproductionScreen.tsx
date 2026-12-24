@@ -8,6 +8,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -42,6 +43,8 @@ import {
 import { useReproductionScreen } from './useReproductionScreen.ts';
 
 type ReproView = 'attention' | 'cows' | 'forecast';
+
+const FOG_HEIGHT = 16;
 
 type Row =
   | { kind: 'controls'; key: string }
@@ -80,6 +83,20 @@ const ACTION_LABEL: Record<ReproRecordKey, MessageKey> = {
   CALVING: 'repro.action.recordCalving',
   DRY_OFF: 'repro.action.recordDryOff',
 };
+
+/**
+ * The chips the user picked. The root `<Slot />` unmounts this screen when an animal is opened, so they live outside
+ * the component to survive Back.
+ */
+const remembered: { view: ReproView; group: ActionGroup | null; filter: CowFilter } = {
+  view: 'attention',
+  group: null,
+  filter: 'all',
+};
+
+export function forgetReproductionChips() {
+  Object.assign(remembered, { view: 'attention', group: null, filter: 'all' });
+}
 
 export function ReproductionScreen() {
   return (
@@ -338,9 +355,10 @@ function ReproductionContent() {
   const format = useFormat();
   const { colors, tokens } = useTheme();
 
-  const [view, setView] = useState<ReproView>('attention');
-  const [pickedGroup, setPickedGroup] = useState<ActionGroup | null>(null);
-  const [filter, setFilter] = useState<CowFilter>('all');
+  const [view, setView] = useState<ReproView>(remembered.view);
+  const [pickedGroup, setPickedGroup] = useState<ActionGroup | null>(remembered.group);
+  const [filter, setFilter] = useState<CowFilter>(remembered.filter);
+  Object.assign(remembered, { view, group: pickedGroup, filter });
   const data = useReproductionScreen(filter);
   const { dashboard } = data;
 
@@ -412,6 +430,18 @@ function ReproductionContent() {
           accessibilityLabel={t('repro.filter.label')}
         />
       ) : null}
+      {/* Soft fog under the sticky block (ADR-007: a gradient, never a shadow). */}
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
+        <Svg width="100%" height={FOG_HEIGHT}>
+          <Defs>
+            <LinearGradient id="reproStickyFog" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
+              <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height={FOG_HEIGHT} fill="url(#reproStickyFog)" />
+        </Svg>
+      </View>
     </View>
   );
 
