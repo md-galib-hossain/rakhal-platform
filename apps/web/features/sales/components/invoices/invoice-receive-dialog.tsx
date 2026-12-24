@@ -37,6 +37,8 @@ export function InvoiceReceiveDialog({
       createdAt: "",
       outstanding: invoice.dueAmount,
       status: invoice.paymentStatus,
+      documentReference: invoice.saleNumber,
+      partyName: invoice.customer?.name ?? null,
     };
   }, [lookup.data, invoice]);
 
