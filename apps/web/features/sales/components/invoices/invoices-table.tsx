@@ -30,7 +30,7 @@ const VOIDED_STATUSES: InvoiceRow["status"][] = ["CANCELLED", "REFUNDED", "PARTI
  * Amount | Due Amount | Status | Due Date`, plus (RAKHAL-392) a document-level `Voided` badge next
  * to the payment-status one, and a row action to Cancel (unpaid, `paidAmount === 0`) or Refund
  * (paid) — the same `finance.reverse`-gated, void-only correction mechanism every other document
- * table in this milestone uses. Business UX Phase 5 adds a **Receive payment** row action (`finance.create`,
+ * table in this milestone uses. Business UX Phase 5 adds a **Receive payment** row action (`sales.create`,
  * while `dueAmount > 0`), a row click that opens `InvoiceDetailSheet`, and `MobileRecordCard`s below `sm`.
  * A Sale with no `Receivable` is `PAID` by definition and renders "—"
  * in Due Date (`SaleListRow.paymentStatus`/`dueDate` — server-derived, never recomputed client-side). */
@@ -89,7 +89,7 @@ export function InvoicesTable({ filters }: { filters: InvoiceListFilters }) {
           isVoided(row.original) ? null : (
             <div className="flex items-center gap-1">
               {canReceive(row.original) ? (
-                <Can I="finance.create">
+                <Can I="sales.create">
                   <Button size="sm" variant="secondary" onClick={() => setReceiveTarget(row.original)}>
                     {t("receivePayment")}
                   </Button>
@@ -135,7 +135,7 @@ export function InvoicesTable({ filters }: { filters: InvoiceListFilters }) {
                 isVoided(row) ? undefined : (
                   <>
                     {canReceive(row) ? (
-                      <Can I="finance.create">
+                      <Can I="sales.create">
                         <Button size="sm" variant="secondary" onClick={() => setReceiveTarget(row)}>
                           {t("receivePayment")}
                         </Button>

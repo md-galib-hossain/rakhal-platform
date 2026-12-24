@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "Rakhal",
+    "earlierAttemptMayBeRecorded": "Your earlier attempt may already be recorded. Check the list before entering it again.",
     "loading": "Loading…",
     "error": "Error",
     "retry": "Retry",

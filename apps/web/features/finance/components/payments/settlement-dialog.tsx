@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ApiError } from "@/lib/api/errors";
 import { useCan } from "@/lib/auth/permissions";
 import { Button } from "@rakhal/ui/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@rakhal/ui/ui/sheet";
@@ -90,8 +89,7 @@ function SettlementBody({
       toast.success(t("successToast"));
       onOpenChange(false);
     } catch (err) {
-      idempotency.afterFailure(err);
-      toast.error(err instanceof ApiError ? err.message : t("genericError"));
+      idempotency.handleFailure(err, { genericError: t("genericError"), close: () => onOpenChange(false) });
     }
   }
 

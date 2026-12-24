@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/lib/query/keys";
+import { invalidateMoneyQueries } from "@/lib/query/invalidate-money";
 import { useCursorPager } from "@/lib/hooks/use-cursor-pager";
 import { financeV2Api } from "../api-v2";
 import type { ListPayablesFilters, ListReceivablesFilters, SettlementPayload, UpdateFinancialAccountPayload } from "../types-v2";
@@ -126,11 +127,7 @@ export function usePayablesV2PagedList(filters: ListPayablesFilters) {
  * transactions, reports, aging), the sales / purchasing documents, buyer dues and the dashboard. */
 function useInvalidateMoney() {
   const queryClient = useQueryClient();
-  return () => {
-    for (const root of ["finance", "sales", "purchasing", "buyers", "dashboard"]) {
-      void queryClient.invalidateQueries({ queryKey: [root] });
-    }
-  };
+  return () => invalidateMoneyQueries(queryClient);
 }
 
 /**
@@ -144,7 +141,7 @@ export function useSettlePayment(kind: "RECEIVABLE" | "PAYABLE") {
       kind === "RECEIVABLE"
         ? financeV2Api.receiveSalePayment(documentId, dto, idempotencyKey)
         : financeV2Api.paySupplier(documentId, dto, idempotencyKey),
-    onSuccess: () => invalidate(),
+    onSettled: () => invalidate(),
   });
 }
 
