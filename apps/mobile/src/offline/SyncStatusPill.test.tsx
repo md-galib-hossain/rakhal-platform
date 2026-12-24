@@ -93,6 +93,24 @@ describe('the sheet', () => {
     expect(screen.getByText('Waiting')).toBeTruthy();
   });
 
+  it('a refused sickness report names the animal and the condition', async () => {
+    const h = syncHarness({ write: () => fail(422, 'ILLNESS cannot be recorded for this animal') });
+    await open(h, 'bn');
+    await act(async () => {
+      await h.sync().enqueue({
+        endpoint: 'health.createCase',
+        method: 'POST',
+        path: '/cattle/c1/events',
+        body: { type: 'ILLNESS', payload: { condition: 'FEVER', animalLabel: 'A-101 · Lakshmi' } },
+      });
+    });
+    await waitFor(() => expect(h.sync().snapshot.failed).toBe(1));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('sync-pill'));
+    });
+    expect(await screen.findByText('অসুস্থতার রিপোর্ট: A-101 · Lakshmi, জ্বর')).toBeTruthy();
+  });
+
   it('a rejected entry stays visible with the reason; Send again resends it with the same key', async () => {
     let accept = false;
     const h = syncHarness({ write: () => (accept ? ok({ ok: true }) : fail(400, 'Cattle is not in the herd')) });
