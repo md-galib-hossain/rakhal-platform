@@ -234,3 +234,18 @@ Results, 2026-12-24 (Pixel 8 emulator, Expo Go, API 5005, Metro 8087, demo owner
 - Fail (backend, `common/finance/period.ts`): with a negative earlier figure the change sign is inverted (net profit from -4,000 to +1,25,78,14,665 shows "Down").
 - Minor: no fog under the Finance sticky header (Purchasing has it); the detail sheet shows "No cash moved ৳0"; switching segments keeps the old scroll position; "To pay" (10,34,070) is larger than the purchases-only "Still owed" (5,98,810 from the API), the rest is presumably on the Expenses tab.
 - NOT run: money-to-pay aging, Wallet (details, edit and opening balance sheets), period change on Overview/Reports, Bangla, dark theme, 200% font, TalkBack.
+- The two failures and the three Finance minor points above (fog, "No cash moved" amount, scroll position) were fixed afterwards; NOT re-checked on a device.
+
+## Healthcare page and sickness report (T4)
+
+Demo Farm only; delete the cases you create.
+
+1. More > Healthcare: the bottom bar stays; five figures match the web stat strip; the title, search and chips stick while the list scrolls.
+2. Open a case: read only, with history. Back closes the sheet.
+3. Report sickness from the page, from an animal (Overview and Record event) and from Events: the same sheet, footer pinned with the keyboard open and at 200% font.
+4. Stop the API, report for a cow, restart: the header pill shows one waiting, then exactly one case exists.
+5. Pick a cow with an open case for the chosen condition: the warning shows and Report is disabled.
+6. Bangla, dark theme, 200% font on the page and both sheets. TalkBack once (new labels: case card, filter button, animal row).
+7. Report with a date two days back: the case and the animal timeline entry both carry that day and time.
+8. After a report is sent, the animal timeline and Events history show it without a manual refresh.
+9. Make a queued report fail (sell the cow before reconnecting): the sync sheet names the animal and condition. TalkBack on the date and time field.

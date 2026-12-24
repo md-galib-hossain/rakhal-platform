@@ -61,6 +61,8 @@ export interface OverviewTabProps {
   onRecordEvent: (type?: string) => void;
   onSeeAllTimeline: () => void;
   onLogMilk: () => void;
+  /** `healthcare.report-sickness`; false hides the Report sickness button. */
+  canReportSickness?: boolean;
   onRefreshTasks?: () => void;
   onInnerScrollActiveChange?: (active: boolean) => void;
   testID?: string;
@@ -106,6 +108,7 @@ export function OverviewTab({
   onRecordEvent,
   onSeeAllTimeline,
   onLogMilk,
+  canReportSickness = true,
   onRefreshTasks,
   onInnerScrollActiveChange,
   testID = 'tab-overview',
@@ -597,13 +600,15 @@ export function OverviewTab({
             </View>
           ) : null}
 
-          <Button
-            variant="secondary"
-            size="md"
-            label={t('cattle.workspace.overview.reportSickness')}
-            onPress={() => onRecordEvent('ILLNESS')}
-            testID="btn-report-sickness"
-          />
+          {canReportSickness ? (
+            <Button
+              variant="secondary"
+              size="md"
+              label={t('cattle.workspace.overview.reportSickness')}
+              onPress={() => onRecordEvent('ILLNESS')}
+              testID="btn-report-sickness"
+            />
+          ) : null}
         </View>
       </Card>
 

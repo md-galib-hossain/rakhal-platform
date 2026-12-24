@@ -14,6 +14,7 @@ export type TabKey =
   | 'cattle'
   | 'milk'
   | 'events'
+  | 'health'
   | 'inventory'
   | 'purchasing'
   | 'sales'
@@ -21,6 +22,7 @@ export type TabKey =
   | 'feed'
   | 'tasks'
   | 'formulator'
+  | 'reproduction'
   | 'more';
 
 export interface TabConfig {
@@ -33,6 +35,7 @@ export interface TabConfig {
     | '/cattle'
     | '/milk'
     | '/events'
+    | '/health'
     | '/inventory'
     | '/purchasing'
     | '/sales'
@@ -40,6 +43,7 @@ export interface TabConfig {
     | '/feed'
     | '/tasks'
     | '/formulator'
+    | '/reproduction'
     | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
@@ -51,6 +55,7 @@ export const TABS: readonly TabConfig[] = [
   { key: 'milk', routeName: 'milk', href: '/milk', labelKey: 'nav.milk', permission: 'milk.read' },
   { key: 'feed', routeName: 'feed', href: '/feed', labelKey: 'feed.title', permission: 'feed.read' },
   { key: 'events', routeName: 'events', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
+  { key: 'health', routeName: 'health', href: '/health', labelKey: 'nav.health', permission: 'healthcare.read' },
   {
     key: 'inventory',
     routeName: 'inventory',
@@ -69,6 +74,13 @@ export const TABS: readonly TabConfig[] = [
   { key: 'finance', routeName: 'finance', href: '/finance', labelKey: 'nav.finance', permission: 'finance.read' },
   { key: 'tasks', routeName: 'tasks', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'formulator', routeName: 'formulator', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
+  {
+    key: 'reproduction',
+    routeName: 'reproduction',
+    href: '/reproduction',
+    labelKey: 'nav.reproduction',
+    permission: 'reproduction.read',
+  },
   { key: 'more', routeName: 'more', href: '/more', labelKey: 'nav.more', permission: null },
 ];
 
@@ -84,7 +96,7 @@ export function tabByHref(href: string): TabConfig | undefined {
 /** Tabs drawn in the bottom bar itself. Every other tab, plus the extra screens, lives in the More sheet. */
 export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'feed'];
 
-export type MoreItemKey = 'inventory' | 'purchasing' | 'sales' | 'finance' | 'tasks' | 'events' | 'formulator' | 'settings';
+export type MoreItemKey = 'inventory' | 'purchasing' | 'sales' | 'finance' | 'tasks' | 'events' | 'health' | 'formulator' | 'reproduction' | 'settings';
 
 /** An area of the More sheet: related items shown together under one header. */
 export type MoreGroupKey = 'farm' | 'business' | 'app';
@@ -93,7 +105,7 @@ export interface MoreItem {
   key: MoreItemKey;
   group: MoreGroupKey;
   /** Where the item goes. Inventory, Purchasing, Tasks, Events, Formulator and Settings are hidden tabs (the bottom bar stays). */
-  href: '/inventory' | '/purchasing' | '/sales' | '/finance' | '/tasks' | '/events' | '/formulator' | '/more';
+  href: '/inventory' | '/purchasing' | '/sales' | '/finance' | '/tasks' | '/events' | '/health' | '/formulator' | '/reproduction' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -113,6 +125,8 @@ export const MORE_GROUPS: readonly MoreGroup[] = [
 /** Items in the More sheet, in display order (grouped by area). Same permission keys as the screens behind them. */
 export const MORE_ITEMS: readonly MoreItem[] = [
   { key: 'events', group: 'farm', href: '/events', labelKey: 'nav.events', permission: 'cattle.read' },
+  { key: 'reproduction', group: 'farm', href: '/reproduction', labelKey: 'nav.reproduction', permission: 'reproduction.read' },
+  { key: 'health', group: 'farm', href: '/health', labelKey: 'nav.health', permission: 'healthcare.read' },
   { key: 'tasks', group: 'farm', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'formulator', group: 'farm', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
   { key: 'purchasing', group: 'business', href: '/purchasing', labelKey: 'nav.purchasing', permission: 'purchasing.read' },

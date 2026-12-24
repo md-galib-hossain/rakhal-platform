@@ -66,6 +66,8 @@ export function SyncSheet({ visible, onClose }: SyncSheetProps) {
             const what = describeRow(row);
             const status = describeStatus(row.status);
             const title = t(what.key, {
+              ...what.params,
+              ...Object.fromEntries(Object.entries(what.paramKeys ?? {}).map(([name, key]) => [name, t(key)])),
               ...(what.count !== undefined ? { count: format.numberSafe(what.count) } : {}),
               ...(what.date ? { date: format.dateSafe(new Date(`${what.date}T00:00:00+06:00`)) } : {}),
             });
