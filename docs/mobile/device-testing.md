@@ -242,3 +242,16 @@ Demo Farm only, on a case you opened yourself. Recording a death removes the ani
 6. Record a death: the second confirmation appears and nothing is sent before it.
 7. Stop the API and open an action: the offline notice shows and Save is disabled.
 8. Bangla, dark theme, 200% font on the three sheets; TalkBack once (new buttons and chips).
+
+## Protocol rounds (T4-S3)
+
+Healthcare, "Protocol rounds". Use a demo farm and a protocol applied to test animals only.
+
+1. "Needs work" lists rounds with late or due steps, "Upcoming" the rest, "Finished" the closed ones.
+2. Open a round: one card per animal, each step with its state as text and colour.
+3. Tap a due step, Record: the step turns Done and stock drops by the step's dose. A future step offers only Move and Skip.
+4. "Record all due" (shown when 2 or more animals are due on a step) asks first, then records them one by one.
+5. Move to another day and Skip, each with an optional reason.
+6. Cancel round asks first. Only cancel a round you applied yourself.
+7. Offline: a notice shows and Save, Record all and Cancel round are disabled.
+8. Repeat in Bangla, dark theme and 200% font.
