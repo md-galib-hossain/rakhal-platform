@@ -46,6 +46,13 @@ interface TrendRow {
   amount: string | null;
 }
 
+/** Drafts are not sales yet; cancelled and refunded ones were reversed. */
+const NOT_A_SALE: SaleStatus[] = [
+  SaleStatus.DRAFT,
+  SaleStatus.CANCELLED,
+  SaleStatus.REFUNDED,
+];
+
 /**
  * `GET /sales/summary?from&to&granularity` (RAKHAL-374, MILESTONE 22,
  * `BUSINESS_IA_PRD.md` §5.7, §11). KPIs delegate to the same
@@ -59,7 +66,7 @@ interface TrendRow {
  * (`deriveSalePaymentStatus`'s own rule, `sale.service.ts`), otherwise
  * `paidAmount` is the real `SUM(PaymentAllocation.amount)` across that sale's
  * receivable. `outstanding` is `totalSales - paidAmount`, never a second
- * query. `DRAFT` sales are excluded — same default `findAll` uses.
+ * query.
  *
  * `trend` uses Postgres `date_trunc(granularity, "saleDate")` so bucketing
  * happens in SQL, then the **empty buckets are filled in Node** by walking
@@ -67,6 +74,8 @@ interface TrendRow {
  * never a gap (this ticket's own AC). `granularity` is one of 3 literal
  * strings validated by `@IsIn` on the DTO before it ever reaches
  * `Prisma.raw`, so this carries no injection risk despite being raw SQL.
+ *
+ * Cancelled and refunded sales are excluded everywhere (`NOT_A_SALE`).
  *
  * `byProduct` and `topBuyers` are plain `Prisma.groupBy` — no join-before-sum
  * needed, so no raw SQL required for those two.
@@ -131,7 +140,7 @@ export class SalesSummaryService {
         FROM "Sale" s
         LEFT JOIN "Receivable" r ON r."saleId" = s.id
         WHERE s."farmId" = ${farmId}
-          AND s.status != ${SaleStatus.DRAFT}::"SaleStatus"
+          AND s.status::text NOT IN (${Prisma.join(NOT_A_SALE)})
           AND s."saleDate" >= ${from}
           AND s."saleDate" < ${to}
       ),
@@ -182,7 +191,7 @@ export class SalesSummaryService {
         SUM("totalAmount")::text AS amount
       FROM "Sale"
       WHERE "farmId" = ${farmId}
-        AND status != ${SaleStatus.DRAFT}::"SaleStatus"
+        AND status::text NOT IN (${Prisma.join(NOT_A_SALE)})
         AND "saleDate" >= ${from}
         AND "saleDate" < ${to}
       GROUP BY bucket
@@ -213,7 +222,7 @@ export class SalesSummaryService {
       where: {
         sale: {
           farmId,
-          status: { not: SaleStatus.DRAFT },
+          status: { notIn: NOT_A_SALE },
           saleDate: { gte: from, lt: to },
         },
       },
@@ -246,7 +255,7 @@ export class SalesSummaryService {
       by: ['customerId'],
       where: {
         farmId,
-        status: { not: SaleStatus.DRAFT },
+        status: { notIn: NOT_A_SALE },
         saleDate: { gte: from, lt: to },
         customerId: { not: null },
       },

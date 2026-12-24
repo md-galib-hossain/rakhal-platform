@@ -10804,6 +10804,30 @@ export interface components {
         PatchRefusalDto: {
             items: components["schemas"]["RefusalItemDto"][];
         };
+        PayableRowResponseDto: {
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Purchase number, or the description of an expense. */
+            documentReference: string | null;
+            /** Format: date-time */
+            dueDate: string | null;
+            expenseId: string | null;
+            farmId: string;
+            id: string;
+            /** @description Decimal string. */
+            outstanding: string;
+            /** @description Supplier name. */
+            partyName: string | null;
+            purchaseId: string | null;
+            status: components["schemas"]["PayableStatus"];
+            supplierId: string | null;
+            /** @description Decimal string. */
+            totalAmount: string;
+        };
+        /** @enum {string} */
+        PayableStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
         PaymentAllocationDto: {
             /** @description Decimal amount as a string (never a JSON number). */
             amount: string;
@@ -10954,18 +10978,22 @@ export interface components {
             /** @description Decimal amount as a string (never a JSON number). */
             rakhalBalance: string;
         };
-        ReceivableResponseDto: {
+        ReceivableRowResponseDto: {
             /** Format: date-time */
             closedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             customerId: string | null;
+            /** @description Sale number of the invoice. */
+            documentReference: string | null;
             /** Format: date-time */
             dueDate: string | null;
             farmId: string;
             id: string;
             /** @description Computed from the payment allocations on every read, never stored. Decimal string. */
             outstanding: string;
+            /** @description Buyer name. */
+            partyName: string | null;
             saleId: string;
             status: components["schemas"]["ReceivableStatus"];
             /** @description Decimal amount as a string (never a JSON number). */
@@ -17193,7 +17221,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["ReceivableResponseDto"][];
+                        data: components["schemas"]["ReceivableRowResponseDto"][];
                         meta: components["schemas"]["CursorPageMetaDto"];
                         /** @enum {boolean} */
                         success: true;
@@ -17219,7 +17247,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: components["schemas"]["ReceivableResponseDto"];
+                        data: components["schemas"]["ReceivableRowResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -21492,7 +21520,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PayableRowResponseDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };
@@ -21512,7 +21547,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        data: components["schemas"]["PayableRowResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
                 };
             };
         };
@@ -22535,7 +22574,7 @@ export interface operations {
                 paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "OVERDUE";
                 q?: string;
                 sortOrder: "asc" | "desc";
-                status?: "CANCELLED" | "CONFIRMED" | "DRAFT" | "REFUNDED" | "PARTIALLY_REFUNDED";
+                status?: "CANCELLED" | "DRAFT" | "CONFIRMED" | "REFUNDED" | "PARTIALLY_REFUNDED";
                 to?: string;
             };
             header?: never;

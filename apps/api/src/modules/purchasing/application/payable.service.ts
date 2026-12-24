@@ -16,6 +16,17 @@ export type PayableWithDerived = Payable & {
   status: PayableStatus;
 };
 
+/** A list / detail row also names what is owed and to whom. */
+export type PayableRow = PayableWithDerived & {
+  documentReference: string | null;
+  partyName: string | null;
+};
+
+const REFERENCE_SELECT = {
+  expense: { select: { description: true } },
+  supplier: { select: { name: true } },
+} satisfies Prisma.PayableSelect;
+
 type PrismaClientLike = PrismaService | Prisma.TransactionClient;
 
 /**
@@ -151,7 +162,16 @@ export class PayableService {
     amount: Prisma.Decimal.Value,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
-    const outstanding = await this.getOutstanding(farmId, payableId, tx);
+    const { payable, outstanding } = await this.getFigures(
+      farmId,
+      payableId,
+      tx,
+    );
+    if (payable.closedAt) {
+      throw new BadRequestException(
+        'This payable is closed (settled or its bill was voided) — nothing to pay',
+      );
+    }
     if (gt(amount, outstanding)) {
       throw new BadRequestException(
         'Allocation exceeds the payable outstanding amount — a payable cannot be over-allocated',
@@ -184,10 +204,7 @@ export class PayableService {
     });
   }
 
-  async findOne(
-    farmId: string,
-    payableId: string,
-  ): Promise<PayableWithDerived> {
+  async findOne(farmId: string, payableId: string): Promise<PayableRow> {
     const { payable, allocated, outstanding, upFrontPaid } =
       await this.getFigures(farmId, payableId);
     const status = this.deriveStatus(
@@ -196,7 +213,21 @@ export class PayableService {
       outstanding,
       upFrontPaid,
     );
-    return { ...payable, outstanding: outstanding.toString(), status };
+    const refs = await this.prisma.payable.findFirst({
+      where: { id: payableId, farmId },
+      select: {
+        ...REFERENCE_SELECT,
+        purchase: { select: { purchaseNumber: true } },
+      },
+    });
+    return {
+      ...payable,
+      outstanding: outstanding.toString(),
+      status,
+      documentReference:
+        refs?.purchase?.purchaseNumber ?? refs?.expense?.description ?? null,
+      partyName: refs?.supplier?.name ?? null,
+    };
   }
 
   /**
@@ -239,7 +270,7 @@ export class PayableService {
   async listPayables(
     farmId: string,
     query: ListPayablesQueryDto,
-  ): Promise<CursorPage<PayableWithDerived>> {
+  ): Promise<CursorPage<PayableRow>> {
     // A voided purchase/expense closes its payable (`VoidDocumentUseCase`) but the row stays, so
     // hide it: otherwise a cancelled bill keeps showing as owed/overdue.
     const where: Prisma.PayableWhereInput = {
@@ -268,15 +299,22 @@ export class PayableService {
       where,
       orderBy: [{ createdAt: query.sortOrder }, { id: query.sortOrder }],
       ...getCursorArgs(query),
-      include: { purchase: { select: { totalAmount: true } } },
+      include: {
+        ...REFERENCE_SELECT,
+        purchase: { select: { totalAmount: true, purchaseNumber: true } },
+      },
     });
-    // The purchase total is only needed to work out the up-front part; it is not part of the response.
-    const purchaseTotalByPayable = new Map(
-      found.map((p) => [p.id, p.purchase]),
-    );
+    // The joined rows are only needed for the up-front part and the two names; they are not part of the response.
+    const joinedByPayable = new Map(found.map((p) => [p.id, p]));
     const rows: Payable[] = found.map((p) => {
-      const row: Payable & { purchase?: unknown } = { ...p };
+      const row: Payable & {
+        purchase?: unknown;
+        expense?: unknown;
+        supplier?: unknown;
+      } = { ...p };
       delete row.purchase;
+      delete row.expense;
+      delete row.supplier;
       return row;
     });
 
@@ -297,17 +335,24 @@ export class PayableService {
     const items = page.items.map((payable) => {
       const allocated = allocatedById.get(payable.id) ?? 0;
       const outstanding = this.computeOutstanding(payable, allocated);
-      const upFrontPaid = this.upFrontPaid(
-        payable,
-        purchaseTotalByPayable.get(payable.id) ?? null,
-      );
+      const joined = joinedByPayable.get(payable.id);
+      const upFrontPaid = this.upFrontPaid(payable, joined?.purchase ?? null);
       const status = this.deriveStatus(
         payable,
         allocated,
         outstanding,
         upFrontPaid,
       );
-      return { ...payable, outstanding: outstanding.toString(), status };
+      return {
+        ...payable,
+        outstanding: outstanding.toString(),
+        status,
+        documentReference:
+          joined?.purchase?.purchaseNumber ??
+          joined?.expense?.description ??
+          null,
+        partyName: joined?.supplier?.name ?? null,
+      };
     });
 
     return { items, meta: page.meta };
@@ -353,6 +398,7 @@ export class PayableService {
     payable: Payable,
     allocated: Prisma.Decimal.Value,
   ): Prisma.Decimal {
+    if (payable.closedAt) return toStorage(0);
     const raw = subtract(payable.totalAmount, allocated);
     // Clamp defensively — outstanding should never go negative (proper
     // over-allocation rejection lives with the caller — see this class's
@@ -381,6 +427,9 @@ export class PayableService {
     outstanding: Prisma.Decimal.Value,
     upFrontPaid: Prisma.Decimal.Value = 0,
   ): PayableStatus {
+    // Closed owes nothing: settled, or the bill was voided.
+    if (payable.closedAt) return PayableStatus.PAID;
+
     let status: PayableStatus;
     if (isZero(allocated) && isZero(upFrontPaid)) {
       status = PayableStatus.UNPAID;
