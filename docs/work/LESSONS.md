@@ -350,3 +350,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, Claude Code (T4)
 
 - **`POST /health/cases` creates the case but no `AnimalEvent`, so a report sent there never shows in the animal timeline or Events history.** Send sickness through `POST /cattle/{id}/events` with `type: ILLNESS`, which creates both. Before moving a write to another route, compare what each route creates.
+
+## 2026-12-24, claude-code (e2e cleanup guard)
+
+- **An unset id in a Prisma filter matches every row.** An `afterAll` after a failed `beforeAll` removed every `FarmMember` row in a dev DB. `createTestApp()` now makes `deleteMany`/`updateMany` throw on a missing or `undefined` filter (raw SQL and `$transaction` callbacks are not covered). One Jest process also runs out of heap on the full suite: use `pnpm test:e2e --shard=1/10` ... `10/10`.
