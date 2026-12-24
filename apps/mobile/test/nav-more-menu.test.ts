@@ -10,11 +10,12 @@ test('bar shows exactly Home, Animal, Milk, Feeding', () => {
 });
 
 test('owner sees every More item in order', () => {
-  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'tasks', 'formulator', 'purchasing', 'sales', 'inventory', 'settings']);
+  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'tasks', 'formulator', 'purchasing', 'sales', 'inventory', 'settings']);
 });
 
 test('More items follow permissions; Settings is always there', () => {
   assert.deepEqual(keys(['task.read']), ['tasks', 'settings']);
+  assert.deepEqual(keys(['healthcare.read']), ['health', 'settings']);
   assert.deepEqual(keys(['purchasing.read']), ['purchasing', 'settings']);
   assert.deepEqual(keys(['sales.read']), ['sales', 'settings']);
   assert.deepEqual(keys(['inventory.*', 'cattle.read']), ['events', 'inventory', 'settings']);
@@ -34,6 +35,7 @@ test('isMorePath marks the screens reached through More', () => {
   assert.equal(isMorePath('/inventory'), true);
   assert.equal(isMorePath('/tasks'), true);
   assert.equal(isMorePath('/events'), true);
+  assert.equal(isMorePath('/health'), true);
   assert.equal(isMorePath('/feed'), false);
   assert.equal(isMorePath('/more'), true);
   assert.equal(isMorePath('/milk'), false);
@@ -43,7 +45,7 @@ test('isMorePath marks the screens reached through More', () => {
 test('areas group items: Purchasing, Sales and Inventory share Business; empty areas are dropped', () => {
   const shape = (granted: string[] | null) => visibleMoreGroups(granted).map((g) => [g.key, g.items.map((i) => i.key)]);
   assert.deepEqual(shape(['*']), [
-    ['farm', ['events', 'reproduction', 'tasks', 'formulator']],
+    ['farm', ['events', 'reproduction', 'health', 'tasks', 'formulator']],
     ['business', ['purchasing', 'sales', 'inventory']],
     ['app', ['settings']],
   ]);

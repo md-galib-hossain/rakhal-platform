@@ -207,6 +207,11 @@ export function SyncProvider({
           probe: () => injected.current.probe(),
           networkHint: () => network.current,
           newId: () => injected.current.newId(),
+          onSent: (row) => {
+            // A sickness report adds a case, an animal event and can change the animal's health status.
+            if (row.endpoint !== 'health.createCase') return;
+            setVersions((v) => ({ ...v, cattle: v.cattle + 1, events: v.events + 1, dashboard: v.dashboard + 1 }));
+          },
         });
         started = created;
         unsubscribeEngine = created.subscribe(() => setSnapshot(created.getSnapshot()));

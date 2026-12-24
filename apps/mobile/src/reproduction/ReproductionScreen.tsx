@@ -3,7 +3,7 @@
  * scroll away; one sticky block holds the title, the view chips (Needs attention / Cows / Calving forecast) and the
  * view's own filter chips. Rows are compact cards. A record button opens the animal's existing event form
  * (`/cattle/[id]?record=KEY`), so there is one place that records events. Online only. Gated by `reproduction.read`.
- * Protocols are not here yet. ADR-007: no shadows.
+ * The Protocols view lives in `ProtocolsView.tsx`. ADR-007: no shadows.
  */
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -40,9 +40,11 @@ import {
   type ReproRecordKey,
   type ReproStatus,
 } from './reproduction-model.ts';
+import { ProtocolsView } from './ProtocolsView.tsx';
+import { INSTANCE_TABS, STATUS_KEY, type InstanceTab } from './protocol-model.ts';
 import { useReproductionScreen } from './useReproductionScreen.ts';
 
-type ReproView = 'attention' | 'cows' | 'forecast';
+type ReproView = 'attention' | 'cows' | 'forecast' | 'protocols';
 
 const FOG_HEIGHT = 16;
 
@@ -51,7 +53,8 @@ type Row =
   | { kind: 'action'; key: string; row: ActionRow }
   | { kind: 'cow'; key: string; row: CowRow }
   | { kind: 'forecast'; key: string; row: ForecastRow }
-  | { kind: 'state'; key: string };
+  | { kind: 'state'; key: string }
+  | { kind: 'protocols'; key: string };
 
 const GROUP_LABEL: Record<ActionGroup, MessageKey> = {
   readyForAi: 'repro.group.readyForAi',
@@ -372,6 +375,8 @@ function ReproductionContent() {
   const [filter, setFilter] = useState<CowFilter>(remembered.filter);
   Object.assign(remembered, { view, group: pickedGroup, filter });
   const data = useReproductionScreen(filter);
+  const [pulls, setPulls] = useState(0);
+  const [protocolTab, setProtocolTab] = useState<InstanceTab>('active');
   const { dashboard } = data;
 
   // Until the user picks one, show the first group that has work.
@@ -381,7 +386,9 @@ function ReproductionContent() {
 
   const rows = useMemo<Row[]>(() => {
     let body: Row[] = [];
-    if (view === 'cows') {
+    if (view === 'protocols') {
+      body = [{ kind: 'protocols', key: 'protocols' }];
+    } else if (view === 'cows') {
       body = data.cowsStatus === 'ready' ? data.cows.map((row): Row => ({ kind: 'cow', key: `c-${row.cattleId}`, row })) : [];
     } else if (dashboard) {
       body =
@@ -404,6 +411,7 @@ function ReproductionContent() {
     },
     { key: 'cows', label: t('repro.view.cows'), testID: 'repro-view-cows' },
     { key: 'forecast', label: t('repro.view.forecast'), testID: 'repro-view-forecast' },
+    { key: 'protocols', label: t('repro.view.protocols'), testID: 'repro-view-protocols' },
   ];
 
   const controls = (
@@ -432,6 +440,18 @@ function ReproductionContent() {
           selected={group}
           onSelect={setPickedGroup}
           accessibilityLabel={t('repro.group.label')}
+        />
+      ) : null}
+      {view === 'protocols' ? (
+        <FilterChips
+          options={INSTANCE_TABS.map((key) => ({
+            key,
+            label: t(key === 'active' ? 'repro.proto.tab.active' : `repro.proto.tab.${STATUS_KEY[key]}`),
+            testID: `proto-tab-${key}`,
+          }))}
+          selected={protocolTab}
+          onSelect={setProtocolTab}
+          accessibilityLabel={t('repro.filter.label')}
         />
       ) : null}
       {view === 'cows' ? (
@@ -517,7 +537,9 @@ function ReproductionContent() {
     if (item.kind === 'state') return <>{empty}</>;
     return (
       <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.xs + 2 }}>
-        {item.kind === 'action' ? (
+        {item.kind === 'protocols' ? (
+          <ProtocolsView tab={protocolTab} refreshKey={pulls} />
+        ) : item.kind === 'action' ? (
           <ActionCard row={item.row} />
         ) : item.kind === 'cow' ? (
           <CowCard row={item.row} />
@@ -545,7 +567,10 @@ function ReproductionContent() {
         initialNumToRender={12}
         windowSize={9}
         contentContainerStyle={{ paddingBottom: tokens.spacing.md, flexGrow: 1 }}
-        refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={() => void data.refresh()} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={() => {
+          setPulls((n) => n + 1);
+          void data.refresh();
+        }} tintColor={colors.primary} />}
       />
     </View>
   );
