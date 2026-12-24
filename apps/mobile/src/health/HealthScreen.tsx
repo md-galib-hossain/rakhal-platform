@@ -273,7 +273,12 @@ function HealthContent() {
           ))}
         </ChipGroup>
       </PurchasingSheetFrame>
-      <CaseDetailSheet caseId={openCase} onClose={() => setOpenCase(null)} />
+      <CaseDetailSheet
+        caseId={openCase}
+        onClose={() => setOpenCase(null)}
+        onChanged={data.refresh}
+        onNotice={(message) => toast.show({ message, tone: 'success', bottomOffset: 90 })}
+      />
       <ReportSicknessSheet
         visible={reportOpen}
         onClose={() => setReportOpen(false)}
