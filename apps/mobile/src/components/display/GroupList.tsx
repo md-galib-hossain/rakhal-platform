@@ -82,7 +82,7 @@ export function BarLine({ label, value, fraction, testID }: { label: string; val
   return (
     <View accessible accessibilityLabel={`${label}, ${value}`} style={{ gap: 2 }} testID={testID}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="caption" color="mutedForeground" style={{ flexShrink: 1 }}>
+        <Text role="caption" color="mutedForeground" style={{ flexGrow: 1, flexShrink: 1 }}>
           {label}
         </Text>
         <Text role="caption" color="foreground" style={{ fontWeight: '600', flexShrink: 0 }}>

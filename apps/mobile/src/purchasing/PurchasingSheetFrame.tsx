@@ -198,7 +198,7 @@ export function InfoLine({
   const { tokens } = useTheme();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: tokens.spacing.md }} accessible accessibilityLabel={`${label}, ${value}`}>
-      <Text role="label" color="mutedForeground" style={{ flexShrink: 1 }}>
+      <Text role="label" color="mutedForeground" style={{ flexGrow: 1, flexShrink: 1 }}>
         {label}
       </Text>
       <Text role="label" color={tone} style={{ fontWeight: strong ? '800' : '600', flexShrink: 1, textAlign: 'right' }} testID={testID}>

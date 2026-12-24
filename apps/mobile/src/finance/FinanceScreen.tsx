@@ -7,7 +7,7 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -126,11 +126,11 @@ function TransactionCard({ row, first, last, onOpen }: { row: TransactionRow; fi
           <Text role="caption" color="mutedForeground" style={{ flexGrow: 1, flexShrink: 1 }}>
             {who}
           </Text>
-          <Text role="caption" color={row.cash > 0.004 ? 'primaryText' : row.cash < -0.004 ? 'destructiveText' : 'mutedForeground'}>
+          <Text role="caption" color={row.cash > 0.004 ? 'primaryText' : row.cash < -0.004 ? 'destructiveText' : 'mutedForeground'} style={{ flexGrow: 1, flexShrink: 1, textAlign: 'right' }}>
             {direction}
           </Text>
         </View>
-        {reversed ? <StatusBadge tone="neutral" label={reversed} /> : null}
+        {reversed ? <StatusBadge tone="neutral" label={reversed} singleLine /> : null}
       </View>
     </GroupRow>
   );
@@ -162,6 +162,7 @@ function Overview({
   onSeeAll: () => void;
   onOpen: (row: TransactionRow) => void;
 }) {
+  const { fontScale } = useWindowDimensions();
   const { t } = useLocale();
   const format = useFormat();
   const { tokens } = useTheme();
@@ -198,7 +199,10 @@ function Overview({
           <Text role="label" color="foreground" style={{ fontWeight: '700', flexGrow: 1 }} accessibilityRole="header">
             {t('finance.recent.title')}
           </Text>
-          <Button label={t('finance.recent.all')} variant="ghost" size="md" fullWidth={false} onPress={onSeeAll} testID="finance-see-all" />
+          {/* A content-sized Bangla label loses its last word on Android: give the button a definite width. */}
+          <View style={{ minWidth: 120 * fontScale }}>
+            <Button label={t('finance.recent.all')} variant="ghost" size="md" onPress={onSeeAll} testID="finance-see-all" />
+          </View>
         </View>
         {recent.status === 'loading' ? (
           <View style={{ paddingHorizontal: tokens.spacing.md }}>
@@ -592,7 +596,7 @@ function FinanceContent() {
     </Text>
   );
 
-  const renderRow = ({ item }: { item: Row }) => {
+  const renderContent = (item: Row) => {
     switch (item.kind) {
       case 'controls':
         return controls;
@@ -651,6 +655,10 @@ function FinanceContent() {
         return <TransactionCard row={item.row} first={item.first} last={item.last} onOpen={setSelected} />;
     }
   };
+
+  // The first row under the sticky block starts below its fog, so nothing is washed out at rest.
+  const renderRow = ({ item, index }: { item: Row; index: number }) =>
+    index === 1 ? <View style={{ paddingTop: FOG_HEIGHT }}>{renderContent(item)}</View> : renderContent(item);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-finance">
