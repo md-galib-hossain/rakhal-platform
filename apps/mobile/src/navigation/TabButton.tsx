@@ -24,6 +24,7 @@ import {
   MilkIcon,
   MoreIcon,
   PurchasingIcon,
+  ReproductionIcon,
   SalesIcon,
   SettingsIcon,
   TasksIcon,
@@ -72,6 +73,8 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <PurchasingIcon size={size} color={color} focused={isFocused} />;
     case 'sales':
       return <SalesIcon size={size} color={color} focused={isFocused} />;
+    case 'reproduction':
+      return <ReproductionIcon size={size} color={color} focused={isFocused} />;
     case 'settings':
       return <SettingsIcon size={size} color={color} focused={isFocused} />;
     case 'health':

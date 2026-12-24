@@ -143,11 +143,21 @@ function AnimalCard({ animal, badge, lines, actions = [], testID }: AnimalCardPr
   const title = animal.name ?? animal.tag ?? t('repro.unnamed');
   const tag = animal.name && animal.tag ? animal.tag : null;
   const label = [title, tag, badge?.label, ...lines.map((l) => l.text)].filter(Boolean).join(', ');
+  const { fontScale } = useWindowDimensions();
+  // One button sits beside the facts to keep rows short; two, or large text, go on their own line.
+  const beside = actions.length === 1 && fontScale < 1.3;
 
   return (
     <View
       testID={testID}
-      style={{ borderWidth: 1, borderColor: colors.border, borderRadius: tokens.radius.md, backgroundColor: colors.card }}
+      style={{
+        flexDirection: beside ? 'row' : 'column',
+        alignItems: beside ? 'center' : 'stretch',
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: tokens.radius.md,
+        backgroundColor: colors.card,
+      }}
     >
       <PressableSurface
         accessibilityRole="button"
@@ -156,6 +166,7 @@ function AnimalCard({ animal, badge, lines, actions = [], testID }: AnimalCardPr
         onPress={() => openAnimal(animal.cattleId)}
         testID={`${testID}-open`}
         style={{
+          flex: beside ? 1 : undefined,
           gap: 2,
           minHeight: tokens.touchTarget.min,
           paddingHorizontal: tokens.spacing.md,
@@ -182,8 +193,9 @@ function AnimalCard({ animal, badge, lines, actions = [], testID }: AnimalCardPr
             flexWrap: 'wrap',
             justifyContent: 'flex-end',
             gap: tokens.spacing.xs,
-            paddingHorizontal: tokens.spacing.sm,
-            paddingBottom: tokens.spacing.sm,
+            paddingRight: tokens.spacing.sm,
+            paddingLeft: beside ? 0 : tokens.spacing.sm,
+            paddingBottom: beside ? 0 : tokens.spacing.sm,
           }}
         >
           {actions.map((action, i) => (
