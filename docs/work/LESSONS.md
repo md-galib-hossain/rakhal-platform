@@ -379,3 +379,14 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, Claude Code (T-20261224-galib-15)
 
 - **An Android `Modal` does not resize for the keyboard**, so a bottom sheet with an input sits completely behind it and Jest cannot see that. `SheetModal` now lifts itself; do not add a keyboard spacer inside a sheet.
+
+## 2026-12-24, Claude Code (T-20261224-galib-13)
+
+- **The Bangla clip also hits a regular-weight label that may shrink.** `InfoLine` painted "পরিশোধের" for
+  "পরিশোধের তারিখ" at normal font (fine at 200%, after a fresh relaunch, accessibility tree complete).
+  `flexGrow: 1` on the label (keeping `flexShrink: 1`) fixed it. Do not use `flex: 1` there: a long value
+  then squeezes the label to one glyph per line.
+
+## 2026-12-24, Claude Code (T4-S2)
+
+- **A Prisma `Decimal` reaches the app as a string.** A parser that accepts only numbers drops the value with no error (health update temperature). Accept both, and put a string in the test fixture.
