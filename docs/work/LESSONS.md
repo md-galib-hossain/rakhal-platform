@@ -371,3 +371,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, claude-code (full e2e run wiped dev memberships)
 
 - **`deleteMany({ where: { userId: undefined } })` deletes every row.** `notification-scheduler.e2e-spec.ts` `beforeAll` threw (`Could not generate a unique farm slug`, the dev DB is full of throwaway farms), then `afterAll` ran `farmMember.deleteMany` with an unset id and removed all memberships in the dev DB (demo logins then fail with "No farms for ..."). Guard every cleanup on the id being set. Not fixed yet; do not run the full suite against a dev DB you care about.
+
+## 2026-12-24, claude-code (mobile activity log)
+
+- **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
