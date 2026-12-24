@@ -345,3 +345,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **`useSafeFocusEffect` runs on EVERY render under Jest** (it falls back to `useEffect` with no dependency list). A focus callback that sets state (a refresh) loops for ever and the tests only time out. Use expo-router's `useFocusEffect` for that and mock it in the test.
 - **There is one emulator and several sessions drive it** (force-stop, font scale, dark theme, their own Metro port). Check `adb logcat -d -s adbd:I` for other sessions' `am` / `input` commands before you tap, and check the screenshot shows your own app.
+
+## 2026-12-24, Claude Code (T-20261224-galib-01, Finance device check)
+
+- **A hand-written fixture can hide a wrong payload shape.** Purchasing KPI tiles show 0 on the device while Jest is green: the fixture has plain numbers, the API sends `{current, previous, changePct}`. Copy test payloads from a real response.
