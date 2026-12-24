@@ -1,5 +1,5 @@
 /**
- * FinanceScreen component tests (T-20261224-galib-03): real auth + sync harnesses with a scripted fetch. Payload shapes
+ * FinanceScreen component tests (T-20261224-galib-06): real auth + sync harnesses with a scripted fetch. Payload shapes
  * are the ones read from the API (strings on position / transactions / reports, numbers on summary periods). Covers the
  * screen-reader labels, the dues deep links, permissions, filters, the wallet writes and Bangla at 200% font.
  */

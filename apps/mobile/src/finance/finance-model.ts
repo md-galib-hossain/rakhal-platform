@@ -1,5 +1,5 @@
 /**
- * Finance model (T-20261224-galib-03): pure TypeScript, no React, runs under `node --test`.
+ * Finance model (T-20261224-galib-06): pure TypeScript, no React, runs under `node --test`.
  * Parsers for the real payloads of `/finance/*` and `/purchasing/payables/aging`, the date ranges, the queries and the
  * wallet forms. Money arrives as a decimal string on some routes (position, transactions, reports, balance) and as a
  * number on others (summary period figures): `num()` reads both. Finance is online only (ADR-006 section 2).

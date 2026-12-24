@@ -1,5 +1,5 @@
 /**
- * Finance data hooks (T-20261224-galib-03). Lists and single reads reuse the Sales hooks (sequence guard, cursor append,
+ * Finance data hooks (T-20261224-galib-06). Lists and single reads reuse the Sales hooks (sequence guard, cursor append,
  * last good value kept). Online only.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
