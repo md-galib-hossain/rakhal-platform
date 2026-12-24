@@ -21956,6 +21956,44 @@
         ],
         "type": "object"
       },
+      "SaleDeliveryDto": {
+        "properties": {
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "dispatchNumber",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "driverName",
+          "status"
+        ],
+        "type": "object"
+      },
       "SaleLineSummaryDto": {
         "properties": {
           "description": {
@@ -21996,6 +22034,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/SaleCustomerRefDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "delivery": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleDeliveryDto"
               }
             ],
             "nullable": true,
@@ -22057,7 +22104,8 @@
           "dueAmount",
           "paymentStatus",
           "dueDate",
-          "lineSummary"
+          "lineSummary",
+          "delivery"
         ],
         "type": "object"
       },

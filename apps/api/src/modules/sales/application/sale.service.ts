@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, SaleLineType, SaleStatus } from '@prisma/client';
+import { MilkDispatch, Prisma, SaleLineType, SaleStatus } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import {
@@ -17,6 +17,10 @@ import {
 } from 'src/common/money';
 import { CursorPage, getCursorArgs, toCursorPage } from 'src/common/pagination';
 import { ReceivableStatus } from 'src/modules/finance-v2/receivables/domain/receivable-status';
+import {
+  deriveDispatchStatus,
+  DispatchStatus,
+} from 'src/modules/buyer/domain/dispatch-status';
 import { validateSaleLineDetailShape } from '../domain/sale-line-shape';
 import { SaleNumberAllocator } from '../infrastructure/sale-number.allocator';
 import { CreateSaleDto } from '../presentation/dto/create-sale.dto';
@@ -42,7 +46,18 @@ export type SaleWithLines = Prisma.SaleGetPayload<{
 }>;
 
 /** One row of `GET /sales` v2's projected list (RAKHAL-368). */
+/** The delivery behind a milk sale, for the invoice list (null for every other sale). */
+export interface SaleDelivery {
+  id: string;
+  dispatchNumber: string;
+  volumeDispatchedL: number;
+  volumeReceivedL: number | null;
+  driverName: string | null;
+  status: DispatchStatus;
+}
+
 export interface SaleListRow {
+  delivery: SaleDelivery | null;
   id: string;
   saleNumber: string;
   saleDate: Date;
@@ -124,6 +139,28 @@ function deriveSalePaymentStatus(
  * `deriveSalePaymentStatus`/`ReceivableService.getStatus`, so the filter
  * must match that same priority for the equivalence e2e to hold.
  */
+const VOIDED_SALE_STATUSES: SaleStatus[] = [
+  SaleStatus.CANCELLED,
+  SaleStatus.REFUNDED,
+];
+
+function toDelivery(
+  saleStatus: SaleStatus,
+  dispatch: MilkDispatch | undefined,
+): SaleDelivery | null {
+  if (!dispatch) return null;
+  return {
+    id: dispatch.id,
+    dispatchNumber: dispatch.dispatchNumber,
+    volumeDispatchedL: dispatch.volumeDispatchedL,
+    volumeReceivedL: dispatch.volumeReceivedL,
+    driverName: dispatch.driverName,
+    status: VOIDED_SALE_STATUSES.includes(saleStatus)
+      ? 'CANCELLED'
+      : deriveDispatchStatus(dispatch),
+  };
+}
+
 function buildPaymentStatusWhere(
   status: ReceivableStatus,
 ): Prisma.SaleWhereInput {
@@ -400,6 +437,12 @@ export class SaleService {
         ? buildPaymentStatusWhere(query.paymentStatus)
         : {}),
     };
+    if (query.deliveryStatus) {
+      // Beside `where`'s own `status`/`OR` keys, never over them.
+      where.AND = [
+        await this.deliveryWhere(farmId, query.deliveryStatus, query),
+      ];
+    }
 
     const rows = await this.prisma.sale.findMany({
       where,
@@ -438,10 +481,72 @@ export class SaleService {
       sums.map((s) => [s.receivableId as string, s._sum.amount ?? 0]),
     );
 
-    const items = page.items.map((sale) =>
-      this.toListRow(sale, allocatedByReceivableId),
-    );
+    const milkSaleIds = page.items
+      .filter((s) => s.lines.some((l) => l.type === SaleLineType.MILK))
+      .map((s) => s.id);
+    const dispatches = milkSaleIds.length
+      ? await this.prisma.milkDispatch.findMany({
+          where: { farmId, saleId: { in: milkSaleIds } },
+        })
+      : [];
+    const dispatchBySaleId = new Map(dispatches.map((d) => [d.saleId, d]));
+
+    const items = page.items.map((sale) => ({
+      ...this.toListRow(sale, allocatedByReceivableId),
+      delivery: toDelivery(sale.status, dispatchBySaleId.get(sale.id)),
+    }));
     return { items, meta: page.meta };
+  }
+
+  /**
+   * `MilkDispatch.saleId` is a plain column (no Prisma relation), so the delivery filter is an id list. The sale's
+   * date range narrows it: a delivery's sale carries `dispatchedAt` as its `saleDate`.
+   */
+  private async deliveryWhere(
+    farmId: string,
+    status: DispatchStatus,
+    range: { from?: string; to?: string },
+  ): Promise<Prisma.SaleWhereInput> {
+    const saleIds = async (extra: Prisma.MilkDispatchWhereInput) => {
+      const rows = await this.prisma.milkDispatch.findMany({
+        where: {
+          farmId,
+          saleId: { not: null },
+          ...(range.from || range.to
+            ? {
+                dispatchedAt: {
+                  ...(range.from ? { gte: new Date(range.from) } : {}),
+                  ...(range.to ? { lte: new Date(range.to) } : {}),
+                },
+              }
+            : {}),
+          ...extra,
+        },
+        select: { saleId: true },
+      });
+      return rows.map((r) => r.saleId as string);
+    };
+    const voided: Prisma.SaleWhereInput = {
+      status: { in: VOIDED_SALE_STATUSES },
+    };
+
+    if (status !== 'CANCELLED') {
+      return {
+        id: {
+          in: await saleIds({
+            cancelledAt: null,
+            volumeReceivedL: status === 'PENDING' ? null : { not: null },
+          }),
+        },
+        NOT: voided,
+      };
+    }
+    return {
+      OR: [
+        { id: { in: await saleIds({ cancelledAt: { not: null } }) } },
+        { AND: [{ id: { in: await saleIds({}) } }, voided] },
+      ],
+    };
   }
 
   private toListRow(
@@ -460,7 +565,7 @@ export class SaleService {
       };
     }>,
     allocatedByReceivableId: Map<string, Prisma.Decimal | number>,
-  ): SaleListRow {
+  ): Omit<SaleListRow, 'delivery'> {
     const receivable = sale.receivable;
     const allocated = receivable
       ? toStorage(allocatedByReceivableId.get(receivable.id) ?? 0)
