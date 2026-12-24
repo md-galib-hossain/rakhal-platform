@@ -226,3 +226,6 @@ Demo Farm only; delete the cases you create.
 4. Stop the API, report for a cow, restart: the header pill shows one waiting, then exactly one case exists.
 5. Pick a cow with an open case for the chosen condition: the warning shows and Report is disabled.
 6. Bangla, dark theme, 200% font on the page and both sheets. TalkBack once (new labels: case card, filter button, animal row).
+7. Report with a date two days back: the case and the animal timeline entry both carry that day and time.
+8. After a report is sent, the animal timeline and Events history show it without a manual refresh.
+9. Make a queued report fail (sell the cow before reconnecting): the sync sheet names the animal and condition. TalkBack on the date and time field.
