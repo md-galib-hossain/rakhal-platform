@@ -18,6 +18,8 @@ export interface Protocol {
   applied: number;
   running: number;
   conceptionRate: number | null;
+  /** The farm's own template. System defaults can be applied but never changed. */
+  editable: boolean;
 }
 
 export interface ProtocolStep {
@@ -25,6 +27,7 @@ export interface ProtocolStep {
   title: string;
   type: string;
   instruction: string | null;
+  required: boolean;
 }
 
 export interface Instance {
@@ -76,6 +79,7 @@ export function parseProtocols(data: unknown): Protocol[] {
       applied: num(m.applied),
       running: num(m.in_progress),
       conceptionRate: typeof m.conception_rate === 'number' ? m.conception_rate : null,
+      editable: p.editable === true && p.is_system_default !== true,
     };
   });
 }
@@ -86,6 +90,7 @@ export function parseSteps(data: unknown): ProtocolStep[] {
     title: str(s.title),
     type: str(s.step_type),
     instruction: strOrNull(s.instruction),
+    required: s.is_required !== false,
   }));
 }
 
@@ -149,3 +154,63 @@ export const STATUS_KEY = {
   CANCELLED: 'cancelled',
   FAILED: 'failed',
 } as const satisfies Record<InstanceStatus, string>;
+
+export const STEP_TYPES = ['GNRH', 'PGF2ALPHA', 'CIDR_INSERT', 'CIDR_REMOVE', 'AI', 'PREGNANCY_CHECK', 'OTHER'] as const;
+export type StepType = (typeof STEP_TYPES)[number];
+
+export interface DraftStep {
+  /** Stable list key; not sent. */
+  key: number;
+  day: number | null;
+  title: string;
+  type: StepType;
+  instruction: string;
+  required: boolean;
+}
+
+export interface ProtocolDraft {
+  name: string;
+  description: string;
+  steps: DraftStep[];
+}
+
+export const newStep = (key: number, day: number, type: StepType): DraftStep => ({ key, day, title: '', type, instruction: '', required: true });
+
+/** The form's starting values from `GET /reproduction/protocols/:id`. */
+export function draftFrom(data: unknown): ProtocolDraft {
+  const p = obj(data);
+  return {
+    name: str(p.name),
+    description: str(p.description),
+    steps: parseSteps(data).map((s, key) => ({
+      key,
+      day: s.day,
+      title: s.title,
+      type: (STEP_TYPES as readonly string[]).includes(s.type) ? (s.type as StepType) : 'OTHER',
+      instruction: s.instruction ?? '',
+      required: s.required,
+    })),
+  };
+}
+
+export const isDraftValid = (d: ProtocolDraft): boolean =>
+  d.name.trim() !== '' && d.steps.length > 0 && d.steps.every((s) => s.day !== null && s.title.trim() !== '');
+
+/**
+ * `POST` / `PATCH` body. A patch replaces the whole step list, so every step is sent; it also sends an empty
+ * description, because leaving the field out would keep the old one.
+ */
+export function toProtocolBody(d: ProtocolDraft, editing: boolean): Record<string, unknown> {
+  const description = d.description.trim();
+  return {
+    name: d.name.trim(),
+    description: editing ? description : description || undefined,
+    steps: d.steps.map((s) => ({
+      dayNumber: s.day,
+      title: s.title.trim(),
+      stepType: s.type,
+      instruction: s.instruction.trim() || undefined,
+      isRequired: s.required,
+    })),
+  };
+}
