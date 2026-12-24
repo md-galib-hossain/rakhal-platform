@@ -217,28 +217,20 @@ describe('RecordEventModal', () => {
     expect(payload.payload.serviceCost).toBe(333);
   });
 
-  it('records ILLNESS report with severity and symptoms', async () => {
-    let capturedBody: unknown = null;
-    const handler: Handler = (url, body, method) => {
-      if (url.includes('/cattle/c1/events') && method === 'POST') {
-        capturedBody = body;
-        return ok({ id: 'ev-ill-1', type: 'ILLNESS' });
-      }
-      return ok({ ok: true });
-    };
+  it('ILLNESS opens the shared sickness sheet and queues health.createCase for this animal', async () => {
+    const h = syncHarness();
+    const onSuccess = jest.fn();
+    await openModal(h, { initialEventKey: 'ILLNESS', onSuccess });
 
-    const h = syncHarness({ handler });
-    await openModal(h, { initialEventKey: 'ILLNESS' });
+    await waitFor(() => expect(screen.getByTestId('health-report')).toBeTruthy());
+    await waitFor(() => expect(h.sync().ready).toBe(true));
+    await fireEvent.press(screen.getByTestId('health-report-condition-MASTITIS'));
+    await fireEvent.press(screen.getByTestId('health-report-save'));
 
-    await waitFor(() => expect(screen.getByTestId('input-illness-symptoms')).toBeTruthy());
-
-    await fireEvent.changeText(screen.getByTestId('input-illness-symptoms'), 'Loss of appetite, swollen udder');
-    await fireEvent.press(screen.getByTestId('event-form-save'));
-
-    await waitFor(() => expect(capturedBody).not.toBeNull());
-    const payload = capturedBody as { type: string; payload: Record<string, unknown> };
-    expect(payload.type).toBe('ILLNESS');
-    expect(payload.payload.symptoms).toEqual(['Loss of appetite', 'swollen udder']);
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(h.writes()).toHaveLength(1));
+    expect(h.writes()[0]?.url).toContain('/health/cases');
+    expect(h.writes()[0]?.body).toMatchObject({ cattleId: 'c1', condition: 'MASTITIS', careType: 'CURATIVE', priority: 'MEDIUM' });
   });
 
   it('opens DatePickerSheet with time wheel when tapping the date-time trigger for HEAT', async () => {

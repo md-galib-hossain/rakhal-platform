@@ -392,6 +392,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
             }}
             onSeeAllTimeline={() => setActiveSection('timeline')}
             onLogMilk={() => setLogMilkOpen(true)}
+            canReportSickness={can(permissions, 'healthcare.report-sickness')}
             onRefreshTasks={() => {
               void refreshTasks();
             }}
