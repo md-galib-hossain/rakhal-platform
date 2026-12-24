@@ -188,7 +188,7 @@ function ActivityLog() {
                 })),
               ]}
             />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
               <DatePill
                 label={day ? dayLabel(day) : t('activity.allDates')}
                 accessibilityLabel={`${t('activity.dateFilter')}, ${day ? dayLabel(day) : t('activity.allDates')}`}
