@@ -114,7 +114,6 @@ function ActivityLog() {
       <View
         style={{
           flexDirection: 'row',
-          flexWrap: 'wrap',
           alignItems: 'center',
           gap: tokens.spacing.xs,
           padding: tokens.spacing.sm,
@@ -136,17 +135,20 @@ function ActivityLog() {
         >
           <ArrowLeftIcon color={colors.foreground} />
         </PressableSurface>
-        <Heading role="h2" style={{ flexGrow: 1, flexShrink: 1 }}>
+        <Heading role="h2" style={{ flex: 1 }}>
           {t('activity.title')}
         </Heading>
-        {chain ? (
+      </View>
+      {/* On its own line: beside the title it squeezed the title to a few letters per line at 200% Bangla. */}
+      {chain ? (
+        <View style={{ alignItems: 'flex-start', paddingHorizontal: tokens.spacing.lg, paddingBottom: tokens.spacing.xs }}>
           <StatusBadge
             tone={chain.valid ? 'success' : 'destructive'}
             label={t(chain.valid ? 'activity.chain.verified' : 'activity.chain.broken')}
             testID="activity-chain"
           />
-        ) : null}
-      </View>
+        </View>
+      ) : null}
 
       <FlatList
         data={rows}
