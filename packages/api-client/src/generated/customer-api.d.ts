@@ -11508,6 +11508,8 @@ export interface components {
         RoleListResponseDto: {
             catalogue: components["schemas"]["ResourcePermissionsDto"][];
             roles: components["schemas"]["RoleResponseDto"][];
+            /** @description Default grants a custom role can be reset to. */
+            templates: components["schemas"]["RoleTemplateDto"][];
         };
         RoleResponseDto: {
             description: string | null;
@@ -11523,6 +11525,11 @@ export interface components {
             };
             member_count: number;
             name: string;
+            permission_keys: string[];
+        };
+        RoleTemplateDto: {
+            /** @enum {string} */
+            base: "manager" | "worker";
             permission_keys: string[];
         };
         RoutingEventDto: {

@@ -16,6 +16,7 @@ import {
 } from 'src/modules/permission/domain/permission-catalogue';
 import {
   buildCatalogue,
+  expandGrants,
   invalidKeys,
   toMatrix,
 } from '../../domain/permission-matrix';
@@ -96,7 +97,24 @@ export class RolesService {
         };
       }),
       catalogue: buildCatalogue(),
+      templates: await this.templates(),
     };
+  }
+
+  /**
+   * The Manager and Worker template grants as concrete keys. They are not listed as
+   * assignable roles, but an editor needs them to reset a custom role to a default.
+   */
+  private async templates() {
+    const bases = ['manager', 'worker'] as const;
+    return Promise.all(
+      bases.map(async (base) => ({
+        base,
+        permission_keys: [...expandGrants(await this.baseRoleKeys(base))].sort(
+          (a, b) => a.localeCompare(b),
+        ),
+      })),
+    );
   }
 
   /** Create a farm-scoped custom role, inheriting a base role unless explicit keys are given. */

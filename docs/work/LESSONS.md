@@ -427,3 +427,9 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **Scroll a focused input against the list's visible height, not the keyboard alone.** RN's `scrollResponderScrollNativeHandleToKeyboard` assumes the list ends at the keyboard top and overshot to the end of the Milk list.
 - **Android runs its own minimal scroll to the focused input**, which can land after yours and leave the box edge hidden. A 100 ms delay lost that race in some runs; 350 ms did not in six. Repeat a keyboard check several times.
 - **A blind `adb input tap` low on the Milk page can press Save**, which queues `milk.submit` even with no litres. Screenshot first, and never tap where a footer button can appear.
+
+## 2026-12-27, Claude Code session (T-20261226-galib-01, settings: reminders and roles)
+
+- **A permission key can have more than one dot** (`cattle.event.void`, `milk.quality.read`). `buildCatalogue` split on every dot, so the role editor had no cell for them and saving a role silently dropped the grants. It now keeps the rest of the key as the action; the matrix spec checks every concrete key has a cell.
+- **`@rakhal/api-client` had no `put`.** Added. A new verb goes in the client, never a bare `fetch`.
+- **Content-sized checkbox chips drop the last Bangla word** ("ঘটনা লেখা" painted as "ঘটনা"). Give them a `flexBasis` (two per row) and the label `flex: 1`.

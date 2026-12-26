@@ -215,6 +215,10 @@ export class ApiClient {
     return this.send<T>("POST", path, { ...options, body });
   }
 
+  put<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "body">): Promise<ApiResult<T>> {
+    return this.send<T>("PUT", path, { ...options, body });
+  }
+
   patch<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "body">): Promise<ApiResult<T>> {
     return this.send<T>("PATCH", path, { ...options, body });
   }

@@ -21650,11 +21650,19 @@
               "$ref": "#/components/schemas/RoleResponseDto"
             },
             "type": "array"
+          },
+          "templates": {
+            "description": "Default grants a custom role can be reset to.",
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplateDto"
+            },
+            "type": "array"
           }
         },
         "required": [
           "roles",
-          "catalogue"
+          "catalogue",
+          "templates"
         ],
         "type": "object"
       },
@@ -21706,6 +21714,28 @@
           "member_count",
           "permission_keys",
           "matrix"
+        ],
+        "type": "object"
+      },
+      "RoleTemplateDto": {
+        "properties": {
+          "base": {
+            "enum": [
+              "manager",
+              "worker"
+            ],
+            "type": "string"
+          },
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "permission_keys"
         ],
         "type": "object"
       },
