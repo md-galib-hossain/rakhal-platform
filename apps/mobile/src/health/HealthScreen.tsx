@@ -28,6 +28,7 @@ import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { CaseDetailSheet } from './CaseDetailSheet.tsx';
 import { PRIORITIES, PRIORITY_KEYS, STATUS_FILTERS, STATUS_FILTER_KEYS, type HealthPriority, type StatusFilter, canReportSickness } from './health-model.ts';
 import { ReportSicknessSheet } from './ReportSicknessSheet.tsx';
+import { RoundsSheet } from './RoundsSheet.tsx';
 import { SickBayCard } from './SickBayCard.tsx';
 import { useHealthScreen } from './useHealthScreen.ts';
 
@@ -56,6 +57,7 @@ function HealthContent() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [openCase, setOpenCase] = useState<string | null>(null);
+  const [roundsOpen, setRoundsOpen] = useState(false);
 
   const data = useHealthScreen(status, priority, search);
   const canReport = canReportSickness(permissions);
@@ -217,6 +219,9 @@ function HealthContent() {
         ListHeaderComponent={
           <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs }}>
             <PurchasingKpiRow tiles={tiles} testID="health-kpi" />
+            <View style={{ paddingTop: tokens.spacing.sm }}>
+              <Button label={t('health.rounds.title')} variant="secondary" onPress={() => setRoundsOpen(true)} testID="health-open-rounds" />
+            </View>
           </View>
         }
         stickyHeaderIndices={[1]}
@@ -273,6 +278,7 @@ function HealthContent() {
           ))}
         </ChipGroup>
       </HealthSheetFrame>
+      <RoundsSheet visible={roundsOpen} onClose={() => setRoundsOpen(false)} onChanged={data.refresh} onNotice={(message) => toast.show({ message, tone: 'success', bottomOffset: 90 })} />
       <CaseDetailSheet
         caseId={openCase}
         onClose={() => setOpenCase(null)}
