@@ -3,8 +3,9 @@
  * Strictly adheres to ADR-006 (offline-safe outbox enqueue) and ADR-007 (zero drop shadows).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import { Stepped } from '../../components/forms/Stepped.tsx';
+import { shouldStack } from '../../components/internal/layout-rules.ts';
 import Svg, { Path } from 'react-native-svg';
 import { farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
@@ -161,6 +162,7 @@ export function LogMilkModal({
   const { colors } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
+  const stacked = shouldStack(useWindowDimensions().fontScale);
   const { client } = useAuth();
   const sync = useSync();
 
@@ -620,7 +622,8 @@ export function LogMilkModal({
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                 {t('cattle.logMilk.yieldLabel')}
               </Text>
-              <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'stretch', gap: 8 }}>
+                <View style={stacked ? undefined : { flex: 1.9, minWidth: 0 }}>
                 {/* Yield Input Pill with Droplet */}
                 <Stepped
                   value={yieldText}
@@ -638,10 +641,10 @@ export function LogMilkModal({
                     borderColor: error ? colors.destructive : colors.border,
                     borderRadius: radius.md,
                     backgroundColor: detail.hasMilkHold ? colors.muted : colors.card,
-                    paddingHorizontal: 12,
+                    paddingHorizontal: 8,
                     minHeight: 48,
                     opacity: detail.hasMilkHold ? 0.6 : 1,
-                    gap: 6,
+                    gap: 4,
                   }}
                 >
                   <DropletIcon
@@ -660,6 +663,8 @@ export function LogMilkModal({
                     testID="log-milk-yield-input"
                     style={{
                       flex: 1,
+                      minWidth: 0,
+                      paddingHorizontal: 0,
                       color: colors.foreground,
                       fontSize: 15,
                       fontWeight: '700',
@@ -671,6 +676,7 @@ export function LogMilkModal({
                   </Text>
                 </View>
                 </Stepped>
+                </View>
 
                 {/* Milk Tank Selector Chip */}
                 <PressableSurface
@@ -685,7 +691,9 @@ export function LogMilkModal({
                   }}
                   testID="log-milk-tank-btn"
                   style={{
-                    flex: 1.3,
+                    flex: stacked ? undefined : 1,
+                    minWidth: 0,
+                    gap: 4,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -706,7 +714,7 @@ export function LogMilkModal({
                     <Text
                       role="caption"
                       color={detail.hasMilkHold ? 'destructiveText' : 'foreground'}
-                      style={{ fontSize: 12, fontWeight: '600' }}
+                      style={{ fontSize: 12, fontWeight: '600', flexShrink: 1 }}
                       numberOfLines={1}
                       ellipsizeMode="tail"
                       testID="log-milk-tank-name"
