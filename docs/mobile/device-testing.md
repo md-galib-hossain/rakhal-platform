@@ -262,3 +262,14 @@ Demo Farm only, on a case you opened yourself. Recording a death removes the ani
 6. Record a death: the second confirmation appears and nothing is sent before it.
 7. Stop the API and open an action: the offline notice shows and Save is disabled.
 8. Bangla, dark theme, 200% font on the three sheets; TalkBack once (new buttons and chips).
+
+## Health plans (T4-S4)
+
+Not device-checked yet. Use Demo Farm and prefixed test rows: applying a plan creates cases or rounds.
+
+1. More > Health plans. The list, search and the type chips load; a worker without `healthcare.create` sees no "New plan".
+2. New plan: pick a medicine for each step, check the unit chips, save with a missing dose first (nothing is sent).
+3. Open the plan, Apply to animals: choose two animals and a date. The dated steps show; with little stock the shortfall shows and Apply is disabled.
+4. Apply, then check the animals on the web (Healthcare > Protocols). Apply again: they are reported as skipped.
+5. Edit and delete the plan.
+6. Bangla, dark theme, 200% font, keyboard over the lower fields, TalkBack (new controls).

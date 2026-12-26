@@ -81,6 +81,7 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
     case 'settings':
       return <SettingsIcon size={size} color={color} focused={isFocused} />;
     case 'health':
+    case 'healthPlans':
       return <HealthIcon size={size} color={color} focused={isFocused} />;
     case 'more':
     default:
