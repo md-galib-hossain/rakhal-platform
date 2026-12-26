@@ -407,3 +407,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-26, Claude Code session (T-20261226-galib-03, milk session leak)
 
 - **Unsaved input state must be keyed by everything the field is keyed by.** Milk kept typed litres per cow AND per cow+session; the per-cow map applied to whichever session was selected, so Morning 10 L appeared under Evening and Save could write it there. Keep one map keyed by cow+session.
+
+## 2026-12-26, Claude Code session (T-20261226-galib-04, sync card at large font)
+
+- **Expo Go can run another session's cached bundle while the URL says your Metro.** After `am start exp://<ip>:<port>` the screen showed an unmerged section from another worktree; Reload gave `java.io.IOException: Failed to download remote update`. Before judging a fix, prove the bundle is yours: a temporary `console.log` in the edited screen must appear in your Metro terminal. Requesting the manifest's `launchAsset` URL with `curl` once and then relaunching loaded it.
+- **A title and a `StatusBadge` in one `space-between` row break at 200% in Bangla** (title cut, badge past the card). Stack them when `shouldStack(fontScale)`; `flexWrap` for normal size.
