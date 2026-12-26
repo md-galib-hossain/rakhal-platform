@@ -78,6 +78,41 @@ describe('MoreScreen: language settings', () => {
   });
 });
 
+describe('MoreScreen: theme settings', () => {
+  it.each([
+    ['en', ['System', 'Light', 'Dark']],
+    ['bn', ['সিস্টেম', 'হালকা', 'গাঢ়']],
+  ] as const)('reads each theme button by name (%s)', async (locale, labels) => {
+    await open(locale);
+    const ids = ['system', 'light', 'dark'];
+    ids.forEach((id, i) => {
+      const button = screen.getByTestId(`more-theme-${id}`);
+      expect(button.props.accessibilityRole).toBe('button');
+      expect(button.props.accessibilityLabel).toBe(labels[i]);
+    });
+  });
+
+  it('starts on system and switches the selection to dark and back to light', async () => {
+    await open('en');
+    const system = screen.getByTestId('more-theme-system');
+    const light = screen.getByTestId('more-theme-light');
+    const dark = screen.getByTestId('more-theme-dark');
+    expect(system.props.accessibilityState).toMatchObject({ selected: true });
+
+    await act(async () => {
+      fireEvent.press(dark);
+    });
+    expect(dark.props.accessibilityState).toMatchObject({ selected: true });
+    expect(system.props.accessibilityState).toMatchObject({ selected: false });
+
+    await act(async () => {
+      fireEvent.press(light);
+    });
+    expect(light.props.accessibilityState).toMatchObject({ selected: true });
+    expect(dark.props.accessibilityState).toMatchObject({ selected: false });
+  });
+});
+
 describe('MoreScreen: navigation lives in the bottom bar expansion', () => {
   it('has no Tasks or Feeding rows (they are in the More expansion)', async () => {
     await open('en', { permissions: ['*'] });
