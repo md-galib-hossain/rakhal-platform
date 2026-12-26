@@ -376,6 +376,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
 
+## 2026-12-24, Claude Code (T-20261224-galib-15)
+
+- **An Android `Modal` does not resize for the keyboard**, so a bottom sheet with an input sits completely behind it and Jest cannot see that. `SheetModal` now lifts itself; do not add a keyboard spacer inside a sheet.
+
 ## 2026-12-24, Claude Code (T-20261224-galib-13)
 
 - **The Bangla clip also hits a regular-weight label that may shrink.** `InfoLine` painted "পরিশোধের" for
