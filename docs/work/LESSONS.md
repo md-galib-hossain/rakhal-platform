@@ -417,3 +417,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A page (not a sheet) is not resized for the Android keyboard either** (edge to edge). `KeyboardRoom` pads the tab area and animal page; a scrolling screen with inputs low down also needs `useScrollToFocused(ref)`, because Android only scrolls part of the way. `KeyboardAvoidingView` with `behavior={undefined}` does nothing on Android.
 - **`measureInWindow` leaves out the status bar on Android, the keyboard's `screenY` does not.** Use `measure` (`pageY`) when comparing a view with the keyboard.
+
+## 2026-12-26, Claude Code (T-20261226-galib-05)
+
+- **A wrapper View around an input and its buttons must be allowed to shrink** (`flexShrink: 1`, `minWidth: 0`). Without it the minus button of a step pair was pushed off the card on feed lines. Jest does not lay out, so check every row that uses the component on a device, and search for every screen with the same control before calling a layout change done (the Log Milk sheet was missed).

@@ -44,7 +44,8 @@ export function Stepped({ value, onChangeText, label, max, decimals = 2, digits,
   );
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+    // flexShrink: inside a row (feed and recipe lines) the input's own width would otherwise push the minus button off the card.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1, minWidth: 0 }}>
       {button(-1)}
       <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>{children}</View>
       {button(1)}
