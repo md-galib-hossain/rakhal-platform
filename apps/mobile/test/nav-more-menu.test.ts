@@ -10,7 +10,7 @@ test('bar shows exactly Home, Animal, Milk, Feeding', () => {
 });
 
 test('owner sees every More item in order', () => {
-  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'tasks', 'formulator', 'purchasing', 'sales', 'inventory', 'settings']);
+  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'tasks', 'formulator', 'purchasing', 'sales', 'finance', 'inventory', 'settings']);
 });
 
 test('More items follow permissions; Settings is always there', () => {
@@ -18,6 +18,7 @@ test('More items follow permissions; Settings is always there', () => {
   assert.deepEqual(keys(['healthcare.read']), ['health', 'settings']);
   assert.deepEqual(keys(['purchasing.read']), ['purchasing', 'settings']);
   assert.deepEqual(keys(['sales.read']), ['sales', 'settings']);
+  assert.deepEqual(keys(['finance.read']), ['finance', 'settings']);
   assert.deepEqual(keys(['inventory.*', 'cattle.read']), ['events', 'inventory', 'settings']);
   assert.deepEqual(keys(['feed.read']), ['formulator', 'settings']); // Feeding is a bar tab; the Formulator is a More item
   assert.deepEqual(keys(null), ['settings']);
@@ -46,7 +47,7 @@ test('areas group items: Purchasing, Sales and Inventory share Business; empty a
   const shape = (granted: string[] | null) => visibleMoreGroups(granted).map((g) => [g.key, g.items.map((i) => i.key)]);
   assert.deepEqual(shape(['*']), [
     ['farm', ['events', 'reproduction', 'health', 'tasks', 'formulator']],
-    ['business', ['purchasing', 'sales', 'inventory']],
+    ['business', ['purchasing', 'sales', 'finance', 'inventory']],
     ['app', ['settings']],
   ]);
   assert.deepEqual(shape(['purchasing.read']), [

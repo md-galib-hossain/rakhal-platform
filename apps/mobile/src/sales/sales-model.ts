@@ -49,9 +49,10 @@ export function visibleSalesTabs(canSales: boolean): SalesTab[] {
   return canSales ? ['overview', 'invoices'] : [];
 }
 
-export type InvoiceFilter = 'ALL' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
+export type InvoiceFilter = 'ALL' | 'DUE' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
 export const INVOICE_FILTERS: readonly { key: InvoiceFilter; labelKey: MessageKey }[] = [
   { key: 'ALL', labelKey: 'sales.filter.all' },
+  { key: 'DUE', labelKey: 'purchasing.filter.due' },
   { key: 'UNPAID', labelKey: 'purchasing.pay.unpaid' },
   { key: 'PARTIALLY_PAID', labelKey: 'purchasing.pay.partial' },
   { key: 'PAID', labelKey: 'purchasing.pay.paid' },
@@ -94,12 +95,13 @@ export function activeFilterCount(f: SalesFilters, tab: SalesTab): number {
 
 export function invoiceQuery(search: string, f: SalesFilters, cursor: string | null, today: string): Query {
   const range = f.period === 'all' ? null : periodRange(f.period, today);
+  // `DUE` (anything still owed: unpaid, part paid or overdue) has no server filter: rows are picked on the phone.
   return {
-    limit: 20,
+    limit: f.invoice === 'DUE' ? 100 : 20,
     sortOrder: 'desc',
     cursor: cursor ?? undefined,
     q: search.trim() === '' ? undefined : search.trim(),
-    paymentStatus: f.invoice === 'ALL' ? undefined : f.invoice,
+    paymentStatus: f.invoice === 'ALL' || f.invoice === 'DUE' ? undefined : f.invoice,
     lineType: f.product === 'ALL' ? undefined : f.product,
     deliveryStatus: f.product === 'MILK' && f.delivery !== 'ALL' ? f.delivery : undefined,
     from: range?.from,
@@ -172,6 +174,12 @@ export function parseInvoiceRow(raw: unknown): InvoiceRow | null {
     lineDescription: line ? strOrNull(line.description) : null,
     delivery: parseDelivery(r.delivery),
   };
+}
+
+/** A confirmed (or part-refunded) sale that still has money to collect. */
+export function parseDueInvoiceRow(raw: unknown): InvoiceRow | null {
+  const row = parseInvoiceRow(raw);
+  return row && row.status !== 'CANCELLED' && row.status !== 'REFUNDED' && row.status !== 'DRAFT' && row.due > 0.004 ? row : null;
 }
 
 export type InvoiceDisplay = PayDisplay | 'cancelled' | 'refunded';

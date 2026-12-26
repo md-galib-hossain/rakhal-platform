@@ -17,6 +17,7 @@ import { useWindowDimensions, View } from 'react-native';
 import {
   CattleIcon,
   EventsIcon,
+  FinanceIcon,
   FeedIcon,
   HealthIcon,
   HomeIcon,
@@ -71,6 +72,8 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <FeedIcon size={size} color={color} focused={isFocused} />;
     case 'purchasing':
       return <PurchasingIcon size={size} color={color} focused={isFocused} />;
+    case 'finance':
+      return <FinanceIcon size={size} color={color} focused={isFocused} />;
     case 'sales':
       return <SalesIcon size={size} color={color} focused={isFocused} />;
     case 'reproduction':
