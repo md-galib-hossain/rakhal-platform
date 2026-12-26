@@ -24,6 +24,9 @@ import { SyncSheet } from '../offline/SyncSheet.tsx';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import type { ThemePref } from '../theme/theme-pref.ts';
+
+const THEME_PREFS: readonly ThemePref[] = ['system', 'light', 'dark'];
 
 /**
  * More / Settings screen (WP6, expanded with detailed sync & offline status).
@@ -31,7 +34,7 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
  * ADR-007 compliant: no drop shadows, 1px borders and tokens only.
  */
 export function MoreScreen() {
-  const { colors, tokens } = useTheme();
+  const { colors, tokens, preference, setPreference } = useTheme();
   const { t, locale, setLocale } = useLocale();
   const { user, farmName, permissions, client, signOut } = useAuth();
   const sync = useSync();
@@ -254,6 +257,45 @@ export function MoreScreen() {
               </Text>
             </Pressable>
           </View>
+        </View>
+      </Card>
+
+      {/* Theme: stored per device; "system" follows the phone setting. */}
+      <Card testID="more-theme-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
+        <Heading role="h2">{t('common.theme')}</Heading>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
+          {THEME_PREFS.map((value) => {
+            const selected = preference === value;
+            return (
+              <PressableSurface
+                key={value}
+                accessibilityRole="button"
+                accessibilityLabel={t(`theme.${value}`)}
+                accessibilityState={{ selected }}
+                pressedStyle="overlay"
+                onPress={() => setPreference(value)}
+                testID={`more-theme-${value}`}
+                style={{
+                  flexGrow: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: tokens.spacing.xs,
+                  minHeight: tokens.touchTarget.min,
+                  paddingHorizontal: tokens.spacing.md,
+                  borderRadius: tokens.radius.lg,
+                  borderWidth: 1,
+                  borderColor: selected ? colors.primaryEdge : colors.border,
+                  backgroundColor: selected ? colors.primary : colors.card,
+                }}
+              >
+                {selected ? <Glyph name="check" size={16} color="primaryForeground" /> : null}
+                <Text role="label" color={selected ? 'primaryForeground' : 'foreground'}>
+                  {t(`theme.${value}`)}
+                </Text>
+              </PressableSurface>
+            );
+          })}
         </View>
       </Card>
 

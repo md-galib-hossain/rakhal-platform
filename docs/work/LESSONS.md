@@ -376,6 +376,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
 
+## 2026-12-24, Claude Code (T-20261224-galib-15)
+
+- **An Android `Modal` does not resize for the keyboard**, so a bottom sheet with an input sits completely behind it and Jest cannot see that. `SheetModal` now lifts itself; do not add a keyboard spacer inside a sheet.
+
 ## 2026-12-24, Claude Code (T-20261224-galib-13)
 
 - **The Bangla clip also hits a regular-weight label that may shrink.** `InfoLine` painted "পরিশোধের" for
@@ -391,7 +395,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A chip label that must never wrap needs `numberOfLines={1}`.** Without it Android drew a Bangla label from what looked like a stale wrapped layout: the chip was full width and the last word was missing ("নজর দিন" showed as "নজর"). The clip was seen after switching the language in the running app. A Jest test can only pin the prop; check the drawing on the emulator.
 
-## 2026-12-26, Claude Code session (T-20261226-galib-01, sync card at large font)
+## 2026-12-26, Claude Code session (T-20261226-galib-04, sync card at large font)
 
 - **Expo Go can run another session's cached bundle while the URL says your Metro.** After `am start exp://<ip>:<port>` the screen showed an unmerged section from another worktree; Reload gave `java.io.IOException: Failed to download remote update`. Before judging a fix, prove the bundle is yours: a temporary `console.log` in the edited screen must appear in your Metro terminal. Requesting the manifest's `launchAsset` URL with `curl` once and then relaunching loaded it.
 - **A title and a `StatusBadge` in one `space-between` row break at 200% in Bangla** (title cut, badge past the card). Stack them when `shouldStack(fontScale)`; `flexWrap` for normal size.
