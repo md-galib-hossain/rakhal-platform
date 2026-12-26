@@ -24,6 +24,8 @@ import { SyncSheet } from '../offline/SyncSheet.tsx';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { FollowUpsSheet } from '../settings/FollowUpsSheet.tsx';
+import { RolesSheet } from '../settings/RolesSheet.tsx';
 import type { ThemePref } from '../theme/theme-pref.ts';
 
 const THEME_PREFS: readonly ThemePref[] = ['system', 'light', 'dark'];
@@ -41,6 +43,8 @@ export function MoreScreen() {
   const format = useFormat();
   const stackSyncHeader = shouldStack(useWindowDimensions().fontScale);
   const canManageSessions = can(permissions, 'settings.milk-sessions-manage');
+  const canReadSettings = can(permissions, 'settings.read');
+  const [farmSheet, setFarmSheet] = useState<'followUps' | 'roles' | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [showSyncSheet, setShowSyncSheet] = useState(false);
@@ -399,6 +403,41 @@ export function MoreScreen() {
           </View>
         </Card>
       ) : null}
+
+      {canReadSettings ? (
+        <>
+          <Card testID="more-followups-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
+            <Heading role="h2">{t('followUps.title')}</Heading>
+            <Text role="body" color="mutedForeground">
+              {t('followUps.description')}
+            </Text>
+            <Button
+              label={t('settings.open')}
+              accessibilityLabel={t('followUps.title')}
+              variant="secondary"
+              size="md"
+              onPress={() => setFarmSheet('followUps')}
+              testID="more-open-followups"
+            />
+          </Card>
+          <Card testID="more-roles-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
+            <Heading role="h2">{t('roles.title')}</Heading>
+            <Text role="body" color="mutedForeground">
+              {t('roles.description')}
+            </Text>
+            <Button
+              label={t('settings.open')}
+              accessibilityLabel={t('roles.title')}
+              variant="secondary"
+              size="md"
+              onPress={() => setFarmSheet('roles')}
+              testID="more-open-roles"
+            />
+          </Card>
+        </>
+      ) : null}
+      {farmSheet === 'followUps' ? <FollowUpsSheet onClose={() => setFarmSheet(null)} /> : null}
+      {farmSheet === 'roles' ? <RolesSheet onClose={() => setFarmSheet(null)} /> : null}
 
       {can(permissions, 'activity.read') ? (
         <Card testID="more-activity-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
