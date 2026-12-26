@@ -97,6 +97,7 @@ export function ReceiptSheet({ visible, row, onClose, onSaved }: { visible: bool
         decimals={2}
         error={litresError}
         testID="sales-receipt-litres"
+        stepper
       />
       {draft.litres !== null && Math.abs(gap) > 0.004 ? (
         <Text role="caption" color="mutedForeground" testID="sales-receipt-gap">

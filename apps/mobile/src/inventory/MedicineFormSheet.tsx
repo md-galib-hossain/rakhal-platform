@@ -13,6 +13,7 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
+import { AMOUNT_STEP, isWeightOrLitre } from '../components/forms/Stepped.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { DatePickerSheet } from '../components/picker/DatePickerSheet.tsx';
@@ -198,7 +199,7 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
               value={values.currentStock}
               onChange={(v) => set('currentStock', v)}
               min={0}
-              step={1}
+              step={isWeightOrLitre(selectedUnit?.symbol) ? AMOUNT_STEP : 1}
               decimals={2}
               unit={selectedUnit?.symbol}
               error={errors.currentStock}

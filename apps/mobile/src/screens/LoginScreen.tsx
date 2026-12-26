@@ -8,9 +8,10 @@
  * - Language chips on the screen itself: a worker may not have the right language yet when first opening the app.
  */
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View, type TextInputInstance } from 'react-native';
+import { ScrollView, View, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardRoom } from '../components/internal/KeyboardRoom.tsx';
 import type { Locale } from '@rakhal/domain';
 import { EyeIcon } from '../assets/icons/EyeIcon.tsx';
 import { EyeOffIcon } from '../assets/icons/EyeOffIcon.tsx';
@@ -63,9 +64,8 @@ export function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardRoom
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -178,6 +178,6 @@ export function LoginScreen() {
           />
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }

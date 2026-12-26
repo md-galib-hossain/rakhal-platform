@@ -34,14 +34,11 @@ export interface FeedConfigSheetProps {
 function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; showTag: boolean; disabled: boolean; f: Feed; cattleId: string }) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
-  // At large text the name, its tag and the kg box cannot share one line: stack them, so no label is squeezed or clipped.
-  const stacked = useWindowDimensions().fontScale >= 1.3;
   return (
     <View
       testID={`feed-line-${line.key}`}
       style={{
-        flexDirection: stacked ? 'column' : 'row',
-        alignItems: stacked ? 'stretch' : 'center',
+        // The name sits above the amount: the minus and plus buttons need the width.
         gap: tokens.spacing.sm,
         paddingVertical: tokens.spacing.xs,
         paddingLeft: tokens.spacing.sm,
@@ -52,7 +49,7 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
         backgroundColor: colors.card,
       }}
     >
-      <View style={{ flex: stacked ? undefined : 1, minWidth: 0, gap: 4 }}>
+      <View style={{ minWidth: 0, gap: 4 }}>
         <Text role="label" weight="semibold">
           {line.name}
         </Text>
@@ -68,7 +65,7 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
         ) : null}
         {line.source === null ? <StatusBadge tone="warning" label={t('feed.noBatch')} /> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: stacked ? 'space-between' : 'flex-end', gap: tokens.spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.sm }}>
         {line.source === null ? null : (
           <KgInput
             compact
@@ -201,8 +198,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             {total > 0 ? (
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
+                  alignItems: 'flex-end',
                   gap: tokens.spacing.sm,
                   paddingVertical: tokens.spacing.xs,
                   paddingLeft: tokens.spacing.sm,
@@ -213,7 +209,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
                   backgroundColor: colors.card,
                 }}
               >
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ alignSelf: 'stretch' }}>
                   <Text role="label" weight="semibold">
                     {t('feed.refusal')}
                   </Text>

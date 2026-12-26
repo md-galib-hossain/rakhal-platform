@@ -11,7 +11,9 @@
  * - ADR-007 compliant: strictly zero drop shadows, 1px border and token fills only.
  */
 import { memo, useEffect, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput, useWindowDimensions, View } from 'react-native';
+import { shouldStack } from '../components/internal/layout-rules.ts';
+import { Stepped } from '../components/forms/Stepped.tsx';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { Glyph } from '../components/internal/Glyph.tsx';
@@ -59,6 +61,7 @@ export const MilkCowCard = memo(function MilkCowCard({
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
+  const stacked = shouldStack(useWindowDimensions().fontScale);
 
   const title = cattleTitle({ tagNumber: row.tag, name: row.name });
   const isInputDisabled = disabled || row.withholding;
@@ -293,28 +296,30 @@ export const MilkCowCard = memo(function MilkCowCard({
       ) : null}
 
       {/* 2. Primary Inspiration Input Row (Focuses on Active Session with Quick Ergonomics) */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing.xs + 2,
-          marginTop: 2,
-        }}
-      >
-        {/* Yield Input Pill with Droplet [ 💧 5.0 L ] */}
+      <View style={{ gap: tokens.spacing.xs + 2, marginTop: 2 }}>
+        <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'stretch', gap: tokens.spacing.xs + 2 }}>
+        <View style={stacked ? undefined : { flex: 1.9, minWidth: 0 }}>
+        {/* Yield Input Pill with Droplet [ - 💧 5.0 L + ] */}
+        <Stepped
+          value={sessionInputs[activeSession] ?? ''}
+          onChangeText={(text) => handleSessionChange(activeSession, text)}
+          label={`${activeSessionLabel} ${row.tag}`}
+          digits="latn"
+          disabled={isInputDisabled}
+          testID={`milk-stepper-${row.cattleId}-input`}
+        >
         <View
           style={{
-            flex: 1.2,
             flexDirection: 'row',
             alignItems: 'center',
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: tokens.radius.md,
             backgroundColor: colors.card,
-            paddingHorizontal: tokens.spacing.sm,
+            paddingHorizontal: tokens.spacing.xs + 2,
             minHeight: tokens.touchTarget.min,
             opacity: isInputDisabled ? 0.6 : 1,
-            gap: 6,
+            gap: 4,
           }}
         >
           <DropletIcon size={16} color={colors.primary} />
@@ -329,6 +334,8 @@ export const MilkCowCard = memo(function MilkCowCard({
             editable={!isInputDisabled}
             style={{
               flex: 1,
+              minWidth: 0,
+              paddingHorizontal: 0,
               color: colors.foreground,
               fontSize: 15,
               fontWeight: '700',
@@ -338,6 +345,8 @@ export const MilkCowCard = memo(function MilkCowCard({
           <Text role="caption" color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }}>
             {t('cattle.unit.litre')}
           </Text>
+        </View>
+        </Stepped>
         </View>
 
         {/* Milk Tank Selector Chip [ 🥛 Milk tank 1 ▾ ] */}
@@ -349,8 +358,10 @@ export const MilkCowCard = memo(function MilkCowCard({
           onPress={() => onPressContainer?.(row.cattleId, activeSession)}
           testID={`tank-badge-${row.cattleId}-${activeSession.toLowerCase()}`}
           style={{
-            flex: 1.3,
+            flex: stacked ? undefined : 1,
+            minWidth: 0,
             flexDirection: 'row',
+            gap: 4,
             alignItems: 'center',
             justifyContent: 'space-between',
             paddingHorizontal: tokens.spacing.sm,
@@ -367,7 +378,7 @@ export const MilkCowCard = memo(function MilkCowCard({
             <Text
               role="caption"
               color={row.withholding ? 'destructiveText' : 'foreground'}
-              style={{ fontSize: 12, fontWeight: '600' }}
+              style={{ fontSize: 12, fontWeight: '600', flexShrink: 1 }}
               numberOfLines={1}
               ellipsizeMode="tail"
             >
@@ -386,6 +397,7 @@ export const MilkCowCard = memo(function MilkCowCard({
             </Svg>
           ) : null}
         </PressableSurface>
+        </View>
 
         {/* Previous Reference Chip [ 🕒 Prev: 4.8 L ] */}
         {prevYieldVal !== null ? (
@@ -399,8 +411,8 @@ export const MilkCowCard = memo(function MilkCowCard({
               borderWidth: 1,
               borderColor: colors.border,
               backgroundColor: colors.muted,
-              minHeight: tokens.touchTarget.min,
-              justifyContent: 'center',
+              alignSelf: 'flex-start',
+              paddingVertical: 4,
             }}
           >
             <ClockIcon size={13} color={colors.mutedForeground} />

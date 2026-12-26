@@ -412,3 +412,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **Expo Go can run another session's cached bundle while the URL says your Metro.** After `am start exp://<ip>:<port>` the screen showed an unmerged section from another worktree; Reload gave `java.io.IOException: Failed to download remote update`. Before judging a fix, prove the bundle is yours: a temporary `console.log` in the edited screen must appear in your Metro terminal. Requesting the manifest's `launchAsset` URL with `curl` once and then relaunching loaded it.
 - **A title and a `StatusBadge` in one `space-between` row break at 200% in Bangla** (title cut, badge past the card). Stack them when `shouldStack(fontScale)`; `flexWrap` for normal size.
+
+## 2026-12-26, Claude Code (T-20261226-galib-01)
+
+- **A page (not a sheet) is not resized for the Android keyboard either** (edge to edge). `KeyboardRoom` pads the tab area and animal page; a scrolling screen with inputs low down also needs `useScrollToFocused(ref)`, because Android only scrolls part of the way. `KeyboardAvoidingView` with `behavior={undefined}` does nothing on Android.
+- **`measureInWindow` leaves out the status bar on Android, the keyboard's `screenY` does not.** Use `measure` (`pageY`) when comparing a view with the keyboard.

@@ -164,7 +164,7 @@ export function MilkFormSheet({ visible, mode, initial, onClose, onSuccess }: Mi
             value={values.totalCapacityL}
             onChange={(v) => set('totalCapacityL', v)}
             min={0}
-            step={50}
+            step={0.1}
             decimals={1}
             unit={litre}
             error={errors.totalCapacityL}
@@ -176,7 +176,7 @@ export function MilkFormSheet({ visible, mode, initial, onClose, onSuccess }: Mi
               value={values.currentVolumeL}
               onChange={(v) => set('currentVolumeL', v)}
               min={0}
-              step={10}
+              step={0.1}
               decimals={1}
               unit={litre}
               error={errors.currentVolumeL}

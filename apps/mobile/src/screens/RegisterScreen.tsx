@@ -9,9 +9,10 @@
  * - Zero shadows (ADR-007 compliant).
  */
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View, type TextInputInstance } from 'react-native';
+import { ScrollView, View, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardRoom } from '../components/internal/KeyboardRoom.tsx';
 import { ApiError, NetworkError } from '@rakhal/api-client';
 import type { Locale } from '@rakhal/domain';
 import { EyeIcon } from '../assets/icons/EyeIcon.tsx';
@@ -113,9 +114,8 @@ export function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardRoom
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -234,6 +234,6 @@ export function RegisterScreen() {
           />
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
