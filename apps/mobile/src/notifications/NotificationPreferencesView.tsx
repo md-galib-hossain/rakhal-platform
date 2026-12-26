@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Switch, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -9,6 +9,7 @@ import { TelegramIcon } from './notification-icons.tsx';
 import { PushStatusRow } from './PushStatusRow.tsx';
 import type { NotificationChannels } from './notification-types.ts';
 import { useNotifications } from './useNotifications.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 interface NotificationPreferencesViewProps {
   testID?: string;
@@ -112,7 +113,7 @@ export const NotificationPreferencesView = memo(function NotificationPreferences
   }
 
   return (
-    <ScrollView
+    <KeyboardScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ gap: tokens.spacing.lg, paddingVertical: tokens.spacing.sm, paddingBottom: 60 }}
       testID={testID}
@@ -289,6 +290,6 @@ export const NotificationPreferencesView = memo(function NotificationPreferences
           disabled={saving}
         />
       </View>
-    </ScrollView>
+    </KeyboardScrollView>
   );
 });

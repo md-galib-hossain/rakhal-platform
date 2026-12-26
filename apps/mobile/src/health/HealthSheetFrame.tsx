@@ -3,7 +3,7 @@
  * handles the Android keyboard, so there is no spacer here.
  */
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { FOCUS_RING_OFFSET, FOCUS_RING_WIDTH } from '../components/internal/focus-ring.ts';
@@ -12,6 +12,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import type { FooterAction } from '../purchasing/PurchasingSheetFrame.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const RING_ROOM = FOCUS_RING_OFFSET + FOCUS_RING_WIDTH;
 
@@ -95,7 +96,7 @@ export function HealthSheetFrame({
 
         {/* The focus ring sits 4dp outside a control (2dp gap + 2dp ring) and a ScrollView clips at its edges: the
             scroller bleeds RING_ROOM past the sheet padding and the content is padded back in. */}
-        <ScrollView
+        <KeyboardScrollView
           style={{ flexShrink: 1, marginHorizontal: -RING_ROOM }}
           contentContainerStyle={{
             gap: tokens.spacing.md,
@@ -108,7 +109,7 @@ export function HealthSheetFrame({
           testID={`${testID}-body`}
         >
           {children}
-        </ScrollView>
+        </KeyboardScrollView>
 
         {showFooter ? (
           <View

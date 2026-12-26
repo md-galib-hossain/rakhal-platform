@@ -5,7 +5,7 @@
  * mobile yet (listed in the PR as follow-ups).
  */
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -21,6 +21,7 @@ import { NUTRIENT_LABEL, UNIT_LABEL, decimalsOf } from './FitGrid.tsx';
 import { NUTRIENT_ORDER, NUTRIENT_UNIT } from './formula-math.ts';
 import { ANIMAL_LIMITS, validAnimal } from './formulator-model.ts';
 import { useRequirement, type RequirementTarget } from './useRequirement.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 type Mode = 'average' | 'cow';
 
@@ -45,7 +46,7 @@ export function NeedsPanel() {
   const invalid = mode === 'average' && target === null;
 
   return (
-    <ScrollView
+    <KeyboardScrollView
       contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}
       keyboardShouldPersistTaps="handled"
       testID="formulator-needs"
@@ -199,6 +200,6 @@ export function NeedsPanel() {
           setCowOpen(false);
         }}
       />
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }

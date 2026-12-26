@@ -3,7 +3,7 @@
  * button and a backdrop tap no longer close the sheet, so a long step list is not lost by accident; Cancel does.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -29,6 +29,7 @@ import {
   type StepType,
 } from './protocol-model.ts';
 import { useWrite } from './ProtocolSheets.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const TYPE_LABEL: Record<StepType, MessageKey> = {
   GNRH: 'repro.proto.stepType.gnrh',
@@ -109,7 +110,7 @@ export function ProtocolFormSheet({
       scrollable={false}
       testID="proto-form-sheet"
     >
-      <ScrollView
+      <KeyboardScrollView
         style={{ flexShrink: 1 }}
         contentContainerStyle={{ gap: tokens.spacing.sm, padding: tokens.spacing.md }}
         keyboardShouldPersistTaps="handled"
@@ -232,7 +233,7 @@ export function ProtocolFormSheet({
           </>
         )}
         <Button label={t('common.cancel')} variant="secondary" onPress={onClose} disabled={busy} testID="proto-form-cancel" />
-      </ScrollView>
+      </KeyboardScrollView>
     </SheetModal>
   );
 }

@@ -7,7 +7,7 @@
  * whole line list (the server replaces it). Needs `feed.create` / `feed.update`; online only; the save is guarded.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
@@ -48,6 +48,7 @@ import {
   type PlanRow,
 } from './plans-model.ts';
 import { usePlanPreview } from './usePlanPreview.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface PlanEditorSheetProps {
   visible: boolean;
@@ -162,7 +163,7 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
           </View>
 
           {/* The body bleeds 4dp past the sheet padding and pads back, so the focus ring of an edge field is not clipped (LESSONS 2026-12-22). */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flex: 1, marginHorizontal: -4 }}
             contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.sm, paddingHorizontal: 4, paddingTop: 4 }}
             keyboardShouldPersistTaps="handled"
@@ -340,7 +341,7 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
                 </View>
               ) : null}
             </View>
-          </ScrollView>
+          </KeyboardScrollView>
 
           <View
             testID={`${testID}-footer`}

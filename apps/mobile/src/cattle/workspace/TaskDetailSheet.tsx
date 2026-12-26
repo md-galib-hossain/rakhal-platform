@@ -6,7 +6,7 @@
  */
 import { ApiError, NetworkError } from '@rakhal/api-client';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { StatusBadge, type StatusTone } from '../../components/display/StatusBadge.tsx';
@@ -39,6 +39,7 @@ import {
   type TaskRecurrence,
 } from '../cattle-detail-model.ts';
 import { CalendarClockIcon } from '../CattleIcons.tsx';
+import { KeyboardScrollView } from '../../components/internal/KeyboardRoom.tsx';
 
 export const TASK_CATEGORY_KEY: Record<TaskCategory, MessageKey> = {
   FEEDING: 'cattle.workspace.tasks.category.feeding',
@@ -354,7 +355,7 @@ export function TaskDetailSheet({
             </View>
 
             {/* Scrolling body: description, facts, activity. The actions below stay pinned (LESSONS 2026-12-16). */}
-            <ScrollView
+            <KeyboardScrollView
               style={{ flexShrink: 1 }}
               contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}
               showsVerticalScrollIndicator={false}
@@ -532,7 +533,7 @@ export function TaskDetailSheet({
               </View>
             ) : null}
 
-            </ScrollView>
+            </KeyboardScrollView>
 
             {/* Pinned footer: snooze / skip panels, error and the action buttons never scroll away. */}
             <View testID="task-detail-footer" style={{ gap: spacing.md }}>

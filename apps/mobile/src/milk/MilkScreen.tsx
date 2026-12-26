@@ -754,7 +754,7 @@ export function MilkScreenContent() {
             contentContainerStyle={{
               gap: tokens.spacing.sm,
               paddingTop: tokens.spacing.xs,
-              paddingBottom: 90, // Generous clearance for docked footer
+              paddingBottom: keyboardOpen ? tokens.spacing.xs : 90, // Clearance for the docked footer, hidden while typing
             }}
             ListEmptyComponent={
               <View style={{ paddingHorizontal: tokens.spacing.md }}>

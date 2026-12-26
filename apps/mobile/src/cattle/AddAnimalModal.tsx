@@ -36,6 +36,7 @@ import {
   type BreedingMethod,
   type HistoryValues,
 } from './add-animal-model.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface AddAnimalModalProps {
   visible: boolean;
@@ -416,7 +417,7 @@ export function AddAnimalModal({
       ) : null}
 
       {/* 2. SCROLLABLE BODY (paddingHorizontal: 4 prevents focus ring clipping) */}
-      <ScrollView
+      <KeyboardScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: 4,
@@ -1895,7 +1896,7 @@ export function AddAnimalModal({
             </View>
           </View>
         )}
-      </ScrollView>
+      </KeyboardScrollView>
 
       {/* 3. PINNED STICKY FOOTER */}
       <View

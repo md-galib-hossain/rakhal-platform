@@ -3,7 +3,7 @@
  * Strictly adheres to ADR-006 (offline-safe outbox enqueue) and ADR-007 (zero drop shadows).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { TextInput, useWindowDimensions, View } from 'react-native';
 import { Stepped } from '../../components/forms/Stepped.tsx';
 import { shouldStack } from '../../components/internal/layout-rules.ts';
 import Svg, { Path } from 'react-native-svg';
@@ -32,6 +32,7 @@ import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
 import { CalendarIcon, ChevronRightIcon } from '../CattleIcons.tsx';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
+import { KeyboardScrollView } from '../../components/internal/KeyboardRoom.tsx';
 
 export interface LogMilkModalProps {
   visible: boolean;
@@ -494,7 +495,7 @@ export function LogMilkModal({
           ) : null}
 
           {/* Scrollable Form Content */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
@@ -736,7 +737,7 @@ export function LogMilkModal({
                 </PressableSurface>
               </View>
             </View>
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Sticky Footer */}
           <View
