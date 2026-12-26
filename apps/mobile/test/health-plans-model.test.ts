@@ -53,6 +53,9 @@ test('editing keeps what the form does not show and clears what was removed', ()
   assert.equal(medicine!.milkWithdrawalDays, 3);
   assert.equal(medicine!.doseAmount, 2.5);
   assert.equal('timeOfDay' in medicine!, false);
+  const swapped = planBody({ ...draft, steps: [{ ...first, medicineId: 'm2', medicineName: 'Other' }] }, true).steps[0] as Record<string, unknown>;
+  assert.equal('route' in swapped, false);
+  assert.equal('milkWithdrawalDays' in swapped, false);
   assert.equal(other!.actionType, 'ADMINISTRATIVE');
   assert.equal('medicineId' in other!, false);
 });

@@ -269,8 +269,10 @@ function compact<T extends object>(value: T): Partial<T> {
 function stepBody(step: DraftStep) {
   if (!isMedicineStep(step) && step.original) return compact(step.original);
   const time = readTime(step.time) || undefined;
+  // Route, withdrawal days and the like describe the saved medicine: a swapped medicine starts clean.
+  const kept = step.original && step.original.medicineId === step.medicineId ? step.original : null;
   return {
-    ...(step.original ? compact({ ...step.original, timeOfDay: null }) : {}),
+    ...(kept ? compact({ ...kept, timeOfDay: null }) : {}),
     dayNumber: whole(step.day) ?? 1,
     title: step.medicineName,
     actionType: 'MEDICINE',
