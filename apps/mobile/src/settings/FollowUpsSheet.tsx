@@ -1,4 +1,5 @@
 /** Follow-up reminder rules: on/off and day offset per rule, one Save, and a reset to the defaults. Online only. */
+import { ApiError } from '@rakhal/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -72,8 +73,10 @@ export function FollowUpsSheet({ onClose }: { onClose: () => void }) {
       setRules(parseRules(res.data));
       setEdits({});
       setFeedback({ ok: true, message: t('followUps.saved') });
-    } catch {
-      setFeedback({ ok: false, message: t('settings.saveFailed') });
+    } catch (error) {
+      // A refused request says why (subscription, validation): show the server's reason.
+      const reason = error instanceof ApiError && error.status < 500 ? error.message : t('settings.saveFailed');
+      setFeedback({ ok: false, message: reason });
     } finally {
       setSaving(false);
     }

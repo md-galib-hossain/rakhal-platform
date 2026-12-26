@@ -59,6 +59,30 @@ describe('FollowUpsSheet', () => {
     });
   });
 
+  it('keeps an emptied days field empty while retyping, so the typed value is saved', async () => {
+    const a = api();
+    await mount(
+      <a.Wrapper>
+        <FollowUpsSheet onClose={() => {}} />
+      </a.Wrapper>,
+    );
+    await waitFor(() => expect(screen.getByText('Pregnancy check after breeding')).toBeTruthy());
+    await press('followups-reset');
+    const field = () => screen.getByTestId('followup-days-BREEDING_TO_PREG_CHECK');
+    await act(async () => {
+      fireEvent.changeText(field(), '');
+    });
+    expect(field().props.value).toBe('');
+    await act(async () => {
+      fireEvent.changeText(field(), '50');
+    });
+    await press('followups-save');
+    await waitFor(() => expect(a.requests.some((r) => r.method === 'PUT')).toBe(true));
+    expect(a.requests.find((r) => r.method === 'PUT')?.body).toEqual({
+      rules: [{ ruleKey: 'BREEDING_TO_PREG_CHECK', enabled: true, offsetDays: 50 }],
+    });
+  });
+
   it('is read-only without settings.update', async () => {
     const a = api(['settings.read']);
     await mount(

@@ -16,7 +16,7 @@ export interface FollowUpRule {
 
 export interface RuleEdit {
   enabled?: boolean;
-  /** `null` = the rule's default offset. */
+  /** `null` = the field is empty; saved as the rule's default. */
   offsetDays?: number | null;
 }
 
@@ -60,28 +60,30 @@ export function parseRules(data: unknown): FollowUpRule[] {
 export function effectiveRule(rule: FollowUpRule, edit: RuleEdit | undefined): { enabled: boolean; offsetDays: number | null } {
   return {
     enabled: edit?.enabled ?? rule.enabled,
-    offsetDays: edit && edit.offsetDays !== undefined ? (edit.offsetDays ?? rule.defaultOffsetDays) : rule.offsetDays,
+    offsetDays: edit?.offsetDays !== undefined ? edit.offsetDays : rule.offsetDays,
   };
 }
 
 export function changedRules(rules: readonly FollowUpRule[], edits: RuleEdits): RuleUpdate[] {
   return rules.flatMap((rule) => {
     const now = effectiveRule(rule, edits[rule.ruleKey]);
-    if (now.enabled === rule.enabled && now.offsetDays === rule.offsetDays) return [];
-    const offsetDays = now.offsetDays === rule.defaultOffsetDays ? null : now.offsetDays;
+    // An empty field counts as the default only here, so the screen never refills it mid-typing.
+    const value = now.offsetDays ?? rule.defaultOffsetDays;
+    if (now.enabled === rule.enabled && value === rule.offsetDays) return [];
+    const offsetDays = value === rule.defaultOffsetDays ? null : value;
     return [{ ruleKey: rule.ruleKey, enabled: now.enabled, offsetDays }];
   });
 }
 
 /** Edits that put every rule back to its default. Nothing is sent until the user saves. */
 export function defaultEdits(rules: readonly FollowUpRule[]): RuleEdits {
-  return Object.fromEntries(rules.map((r) => [r.ruleKey, { enabled: r.defaultOn, offsetDays: null }]));
+  return Object.fromEntries(rules.map((r) => [r.ruleKey, { enabled: r.defaultOn, offsetDays: r.defaultOffsetDays }]));
 }
 
 export function isAtDefault(rules: readonly FollowUpRule[], edits: RuleEdits): boolean {
   return rules.every((rule) => {
     const now = effectiveRule(rule, edits[rule.ruleKey]);
-    return now.enabled === rule.defaultOn && now.offsetDays === rule.defaultOffsetDays;
+    return now.enabled === rule.defaultOn && (now.offsetDays ?? rule.defaultOffsetDays) === rule.defaultOffsetDays;
   });
 }
 
