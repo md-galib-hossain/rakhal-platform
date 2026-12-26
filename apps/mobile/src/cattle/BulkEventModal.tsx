@@ -29,6 +29,7 @@ import { parseLocalDayMs } from './cattle-detail-model.ts';
 import { CalendarClockIcon, ChevronRightIcon } from './CattleIcons.tsx';
 import type { CattleListItem } from './cattle-model.ts';
 import { buildTreatmentPayload, useEventFormLookups } from './workspace/event-form-lookups.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface BulkEventModalProps {
   visible: boolean;
@@ -454,7 +455,7 @@ export function BulkEventModal({
         </PressableSurface>
       </View>
 
-      <ScrollView
+      <KeyboardScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.xl }}
       >
@@ -1500,7 +1501,7 @@ export function BulkEventModal({
             />
           </View>
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
     </SheetModal>
 
     <DatePickerSheet

@@ -35,7 +35,6 @@ import {
   Keyboard,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
   findNodeHandle,
@@ -54,6 +53,7 @@ import {
   sheetBottomPadding,
   sheetDurations,
 } from './sheet-motion.ts';
+import { KeyboardScrollView } from './KeyboardRoom.tsx';
 
 /** Delay before moving screen-reader focus, so the Modal's content is attached to the native hierarchy first. */
 export const SHEET_FOCUS_DELAY_MS = 100;
@@ -242,7 +242,7 @@ export function SheetModal({
                 {children}
               </View>
             ) : (
-              <ScrollView
+              <KeyboardScrollView
                 testID="sheet-content"
                 bounces={false}
                 style={{ flexGrow: 0 }}
@@ -254,7 +254,7 @@ export function SheetModal({
                 }}
               >
                 {children}
-              </ScrollView>
+              </KeyboardScrollView>
             )}
           </TitleRefContext.Provider>
         </Animated.View>

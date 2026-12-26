@@ -8,7 +8,7 @@
  * - Language chips on the screen itself: a worker may not have the right language yet when first opening the app.
  */
 import { useRef, useState } from 'react';
-import { ScrollView, View, type TextInputInstance } from 'react-native';
+import { View, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardRoom } from '../components/internal/KeyboardRoom.tsx';
@@ -24,6 +24,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const MIN_PASSWORD_LENGTH = 8;
 const LOCALES: readonly Locale[] = ['bn', 'en'];
@@ -67,7 +68,7 @@ export function LoginScreen() {
     <KeyboardRoom
       style={{ flex: 1, backgroundColor: colors.background }}
     >
-      <ScrollView
+      <KeyboardScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
@@ -177,7 +178,7 @@ export function LoginScreen() {
             testID="login-go-to-register"
           />
         </View>
-      </ScrollView>
+      </KeyboardScrollView>
     </KeyboardRoom>
   );
 }

@@ -7,7 +7,7 @@
  * other animals on it are never touched. The bottom bar of the screen still saves the day.
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -20,6 +20,7 @@ import { FeedPickerView } from './FeedPickerView.tsx';
 import { KgInput } from './KgInput.tsx';
 import { MAX_LINE_KG, fitTone, totalKg, type FeedCow, type FeedLine } from './feed-model.ts';
 import type { useFeedScreen } from './useFeedScreen.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 type Feed = ReturnType<typeof useFeedScreen>;
 type View_ = 'edit' | 'add';
@@ -157,7 +158,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             ) : null}
           </View>
 
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexShrink: 1, flexGrow: 0 }}
             contentContainerStyle={{ gap: tokens.spacing.sm, paddingBottom: tokens.spacing.xs }}
             keyboardShouldPersistTaps="handled"
@@ -228,7 +229,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
                 />
               </View>
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Fixed footer: the total and the two actions never scroll away. */}
           <View style={{ gap: tokens.spacing.sm, paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>

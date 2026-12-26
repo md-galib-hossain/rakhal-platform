@@ -14,7 +14,7 @@
  * model needs the tank before slots make sense); the tank field carries the same hint.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
@@ -50,6 +50,7 @@ import {
   type TankPickOption,
 } from './semen-write-model.ts';
 import { canisterSlotOptions, gobletSlotOptions } from './semen-storage.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 /* ------------------------------------------------------------------ tank */
 
@@ -115,7 +116,7 @@ export function TankFormSheet({ visible, mode, initial, onClose, onSuccess }: Ta
             {formError}
           </Text>
         ) : null}
-        <ScrollView
+        <KeyboardScrollView
           ref={bodyRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
@@ -128,7 +129,7 @@ export function TankFormSheet({ visible, mode, initial, onClose, onSuccess }: Ta
           <StepperField label={t('inventory.semen.form.numCanisters')} value={values.numCanisters} onChange={(v) => set('numCanisters', v)} min={0} step={1} decimals={0} error={errors.numCanisters} testID="inventory-tank-field-canisters" />
           <StepperField label={t('inventory.semen.form.numCanes')} value={values.numCanes} onChange={(v) => set('numCanes', v)} min={0} step={1} decimals={0} error={errors.numCanes} testID="inventory-tank-field-canes" />
           <StepperField label={t('inventory.semen.form.numGoblets')} value={values.numGoblets} onChange={(v) => set('numGoblets', v)} min={0} step={1} decimals={0} error={errors.numGoblets} testID="inventory-tank-field-goblets" />
-        </ScrollView>
+        </KeyboardScrollView>
         <View style={{ gap: tokens.spacing.sm }}>
           {offline ? (
             <Text role="caption" color="warningText" testID="inventory-tank-form-offline-note">
@@ -295,7 +296,7 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
               {formError}
             </Text>
           ) : null}
-          <ScrollView
+          <KeyboardScrollView
             ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
@@ -315,7 +316,7 @@ export function BatchFormSheet({ visible, mode, initial, tanks, onClose, onSucce
             <PlacementField kind="C" label={t('inventory.semen.canister')} state={canisterState} rawValue={values.canister} onPick={(v) => set('canister', v)} onText={(v) => set('canister', v)} onPress={() => setPicker('canister')} testID="inventory-batch-field-canister" />
             <PlacementField kind="G" label={t('inventory.semen.goblet')} state={gobletState} rawValue={values.goblet} onPick={(v) => set('goblet', v)} onText={(v) => set('goblet', v)} onPress={() => setPicker('goblet')} testID="inventory-batch-field-goblet" />
             <TextField label={t('inventory.field.notes')} value={values.notes} onChangeText={(v) => set('notes', v)} optional multiline autoCapitalize="none" testID="inventory-batch-field-notes" />
-          </ScrollView>
+          </KeyboardScrollView>
           <View style={{ gap: tokens.spacing.sm }}>
             {offline ? (
               <Text role="caption" color="warningText" testID="inventory-batch-form-offline-note">

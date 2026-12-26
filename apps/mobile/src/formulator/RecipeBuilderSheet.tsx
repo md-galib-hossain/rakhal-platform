@@ -10,7 +10,7 @@
  * Online only; the save is guarded against a double tap. No shadows (ADR-007).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
@@ -56,6 +56,7 @@ import {
   type RecipeKind,
 } from './formulator-model.ts';
 import { useFitBands, useRequirement, type RequirementTarget } from './useRequirement.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface RecipeBuilderSheetProps {
   visible: boolean;
@@ -202,7 +203,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
             ) : null}
           </View>
 
-          <ScrollView
+          <KeyboardScrollView
             style={{ flex: 1 }}
             contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}
             keyboardShouldPersistTaps="handled"
@@ -467,7 +468,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
                 ) : null}
               </View>
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           <View
             testID={`${testID}-footer`}

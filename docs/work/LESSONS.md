@@ -421,3 +421,9 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-26, Claude Code (T-20261226-galib-05)
 
 - **A wrapper View around an input and its buttons must be allowed to shrink** (`flexShrink: 1`, `minWidth: 0`). Without it the minus button of a step pair was pushed off the card on feed lines. Jest does not lay out, so check every row that uses the component on a device, and search for every screen with the same control before calling a layout change done (the Log Milk sheet was missed).
+
+## 2026-12-26, Claude Code (T-20261226-galib-07)
+
+- **Scroll a focused input against the list's visible height, not the keyboard alone.** RN's `scrollResponderScrollNativeHandleToKeyboard` assumes the list ends at the keyboard top and overshot to the end of the Milk list.
+- **Android runs its own minimal scroll to the focused input**, which can land after yours and leave the box edge hidden. A 100 ms delay lost that race in some runs; 350 ms did not in six. Repeat a keyboard check several times.
+- **A blind `adb input tap` low on the Milk page can press Save**, which queues `milk.submit` even with no litres. Screenshot first, and never tap where a footer button can appear.

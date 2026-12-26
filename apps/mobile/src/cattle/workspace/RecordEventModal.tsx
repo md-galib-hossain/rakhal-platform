@@ -5,7 +5,7 @@
  * Strictly ADR-007 compliant (zero drop shadows, 1px border separation, token fills).
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { Stepped } from '../../components/forms/Stepped.tsx';
 import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
@@ -32,6 +32,7 @@ import {
   ChevronRightIcon,
   EventKindIcon,
 } from '../CattleIcons.tsx';
+import { KeyboardScrollView } from '../../components/internal/KeyboardRoom.tsx';
 
 export interface RecordEventModalProps {
   visible: boolean;
@@ -647,7 +648,7 @@ export function RecordEventModal({
           </View>
 
           {/* Event List */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
           >
@@ -693,7 +694,7 @@ export function RecordEventModal({
                 </View>
               </PressableSurface>
             ))}
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       ) : (
         /* 2. Specific Event Recording Form */
@@ -751,7 +752,7 @@ export function RecordEventModal({
           ) : null}
 
           {/* Form Scrollable Content */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
@@ -2136,7 +2137,7 @@ export function RecordEventModal({
                 />
               </View>
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Sticky Action Footer */}
           <View
