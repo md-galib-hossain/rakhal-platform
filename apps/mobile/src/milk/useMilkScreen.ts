@@ -899,8 +899,26 @@ export function useMilkScreen() {
       }
     }
 
+    // The server rejects a submit for a session without milk, and the phone would keep it as "Not sent". Look past
+    // the rows on screen: a search or shed filter can hide saved litres.
+    const sessionKey = `${session.toLowerCase()}L`;
+    const sessionHasMilk =
+      batchToQueue.some((item) => item.body.session === session) ||
+      rawMilkLogs.some((l) => Number((l.log as Record<string, unknown> | undefined)?.[sessionKey]) > 0) ||
+      outboxRows.some((ob) => {
+        const body = ob.body as { date?: string; session?: string; entries?: Array<{ yieldL: number | null }> } | null;
+        return (
+          ob.endpoint === 'milk.saveLog' &&
+          ob.status !== 'failed' &&
+          ob.status !== 'conflict' &&
+          body?.date === date &&
+          body.session === session &&
+          Boolean(body.entries?.some((e) => Number(e.yieldL) > 0))
+        );
+      });
+
     // Also submit current session if not already submitted
-    if (!isSessionSubmitted) {
+    if (!isSessionSubmitted && sessionHasMilk) {
       batchToQueue.push({
         endpoint: 'milk.submit',
         method: 'POST',
@@ -912,7 +930,10 @@ export function useMilkScreen() {
       });
     }
 
-    if (batchToQueue.length === 0) return;
+    if (batchToQueue.length === 0) {
+      toast.show({ message: t('milk.nothingToSave'), tone: 'info', bottomOffset: 90 });
+      return;
+    }
 
     isSavingRef.current = true;
     setIsSaving(true);
@@ -1037,6 +1058,8 @@ export function useMilkScreen() {
     reloadData,
     toast,
     t,
+    rawMilkLogs,
+    outboxRows,
   ]);
 
   // Submit current session
