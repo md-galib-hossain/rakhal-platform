@@ -112,7 +112,7 @@ export function PlanFormSheet({ plan, onClose, onSaved }: { plan: HealthPlan | n
   return (
     <>
       <PurchasingSheetFrame
-        visible={picking === null && !leaving}
+        visible
         title={t(plan ? 'healthPlans.form.editTitle' : 'healthPlans.form.newTitle')}
         onClose={close}
         busy={busy}
@@ -250,6 +250,11 @@ export function PlanFormSheet({ plan, onClose, onSaved }: { plan: HealthPlan | n
                       </Text>
                       <Glyph name="chevronRight" size={16} color="mutedForeground" />
                     </PressableSurface>
+                    {!step.medicineId && step.medicineName ? (
+                      <Text role="caption" color="mutedForeground" testID={`plan-form-saved-${index}`}>
+                        {t('healthPlans.form.savedAs', { name: step.medicineName })}
+                      </Text>
+                    ) : null}
                   </View>
                   <TextField
                     label={`${t('health.treat.dose')} *`}

@@ -427,3 +427,5 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **Scroll a focused input against the list's visible height, not the keyboard alone.** RN's `scrollResponderScrollNativeHandleToKeyboard` assumes the list ends at the keyboard top and overshot to the end of the Milk list.
 - **Android runs its own minimal scroll to the focused input**, which can land after yours and leave the box edge hidden. A 100 ms delay lost that race in some runs; 350 ms did not in six. Repeat a keyboard check several times.
 - **A blind `adb input tap` low on the Milk page can press Save**, which queues `milk.submit` even with no litres. Screenshot first, and never tap where a footer button can appear.
+- 2026-12-27 (T4-S4): after `am force-stop`, the deep link can land on the Android launcher. Blind `adb input tap` there opened Google Lens and uploaded an old screenshot. Check `dumpsys window | grep mCurrentFocus` is `host.exp.exponent` before every tap.
+- 2026-12-27 (T4-S4): hiding a form sheet (`visible={false}`) while a picker is open drops its scroll position. Keep the form visible and stack the picker over it.

@@ -122,7 +122,7 @@ export function ApplyPlanSheet({ plan, onClose, onApplied }: { plan: HealthPlan;
             </Text>
             {shortfalls.map((s) => (
               <Text key={s.name} role="caption" color="destructiveText">
-                {t('healthPlans.apply.shortLine', { name: s.name, needed: amount(s.needed), available: amount(s.available), unit: s.unit })}
+                {t('healthPlans.apply.shortLine', { name: s.name, needed: `${amount(s.needed)} ${s.unit}`.trim(), available: `${amount(s.available)} ${s.unit}`.trim() })}
               </Text>
             ))}
           </View>

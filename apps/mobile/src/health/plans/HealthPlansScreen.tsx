@@ -203,8 +203,15 @@ function HealthPlansContent() {
         testID="plans-list"
         data={[null, ...(showItems ? data.items : [])]}
         keyExtractor={(item) => item?.id ?? 'controls'}
-        renderItem={({ item }) =>
-          item === null ? controls : <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>{row(item)}</View>
+        renderItem={({ item, index }) =>
+          item === null ? (
+            controls
+          ) : (
+            // The first card starts below the fog that hangs under the sticky controls.
+            <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: index === 1 ? tokens.spacing.sm : 0, paddingBottom: tokens.spacing.sm }}>
+              {row(item)}
+            </View>
+          )
         }
         stickyHeaderIndices={[0]}
         ListFooterComponent={

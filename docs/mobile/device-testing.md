@@ -265,7 +265,11 @@ Demo Farm only, on a case you opened yourself. Recording a death removes the ani
 
 ## Health plans (T4-S4)
 
-Not device-checked yet. Use Demo Farm and prefixed test rows: applying a plan creates cases or rounds.
+Seen on the Pixel 8 emulator (Expo Go), owner's dev account, no writes (Demo Farm is not in that account's list): More tile, list, detail, edit form, medicine picker and unit chips, discard confirm, apply preview, animal picker, stock shortfall blocking Apply, empty-form validation. List and new-plan form in dark theme at 200% font; list and apply sheet in Bangla.
+
+NOT run on a device: Save (create or edit), Apply, Delete, type chips and search, a worker login, the keyboard over lower fields, TalkBack. Do those on Demo Farm:
+
+Use prefixed test rows: applying a plan creates cases or rounds.
 
 1. More > Health plans. The list, search and the type chips load; a worker without `healthcare.create` sees no "New plan".
 2. New plan: pick a medicine for each step, check the unit chips, save with a missing dose first (nothing is sent).
