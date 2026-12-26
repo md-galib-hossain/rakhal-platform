@@ -3,7 +3,7 @@
  * button and a backdrop tap no longer close the sheet, so a long step list is not lost by accident; Cancel does.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, ScrollView, Switch, View } from 'react-native';
+import { ScrollView, Switch, View } from 'react-native';
 
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -62,18 +62,6 @@ export function ProtocolFormSheet({
   const [failed, setFailed] = useState(false);
   const [dirty, setDirty] = useState(false);
   const nextKey = useRef(1000);
-
-  // The sheet does not move for the Android keyboard. Giving up its height here shrinks the list, and Android then
-  // scrolls the focused field into view.
-  const [keyboard, setKeyboard] = useState(0);
-  useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
 
   const load = useCallback(async () => {
     if (!protocolId) return;
@@ -245,7 +233,6 @@ export function ProtocolFormSheet({
         )}
         <Button label={t('common.cancel')} variant="secondary" onPress={onClose} disabled={busy} testID="proto-form-cancel" />
       </ScrollView>
-      <View style={{ height: keyboard }} />
     </SheetModal>
   );
 }

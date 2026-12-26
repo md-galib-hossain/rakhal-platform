@@ -66,7 +66,10 @@ export function FilterChips<K extends string>({ options, selected, onSelect, acc
           >
             <Text
               role="caption"
-              style={{ fontSize: 12, fontWeight: on ? '700' : '600', color: on ? colors.primaryForeground : colors.foreground }}
+              // A chip never wraps. Without this Android can paint a Bangla label from a stale wrapped layout: the chip is
+              // full width but the last word sits on a hidden second line ("নজর দিন" showed as "নজর").
+              numberOfLines={1}
+              style={{ fontSize: 12,fontWeight: on ? '700' : '600', color: on ? colors.primaryForeground : colors.foreground }}
             >
               {o.label}
             </Text>

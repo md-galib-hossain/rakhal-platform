@@ -9,6 +9,8 @@
  *   under reduce motion every duration is 0 (instant). The Modal stays mounted until the exit finishes.
  * - While `dismissable` is false (busy) the backdrop tap and Android back are ignored.
  * - Focus: on open, screen-reader focus moves to the `SheetTitle` child (AccessibilityInfo.setAccessibilityFocus).
+ * - Keyboard: an Android Modal does not resize for it, so the sheet lifts itself by the keyboard height and shrinks to
+ *   the room left. Sheets must not add their own keyboard spacer.
  * - Content scrolls when taller than 90% of the screen (200% font scale); do not rely on the sheet growing.
  *
  * SPIKE V-C2 (device): `useSafeAreaInsets()` inside an Android Modal and `navigationBarTranslucent` are implemented per
@@ -30,6 +32,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -109,6 +112,7 @@ export function SheetModal({
 
   const [mounted, setMounted] = useState(visible);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [keyboard, setKeyboard] = useState(0);
   const wasShown = useRef(visible);
   const backdrop = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(visible ? 0 : 1)).current; // 0 = shown, 1 = fully below the screen
@@ -148,6 +152,17 @@ export function SheetModal({
     return () => run.stop();
   }, [visible, reduceMotion, backdrop, slide]);
 
+  useEffect(() => {
+    if (!mounted) return;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+      setKeyboard(0);
+    };
+  }, [mounted]);
+
   // Move screen-reader focus to the title once the sheet is open.
   useEffect(() => {
     if (!visible || !mounted) return;
@@ -170,6 +185,10 @@ export function SheetModal({
   const effectiveMaxHeightFraction =
     maxHeightFraction ?? (heightFraction !== undefined ? heightFraction : SHEET_MAX_HEIGHT_FRACTION);
 
+  // Room above the keyboard; the status bar stays clear.
+  const room = windowHeight - keyboard - insets.top;
+  const limit = (fraction: number) => (keyboard > 0 ? Math.min(windowHeight * fraction, room) : windowHeight * fraction);
+
   return (
     <Modal
       testID={testID ?? 'sheet-modal'}
@@ -180,7 +199,7 @@ export function SheetModal({
       navigationBarTranslucent
       onRequestClose={close}
     >
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <View testID="sheet-frame" style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: keyboard }}>
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor, opacity: backdrop }]}
@@ -197,8 +216,8 @@ export function SheetModal({
           accessibilityViewIsModal
           onLayout={onSheetLayout}
           style={{
-            ...(heightFraction !== undefined ? { height: windowHeight * heightFraction } : null),
-            maxHeight: windowHeight * effectiveMaxHeightFraction,
+            ...(heightFraction !== undefined ? { height: limit(heightFraction) } : null),
+            maxHeight: limit(effectiveMaxHeightFraction),
             backgroundColor: colors.popover,
             borderTopLeftRadius: radius.lg,
             borderTopRightRadius: radius.lg,
