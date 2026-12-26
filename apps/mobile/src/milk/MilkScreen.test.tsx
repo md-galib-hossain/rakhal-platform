@@ -269,6 +269,21 @@ describe('MilkScreen', () => {
     });
   });
 
+  it('queues nothing when there is no milk to save or submit', async () => {
+    const h = syncHarness({
+      handler: serverHandler({ milkLog: { ...demoMilkLog, entries: [] } }),
+    });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('milk-submit-btn'));
+    });
+
+    await waitFor(() => expect(screen.getByText('Enter litres before saving')).toBeTruthy());
+    expect(h.writes().filter((w) => w.url.includes('/milk/'))).toHaveLength(0);
+  });
+
   it('filters by shed and search query via filter sheet and search input', async () => {
     const h = syncHarness({
       handler: serverHandler(),
