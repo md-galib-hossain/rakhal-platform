@@ -403,3 +403,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-26, Claude Code session (T-20261224-galib-16, FilterChips Bangla clip)
 
 - **A chip label that must never wrap needs `numberOfLines={1}`.** Without it Android drew a Bangla label from what looked like a stale wrapped layout: the chip was full width and the last word was missing ("নজর দিন" showed as "নজর"). The clip was seen after switching the language in the running app. A Jest test can only pin the prop; check the drawing on the emulator.
+
+## 2026-12-26, Claude Code session (T-20261226-galib-03, milk session leak)
+
+- **Unsaved input state must be keyed by everything the field is keyed by.** Milk kept typed litres per cow AND per cow+session; the per-cow map applied to whichever session was selected, so Morning 10 L appeared under Evening and Save could write it there. Keep one map keyed by cow+session.
