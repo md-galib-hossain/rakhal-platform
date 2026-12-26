@@ -194,10 +194,20 @@ export class RoleResponseDto {
   matrix!: Record<string, Record<string, boolean>>;
 }
 
+export class RoleTemplateDto {
+  @ApiProperty({ enum: ['manager', 'worker'] }) base!: 'manager' | 'worker';
+  @ApiProperty({ type: [String] }) permission_keys!: string[];
+}
+
 export class RoleListResponseDto {
   @ApiProperty({ type: () => [RoleResponseDto] }) roles!: RoleResponseDto[];
   @ApiProperty({ type: () => [ResourcePermissionsDto] })
   catalogue!: ResourcePermissionsDto[];
+  @ApiProperty({
+    type: () => [RoleTemplateDto],
+    description: 'Default grants a custom role can be reset to.',
+  })
+  templates!: RoleTemplateDto[];
 }
 
 export class DeleteRoleResponseDto {

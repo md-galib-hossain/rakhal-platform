@@ -1,5 +1,6 @@
 import {
   buildCatalogue,
+  concreteKeys,
   expandGrants,
   toMatrix,
   invalidKeys,
@@ -16,6 +17,14 @@ describe('permission-matrix', () => {
     );
     // wildcards must never leak into the editable matrix
     expect(cattle?.actions).not.toContain('*');
+  });
+
+  it('keeps dotted actions whole, so every concrete key has a matrix cell', () => {
+    const cells = buildCatalogue().flatMap((c) =>
+      c.actions.map((a) => `${c.resource}.${a}`),
+    );
+    expect(cells.sort()).toEqual(concreteKeys().sort());
+    expect(toMatrix(['milk.quality.read']).milk['quality.read']).toBe(true);
   });
 
   it('expands the global wildcard to every concrete key', () => {

@@ -429,3 +429,9 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **A blind `adb input tap` low on the Milk page can press Save**, which queues `milk.submit` even with no litres. Screenshot first, and never tap where a footer button can appear.
 - 2026-12-27 (T4-S4): after `am force-stop`, the deep link can land on the Android launcher. Blind `adb input tap` there opened Google Lens and uploaded an old screenshot. Check `dumpsys window | grep mCurrentFocus` is `host.exp.exponent` before every tap.
 - 2026-12-27 (T4-S4): hiding a form sheet (`visible={false}`) while a picker is open drops its scroll position. Keep the form visible and stack the picker over it.
+
+## 2026-12-27, Claude Code session (T-20261226-galib-01, settings: reminders and roles)
+
+- **A permission key can have more than one dot** (`cattle.event.void`, `milk.quality.read`). `buildCatalogue` split on every dot, so the role editor had no cell for them and saving a role silently dropped the grants. It now keeps the rest of the key as the action; the matrix spec checks every concrete key has a cell.
+- **`@rakhal/api-client` had no `put`.** Added. A new verb goes in the client, never a bare `fetch`.
+- **Content-sized checkbox chips drop the last Bangla word** ("ঘটনা লেখা" painted as "ঘটনা"). Give them a `flexBasis` (two per row) and the label `flex: 1`.

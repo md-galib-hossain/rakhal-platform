@@ -27,7 +27,9 @@ export function buildCatalogue(): ResourcePermissions[] {
 
   for (const perm of PERMISSIONS) {
     if (perm.key === '*' || perm.key.endsWith('.*')) continue;
-    const [resource, action] = perm.key.split('.');
+    // The action keeps its own dots (`cattle.event.void`), or a matrix editor would drop those grants on save.
+    const [resource, ...rest] = perm.key.split('.');
+    const action = rest.join('.');
     if (!resource || !action) continue;
 
     let entry = byResource.get(resource);
