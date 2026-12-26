@@ -241,7 +241,7 @@ Results, 2026-12-24 (Pixel 8 emulator, Expo Go, API 5005, Metro 8087, demo owner
 Demo Farm only; delete the cases you create.
 
 1. More > Healthcare: the bottom bar stays; five figures match the web stat strip; the title, search and chips stick while the list scrolls.
-2. Open a case: read only, with history. Back closes the sheet.
+2. Open a case: facts, actions (by permission) and history. Back closes the sheet.
 3. Report sickness from the page, from an animal (Overview and Record event) and from Events: the same sheet, footer pinned with the keyboard open and at 200% font.
 4. Stop the API, report for a cow, restart: the header pill shows one waiting, then exactly one case exists.
 5. Pick a cow with an open case for the chosen condition: the warning shows and Report is disabled.
@@ -249,3 +249,16 @@ Demo Farm only; delete the cases you create.
 7. Report with a date two days back: the case and the animal timeline entry both carry that day and time.
 8. After a report is sent, the animal timeline and Events history show it without a manual refresh.
 9. Make a queued report fail (sell the cow before reconnecting): the sync sheet names the animal and condition. TalkBack on the date and time field.
+
+## Case actions (T4-S2)
+
+Demo Farm only, on a case you opened yourself. Recording a death removes the animal from the herd: use an animal you created.
+
+1. Open a case: Log treatment and Health update need `healthcare.log-treatment`, Close case needs `healthcare.close-case`; a closed case offers none.
+2. Log treatment with an inventory medicine: stock and unit show, the save button stays above the keyboard, the timeline gains the entry. Ask for more than is in stock: the server's reason shows and the form stays.
+3. Log two medicines with a vet fee: two timeline entries, one fee.
+4. Health update: temperature and progress are required; the case badge follows the progress.
+5. Close as recovered: the case leaves the open list and a toast names the animal.
+6. Record a death: the second confirmation appears and nothing is sent before it.
+7. Stop the API and open an action: the offline notice shows and Save is disabled.
+8. Bangla, dark theme, 200% font on the three sheets; TalkBack once (new buttons and chips).

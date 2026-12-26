@@ -8,7 +8,7 @@ import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
-import { buildPlan, parseInstanceTasks } from './protocol-model.ts';
+import { buildPlan, draftFrom, parseInstanceTasks, toProtocolBody } from './protocol-model.ts';
 import { ProtocolsView } from './ProtocolsView.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -34,15 +34,31 @@ describe('protocol plan', () => {
       [task('t2', 'PGF for A-1', '2030-01-08T06:00:00.000Z'), task('t1', 'GnRH for A-1', START), task('x', 'GnRH', START, 'other')],
       'i1',
     );
-    const step = (day: number, title: string) => ({ day, title, type: 'OTHER', instruction: null });
+    const step = (day: number, title: string) => ({ day, title, type: 'OTHER', instruction: null, required: true });
     const plan = buildPlan([step(0, 'GnRH'), step(7, 'Renamed')], tasks, START);
     expect(plan.map((r) => r.task?.id)).toEqual(['t1', 't2']);
   });
 });
 
+describe('protocol form body', () => {
+  it('sends every step on edit and an empty description to clear it', () => {
+    const draft = draftFrom({ name: ' Mine ', description: null, steps: [{ day_number: 2, title: 'PGF', step_type: 'PGF2ALPHA', is_required: false }] });
+    expect(toProtocolBody(draft, true)).toEqual({
+      name: 'Mine',
+      description: '',
+      steps: [{ dayNumber: 2, title: 'PGF', stepType: 'PGF2ALPHA', instruction: undefined, isRequired: false }],
+    });
+    expect(toProtocolBody(draft, false).description).toBeUndefined();
+  });
+});
+
 async function open(permissions: string[] = ['*']) {
   const posts: string[] = [];
-  const handler: Handler = (url, _body, method) => {
+  const writes: { method: string; url: string; body: unknown }[] = [];
+  const handler: Handler = (url, body, method) => {
+    if (method !== 'GET' && url.includes('/reproduction/protocols')) writes.push({ method: method ?? '', url, body });
+    if (method === 'DELETE') return ok({ deleted: true });
+    if (method === 'PATCH') return ok({});
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
     if (url.endsWith('/auth/me')) return ok({ permissions });
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
@@ -57,7 +73,10 @@ async function open(permissions: string[] = ['*']) {
     }
     if (url.includes('/protocols/p1')) return ok({ steps: [{ day_number: 0, title: 'Timed AI', step_type: 'AI' }] });
     if (url.includes('/protocols')) {
-      return ok([{ id: 'p1', name: 'Ovsynch', duration_days: 10, step_count: 4, metrics: { in_progress: 1 } }]);
+      return ok([
+        { id: 'p1', name: 'Ovsynch', duration_days: 10, step_count: 4, metrics: { in_progress: 1 }, is_system_default: true },
+        { id: 'p2', name: 'Mine', duration_days: 1, step_count: 1, metrics: {}, editable: true, is_system_default: false },
+      ]);
     }
     if (url.includes('/cattle/c1')) return ok({ name: 'Lakshmi', tagNumber: 'A-101' });
     return ok([]);
@@ -71,12 +90,12 @@ async function open(permissions: string[] = ['*']) {
     </h.Tree>,
     { locale: 'en' },
   );
-  return posts;
+  return { posts, writes };
 }
 
 describe('ProtocolsView', () => {
   it('lists a running cow and records AI from its plan', async () => {
-    const posts = await open();
+    const { posts } = await open();
     await waitFor(() => expect(screen.getByText('Lakshmi · A-101')).toBeTruthy());
 
     await fireEvent.press(screen.getByTestId('proto-instance-i1'));
@@ -87,10 +106,34 @@ describe('ProtocolsView', () => {
     await waitFor(() => expect(posts.some((u) => u.endsWith('/reproduction/protocols/instances/i1/ai'))).toBe(true));
   });
 
+  it('creates a template', async () => {
+    const { writes } = await open();
+    await waitFor(() => expect(screen.getByTestId('proto-new')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('proto-new'));
+    await fireEvent.changeText(screen.getByTestId('proto-form-name'), 'Short sync');
+    await fireEvent.changeText(screen.getByTestId('proto-form-title-0'), 'GnRH');
+    await fireEvent.press(screen.getByTestId('proto-form-save'));
+
+    await waitFor(() => expect(writes.some((w) => w.method === 'POST' && w.url.endsWith('/reproduction/protocols'))).toBe(true));
+  });
+
+  it('edits and deletes only the farm’s own template', async () => {
+    const { writes } = await open();
+    await waitFor(() => expect(screen.getByTestId('proto-library-edit-p2')).toBeTruthy());
+    expect(screen.queryByTestId('proto-library-edit-p1')).toBeNull();
+    expect(screen.queryByTestId('proto-library-delete-p1')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('proto-library-delete-p2'));
+    await fireEvent.press(screen.getByTestId('confirm-sheet-confirm'));
+    await waitFor(() => expect(writes.some((w) => w.method === 'DELETE' && w.url.endsWith('/reproduction/protocols/p2'))).toBe(true));
+  });
+
   it('offers no writes to a reader', async () => {
     await open(['reproduction.read']);
     await waitFor(() => expect(screen.getByTestId('proto-instance-i1')).toBeTruthy());
     expect(screen.queryByTestId('proto-library-apply-p1')).toBeNull();
+    expect(screen.queryByTestId('proto-new')).toBeNull();
+    expect(screen.queryByTestId('proto-library-edit-p2')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('proto-instance-i1'));
     await waitFor(() => expect(screen.getByText(/Timed AI/)).toBeTruthy());

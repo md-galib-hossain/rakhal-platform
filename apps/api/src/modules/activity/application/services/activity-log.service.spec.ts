@@ -15,6 +15,7 @@ describe('ActivityLogService', () => {
     let seq = 0;
     const prismaDouble = {
       $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prismaDouble),
+      $executeRaw: () => Promise.resolve(1),
       activityLog: {
         findFirst: ({
           orderBy,

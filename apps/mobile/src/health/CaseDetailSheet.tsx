@@ -1,20 +1,26 @@
 /**
- * Case detail, read only (T4): the web case overview (header facts, result so far, timeline) as a sheet over
- * `GET /health/cases/{id}`. Treatments, updates and closing come in a later PR.
+ * Case detail (T4): the web case overview (header facts, result so far, timeline) as a sheet over
+ * `GET /health/cases/{id}`, with the case actions (T4-S2) each in its own sheet.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { NetworkError } from '@rakhal/api-client';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useFormat } from '../i18n/useFormat.ts';
+import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { InfoLine, PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
+import { InfoLine } from '../purchasing/PurchasingSheetFrame.tsx';
+import { HealthSheetFrame } from './HealthSheetFrame.tsx';
+import { CloseCaseSheet } from './CloseCaseSheet.tsx';
+import { HealthUpdateSheet } from './HealthUpdateSheet.tsx';
+import { LogTreatmentSheet } from './LogTreatmentSheet.tsx';
 import {
   CARE_TYPE_KEYS,
   CONDITION_KEYS,
@@ -42,8 +48,17 @@ const STEP_STATE_KEYS: Record<string, MessageKey> = {
   OVERDUE: 'health.timeline.stepOverdue',
 };
 
-export function CaseDetailSheet({ caseId, onClose }: { caseId: string | null; onClose: () => void }) {
-  const { client } = useAuth();
+export interface CaseDetailSheetProps {
+  caseId: string | null;
+  onClose: () => void;
+  /** A write reached the server (or may have): the list behind is stale. */
+  onChanged?: () => void;
+  /** Show a success message on the page. */
+  onNotice?: (message: string) => void;
+}
+
+export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDetailSheetProps) {
+  const { client, permissions } = useAuth();
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
@@ -51,26 +66,47 @@ export function CaseDetailSheet({ caseId, onClose }: { caseId: string | null; on
     phase: 'loading',
   });
   const [attempt, setAttempt] = useState(0);
+  const [action, setAction] = useState<'treat' | 'update' | 'close' | null>(null);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
+  // A reload after a write keeps the old detail on screen (and the action sheet over it) until the new one arrives.
+  const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (!caseId) return;
+    if (!caseId) {
+      shown.current = null;
+      setAction(null);
+      return;
+    }
     let active = true;
-    setState({ phase: 'loading' });
+    const reload = shown.current === caseId;
+    if (!reload) setState({ phase: 'loading' });
     client
       .get<unknown>(`/health/cases/${encodeURIComponent(caseId)}`)
       .then((res) => {
-        if (active) setState({ phase: 'ready', detail: parseCaseDetail(res.data) });
+        if (!active) return;
+        shown.current = caseId;
+        setState({ phase: 'ready', detail: parseCaseDetail(res.data) });
       })
       .catch((error: unknown) => {
-        if (active) setState({ phase: 'error', offline: error instanceof NetworkError });
+        if (active && !reload) setState({ phase: 'error', offline: error instanceof NetworkError });
       });
     return () => {
       active = false;
     };
   }, [caseId, client, attempt]);
 
-  const detail = state.phase === 'ready' ? state.detail : null;
+  const detail = state.phase === 'ready' && state.detail.id === caseId ? state.detail : null;
+  const open = detail !== null && detail.status !== 'RECOVERED' && detail.status !== 'MORTALITY' && detail.status !== 'CLOSED';
+  const canTreat = can(permissions, 'healthcare.log-treatment');
+  const canClose = can(permissions, 'healthcare.close-case');
+  const changed = () => {
+    retry();
+    onChanged?.();
+  };
+  const saved = (message: string) => {
+    setAction(null);
+    onNotice?.(message);
+  };
   const date = (iso: string) => format.dateSafe(Date.parse(iso));
   const symptomLabel = (value: string) => {
     const preset = SYMPTOMS.find((s) => s.value === value);
@@ -109,93 +145,132 @@ export function CaseDetailSheet({ caseId, onClose }: { caseId: string | null; on
   };
 
   return (
-    <PurchasingSheetFrame
-      visible={caseId !== null}
-      title={detail ? cowName(detail.cow) : t('health.detail.title')}
-      subtitle={detail ? [detail.cow.tagNumber, detail.caseCode].filter(Boolean).join(' · ') : undefined}
-      onClose={onClose}
-      testID="health-detail"
-    >
-      {state.phase === 'loading' ? <SkeletonList rows={4} /> : null}
-      {state.phase === 'error' ? (
-        <ErrorState kind={state.offline ? 'network' : 'generic'} onRetry={retry} testID="health-detail-error" />
-      ) : null}
+    <>
+      <HealthSheetFrame
+        visible={caseId !== null}
+        title={detail ? cowName(detail.cow) : t('health.detail.title')}
+        subtitle={detail ? [detail.cow.tagNumber, detail.caseCode].filter(Boolean).join(' · ') : undefined}
+        onClose={onClose}
+        testID="health-detail"
+      >
+        {state.phase === 'loading' || (state.phase === 'ready' && !detail) ? <SkeletonList rows={4} /> : null}
+        {state.phase === 'error' ? (
+          <ErrorState kind={state.offline ? 'network' : 'generic'} onRetry={retry} testID="health-detail-error" />
+        ) : null}
+        {detail ? (
+          <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
+              <StatusBadge tone={PRIORITY_TONES[detail.priority]} label={t(PRIORITY_KEYS[detail.priority])} singleLine />
+              <StatusBadge tone={STATUS_TONES_BY_CASE[detail.status]} label={t(STATUS_KEYS[detail.status])} singleLine />
+            </View>
+            {detail.withholding && detail.safeDate ? (
+              <StatusBadge tone="warning" label={t('health.detail.safeFrom', { date: date(detail.safeDate) })} singleLine />
+            ) : null}
+
+            <View style={{ gap: tokens.spacing.sm }}>
+              <InfoLine label={t('health.field.condition')} value={detail.condition ? t(CONDITION_KEYS[detail.condition]) : '—'} strong />
+              <InfoLine label={t('health.field.careType')} value={t(CARE_TYPE_KEYS[detail.careType])} />
+              <InfoLine label={t('health.detail.shed')} value={detail.shedName ?? '—'} />
+              {detail.note ? <InfoLine label={t('health.field.note')} value={detail.note} /> : null}
+              {detail.symptoms.length ? (
+                <InfoLine label={t('health.field.symptoms')} value={detail.symptoms.map(symptomLabel).join(', ')} />
+              ) : null}
+              <InfoLine label={t('health.detail.lastDose')} value={detail.lastDoseAt ? date(detail.lastDoseAt) : '—'} />
+              <InfoLine label={t('health.detail.nextDose')} value={detail.nextDoseAt ? date(detail.nextDoseAt) : '—'} />
+            </View>
+
+            {open && (canTreat || canClose) ? (
+              <View style={{ gap: tokens.spacing.sm }}>
+                {canTreat ? (
+                  <>
+                    <Button label={t('health.treat.title')} size="md" onPress={() => setAction('treat')} testID="health-action-treat" />
+                    <Button label={t('health.update.title')} variant="secondary" size="md" onPress={() => setAction('update')} testID="health-action-update" />
+                  </>
+                ) : null}
+                {canClose ? (
+                  <Button label={t('health.close.title')} variant="secondary" size="md" onPress={() => setAction('close')} testID="health-action-close" />
+                ) : null}
+              </View>
+            ) : null}
+
+            {detail.summary ? (
+              <View
+                style={{
+                  gap: tokens.spacing.sm,
+                  padding: tokens.spacing.md,
+                  borderRadius: tokens.radius.lg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+                testID="health-detail-summary"
+              >
+                <InfoLine label={t('health.detail.daysSick')} value={format.numberSafe(detail.summary.daysSick)} />
+                <InfoLine label={t('health.detail.treatments')} value={format.numberSafe(detail.summary.treatmentCount)} />
+                <InfoLine label={t('health.detail.protocol')} value={detail.planName ?? '—'} />
+                {detail.summary.stepsTotal > 0 ? (
+                  <InfoLine
+                    label={t('health.detail.stepsDone')}
+                    value={`${format.numberSafe(detail.summary.stepsDone)}/${format.numberSafe(detail.summary.stepsTotal)}`}
+                  />
+                ) : null}
+                <InfoLine label={t('health.detail.cost')} value={format.moneySafe(detail.summary.totalCost)} />
+              </View>
+            ) : null}
+
+            <Text role="title" weight="semibold" accessibilityRole="header">
+              {t('health.detail.timeline')}
+            </Text>
+            <View style={{ gap: tokens.spacing.sm }}>
+              {detail.events.map((event) => {
+                const text = eventText(event);
+                return (
+                  <View
+                    key={event.id}
+                    accessible
+                    testID={`health-event-${event.kind}`}
+                    style={{ gap: 2, paddingLeft: tokens.spacing.sm, borderLeftWidth: 2, borderLeftColor: colors.border }}
+                  >
+                    <Text role="label" weight="semibold">
+                      {text.title}
+                    </Text>
+                    {text.detail ? (
+                      <Text role="caption" color="mutedForeground">
+                        {text.detail}
+                      </Text>
+                    ) : null}
+                    <Text role="caption" color="mutedForeground">
+                      {format.dateTimeSafe(Date.parse(event.at))}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
+      </HealthSheetFrame>
       {detail ? (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
-            <StatusBadge tone={PRIORITY_TONES[detail.priority]} label={t(PRIORITY_KEYS[detail.priority])} />
-            <StatusBadge tone={STATUS_TONES_BY_CASE[detail.status]} label={t(STATUS_KEYS[detail.status])} />
-          </View>
-          {detail.withholding && detail.safeDate ? (
-            <StatusBadge tone="warning" label={t('health.detail.safeFrom', { date: date(detail.safeDate) })} />
-          ) : null}
-
-          <View style={{ gap: tokens.spacing.sm }}>
-            <InfoLine label={t('health.field.condition')} value={detail.condition ? t(CONDITION_KEYS[detail.condition]) : '—'} strong />
-            <InfoLine label={t('health.field.careType')} value={t(CARE_TYPE_KEYS[detail.careType])} />
-            <InfoLine label={t('health.detail.shed')} value={detail.shedName ?? '—'} />
-            {detail.note ? <InfoLine label={t('health.field.note')} value={detail.note} /> : null}
-            {detail.symptoms.length ? (
-              <InfoLine label={t('health.field.symptoms')} value={detail.symptoms.map(symptomLabel).join(', ')} />
-            ) : null}
-            <InfoLine label={t('health.detail.lastDose')} value={detail.lastDoseAt ? date(detail.lastDoseAt) : '—'} />
-            <InfoLine label={t('health.detail.nextDose')} value={detail.nextDoseAt ? date(detail.nextDoseAt) : '—'} />
-          </View>
-
-          {detail.summary ? (
-            <View
-              style={{
-                gap: tokens.spacing.sm,
-                padding: tokens.spacing.md,
-                borderRadius: tokens.radius.lg,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-              testID="health-detail-summary"
-            >
-              <InfoLine label={t('health.detail.daysSick')} value={format.numberSafe(detail.summary.daysSick)} />
-              <InfoLine label={t('health.detail.treatments')} value={format.numberSafe(detail.summary.treatmentCount)} />
-              <InfoLine label={t('health.detail.protocol')} value={detail.planName ?? '—'} />
-              {detail.summary.stepsTotal > 0 ? (
-                <InfoLine
-                  label={t('health.detail.stepsDone')}
-                  value={`${format.numberSafe(detail.summary.stepsDone)}/${format.numberSafe(detail.summary.stepsTotal)}`}
-                />
-              ) : null}
-              <InfoLine label={t('health.detail.cost')} value={format.moneySafe(detail.summary.totalCost)} />
-            </View>
-          ) : null}
-
-          <Text role="title" weight="semibold" accessibilityRole="header">
-            {t('health.detail.timeline')}
-          </Text>
-          <View style={{ gap: tokens.spacing.sm }}>
-            {detail.events.map((event) => {
-              const text = eventText(event);
-              return (
-                <View
-                  key={event.id}
-                  accessible
-                  testID={`health-event-${event.kind}`}
-                  style={{ gap: 2, paddingLeft: tokens.spacing.sm, borderLeftWidth: 2, borderLeftColor: colors.border }}
-                >
-                  <Text role="label" weight="semibold">
-                    {text.title}
-                  </Text>
-                  {text.detail ? (
-                    <Text role="caption" color="mutedForeground">
-                      {text.detail}
-                    </Text>
-                  ) : null}
-                  <Text role="caption" color="mutedForeground">
-                    {format.dateTimeSafe(Date.parse(event.at))}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
+          <LogTreatmentSheet visible={action === 'treat'} caseId={detail.id} onClose={() => setAction(null)} onChanged={changed} onSaved={saved} />
+          <HealthUpdateSheet
+            visible={action === 'update'}
+            caseId={detail.id}
+            symptoms={detail.symptoms}
+            onClose={() => setAction(null)}
+            onChanged={changed}
+            onSaved={saved}
+          />
+          <CloseCaseSheet
+            visible={action === 'close'}
+            detail={detail}
+            onClose={() => setAction(null)}
+            onChanged={changed}
+            onClosed={(message) => {
+              saved(message);
+              onClose();
+            }}
+          />
         </>
       ) : null}
-    </PurchasingSheetFrame>
+    </>
   );
 }

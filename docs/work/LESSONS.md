@@ -359,3 +359,39 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-24, Claude Code (T4)
 
 - **`POST /health/cases` creates the case but no `AnimalEvent`, so a report sent there never shows in the animal timeline or Events history.** Send sickness through `POST /cattle/{id}/events` with `type: ILLNESS`, which creates both. Before moving a write to another route, compare what each route creates.
+
+## 2026-12-24, claude-code (e2e cleanup guard)
+
+- **An unset id in a Prisma filter matches every row.** An `afterAll` after a failed `beforeAll` removed every `FarmMember` row in a dev DB. `createTestApp()` now makes `deleteMany`/`updateMany` throw on a missing or `undefined` filter (raw SQL and `$transaction` callbacks are not covered). One Jest process also runs out of heap on the full suite: use `pnpm test:e2e --shard=1/10` ... `10/10`.
+
+## 2026-12-24, Claude Code (T-20261224-galib-09)
+
+- **A `SheetModal` does not move for the Android keyboard, so fields low in a long form are typed blind.** Jest cannot see this; type into the lowest field on the emulator. `ProtocolFormSheet` handles it locally: `scrollable={false}`, its own `ScrollView`, and a spacer of the keyboard height under it.
+
+## 2026-12-24, Claude Code (T4-FIX)
+
+- **Android can cut off a wrapped badge label** ("Awaiting" for "Awaiting treatment") at 100% and 200% font; the box is sized for the whole label. `textBreakStrategy="simple"` did not help; pass `singleLine` for a short status word. Jest cannot see this; look on the device.
+- **A cached list that says "Synced" can still be empty.** A farm with over 10,000 animals needs more than 100 pages: the old page guard threw, and page 101 is also rate limited (100 requests a minute per route). `pullEntity` now waits out the 429.
+
+## 2026-12-24, claude-code (activity log hash chain)
+
+- **Read-then-insert chaining needs a lock, and `@default(now())` is the wrong order key under one.** Concurrent `record()` calls forked the chain (20 writes, 7 distinct `prevHash`). Postgres `now()` is the transaction start time, so a writer that waited for the lock can still sort before the row it chained to: set `createdAt` in code, after the lock, strictly increasing. Chains forked before the fix still fail `verify-chain`.
+
+## 2026-12-24, claude-code (full e2e run wiped dev memberships)
+
+- **`deleteMany({ where: { userId: undefined } })` deletes every row.** `notification-scheduler.e2e-spec.ts` `beforeAll` threw (`Could not generate a unique farm slug`, the dev DB is full of throwaway farms), then `afterAll` ran `farmMember.deleteMany` with an unset id and removed all memberships in the dev DB (demo logins then fail with "No farms for ..."). Guard every cleanup on the id being set. Not fixed yet; do not run the full suite against a dev DB you care about.
+
+## 2026-12-24, claude-code (mobile activity log)
+
+- **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
+
+## 2026-12-24, Claude Code (T-20261224-galib-13)
+
+- **The Bangla clip also hits a regular-weight label that may shrink.** `InfoLine` painted "পরিশোধের" for
+  "পরিশোধের তারিখ" at normal font (fine at 200%, after a fresh relaunch, accessibility tree complete).
+  `flexGrow: 1` on the label (keeping `flexShrink: 1`) fixed it. Do not use `flex: 1` there: a long value
+  then squeezes the label to one glyph per line.
+
+## 2026-12-24, Claude Code (T4-S2)
+
+- **A Prisma `Decimal` reaches the app as a string.** A parser that accepts only numbers drops the value with no error (health update temperature). Accept both, and put a string in the test fixture.

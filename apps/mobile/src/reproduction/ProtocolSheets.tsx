@@ -42,7 +42,7 @@ export const OUTCOME_LABEL: Record<Outcome, MessageKey> = {
 };
 
 /** Runs one write; a failure shows the server's message and keeps the sheet open. */
-function useWrite() {
+export function useWrite() {
   const { t } = useLocale();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
