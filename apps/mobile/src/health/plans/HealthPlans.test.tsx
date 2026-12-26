@@ -27,7 +27,7 @@ const PLAN = {
 const UNITS = [{ id: 'ml', name: 'millilitre', symbol: 'ml', dimension: 'VOLUME', conversionToBase: 1 }];
 const MEDICINES = [{ id: 'm1', name: 'Oxy', currentStock: 40, unit: { id: 'ml', symbol: 'ml' } }];
 
-function server(permissions: string[] = ['*']) {
+function server(permissions: string[] = ['*'], plan: object = PLAN) {
   const writes: { method: string; path: string; body: unknown }[] = [];
   const handler: Handler = (url, body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
@@ -39,7 +39,7 @@ function server(permissions: string[] = ['*']) {
     }
     if (url.includes('/inventory/units')) return ok(UNITS);
     if (url.includes('/inventory/medicines')) return ok(MEDICINES);
-    if (url.includes('/health/plans')) return ok([PLAN]);
+    if (url.includes('/health/plans')) return ok([plan]);
     return ok([]);
   };
   return { handler, writes };
@@ -96,6 +96,16 @@ describe('health plans', () => {
       path: '/health/plans',
       body: { name: 'New course', planType: 'MEDICAL', steps: [{ medicineId: 'm1', doseAmount: 5, doseUnitId: 'ml' }] },
     });
+  });
+
+  it('a deleted plan still running is read only', async () => {
+    const { handler } = server(['*'], { ...PLAN, deletedAt: '2026-12-01T00:00:00.000Z' });
+    await open(handler);
+    await press('plan-row-p1');
+    expect(screen.getByTestId('plan-deleted')).toBeTruthy();
+    expect(screen.queryByTestId('plan-apply')).toBeNull();
+    expect(screen.queryByTestId('plan-edit')).toBeNull();
+    expect(screen.queryByTestId('plan-delete')).toBeNull();
   });
 
   it('apply needs animals before it can be confirmed', async () => {

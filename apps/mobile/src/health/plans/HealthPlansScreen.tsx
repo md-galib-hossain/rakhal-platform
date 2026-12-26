@@ -164,6 +164,7 @@ function HealthPlansContent() {
 
   const row = (plan: HealthPlan) => {
     const facts = [
+      ...(plan.deleted ? [t('healthPlans.deletedTag')] : []),
       t(CATEGORY_KEYS[plan.category]),
       t('healthPlans.row.steps', { count: format.numberSafe(plan.steps.length) }),
       t('healthPlans.row.running', { count: format.numberSafe(plan.inProgress) }),
@@ -244,9 +245,9 @@ function HealthPlansContent() {
         <PlanDetailSheet
           plan={current}
           onClose={() => setOpen(null)}
-          onApply={canUpdate && current.steps.length > 0 ? () => setOpen({ mode: 'apply', plan: current }) : undefined}
-          onEdit={canUpdate ? () => setOpen({ mode: 'edit', plan: current }) : undefined}
-          onDelete={canDelete ? () => setOpen({ mode: 'delete', plan: current }) : undefined}
+          onApply={canUpdate && !current.deleted && current.steps.length > 0 ? () => setOpen({ mode: 'apply', plan: current }) : undefined}
+          onEdit={canUpdate && !current.deleted ? () => setOpen({ mode: 'edit', plan: current }) : undefined}
+          onDelete={canDelete && !current.deleted ? () => setOpen({ mode: 'delete', plan: current }) : undefined}
         />
       ) : null}
       {open?.mode === 'create' || open?.mode === 'edit' ? <PlanFormSheet plan={current} onClose={() => setOpen(null)} onSaved={saved} /> : null}

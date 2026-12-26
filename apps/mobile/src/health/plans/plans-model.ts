@@ -79,6 +79,8 @@ export interface HealthPlan {
   /** Percent; null until there is something to divide by. */
   rate: number | null;
   kind: PlanKind;
+  /** Deleted, but still listed while animals are on it: read only. */
+  deleted: boolean;
 }
 
 function parseStep(raw: unknown): PlanStep {
@@ -122,6 +124,7 @@ export function parsePlan(raw: unknown): HealthPlan {
     inProgress: num(stats.inProgress) ?? 0,
     rate: num(kind === 'TREATMENT' ? stats.recoveryRate : stats.coverageRate),
     kind,
+    deleted: str(r.deletedAt) !== null,
   };
 }
 

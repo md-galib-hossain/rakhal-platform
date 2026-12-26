@@ -34,6 +34,11 @@ export function PlanDetailSheet({ plan, onClose, onApply, onEdit, onDelete }: Pl
       actions={onApply ? [{ label: t('healthPlans.apply.title'), onPress: onApply, testID: 'plan-apply' }] : []}
       testID="plan-detail"
     >
+      {plan.deleted ? (
+        <Text role="label" color="destructiveText" testID="plan-deleted">
+          {t('healthPlans.deletedHint')}
+        </Text>
+      ) : null}
       {plan.description ? <Text role="body">{plan.description}</Text> : null}
       <View style={{ gap: tokens.spacing.sm }}>
         {plan.cycleLengthDays === null ? null : (
