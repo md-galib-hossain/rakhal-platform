@@ -17,6 +17,7 @@ async function open(
   options?: {
     permissions?: string[];
     sessionConfig?: Record<string, boolean>;
+    fontScale?: number;
   },
 ) {
   const perms = options?.permissions ?? ['*'];
@@ -40,7 +41,7 @@ async function open(
     <h.Tree>
       <More />
     </h.Tree>,
-    { locale },
+    { locale, fontScale: options?.fontScale },
   );
   await waitFor(() => expect(h.sync().ready).toBe(true));
   return h;
@@ -161,4 +162,18 @@ describe('MoreScreen: milking sessions settings', () => {
     await waitFor(() => expect(screen.getByTestId('more-language-section')).toBeTruthy());
     expect(screen.queryByTestId('more-milk-sessions-section')).toBeNull();
   });
+});
+
+describe('MoreScreen: sync card header', () => {
+  for (const locale of ['en', 'bn'] as const) {
+    it.each([
+      [1, 'row'],
+      [2, 'column'],
+    ])(`(${locale}) at font scale %s lays title and badge out as a %s`, async (fontScale, direction) => {
+      await open(locale, { fontScale: fontScale as number });
+      const header = screen.getByTestId('more-sync-header');
+      expect(header.props.style).toMatchObject({ flexDirection: direction });
+      if (direction === 'row') expect(header.props.style).toMatchObject({ flexWrap: 'wrap' });
+    });
+  }
 });

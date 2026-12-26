@@ -390,3 +390,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-26, Claude Code session (T-20261224-galib-16, FilterChips Bangla clip)
 
 - **A chip label that must never wrap needs `numberOfLines={1}`.** Without it Android drew a Bangla label from what looked like a stale wrapped layout: the chip was full width and the last word was missing ("নজর দিন" showed as "নজর"). The clip was seen after switching the language in the running app. A Jest test can only pin the prop; check the drawing on the emulator.
+
+## 2026-12-26, Claude Code session (T-20261226-galib-01, sync card at large font)
+
+- **Expo Go can run another session's cached bundle while the URL says your Metro.** After `am start exp://<ip>:<port>` the screen showed an unmerged section from another worktree; Reload gave `java.io.IOException: Failed to download remote update`. Before judging a fix, prove the bundle is yours: a temporary `console.log` in the edited screen must appear in your Metro terminal. Requesting the manifest's `launchAsset` URL with `curl` once and then relaunching loaded it.
+- **A title and a `StatusBadge` in one `space-between` row break at 200% in Bangla** (title cut, badge past the card). Stack them when `shouldStack(fontScale)`; `flexWrap` for normal size.

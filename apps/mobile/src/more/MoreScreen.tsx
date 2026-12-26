@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Heading, Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -35,6 +36,7 @@ export function MoreScreen() {
   const { user, farmName, permissions, client, signOut } = useAuth();
   const sync = useSync();
   const format = useFormat();
+  const stackSyncHeader = shouldStack(useWindowDimensions().fontScale);
   const canManageSessions = can(permissions, 'settings.milk-sessions-manage');
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -374,7 +376,21 @@ export function MoreScreen() {
 
       {/* Detailed Sync & Offline Status Section */}
       <Card testID="more-sync-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        {/* At large text the badge drops under a full-width title; a content-sized Bangla title loses its last word. */}
+        <View
+          testID="more-sync-header"
+          style={
+            stackSyncHeader
+              ? { flexDirection: 'column', gap: tokens.spacing.sm }
+              : {
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: tokens.spacing.sm,
+                }
+          }
+        >
           <Heading role="h2">{t('more.sync')}</Heading>
           <StatusBadge label={pillLabel} tone={pill.tone} testID="more-sync-badge" />
         </View>
