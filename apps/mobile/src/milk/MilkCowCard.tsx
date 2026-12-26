@@ -298,7 +298,7 @@ export const MilkCowCard = memo(function MilkCowCard({
       {/* 2. Primary Inspiration Input Row (Focuses on Active Session with Quick Ergonomics) */}
       <View style={{ gap: tokens.spacing.xs + 2, marginTop: 2 }}>
         <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'stretch', gap: tokens.spacing.xs + 2 }}>
-        <View style={stacked ? undefined : { flex: 1.9, minWidth: 0 }}>
+        <View style={stacked ? undefined : { flex: 2.3, minWidth: 0 }}>
         {/* Yield Input Pill with Droplet [ - 💧 5.0 L + ] */}
         <Stepped
           value={sessionInputs[activeSession] ?? ''}
@@ -364,7 +364,7 @@ export const MilkCowCard = memo(function MilkCowCard({
             gap: 4,
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingHorizontal: tokens.spacing.sm,
+            paddingHorizontal: tokens.spacing.xs + 2,
             borderRadius: tokens.radius.md,
             borderWidth: 1,
             borderColor: row.withholding ? colors.destructiveTint : colors.border,
@@ -379,7 +379,7 @@ export const MilkCowCard = memo(function MilkCowCard({
               role="caption"
               color={row.withholding ? 'destructiveText' : 'foreground'}
               style={{ fontSize: 12, fontWeight: '600', flexShrink: 1 }}
-              numberOfLines={1}
+              numberOfLines={2}
               ellipsizeMode="tail"
             >
               {assignedTankName}

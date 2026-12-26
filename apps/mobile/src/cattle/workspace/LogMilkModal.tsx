@@ -623,7 +623,7 @@ export function LogMilkModal({
                 {t('cattle.logMilk.yieldLabel')}
               </Text>
               <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'stretch', gap: 8 }}>
-                <View style={stacked ? undefined : { flex: 1.9, minWidth: 0 }}>
+                <View style={stacked ? undefined : { flex: 2.3, minWidth: 0 }}>
                 {/* Yield Input Pill with Droplet */}
                 <Stepped
                   value={yieldText}
@@ -697,7 +697,7 @@ export function LogMilkModal({
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    paddingHorizontal: 12,
+                    paddingHorizontal: 8,
                     borderRadius: radius.md,
                     borderWidth: 1,
                     borderColor: detail.hasMilkHold ? colors.destructiveTint : colors.border,
@@ -715,7 +715,7 @@ export function LogMilkModal({
                       role="caption"
                       color={detail.hasMilkHold ? 'destructiveText' : 'foreground'}
                       style={{ fontSize: 12, fontWeight: '600', flexShrink: 1 }}
-                      numberOfLines={1}
+                      numberOfLines={2}
                       ellipsizeMode="tail"
                       testID="log-milk-tank-name"
                     >
