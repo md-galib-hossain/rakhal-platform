@@ -10,6 +10,7 @@ import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions 
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
+import { BarLine, DayHeader, GroupRow, Section } from '../components/display/GroupList.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
@@ -42,7 +43,6 @@ import {
   PERIOD_PRESETS,
   SALES_TABS,
   activeFilterCount,
-  addDays,
   barFraction,
   bucketLabel,
   invoiceDisplay,
@@ -61,51 +61,20 @@ type Row =
   | { kind: 'invoice'; key: string; row: InvoiceRow; first: boolean; last: boolean }
   | { kind: 'state'; key: 'state' };
 
-export function SalesScreen() {
+export interface SalesScreenProps {
+  /** Set (a new value per tap) when Finance sends the user here to see the unpaid invoices. */
+  duesRequest?: string;
+}
+
+export function SalesScreen({ duesRequest }: SalesScreenProps = {}) {
   return (
     <PermissionGate permission="sales.read">
-      <SalesContent />
+      <SalesContent duesRequest={duesRequest} />
     </PermissionGate>
   );
 }
 
 /* ------------------------------------------------------------------ rows */
-
-/** Rows of one day are drawn as one bordered group: the first and last row round the corners. */
-function GroupRow({ children, label, first, last, onPress, testID }: { children: ReactNode; label: string; first: boolean; last: boolean; onPress: () => void; testID: string }) {
-  const { colors, tokens } = useTheme();
-  const top = first ? tokens.radius.md : 0;
-  const bottom = last ? tokens.radius.md : 0;
-  return (
-    <View style={{ paddingHorizontal: tokens.spacing.md }}>
-      <PressableSurface
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        pressedStyle="overlay"
-        onPress={onPress}
-        testID={testID}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing.sm,
-          minHeight: 64,
-          paddingHorizontal: tokens.spacing.sm,
-          paddingVertical: tokens.spacing.sm,
-          borderWidth: 1,
-          borderTopWidth: first ? 1 : 0,
-          borderColor: colors.border,
-          borderTopLeftRadius: top,
-          borderTopRightRadius: top,
-          borderBottomLeftRadius: bottom,
-          borderBottomRightRadius: bottom,
-          backgroundColor: colors.card,
-        }}
-      >
-        {children}
-      </PressableSurface>
-    </View>
-  );
-}
 
 /** The buyer's first letter in a tinted square: a quick anchor for the eye. Dropped at large font to keep the width. */
 function Initial({ name }: { name: string }) {
@@ -159,21 +128,6 @@ function useDay() {
   };
 }
 
-function DayHeader({ day }: { day: string }) {
-  const { t } = useLocale();
-  const { tokens } = useTheme();
-  const label = useDay();
-  const today = todayIso();
-  const text = day === today ? t('tasks.create.dueToday') : day === addDays(today, -1) ? t('purchasing.date.yesterday') : label(day);
-  return (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.xs }}>
-      <Text role="caption" color="mutedForeground" style={{ fontWeight: '700' }} accessibilityRole="header">
-        {text}
-      </Text>
-    </View>
-  );
-}
-
 function InvoiceCard({ row, first, last, onOpen }: { row: InvoiceRow; first: boolean; last: boolean; onOpen: (row: InvoiceRow) => void }) {
   const { t } = useLocale();
   const format = useFormat();
@@ -214,18 +168,6 @@ function groupByDay<T extends { id: string; date: string }>(list: readonly T[], 
 
 /* ------------------------------------------------------------------ overview */
 
-function Section({ title, children, testID }: { title: string; children: ReactNode; testID: string }) {
-  const { colors, tokens } = useTheme();
-  return (
-    <View style={{ gap: tokens.spacing.xs, padding: tokens.spacing.sm, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }} testID={testID}>
-      <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
 /** One column per day or month, so a month of zeroes takes no room. The best one is named above the columns. */
 function TrendColumns({ points, money }: { points: readonly { bucket: string; amount: number }[]; money: (n: number) => string }) {
   const { colors, tokens } = useTheme();
@@ -261,26 +203,6 @@ function TrendColumns({ points, money }: { points: readonly { bucket: string; am
             {bucketLabel(points[points.length - 1]!.bucket)}
           </Text>
         ) : null}
-      </View>
-    </View>
-  );
-}
-
-/** One horizontal bar: caption left, figure right, a filled track under them (width = share of the biggest). */
-function BarLine({ label, value, fraction, testID }: { label: string; value: string; fraction: number; testID?: string }) {
-  const { colors, tokens } = useTheme();
-  return (
-    <View accessible accessibilityLabel={`${label}, ${value}`} style={{ gap: 2 }} testID={testID}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="caption" color="mutedForeground" style={{ flexShrink: 1 }}>
-          {label}
-        </Text>
-        <Text role="caption" color="foreground" style={{ fontWeight: '600', flexShrink: 0 }}>
-          {value}
-        </Text>
-      </View>
-      <View style={{ height: 6, borderRadius: tokens.radius.full, backgroundColor: colors.muted, overflow: 'hidden' }}>
-        <View style={{ height: 6, width: `${Math.round(fraction * 100)}%`, borderRadius: tokens.radius.full, backgroundColor: colors.primary }} />
       </View>
     </View>
   );
@@ -385,7 +307,7 @@ function FilterSheet({ visible, tab, filters, onChange, onClose }: { visible: bo
 
 /* ------------------------------------------------------------------ screen */
 
-function SalesContent() {
+function SalesContent({ duesRequest }: SalesScreenProps) {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
@@ -405,6 +327,14 @@ function SalesContent() {
     const timer = setTimeout(() => setSearch(localSearch.trim()), 250);
     return () => clearTimeout(timer);
   }, [localSearch]);
+
+  useEffect(() => {
+    if (!duesRequest) return;
+    setTab('invoices');
+    setLocalSearch('');
+    setSearch('');
+    setFilters({ ...DEFAULT_SALES_FILTERS, period: 'all', invoice: 'DUE' });
+  }, [duesRequest]);
 
   const invoices = useInvoices(search, filters, tab === 'invoices');
   const summary = useSalesSummary(filters, true);

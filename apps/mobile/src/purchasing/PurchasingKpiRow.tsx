@@ -5,6 +5,7 @@
  */
 import { View, useWindowDimensions } from 'react-native';
 import { AnimatedNumber } from '../components/motion/AnimatedNumber.tsx';
+import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 
@@ -17,6 +18,13 @@ export interface KpiTile {
   format: (n: number) => string;
   /** Owed money reads in the destructive text colour. */
   tone?: 'default' | 'owed';
+  /** Takes a whole row. */
+  wide?: boolean;
+  /** A line under the figure (e.g. the change against the period before). */
+  note?: { text: string; tone: 'good' | 'bad' | 'quiet' };
+  /** Makes the tile a button; `actionLabel` says where it goes. */
+  onPress?: () => void;
+  actionLabel?: string;
 }
 
 export function PurchasingKpiRow({ tiles, testID }: { tiles: readonly KpiTile[]; testID: string }) {
@@ -27,26 +35,23 @@ export function PurchasingKpiRow({ tiles, testID }: { tiles: readonly KpiTile[];
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs + 2 }} testID={testID}>
       {tiles.map((tile) => {
         const color = tile.tone === 'owed' && (tile.value ?? 0) > 0 ? 'destructiveText' : 'foreground';
-        return (
-          <View
-            key={tile.key}
-            testID={`${testID}-${tile.key}`}
-            accessible
-            accessibilityLabel={`${tile.label}, ${tile.value === null ? '–' : tile.format(tile.value)}`}
-            style={{
-              flexBasis: stacked ? '100%' : '48%',
-              flexGrow: 1,
-              minWidth: 0,
-              gap: 2,
-              minHeight: 64,
-              padding: tokens.spacing.sm,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
-              justifyContent: 'center',
-            }}
-          >
+        const shown = tile.value === null ? '–' : tile.format(tile.value);
+        const label = [tile.label, shown, tile.note?.text, tile.onPress ? tile.actionLabel : null].filter(Boolean).join(', ');
+        const style = {
+          flexBasis: stacked || tile.wide ? ('100%' as const) : ('48%' as const),
+          flexGrow: 1,
+          minWidth: 0,
+          gap: 2,
+          minHeight: 64,
+          padding: tokens.spacing.sm,
+          borderRadius: tokens.radius.md,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.card,
+          justifyContent: 'center' as const,
+        };
+        const body = (
+          <>
             <Text role="caption" color="mutedForeground" numberOfLines={2} style={{ fontWeight: '600' }}>
               {tile.label}
             </Text>
@@ -66,6 +71,25 @@ export function PurchasingKpiRow({ tiles, testID }: { tiles: readonly KpiTile[];
                 fromZero
               />
             )}
+            {tile.note ? (
+              <Text role="caption" color={tile.note.tone === 'good' ? 'primaryText' : tile.note.tone === 'bad' ? 'destructiveText' : 'mutedForeground'}>
+                {tile.note.text}
+              </Text>
+            ) : null}
+            {tile.onPress && tile.actionLabel ? (
+              <Text role="caption" color="primaryText" style={{ fontWeight: '700' }}>
+                {`${tile.actionLabel} ›`}
+              </Text>
+            ) : null}
+          </>
+        );
+        return tile.onPress ? (
+          <PressableSurface key={tile.key} testID={`${testID}-${tile.key}`} accessibilityRole="button" accessibilityLabel={label} pressedStyle="overlay" onPress={tile.onPress} style={style}>
+            {body}
+          </PressableSurface>
+        ) : (
+          <View key={tile.key} testID={`${testID}-${tile.key}`} accessible accessibilityLabel={label} style={style}>
+            {body}
           </View>
         );
       })}

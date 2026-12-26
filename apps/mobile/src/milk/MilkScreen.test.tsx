@@ -620,6 +620,35 @@ describe('MilkScreen', () => {
     expect(screen.getByTestId('milk-stepper-c2-input').props.value).toBe('3.0');
   });
 
+  it('keeps a typed yield in its own session: other sessions stay empty and are not saved', async () => {
+    const h = syncHarness({
+      handler: serverHandler({
+        milkLog: { ...demoMilkLog, sessionConfig: ['MORNING', 'EVENING'], entries: [] },
+      }),
+    });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c1')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('session-chip-morning'));
+    });
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('milk-stepper-c1-input'), '10');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('session-chip-evening'));
+    });
+
+    expect(screen.getByTestId('milk-stepper-c1-input').props.value).toBe('');
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('milk-submit-btn'));
+    });
+
+    const saves = (await h.sync().list()).filter((r) => r.endpoint === 'milk.saveLog');
+    expect(saves.map((r) => (r.body as { session: string }).session)).toEqual(['MORNING']);
+  });
+
   it('preserves night collection yields across cows without reverting to stale cache', async () => {
     // Stale server cache where c2 has 1.0L in Night session with future timestamp
     const staleMilkLog = {

@@ -341,6 +341,15 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
   `apps/api` reports 1 suite / 5 tests and looks green. Fix:
   `pnpm exec jest --testMatch "**/*.spec.ts" "**/!(*.e2e-spec).spec.ts"`.
 
+## 2026-12-24, Claude Code (T-20261224-galib-06, mobile Finance)
+
+- **`useSafeFocusEffect` runs on EVERY render under Jest** (it falls back to `useEffect` with no dependency list). A focus callback that sets state (a refresh) loops for ever and the tests only time out. Use expo-router's `useFocusEffect` for that and mock it in the test.
+- **There is one emulator and several sessions drive it** (force-stop, font scale, dark theme, their own Metro port). Check `adb logcat -d -s adbd:I` for other sessions' `am` / `input` commands before you tap, and check the screenshot shows your own app.
+
+## 2026-12-24, Claude Code (T-20261224-galib-01, Finance device check)
+
+- **A hand-written fixture can hide a wrong payload shape.** Purchasing KPI tiles show 0 on the device while Jest is green: the fixture has plain numbers, the API sends `{current, previous, changePct}`. Copy test payloads from a real response.
+
 ## 2026-12-24, Claude Code (T-20261224-galib-07)
 
 - **`format.number` / `numberSafe` round to whole numbers unless told otherwise.** 4.5 L received read as
@@ -394,6 +403,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-26, Claude Code session (T-20261224-galib-16, FilterChips Bangla clip)
 
 - **A chip label that must never wrap needs `numberOfLines={1}`.** Without it Android drew a Bangla label from what looked like a stale wrapped layout: the chip was full width and the last word was missing ("নজর দিন" showed as "নজর"). The clip was seen after switching the language in the running app. A Jest test can only pin the prop; check the drawing on the emulator.
+
+## 2026-12-26, Claude Code session (T-20261226-galib-03, milk session leak)
+
+- **Unsaved input state must be keyed by everything the field is keyed by.** Milk kept typed litres per cow AND per cow+session; the per-cow map applied to whichever session was selected, so Morning 10 L appeared under Evening and Save could write it there. Keep one map keyed by cow+session.
 
 ## 2026-12-26, Claude Code session (T-20261226-galib-04, sync card at large font)
 

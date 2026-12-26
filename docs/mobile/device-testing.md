@@ -216,6 +216,26 @@ Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/s
 - Check by hand: New recipe, TMR, "A group", pick a group; the "average of N animals" line and, for a mixed group, the warning text appear; Save posts `GROUP` + `animalGroupId`; the detail sheet shows "Made for the group". Delete the group in Animals and reopen the recipe: "This group was removed".
 - Covered by jest only (`FormulatorScreen.test.tsx`, node `formulator-model.test.ts`); not run on a device. TalkBack not run (a new control and label were added: the group picker buttons and the group note).
 
+## Finance (T-20261224-galib-06), PARTLY checked on a device (2026-12-24)
+
+- Jest and node tests pass. A partial emulator run is recorded under "Results" below; it stopped when another session took over the emulator.
+- Run the API and Metro from the branch worktree on free ports (used: API `PORT=5017`, Metro `--port 8087` with `EXPO_PUBLIC_API_PORT=5017`). Demo Farm only: opening the Wallet tab calls `GET /finance/accounts/farm-account`, which creates a wallet on a farm that has none.
+- To check by hand, in English and Bangla, light and dark, font scale 1 and 2:
+  1. More > Finance: balance / to collect / to pay tiles, period figures with their change line, last 5 transactions.
+  2. Tap "To collect": Sales > Invoices opens with "With due" and All time. Tap "To pay": Purchasing opens the same way. Go back to Finance and tap again after changing the filter.
+  3. Transactions: scroll past 20 rows, filter by type and period, open a row.
+  4. Reports: profit and loss, cash flow (the demo farm has hundreds of accounts: check scrolling), both agings.
+  5. Wallet: details, edit sheet, opening balance sheet (footer pinned above the keyboard).
+
+Results, 2026-12-24 (Pixel 8 emulator, Expo Go, API 5005, Metro 8087, demo owner, Demo Farm, English, light, font 1.0; read-only):
+
+- Pass: Overview tiles, period figures and recent list match `/finance/summary` and `/finance/transactions`; "To collect" opens Sales > Invoices with "With due" + All time (again after changing the filter); "To pay" opens Purchasing > Purchases filtered to "With due" + All time; transaction rows past row 50; type filter (Purchase); filter sheet footer pinned; detail sheet; Profit and loss; Cash flow (hundreds of accounts scroll); money-to-collect aging.
+- Fail: the Purchasing tiles Total purchases / Paid / Still owed show 0. `GET /purchasing/summary` returns `{current, previous, changePct}` objects, `parseSummary` (`purchasing-model.ts`) reads them as numbers. Same code on `develop`; the Jest fixture uses plain numbers.
+- Fail (backend, `common/finance/period.ts`): with a negative earlier figure the change sign is inverted (net profit from -4,000 to +1,25,78,14,665 shows "Down").
+- Minor: no fog under the Finance sticky header (Purchasing has it); the detail sheet shows "No cash moved ৳0"; switching segments keeps the old scroll position; "To pay" (10,34,070) is larger than the purchases-only "Still owed" (5,98,810 from the API), the rest is presumably on the Expenses tab.
+- NOT run: money-to-pay aging, Wallet (details, edit and opening balance sheets), period change on Overview/Reports, Bangla, dark theme, 200% font, TalkBack.
+- The two failures and the three Finance minor points above (fog, "No cash moved" amount, scroll position) were fixed afterwards; NOT re-checked on a device.
+
 ## Healthcare page and sickness report (T4)
 
 Demo Farm only; delete the cases you create.
