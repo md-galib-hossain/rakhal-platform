@@ -32,6 +32,7 @@ export const en = {
   'common.previous': 'Previous',
   'common.error.generic': 'Something went wrong. Please try again.',
   'common.language': 'Language',
+  'common.theme': 'Theme',
   'common.notifications': 'Notifications',
   'error.root.title': 'Something went wrong',
   // language / digits / theme names (shown in the pickers)
@@ -3021,6 +3022,7 @@ export const bn: Record<MessageKey, string> = {
   'common.previous': 'পূর্ববর্তী',
   'common.error.generic': 'কিছু একটা ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
   'common.language': 'ভাষা',
+  'common.theme': 'থিম',
   'common.notifications': 'বিজ্ঞপ্তি',
   'error.root.title': 'কিছু একটা ভুল হয়েছে',
   'language.bn': 'বাংলা',
