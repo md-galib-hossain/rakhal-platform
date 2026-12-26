@@ -13,7 +13,7 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
@@ -24,6 +24,7 @@ import { Card } from '../components/display/Card.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useOptionalToast } from '../components/feedback/Toast.tsx';
+import { useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
@@ -104,6 +105,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
     setOuterScrollEnabled(!active);
   }, []);
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToFocused(scrollRef);
   const lastSeenVersionsRef = useRef(syncVersions);
   useSafeFocusEffect(
     useCallback(() => {
@@ -336,6 +339,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
 
       {/* Main Scrollable Content */}
       <ScrollView
+        ref={scrollRef}
         scrollEnabled={outerScrollEnabled}
         nestedScrollEnabled
         style={{ flex: 1, backgroundColor: colors.card }}

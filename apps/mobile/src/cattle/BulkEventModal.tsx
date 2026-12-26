@@ -6,6 +6,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import type { ReactElement } from 'react';
+import { Stepped } from '../components/forms/Stepped.tsx';
 import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -836,25 +838,27 @@ export function BulkEventModal({
             <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
               {t('cattle.bulk.event.weight')}
             </Text>
-            <TextInput
-              value={weightKg}
-              onChangeText={setWeightKg}
-              keyboardType="numeric"
-              placeholder="e.g. 250"
-              placeholderTextColor={colors.mutedForeground}
-              testID="bulk-weight-input"
-              style={{
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-                borderRadius: tokens.radius.sm,
-                paddingHorizontal: tokens.spacing.sm,
-                paddingVertical: tokens.spacing.xs + 2,
-                color: colors.foreground,
-                fontSize: 14,
-                minHeight: 44,
-              }}
-            />
+            <Stepped value={weightKg} onChangeText={setWeightKg} label={t('cattle.bulk.event.weight')} digits="latn" testID="bulk-weight-input">
+              <TextInput
+                value={weightKg}
+                onChangeText={setWeightKg}
+                keyboardType="numeric"
+                placeholder="e.g. 250"
+                placeholderTextColor={colors.mutedForeground}
+                testID="bulk-weight-input"
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                  borderRadius: tokens.radius.sm,
+                  paddingHorizontal: tokens.spacing.sm,
+                  paddingVertical: tokens.spacing.xs + 2,
+                  color: colors.foreground,
+                  fontSize: 14,
+                  minHeight: 44,
+                }}
+              />
+            </Stepped>
           </View>
         ) : null}
 
@@ -1032,24 +1036,26 @@ export function BulkEventModal({
             <Text role="label" color="foreground" style={{ fontWeight: '600' }}>
               {t('cattle.eventForm.weaning.weight')}
             </Text>
-            <TextInput
-              value={weaningWeightKg}
-              onChangeText={setWeaningWeightKg}
-              keyboardType="numeric"
-              placeholder="e.g. 65"
-              placeholderTextColor={colors.mutedForeground}
-              style={{
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-                borderRadius: tokens.radius.sm,
-                paddingHorizontal: tokens.spacing.sm,
-                paddingVertical: tokens.spacing.xs + 2,
-                color: colors.foreground,
-                fontSize: 14,
-                minHeight: 44,
-              }}
-            />
+            <Stepped value={weaningWeightKg} onChangeText={setWeaningWeightKg} label={t('cattle.eventForm.weaning.weight')} digits="latn" testID="bulk-weaning-weight">
+              <TextInput
+                value={weaningWeightKg}
+                onChangeText={setWeaningWeightKg}
+                keyboardType="numeric"
+                placeholder="e.g. 65"
+                placeholderTextColor={colors.mutedForeground}
+                style={{
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                  borderRadius: tokens.radius.sm,
+                  paddingHorizontal: tokens.spacing.sm,
+                  paddingVertical: tokens.spacing.xs + 2,
+                  color: colors.foreground,
+                  fontSize: 14,
+                  minHeight: 44,
+                }}
+              />
+            </Stepped>
           </View>
         ) : null}
 
@@ -1302,29 +1308,46 @@ export function BulkEventModal({
                       <Text role="caption" weight="semibold" style={{ flex: 1 }}>
                         {cowLabel}
                       </Text>
-                      <TextInput
-                        value={perAnimalText[id] ?? ''}
-                        onChangeText={(txt) =>
-                          setPerAnimalText((prev) => ({ ...prev, [id]: txt }))
-                        }
-                        keyboardType="numeric"
-                        placeholder={eventType === 'WEIGHT' ? weightKg || 'kg' : bcsScore || '3.0'}
-                        placeholderTextColor={colors.mutedForeground}
-                        testID={`bulk-per-animal-input-${id}`}
-                        style={{
-                          width: 96,
-                          borderWidth: 1,
-                          borderColor: colors.inputBorder,
-                          borderRadius: tokens.radius.sm,
-                          paddingHorizontal: tokens.spacing.sm,
-                          paddingVertical: 6,
-                          color: colors.foreground,
-                          backgroundColor: colors.card,
-                          fontSize: 13,
-                          minHeight: 44,
-                          textAlign: 'right',
-                        }}
-                      />
+                      {((input: ReactElement) =>
+                        eventType === 'WEIGHT' ? (
+                          <View style={{ width: 176 }}>
+                            <Stepped
+                              value={perAnimalText[id] ?? ''}
+                              onChangeText={(txt) => setPerAnimalText((prev) => ({ ...prev, [id]: txt }))}
+                              label={cowLabel}
+                              digits="latn"
+                              testID={`bulk-per-animal-input-${id}`}
+                            >
+                              {input}
+                            </Stepped>
+                          </View>
+                        ) : (
+                          input
+                        ))(
+                        <TextInput
+                          value={perAnimalText[id] ?? ''}
+                          onChangeText={(txt) =>
+                            setPerAnimalText((prev) => ({ ...prev, [id]: txt }))
+                          }
+                          keyboardType="numeric"
+                          placeholder={eventType === 'WEIGHT' ? weightKg || 'kg' : bcsScore || '3.0'}
+                          placeholderTextColor={colors.mutedForeground}
+                          testID={`bulk-per-animal-input-${id}`}
+                          style={{
+                            width: eventType === 'WEIGHT' ? 72 : 96,
+                            borderWidth: 1,
+                            borderColor: colors.inputBorder,
+                            borderRadius: tokens.radius.sm,
+                            paddingHorizontal: tokens.spacing.sm,
+                            paddingVertical: 6,
+                            color: colors.foreground,
+                            backgroundColor: colors.card,
+                            fontSize: 13,
+                            minHeight: 44,
+                            textAlign: 'right',
+                          }}
+                        />
+                      )}
                     </View>
                   );
                 })}

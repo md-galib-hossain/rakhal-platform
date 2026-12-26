@@ -1229,6 +1229,7 @@ export function AddAnimalModal({
                 keyboardType="decimal-pad"
                 optional
                 testID="add-animal-weight-input"
+                stepper={{ decimals: 2 }}
               />
 
               {/* Notes */}

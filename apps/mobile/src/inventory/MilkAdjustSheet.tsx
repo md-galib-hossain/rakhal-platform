@@ -154,7 +154,7 @@ export function MilkAdjustSheet({ visible, row, onClose, onSuccess }: MilkAdjust
           value={values.amount}
           onChange={(v) => set('amount', v)}
           min={0}
-          step={10}
+          step={0.1}
           decimals={1}
           unit={litre}
           error={errors.amount}

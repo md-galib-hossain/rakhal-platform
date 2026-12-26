@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import { Stepped } from '../../components/forms/Stepped.tsx';
 import Svg, { Path } from 'react-native-svg';
 import { farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
@@ -619,11 +620,18 @@ export function LogMilkModal({
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                 {t('cattle.logMilk.yieldLabel')}
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ gap: 8 }}>
                 {/* Yield Input Pill with Droplet */}
+                <Stepped
+                  value={yieldText}
+                  onChangeText={handleYieldChange}
+                  label={t('cattle.logMilk.yieldLabel')}
+                  digits="latn"
+                  disabled={detail.hasMilkHold || submitting}
+                  testID="log-milk-yield-input"
+                >
                 <View
                   style={{
-                    flex: 1.2,
                     flexDirection: 'row',
                     alignItems: 'center',
                     borderWidth: 1,
@@ -662,6 +670,7 @@ export function LogMilkModal({
                     {t('cattle.unit.litre')}
                   </Text>
                 </View>
+                </Stepped>
 
                 {/* Milk Tank Selector Chip */}
                 <PressableSurface

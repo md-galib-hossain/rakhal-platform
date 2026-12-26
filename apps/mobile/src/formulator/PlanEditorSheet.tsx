@@ -7,7 +7,7 @@
  * whole line list (the server replaces it). Needs `feed.create` / `feed.update`; online only; the save is guarded.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
@@ -15,7 +15,6 @@ import { IconButton } from '../components/actions/IconButton.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { AnimalPickerModal } from '../events/AnimalPickerModal.tsx';
@@ -72,8 +71,6 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
   const { colors, tokens } = useTheme();
   const { client } = useAuth();
   const toast = useToast();
-  const { fontScale } = useWindowDimensions();
-  const stacked = shouldStack(fontScale);
 
   const [draft, setDraft] = useState<PlanDraft>(() => emptyPlanDraft());
   const [feedOpen, setFeedOpen] = useState(false);
@@ -208,8 +205,7 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
                     key={line.key}
                     testID={`${testID}-line-${line.refId}`}
                     style={{
-                      flexDirection: stacked ? 'column' : 'row',
-                      alignItems: stacked ? 'stretch' : 'center',
+                      alignItems: 'stretch',
                       gap: tokens.spacing.xs,
                       paddingVertical: tokens.spacing.xs,
                       borderBottomWidth: 1,
@@ -226,7 +222,7 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
                         </Text>
                       ) : null}
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs }}>
                       <KgInput
                         compact
                         label={t('formulator.plans.editor.lines')}
@@ -253,7 +249,7 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
                   {t(ERROR_KEY[error])}
                 </Text>
               ) : null}
-              <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm }}>
+              <View style={{ gap: tokens.spacing.sm }}>
                 <View style={{ flex: 1, flexDirection: 'row' }}>
                   <Button label={t('formulator.plans.editor.addFeed')} leadingIcon="plus" variant="secondary" size="md" grow onPress={() => setFeedOpen(true)} testID={`${testID}-add-feed`} />
                 </View>
@@ -282,7 +278,7 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
                 accessibilityLabel={t('formulator.plans.editor.check')}
               />
               {ref.mode === 'average' ? (
-                <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm }}>
+                <View style={{ gap: tokens.spacing.sm }}>
                   <View style={{ flex: 1 }}>
                     <DecimalField
                       label={t('formulator.builder.target.weight')}

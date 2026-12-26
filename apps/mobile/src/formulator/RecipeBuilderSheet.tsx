@@ -10,7 +10,7 @@
  * Online only; the save is guarded against a double tap. No shadows (ADR-007).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
@@ -18,7 +18,6 @@ import { IconButton } from '../components/actions/IconButton.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { AnimatedNumber } from '../components/motion/AnimatedNumber.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -78,8 +77,6 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
   const { colors, tokens } = useTheme();
   const { client } = useAuth();
   const toast = useToast();
-  const { fontScale } = useWindowDimensions();
-  const stacked = shouldStack(fontScale);
 
   const [draft, setDraft] = useState<Draft>(() => emptyDraft());
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -257,7 +254,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
                   accessibilityLabel={t('formulator.builder.target')}
                 />
                 {target.mode === 'average' ? (
-                  <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm }}>
+                  <View style={{ gap: tokens.spacing.sm }}>
                     <View style={{ flex: 1 }}>
                       <DecimalField
                         label={t('formulator.builder.target.weight')}
@@ -364,8 +361,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
                     key={line.item.id}
                     testID={`${testID}-line-${line.item.id}`}
                     style={{
-                      flexDirection: stacked ? 'column' : 'row',
-                      alignItems: stacked ? 'stretch' : 'center',
+                      alignItems: 'stretch',
                       gap: tokens.spacing.xs,
                       paddingVertical: tokens.spacing.xs,
                       borderBottomWidth: 1,
@@ -375,7 +371,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
                     <Text role="body" color="foreground" style={{ flex: 1, minWidth: 0, fontWeight: '600' }}>
                       {line.item.name}
                     </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs }}>
                       <KgInput
                         compact
                         label={t('formulator.builder.items')}

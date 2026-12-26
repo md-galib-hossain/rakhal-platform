@@ -51,6 +51,7 @@ export function DecimalField({ label, value, onChange, unit, max, decimals = 1, 
       hint={hint}
       keyboardType="decimal-pad"
       inputMode="decimal"
+      stepper={{ decimals, max }}
       disabled={disabled}
       testID={testID}
     />
