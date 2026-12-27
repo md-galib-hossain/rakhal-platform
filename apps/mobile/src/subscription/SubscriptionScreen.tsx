@@ -55,7 +55,7 @@ function Subscriptions() {
 
   if (plans.status === 'error' || subscription.status === 'error') {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{ flex: 1, backgroundColor: colors.card }}>
         <ErrorState onRetry={billing.refresh} testID="billing-error" />
       </View>
     );
@@ -65,7 +65,7 @@ function Subscriptions() {
       <View
         testID="billing-loading"
         accessibilityLabel={t('a11y.loading')}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}
       >
         <ActivityIndicator color={colors.primary} />
       </View>
@@ -112,7 +112,7 @@ function Subscriptions() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.card }}>
       <ScrollView
         testID="screen-subscription"
         contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg }}
