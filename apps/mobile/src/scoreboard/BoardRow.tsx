@@ -6,7 +6,7 @@ import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
-import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useBoardText } from './useBoardText.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius, spacing, touchTarget } from '../theme/tokens.ts';
 import { MedalIcon } from './BoardIcons.tsx';
@@ -22,7 +22,7 @@ export interface BoardRowProps {
 }
 
 export const BoardRow = memo(function BoardRow({ entry, markOwn, onOpen }: BoardRowProps) {
-  const { t } = useLocale();
+  const { t } = useBoardText();
   const { colors } = useTheme();
   const format = useFormat();
   const stacked = shouldStack(useWindowDimensions().fontScale);
@@ -30,7 +30,7 @@ export const BoardRow = memo(function BoardRow({ entry, markOwn, onOpen }: Board
   const known = districtByName(entry.district);
   const change = changeLabel(entry.change, t, format);
   const details = [
-    entry.farmName,
+    markOwn ? entry.farmName : null,
     markOwn ? (known ? t(known.labelKey) : entry.district) : null,
     entry.tag,
     entry.litres === null ? null : t('board.litres', { litres: points(entry.litres, format) }),
@@ -42,7 +42,7 @@ export const BoardRow = memo(function BoardRow({ entry, markOwn, onOpen }: Board
     entry.title,
     own ? t('board.you') : null,
     ...details,
-    `${score} ${t('aqr.outOf')}`,
+    t('aqr.partPoints', { points: score, max: format.numberSafe(100) }),
     change,
   ]
     .filter(Boolean)

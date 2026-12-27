@@ -116,7 +116,10 @@ export function JoinSheet({ visible, district, onClose, onJoined }: JoinSheetPro
         title={t('board.join.district')}
         subtitle={label ?? t('board.join.chooseDistrict')}
         accessibilityLabel={`${t('board.join.district')}, ${label ?? t('board.join.chooseDistrict')}`}
-        onPress={() => setPicking(true)}
+        onPress={() => {
+          setSearch('');
+          setPicking(true);
+        }}
         testID="join-district"
       />
     </HealthSheetFrame>

@@ -13,6 +13,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { HealthSheetFrame } from '../health/HealthSheetFrame.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useBoardText } from './useBoardText.ts';
 import { spacing } from '../theme/tokens.ts';
 import { BigScore, PartCard, RulesCard } from './ScoreParts.tsx';
 import { BADGE_KEYS, PART_KEYS, changeText, lineText, missingText, parseAqr, ruleTexts, signed, type AqrBreakdown } from './scoreboard-model.ts';
@@ -29,7 +30,8 @@ type State = { id: string; phase: 'ready'; data: AqrBreakdown } | { id: string; 
 
 export function AqrSheet({ animal, onClose, onOpenAnimal }: AqrSheetProps) {
   const { client } = useAuth();
-  const { t } = useLocale();
+  const { t: plain } = useLocale();
+  const { t } = useBoardText();
   const format = useFormat();
   const [state, setState] = useState<State | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +64,7 @@ export function AqrSheet({ animal, onClose, onOpenAnimal }: AqrSheetProps) {
   return (
     <HealthSheetFrame
       visible={animal !== null}
-      title={t('aqr.title', { name: last?.name ?? '' })}
+      title={plain('aqr.title', { name: last?.name ?? '' })}
       onClose={onClose}
       testID="aqr-sheet"
       noCancel

@@ -99,11 +99,11 @@ describe('ScoreboardScreen', () => {
   it('shows the farm score, streak and badges, and explains an own animal on tap', async () => {
     await open();
     await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
-    expect(screen.getByLabelText('Farm score, 71.5 out of 100, +1.5 since last month')).toBeTruthy();
+    expect(screen.getByLabelText('Farm score, 71.5 of 100, +1.5 since last month')).toBeTruthy();
     expect(screen.getByText('9 days')).toBeTruthy();
     expect(screen.getByText('7 days of records')).toBeTruthy();
     expect(screen.getByText('December 2026, days left: 4')).toBeTruthy();
-    expect(screen.getByLabelText('Place 1, Cow 1, Green Valley, T-1, 14 L a day, 89 out of 100, Up 2')).toBeTruthy();
+    expect(screen.getByLabelText('Place 1, Cow 1, T-1, 14 L a day, 89 of 100, Up 2')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('board-row-1-0'));
     await waitFor(() => expect(screen.getByText('14 L a day. 12 L is usual at this stage.')).toBeTruthy());
@@ -165,7 +165,7 @@ describe('ScoreboardScreen', () => {
     await fireEvent.press(screen.getByTestId('board-view-animals'));
     await waitFor(() => expect(screen.getByText('Your best place')).toBeTruthy());
     expect(screen.getByTestId('board-row-own-0')).toBeTruthy();
-    expect(screen.getByLabelText('Place 1, Cow 1, Rahim Dairy, Pabna, 89 out of 100, Up 2').props.accessibilityRole).toBeUndefined();
+    expect(screen.getByLabelText('Place 1, Cow 1, Rahim Dairy, Pabna, 89 of 100, Up 2').props.accessibilityRole).toBeUndefined();
     expect(screen.queryByTestId('board-join-banner')).toBeNull();
     expect(screen.getByTestId('board-leave')).toBeTruthy();
   });

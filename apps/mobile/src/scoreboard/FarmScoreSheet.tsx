@@ -3,7 +3,7 @@ import type { MessageKey } from '../i18n/messages.ts';
 import { Text } from '../components/primitives/Text.tsx';
 import { HealthSheetFrame } from '../health/HealthSheetFrame.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
-import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useBoardText } from './useBoardText.ts';
 import { BigScore, PartCard } from './ScoreParts.tsx';
 import { FARM_PART_KEYS, changeText, points, type FarmPartKey, type Summary } from './scoreboard-model.ts';
 
@@ -15,7 +15,7 @@ const RULE_KEYS: Record<FarmPartKey, MessageKey> = {
 };
 
 export function FarmScoreSheet({ summary, visible, onClose }: { summary: Summary; visible: boolean; onClose: () => void }) {
-  const { t } = useLocale();
+  const { t } = useBoardText();
   const format = useFormat();
   const n = (value: number) => points(value, format);
   return (
@@ -33,7 +33,6 @@ export function FarmScoreSheet({ summary, visible, onClose }: { summary: Summary
         <PartCard key={part.key} title={t(FARM_PART_KEYS[part.key])} value={part.points} max={part.max} testID={`farm-part-${part.key}`}>
           <Text>
             {t(RULE_KEYS[part.key], {
-              max: n(part.max),
               full: n(summary.fullLitres),
               litres: summary.litresPerCow === null ? '—' : n(summary.litresPerCow),
               logged: n(summary.loggedDays),

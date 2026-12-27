@@ -22,7 +22,7 @@ import { usePagedList } from '../formulator/usePagedList.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
-import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useBoardText } from './useBoardText.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { Segmented } from '../settings/SettingsGroup.tsx';
 import { AqrSheet } from './AqrSheet.tsx';
@@ -62,7 +62,7 @@ export function ScoreboardScreen() {
 function Scoreboard() {
   const { client, permissions } = useAuth();
   const { colors, tokens } = useTheme();
-  const { t, locale, digits } = useLocale();
+  const { t, locale, digits } = useBoardText();
   const format = useFormat();
   const toast = useToast();
   const { summary, badges, error: summaryError, reload: reloadSummary } = useSummary();
@@ -136,7 +136,7 @@ function Scoreboard() {
 
   const controls = (
     <View style={{ backgroundColor: colors.card, zIndex: 10 }}>
-      <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
+      <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text role="title" accessibilityRole="header" style={{ fontWeight: '700' }}>
@@ -198,7 +198,7 @@ function Scoreboard() {
           />
         )}
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT / 2, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
         <Svg width="100%" height={FOG_HEIGHT}>
           <Defs>
             <LinearGradient id="boardStickyFog" x1="0" y1="0" x2="0" y2="1">

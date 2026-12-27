@@ -4,7 +4,7 @@ import { AnimatedNumber } from '../components/motion/AnimatedNumber.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
-import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useBoardText } from './useBoardText.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius, spacing, touchTarget } from '../theme/tokens.ts';
 import { FlameIcon, MedalIcon, TrophyIcon } from './BoardIcons.tsx';
@@ -13,7 +13,7 @@ import { BADGE_KEYS, changeText, monthLabel, points, type Badge, type Summary } 
 const MONTH = /^\d{4}-\d{2}$/;
 
 export function FarmHeader({ summary, badges, onOpen }: { summary: Summary; badges: Badge[] | null; onOpen: () => void }) {
-  const { t, locale, digits } = useLocale();
+  const { t, locale, digits } = useBoardText();
   const { colors } = useTheme();
   const format = useFormat();
   const n = (value: number) => points(value, format);
@@ -30,7 +30,7 @@ export function FarmHeader({ summary, badges, onOpen }: { summary: Summary; badg
         accessibilityRole="button"
         accessibilityLabel={[
           t('board.farmScore'),
-          summary.score === null ? t('aqr.noScore') : `${n(summary.score)} ${t('aqr.outOf')}`,
+          summary.score === null ? t('aqr.noScore') : t('aqr.partPoints', { points: n(summary.score), max: n(100) }),
           note,
         ]
           .filter(Boolean)

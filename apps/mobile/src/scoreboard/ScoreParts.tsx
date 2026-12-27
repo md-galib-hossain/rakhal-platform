@@ -6,13 +6,13 @@ import { AnimatedBar } from '../components/motion/AnimatedBar.tsx';
 import { AnimatedNumber } from '../components/motion/AnimatedNumber.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
-import { useLocale } from '../providers/LocaleProvider.tsx';
+import { useBoardText } from './useBoardText.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius, spacing } from '../theme/tokens.ts';
 import { points } from './scoreboard-model.ts';
 
 export function BigScore({ score, note, testID }: { score: number | null; note: string | null; testID: string }) {
-  const { t } = useLocale();
+  const { t } = useBoardText();
   const { colors } = useTheme();
   const format = useFormat();
   return (
@@ -61,7 +61,7 @@ export function PartCard({
   children?: ReactNode;
   testID: string;
 }) {
-  const { t } = useLocale();
+  const { t } = useBoardText();
   const { colors } = useTheme();
   const format = useFormat();
   return (
@@ -86,7 +86,7 @@ export function PartCard({
 }
 
 export function RulesCard({ rules, testID }: { rules: readonly string[]; testID: string }) {
-  const { t } = useLocale();
+  const { t } = useBoardText();
   const { colors } = useTheme();
   return (
     <View testID={testID} style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.muted }}>
