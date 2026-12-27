@@ -28,6 +28,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Focused input and the keyboard: T-20261224-galib-09, T-20261224-galib-15, T-20261226-galib-01, T-20261226-galib-07
 - `flex: 1` in shared controls, double list padding, unequal buttons: T-20261216-galib-09, T-20261222-galib-02
 - Focus ring clipped by a scroller: T-20261222-galib-07. Row wrapper must shrink: T-20261226-galib-05
+- Badge or chip drops its last Bangla word: T-20261226-galib-01, T-20261227-galib-09
 - Pressed overlay needs a radius: T-20261216-galib-08. Wrapped row leaves a gap in a list header: 2026-12-24 (mobile activity log)
 - Hook after an early return crashes on device: T-20261217-galib-02
 
@@ -50,6 +51,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 ## Tests
 - Jest finds nothing in a worktree: 2026-11-16 (mobile), T-20261222-galib-13 and T-20261224-galib-01 (API)
 - React Native Testing Library `act`, unmount, await every press: inventory series, T-20261208-galib-05, T-20261222-galib-11
+- e2e owner login lands on a Free-plan farm, 403 on formulator routes: T-20261227-galib-09
 - e2e: run in batches or one spec at a time: T-20261208-galib-04, T-20261208-galib-09, T-20261219-galib-01, T-20261221-galib-01
 - Animation and load flakes: T-20261208-galib-10, T-20261219-galib-03, T-20261218-claude-07
 - `Promise resolution is still pending`: T-20261208-galib-10. Focus effect loops in Jest: T-20261224-galib-06

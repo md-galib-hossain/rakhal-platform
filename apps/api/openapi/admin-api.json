@@ -5430,6 +5430,62 @@
         ],
         "type": "object"
       },
+      "ConcentrationUsagePlanDto": {
+        "properties": {
+          "applied": {
+            "description": "True while the plan is applied to animals, a group or the herd.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "applied"
+        ],
+        "type": "object"
+      },
+      "ConcentrationUsageRecipeDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ConcentrationUsageResponseDto": {
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationUsagePlanDto"
+            },
+            "type": "array"
+          },
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationUsageRecipeDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "recipes"
+        ],
+        "type": "object"
+      },
       "ConcentrationVersionDetailDto": {
         "properties": {
           "created_at": {

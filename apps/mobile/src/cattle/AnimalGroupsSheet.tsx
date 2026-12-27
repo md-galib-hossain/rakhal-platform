@@ -18,7 +18,7 @@ import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import type { AnimalGroupOption } from './CattleFilterSheet.tsx';
-import { SearchIcon, Trash2Icon, UsersIcon } from './CattleIcons.tsx';
+import { SearchIcon, ArchiveIcon, UsersIcon } from './CattleIcons.tsx';
 import { CreateGroupSheet } from './CreateGroupSheet.tsx';
 import { GroupMembersSheet } from './GroupMembersSheet.tsx';
 import type { CattleListItem } from './cattle-model.ts';
@@ -293,7 +293,7 @@ export function AnimalGroupsSheet({
                           justifyContent: 'center',
                         }}
                       >
-                        <Trash2Icon size={15} color={colors.destructiveText} />
+                        <ArchiveIcon size={15} color={colors.destructiveText} />
                       </PressableSurface>
                     ) : null}
                   </View>
@@ -304,7 +304,7 @@ export function AnimalGroupsSheet({
         </View>
       </SheetModal>
 
-      {/* Delete Group Confirmation Sheet */}
+      {/* Archive Group Confirmation Sheet */}
       <ConfirmSheet
         visible={deletingGroup !== null}
         title={t('cattle.groups.deleteTitle')}

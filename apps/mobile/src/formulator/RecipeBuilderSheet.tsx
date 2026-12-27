@@ -1,5 +1,7 @@
 /**
- * Recipe builder (T-20261221-galib-01): create a Concentrate Mixer or a Feed Mixture (TMR). Sheet anatomy per LESSONS
+ * Recipe builder (T-20261221-galib-01): create a Concentrate Mixer or a Feed Mixture (TMR), or edit a saved one when `recipe`
+ * is given (T-20261227-galib-09). An edit first reads the recipe's feeds for their nutrition and price, keeps the kind (the
+ * server never changes it) and sends only what changed. Sheet anatomy per LESSONS
  * 2026-12-16: a fixed header (title, close, error line), a scrolling body, a pinned footer (Cancel + Save).
  *
  * The totals and the per-nutrient fit are computed on the phone as the amounts are typed (`formula-math.ts`, `fit.ts`), so
@@ -11,10 +13,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { ApiError } from '@rakhal/api-client';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
@@ -42,10 +46,15 @@ import {
   RECIPE_NAME_MAX,
   addItem,
   buildCreateBody,
+  buildUpdateBody,
   draftError,
+  draftFromRecipe,
+  editError,
   emptyDraft,
+  feedItemIdsOf,
   removeItem,
   setAmount,
+  toFeedLookup,
   toMathLines,
   validAnimal,
   withKind,
@@ -53,6 +62,8 @@ import {
   type DraftError,
   type DraftTarget,
   type PickItem,
+  type RecipeDetail,
+  type RecipeFeedLookup,
   type RecipeKind,
 } from './formulator-model.ts';
 import { useFitBands, useRequirement, type RequirementTarget } from './useRequirement.ts';
@@ -60,6 +71,8 @@ import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface RecipeBuilderSheetProps {
   visible: boolean;
+  /** The saved recipe to edit; leave out to create a new one. */
+  recipe?: RecipeDetail | null;
   onClose: () => void;
   onSaved: () => void;
   testID?: string;
@@ -70,9 +83,10 @@ const ERROR_KEY: Record<DraftError, MessageKey> = {
   noLines: 'formulator.builder.error.noLines',
   amount: 'formulator.builder.error.amount',
   target: 'formulator.builder.error.target',
+  archivedFeed: 'formulator.builder.error.archivedFeed',
 };
 
-export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formulator-builder' }: RecipeBuilderSheetProps) {
+export function RecipeBuilderSheet({ visible, recipe = null, onClose, onSaved, testID = 'formulator-builder' }: RecipeBuilderSheetProps) {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
@@ -85,18 +99,52 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
+  /** The saved recipe as the form first showed it; null while creating, or until an edit has loaded its feeds. */
+  const [original, setOriginal] = useState<Draft | null>(null);
   const busy = useRef(false);
+  const loading = recipe !== null && original === null;
 
-  // A fresh form every time the sheet opens.
+  // A fresh form every time the sheet opens. An edit waits for the recipe's feeds, so the totals are right from the start;
+  // a feed that cannot be read falls back to the figures saved with the recipe instead of blocking the edit.
   useEffect(() => {
-    if (visible) {
+    if (!visible) return;
+    setFormError(null);
+    setShowErrors(false);
+    setSubmitting(false);
+    setOriginal(null);
+    busy.current = false;
+    if (recipe === null) {
       setDraft(emptyDraft());
-      setFormError(null);
-      setShowErrors(false);
-      setSubmitting(false);
-      busy.current = false;
+      return;
     }
-  }, [visible]);
+    let alive = true;
+    const readFeed = async (feedId: string): Promise<[string, RecipeFeedLookup]> => {
+      try {
+        const res = await client.get<unknown>(`/inventory/feed-items/${encodeURIComponent(feedId)}`);
+        return [feedId, toFeedLookup(res.data)];
+      } catch {
+        return [feedId, { item: null, archived: false }];
+      }
+    };
+    const readCow = async (): Promise<string> => {
+      if (recipe.targetType !== 'INDIVIDUAL' || recipe.cattleId === null) return '';
+      try {
+        const res = await client.get<{ tagNumber?: string; name?: string | null }>(`/cattle/${encodeURIComponent(recipe.cattleId)}`);
+        return cattleTitle({ tagNumber: res.data.tagNumber ?? '', name: res.data.name ?? null });
+      } catch {
+        return '';
+      }
+    };
+    void Promise.all([Promise.all(feedItemIdsOf(recipe).map(readFeed)), readCow()]).then(([feeds, cow]) => {
+      if (!alive) return;
+      const loaded = draftFromRecipe(recipe, new Map(feeds), cow);
+      setDraft(loaded);
+      setOriginal(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [visible, recipe, client]);
 
   const target = draft.target;
   const needTarget: RequirementTarget = useMemo(() => {
@@ -124,7 +172,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
       ? balanceScore(math.totals, { dm: dmNeed, cp: cpNeed, me: meNeed })
       : null;
 
-  const error = draftError(draft);
+  const error = original ? editError(original, draft) : draftError(draft);
   const selectedIds = useMemo(() => new Set(draft.lines.map((l) => l.item.id)), [draft.lines]);
 
   const setTarget = useCallback((next: DraftTarget) => setDraft((d) => ({ ...d, target: next })), []);
@@ -147,7 +195,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
   };
 
   const submit = async () => {
-    if (busy.current) return;
+    if (busy.current || loading) return;
     setShowErrors(true);
     if (error !== null) {
       setFormError(t(ERROR_KEY[error]));
@@ -157,11 +205,21 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
     setSubmitting(true);
     setFormError(null);
     try {
-      await client.post('/feed/concentrations', buildCreateBody(draft));
+      if (recipe && original) {
+        const body = buildUpdateBody(original, draft);
+        if (Object.keys(body).length === 0) {
+          onClose();
+          return;
+        }
+        await client.patch(`/feed/concentrations/${encodeURIComponent(recipe.id)}`, body);
+      } else {
+        await client.post('/feed/concentrations', buildCreateBody(draft));
+      }
       toast.show({ message: t('formulator.builder.saved'), tone: 'success', bottomOffset: 90 });
       onSaved();
-    } catch {
-      setFormError(t('formulator.builder.saveFailed'));
+    } catch (e) {
+      // 400 = the server refused the recipe itself; telling the farmer to check the connection would be wrong.
+      setFormError(t(e instanceof ApiError && e.status === 400 ? 'formulator.builder.error.refused' : 'formulator.builder.saveFailed'));
       busy.current = false;
       setSubmitting(false);
     }
@@ -184,7 +242,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
           <View style={{ gap: tokens.spacing.xs }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <SheetTitle>{t('formulator.builder.title')}</SheetTitle>
+                <SheetTitle>{t(recipe ? 'formulator.builder.titleEdit' : 'formulator.builder.title')}</SheetTitle>
               </View>
               <IconButton
                 icon="close"
@@ -210,264 +268,291 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
             showsVerticalScrollIndicator={false}
             testID={`${testID}-body`}
           >
-            <Text role="caption" color="mutedForeground">
-              {t('formulator.builder.requiredLegend')}
-            </Text>
-
-            <FilterChips
-              options={kindOptions}
-              selected={draft.kind}
-              onSelect={(k) => setDraft((d) => withKind(d, k))}
-              accessibilityLabel={t('formulator.kinds.label')}
-              testID={`${testID}-kinds`}
-            />
-
-            <TextField
-              label={`${t('formulator.builder.name')} *`}
-              value={draft.name}
-              onChangeText={(v) => setDraft((d) => ({ ...d, name: v }))}
-              maxLength={RECIPE_NAME_MAX}
-              error={showErrors && error === 'name' ? t(ERROR_KEY.name) : undefined}
-              testID={`${testID}-name`}
-            />
-
-            {draft.kind === 'FEED_MIXTURE' ? (
-              <View style={{ gap: tokens.spacing.sm }}>
-                <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-                  {t('formulator.builder.target')}
-                </Text>
-                <FilterChips
-                  options={[
-                    { key: 'average', label: t('formulator.builder.target.average'), testID: `${testID}-target-average` },
-                    { key: 'cow', label: t('formulator.builder.target.cow'), testID: `${testID}-target-cow` },
-                    { key: 'group', label: t('formulator.builder.target.group'), testID: `${testID}-target-group` },
-                  ]}
-                  selected={target.mode === 'cow' ? 'cow' : target.mode === 'group' ? 'group' : 'average'}
-                  onSelect={(k) =>
-                    setTarget(
-                      k === 'cow'
-                        ? { mode: 'cow', cattleId: '', label: '' }
-                        : k === 'group'
-                          ? { mode: 'group', groupId: '', label: '' }
-                          : { mode: 'average', weightKg: 550, milkLitres: 20 },
-                    )
-                  }
-                  accessibilityLabel={t('formulator.builder.target')}
-                />
-                {target.mode === 'average' ? (
-                  <View style={{ gap: tokens.spacing.sm }}>
-                    <View style={{ flex: 1 }}>
-                      <DecimalField
-                        label={t('formulator.builder.target.weight')}
-                        value={target.weightKg}
-                        onChange={(v) => setTarget({ ...target, weightKg: v })}
-                        unit={t('formulator.unit.kg')}
-                        max={ANIMAL_LIMITS.weightKg.max}
-                        decimals={0}
-                        error={averageError('weight')}
-                        testID={`${testID}-weight`}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <DecimalField
-                        label={t('formulator.builder.target.milk')}
-                        value={target.milkLitres}
-                        onChange={(v) => setTarget({ ...target, milkLitres: v })}
-                        unit="L"
-                        max={ANIMAL_LIMITS.milkLitres.max}
-                        decimals={1}
-                        error={averageError('milk')}
-                        testID={`${testID}-milk`}
-                      />
-                    </View>
-                  </View>
-                ) : target.mode === 'group' ? (
-                  <View style={{ gap: tokens.spacing.xs }} testID={`${testID}-groups`}>
-                    {groupList.groups.length === 0 && !groupList.loading ? (
-                      <Text role="caption" color="mutedForeground">
-                        {t('formulator.builder.target.noGroups')}
-                      </Text>
-                    ) : (
-                      groupList.groups.map((g) => (
-                        <Button
-                          key={g.id}
-                          label={t('formulator.builder.target.groupCount', { name: g.name, count: g.memberCount ?? 0 })}
-                          variant={target.groupId === g.id ? 'primary' : 'secondary'}
-                          size="md"
-                          onPress={() => setTarget({ mode: 'group', groupId: g.id, label: g.name })}
-                          testID={`${testID}-group-${g.id}`}
-                        />
-                      ))
-                    )}
-                    {showErrors && error === 'target' ? (
-                      <Text role="caption" color="destructiveText">
-                        {t(ERROR_KEY.target)}
-                      </Text>
-                    ) : null}
-                    {need.group ? (
-                      <GroupTargetNote
-                        memberCount={need.group.memberCount}
-                        removed={need.group.removed}
-                        warning={need.group.warning}
-                        testID={`${testID}-group-note`}
-                      />
-                    ) : null}
-                  </View>
-                ) : target.mode === 'cow' ? (
-                  <View style={{ gap: tokens.spacing.xs }}>
-                    <Button
-                      label={target.cattleId ? `${t('formulator.builder.target.changeCow')}: ${target.label}` : t('formulator.builder.target.pickCow')}
-                      variant="secondary"
-                      size="md"
-                      onPress={() => setCowOpen(true)}
-                      testID={`${testID}-pick-cow`}
-                    />
-                    {showErrors && error === 'target' ? (
-                      <Text role="caption" color="destructiveText">
-                        {t(ERROR_KEY.target)}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-                {need.status === 'ready' && need.requirement?.weightKg != null && need.requirement.milkLitres != null ? (
-                  <Text role="caption" color="mutedForeground" testID={`${testID}-based-on`}>
-                    {t('formulator.builder.basedOn', {
-                      weight: format.numberSafe(need.requirement.weightKg),
-                      milk: format.numberSafe(need.requirement.milkLitres, { fractionDigits: 1 }),
-                    })}
-                  </Text>
-                ) : need.status === 'loading' ? (
-                  <Text role="caption" color="mutedForeground">
-                    {t('formulator.builder.needLoading')}
-                  </Text>
-                ) : need.status === 'error' ? (
-                  <Text role="caption" color="destructiveText" testID={`${testID}-need-error`}>
-                    {t('formulator.builder.needFailed')}
-                  </Text>
-                ) : null}
+            {loading ? (
+              <View testID={`${testID}-loading`}>
+                <SkeletonList rows={5} />
               </View>
-            ) : null}
-
-            <View style={{ gap: tokens.spacing.sm }}>
-              <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-                {`${t('formulator.builder.items')} *`}
-              </Text>
-              {draft.lines.length === 0 ? (
-                <Text role="caption" color={showErrors && error === 'noLines' ? 'destructiveText' : 'mutedForeground'} testID={`${testID}-no-items`}>
-                  {t('formulator.builder.noItems')}
+            ) : (
+              <>
+                <Text role="caption" color="mutedForeground">
+                  {t('formulator.builder.requiredLegend')}
                 </Text>
-              ) : (
-                draft.lines.map((line) => (
-                  <View
-                    key={line.item.id}
-                    testID={`${testID}-line-${line.item.id}`}
-                    style={{
-                      alignItems: 'stretch',
-                      gap: tokens.spacing.xs,
-                      paddingVertical: tokens.spacing.xs,
-                      borderBottomWidth: 1,
-                      borderBottomColor: colors.border,
-                    }}
-                  >
-                    <Text role="body" color="foreground" style={{ flex: 1, minWidth: 0, fontWeight: '600' }}>
-                      {line.item.name}
+
+                {recipe ? (
+                  <View style={{ gap: tokens.spacing.xs }}>
+                    {/* Text, not a badge: at 200% Bangla a badge here cut off its second word (seen on the emulator). */}
+                    <Text role="label" color="foreground" testID={`${testID}-kind`}>
+                      {t(RECIPE_KIND_LABEL[recipe.kind])}
                     </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs }}>
-                      <KgInput
-                        compact
-                        label={t('formulator.builder.items')}
-                        accessibilityName={t('formulator.builder.amountFor', { name: line.item.name })}
-                        value={line.amountKg}
-                        onChange={(kg) => setDraft((d) => ({ ...d, lines: setAmount(d.lines, line.item.id, kg) }))}
-                        max={MAX_AMOUNT_KG}
-                        testID={`${testID}-amount-${line.item.id}`}
-                      />
-                      <IconButton
-                        icon="close"
-                        accessibilityLabel={t('formulator.builder.remove', { name: line.item.name })}
-                        variant="ghost"
-                        size="md"
-                        onPress={() => setDraft((d) => ({ ...d, lines: removeItem(d.lines, line.item.id) }))}
-                        testID={`${testID}-remove-${line.item.id}`}
-                      />
-                    </View>
-                  </View>
-                ))
-              )}
-              {showErrors && error === 'amount' ? (
-                <Text role="caption" color="destructiveText">
-                  {t(ERROR_KEY.amount)}
-                </Text>
-              ) : null}
-              <Button
-                label={t('formulator.builder.addFeed')}
-                leadingIcon="plus"
-                variant="secondary"
-                size="md"
-                onPress={() => setPickerOpen(true)}
-                testID={`${testID}-add-feed`}
-              />
-            </View>
-
-            {draft.lines.length > 0 ? (
-              <View style={{ gap: tokens.spacing.sm }} testID={`${testID}-summary`}>
-                <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-                  {t('formulator.builder.totals')}
-                </Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.md }}>
-                  <Stat label={t('formulator.builder.asFed')} value={math.asFedKg} digits={2} format={kgText} />
-                  <Stat label={t('formulator.builder.dm')} value={math.totals.dm} digits={2} format={kgText} />
-                  <Stat
-                    label={math.unpricedLines > 0 ? t('formulator.builder.costMin', { count: format.numberSafe(math.unpricedLines) }) : t('formulator.builder.cost')}
-                    value={math.costTk}
-                    digits={2}
-                    format={money}
-                  />
-                  {score !== null ? (
-                    <Stat label={t('formulator.builder.score')} value={score} digits={0} format={(n) => `${format.numberSafe(n)}%`} />
-                  ) : null}
-                </View>
-
-                {draft.kind === 'FEED_MIXTURE' && need.requirement ? (
-                  <>
-                    <FitGrid rows={rows} testID={`${testID}-fit`} />
-                    {math.unmeasured.some((id) => needs[id] !== undefined) ? (
-                      <Text role="caption" color="mutedForeground" testID={`${testID}-unmeasured`}>
-                        {t('formulator.fit.unmeasured', {
-                          names: math.unmeasured
-                            .filter((id) => needs[id] !== undefined)
-                            .map((id) => t(NUTRIENT_LABEL[id]))
-                            .join(', '),
-                        })}
+                    {recipe.finalized ? (
+                      <Text role="caption" color="mutedForeground" testID={`${testID}-finalized-note`}>
+                        {t(recipe.kind === 'CONCENTRATE_TEMPLATE' ? 'formulator.builder.editFinalizedMixer' : 'formulator.builder.editFinalizedTmr')}
                       </Text>
                     ) : null}
-                    {dmNeed !== null ? (
+                  </View>
+                ) : (
+                  <FilterChips
+                    options={kindOptions}
+                    selected={draft.kind}
+                    onSelect={(k) => setDraft((d) => withKind(d, k))}
+                    accessibilityLabel={t('formulator.kinds.label')}
+                    testID={`${testID}-kinds`}
+                  />
+                )}
+
+                <TextField
+                  label={`${t('formulator.builder.name')} *`}
+                  value={draft.name}
+                  onChangeText={(v) => setDraft((d) => ({ ...d, name: v }))}
+                  maxLength={RECIPE_NAME_MAX}
+                  error={showErrors && error === 'name' ? t(ERROR_KEY.name) : undefined}
+                  testID={`${testID}-name`}
+                />
+
+                {draft.kind === 'FEED_MIXTURE' ? (
+                  <View style={{ gap: tokens.spacing.sm }}>
+                    <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
+                      {t('formulator.builder.target')}
+                    </Text>
+                    <FilterChips
+                      options={[
+                        { key: 'average', label: t('formulator.builder.target.average'), testID: `${testID}-target-average` },
+                        { key: 'cow', label: t('formulator.builder.target.cow'), testID: `${testID}-target-cow` },
+                        { key: 'group', label: t('formulator.builder.target.group'), testID: `${testID}-target-group` },
+                      ]}
+                      selected={target.mode === 'cow' ? 'cow' : target.mode === 'group' ? 'group' : 'average'}
+                      onSelect={(k) =>
+                        setTarget(
+                          k === 'cow'
+                            ? { mode: 'cow', cattleId: '', label: '' }
+                            : k === 'group'
+                              ? { mode: 'group', groupId: '', label: '' }
+                              : { mode: 'average', weightKg: 550, milkLitres: 20 },
+                        )
+                      }
+                      accessibilityLabel={t('formulator.builder.target')}
+                    />
+                    {target.mode === 'average' ? (
+                      <View style={{ gap: tokens.spacing.sm }}>
+                        <View style={{ flex: 1 }}>
+                          <DecimalField
+                            label={t('formulator.builder.target.weight')}
+                            value={target.weightKg}
+                            onChange={(v) => setTarget({ ...target, weightKg: v })}
+                            unit={t('formulator.unit.kg')}
+                            max={ANIMAL_LIMITS.weightKg.max}
+                            decimals={0}
+                            error={averageError('weight')}
+                            testID={`${testID}-weight`}
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <DecimalField
+                            label={t('formulator.builder.target.milk')}
+                            value={target.milkLitres}
+                            onChange={(v) => setTarget({ ...target, milkLitres: v })}
+                            unit="L"
+                            max={ANIMAL_LIMITS.milkLitres.max}
+                            decimals={1}
+                            error={averageError('milk')}
+                            testID={`${testID}-milk`}
+                          />
+                        </View>
+                      </View>
+                    ) : target.mode === 'group' ? (
+                      <View style={{ gap: tokens.spacing.xs }} testID={`${testID}-groups`}>
+                        {groupList.groups.length === 0 && !groupList.loading ? (
+                          <Text role="caption" color="mutedForeground">
+                            {t('formulator.builder.target.noGroups')}
+                          </Text>
+                        ) : (
+                          groupList.groups.map((g) => (
+                            <Button
+                              key={g.id}
+                              label={t('formulator.builder.target.groupCount', { name: g.name, count: g.memberCount ?? 0 })}
+                              variant={target.groupId === g.id ? 'primary' : 'secondary'}
+                              size="md"
+                              onPress={() => setTarget({ mode: 'group', groupId: g.id, label: g.name })}
+                              testID={`${testID}-group-${g.id}`}
+                            />
+                          ))
+                        )}
+                        {showErrors && error === 'target' ? (
+                          <Text role="caption" color="destructiveText">
+                            {t(ERROR_KEY.target)}
+                          </Text>
+                        ) : null}
+                        {need.group ? (
+                          <GroupTargetNote
+                            memberCount={need.group.memberCount}
+                            removed={need.group.removed}
+                            warning={need.group.warning}
+                            testID={`${testID}-group-note`}
+                          />
+                        ) : null}
+                      </View>
+                    ) : target.mode === 'cow' ? (
                       <View style={{ gap: tokens.spacing.xs }}>
                         <Button
-                          label={t('formulator.builder.scale')}
+                          label={target.cattleId ? [t('formulator.builder.target.changeCow'), target.label].filter(Boolean).join(': ') : t('formulator.builder.target.pickCow')}
                           variant="secondary"
                           size="md"
-                          disabled={math.totals.dm <= 0}
-                          onPress={scale}
-                          testID={`${testID}-scale`}
+                          onPress={() => setCowOpen(true)}
+                          testID={`${testID}-pick-cow`}
                         />
-                        <Text role="caption" color="mutedForeground">
-                          {t('formulator.builder.scaleHint')}
-                        </Text>
+                        {showErrors && error === 'target' ? (
+                          <Text role="caption" color="destructiveText">
+                            {t(ERROR_KEY.target)}
+                          </Text>
+                        ) : null}
                       </View>
                     ) : null}
-                  </>
-                ) : draft.kind === 'CONCENTRATE_TEMPLATE' ? (
-                  <Composition
-                    dmOfMix={dmPctOfAsFed(math)}
-                    cpOfDm={pctOfDm(math.totals, 'cp')}
-                    meOfDm={math.totals.dm > 0 ? Math.round((math.totals.me / math.totals.dm) * 100) / 100 : null}
-                    costPerKg={math.asFedKg > 0 ? Math.round((math.costTk / math.asFedKg) * 100) / 100 : null}
-                    testID={`${testID}-composition`}
-                  />
+                    {need.status === 'ready' && need.requirement?.weightKg != null && need.requirement.milkLitres != null ? (
+                      <Text role="caption" color="mutedForeground" testID={`${testID}-based-on`}>
+                        {t('formulator.builder.basedOn', {
+                          weight: format.numberSafe(need.requirement.weightKg),
+                          milk: format.numberSafe(need.requirement.milkLitres, { fractionDigits: 1 }),
+                        })}
+                      </Text>
+                    ) : need.status === 'loading' ? (
+                      <Text role="caption" color="mutedForeground">
+                        {t('formulator.builder.needLoading')}
+                      </Text>
+                    ) : need.status === 'error' ? (
+                      <Text role="caption" color="destructiveText" testID={`${testID}-need-error`}>
+                        {t('formulator.builder.needFailed')}
+                      </Text>
+                    ) : null}
+                  </View>
                 ) : null}
-              </View>
-            ) : null}
+
+                <View style={{ gap: tokens.spacing.sm }}>
+                  <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
+                    {`${t('formulator.builder.items')} *`}
+                  </Text>
+                  {draft.lines.length === 0 ? (
+                    <Text role="caption" color={showErrors && error === 'noLines' ? 'destructiveText' : 'mutedForeground'} testID={`${testID}-no-items`}>
+                      {t('formulator.builder.noItems')}
+                    </Text>
+                  ) : (
+                    draft.lines.map((line) => (
+                      <View
+                        key={line.item.id}
+                        testID={`${testID}-line-${line.item.id}`}
+                        style={{
+                          alignItems: 'stretch',
+                          gap: tokens.spacing.xs,
+                          paddingVertical: tokens.spacing.xs,
+                          borderBottomWidth: 1,
+                          borderBottomColor: colors.border,
+                        }}
+                      >
+                        <Text role="body" color="foreground" style={{ flex: 1, minWidth: 0, fontWeight: '600' }}>
+                          {line.item.name}
+                        </Text>
+                        {line.archived ? (
+                          <Text role="caption" color="destructiveText" testID={`${testID}-archived-${line.item.id}`}>
+                            {t('formulator.builder.archivedFeed')}
+                          </Text>
+                        ) : null}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs }}>
+                          <KgInput
+                            compact
+                            label={t('formulator.builder.items')}
+                            accessibilityName={t('formulator.builder.amountFor', { name: line.item.name })}
+                            value={line.amountKg}
+                            onChange={(kg) => setDraft((d) => ({ ...d, lines: setAmount(d.lines, line.item.id, kg) }))}
+                            max={MAX_AMOUNT_KG}
+                            testID={`${testID}-amount-${line.item.id}`}
+                          />
+                          <IconButton
+                            icon="close"
+                            accessibilityLabel={t('formulator.builder.remove', { name: line.item.name })}
+                            variant="ghost"
+                            size="md"
+                            onPress={() => setDraft((d) => ({ ...d, lines: removeItem(d.lines, line.item.id) }))}
+                            testID={`${testID}-remove-${line.item.id}`}
+                          />
+                        </View>
+                      </View>
+                    ))
+                  )}
+                  {showErrors && error === 'amount' ? (
+                    <Text role="caption" color="destructiveText">
+                      {t(ERROR_KEY.amount)}
+                    </Text>
+                  ) : null}
+                  <Button
+                    label={t('formulator.builder.addFeed')}
+                    leadingIcon="plus"
+                    variant="secondary"
+                    size="md"
+                    onPress={() => setPickerOpen(true)}
+                    testID={`${testID}-add-feed`}
+                  />
+                </View>
+
+                {draft.lines.length > 0 ? (
+                  <View style={{ gap: tokens.spacing.sm }} testID={`${testID}-summary`}>
+                    <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
+                      {t('formulator.builder.totals')}
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.md }}>
+                      <Stat label={t('formulator.builder.asFed')} value={math.asFedKg} digits={2} format={kgText} />
+                      <Stat label={t('formulator.builder.dm')} value={math.totals.dm} digits={2} format={kgText} />
+                      <Stat
+                        label={math.unpricedLines > 0 ? t('formulator.builder.costMin', { count: format.numberSafe(math.unpricedLines) }) : t('formulator.builder.cost')}
+                        value={math.costTk}
+                        digits={2}
+                        format={money}
+                      />
+                      {score !== null ? (
+                        <Stat label={t('formulator.builder.score')} value={score} digits={0} format={(n) => `${format.numberSafe(n)}%`} />
+                      ) : null}
+                    </View>
+
+                    {draft.kind === 'FEED_MIXTURE' && need.requirement ? (
+                      <>
+                        <FitGrid rows={rows} testID={`${testID}-fit`} />
+                        {math.unmeasured.some((id) => needs[id] !== undefined) ? (
+                          <Text role="caption" color="mutedForeground" testID={`${testID}-unmeasured`}>
+                            {t('formulator.fit.unmeasured', {
+                              names: math.unmeasured
+                                .filter((id) => needs[id] !== undefined)
+                                .map((id) => t(NUTRIENT_LABEL[id]))
+                                .join(', '),
+                            })}
+                          </Text>
+                        ) : null}
+                        {dmNeed !== null ? (
+                          <View style={{ gap: tokens.spacing.xs }}>
+                            <Button
+                              label={t('formulator.builder.scale')}
+                              variant="secondary"
+                              size="md"
+                              disabled={math.totals.dm <= 0}
+                              onPress={scale}
+                              testID={`${testID}-scale`}
+                            />
+                            <Text role="caption" color="mutedForeground">
+                              {t('formulator.builder.scaleHint')}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </>
+                    ) : draft.kind === 'CONCENTRATE_TEMPLATE' ? (
+                      <Composition
+                        dmOfMix={dmPctOfAsFed(math)}
+                        cpOfDm={pctOfDm(math.totals, 'cp')}
+                        meOfDm={math.totals.dm > 0 ? Math.round((math.totals.me / math.totals.dm) * 100) / 100 : null}
+                        costPerKg={math.asFedKg > 0 ? Math.round((math.costTk / math.asFedKg) * 100) / 100 : null}
+                        testID={`${testID}-composition`}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+              </>
+            )}
           </KeyboardScrollView>
 
           <View
@@ -478,7 +563,7 @@ export function RecipeBuilderSheet({ visible, onClose, onSaved, testID = 'formul
               <Button label={t('common.cancel')} variant="secondary" size="lg" disabled={submitting} onPress={onClose} testID={`${testID}-cancel`} />
             </View>
             <View style={{ flex: 1 }}>
-              <Button label={t('formulator.builder.save')} variant="primary" size="lg" loading={submitting} onPress={() => void submit()} testID={`${testID}-save`} />
+              <Button label={t('formulator.builder.save')} variant="primary" size="lg" loading={submitting} disabled={loading} onPress={() => void submit()} testID={`${testID}-save`} />
             </View>
           </View>
         </View>

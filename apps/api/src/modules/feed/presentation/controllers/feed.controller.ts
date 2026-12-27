@@ -93,6 +93,7 @@ import {
   ConcentrationInventoryCheckResponseDto,
   ConcentrationNormalizeResponseDto,
   ConcentrationRemoveResponseDto,
+  ConcentrationUsageResponseDto,
   ConcentrationSummaryDto,
   ConcentrationVersionDetailDto,
   ConcentrationVersionDto,
@@ -303,6 +304,14 @@ export class FeedController {
   @ApiEnvelopeResponse(ConcentrationDetailDto)
   getConcentration(@CurrentFarmId() farmId: string, @Param('id') id: string) {
     return this.concentrations.get(farmId, id);
+  }
+
+  /** Active plans and live recipes that use this recipe: shown before it is archived. */
+  @Get('concentrations/:id/usage')
+  @RequirePermission('feed.read')
+  @ApiEnvelopeResponse(ConcentrationUsageResponseDto)
+  concentrationUsage(@CurrentFarmId() farmId: string, @Param('id') id: string) {
+    return this.concentrations.usage(farmId, id);
   }
 
   @Patch('concentrations/:id')

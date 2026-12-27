@@ -1,6 +1,8 @@
 /**
- * Recipe detail (T-20261221-galib-01): what is in a saved recipe, how it fits its target, and the two actions that change
- * data: Finalize (`feed.update`) and Delete (`feed.delete`); the server is the real gate, the buttons only follow `can()`.
+ * Recipe detail (T-20261221-galib-01): what is in a saved recipe, how it fits its target, and the actions that change
+ * data: Finalize and Edit (`feed.update`), Archive (`feed.delete`); the server is the real gate, the buttons only follow
+ * `can()`. Archive is a soft delete on the server (`DELETE /feed/concentrations/:id`) and is not refused for a recipe in use,
+ * so the sheet reads `GET .../usage` first and names the plans and recipes that still use it (T-20261227-galib-09).
  *
  * Finalize first reads `GET .../inventory-check` (the same check the server enforces) and lists every line that is short;
  * the confirm button stays off until the stock is enough, because the server would answer 400 "Not enough ... in stock".
@@ -26,19 +28,23 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FitGrid } from './FitGrid.tsx';
 import { fitRows } from './fit.ts';
-import { RECIPE_KIND_LABEL, newIdempotencyKey, parseInventoryCheck, toRecipeDetail, type InventoryCheck, type RecipeDetail, type RecipeRow } from './formulator-model.ts';
+import { RECIPE_KIND_LABEL, newIdempotencyKey, parseInventoryCheck, parseUsage, toRecipeDetail, type InventoryCheck, type RecipeDetail, type RecipeRow, type RecipeUsage } from './formulator-model.ts';
 import { useFitBands } from './useRequirement.ts';
 import { GroupTargetNote } from './GroupTargetNote.tsx';
+import { RecipeBuilderSheet } from './RecipeBuilderSheet.tsx';
 
 export interface RecipeDetailSheetProps {
   recipe: RecipeRow | null;
   onClose: () => void;
-  /** The list should reload: the recipe was deleted or finalized. */
+  /** The list should reload: the recipe was edited, archived or finalized. */
   onChanged: () => void;
   testID?: string;
 }
 
 type Load = 'loading' | 'ready' | 'error';
+
+/** Names listed before the rest is counted. */
+const USAGE_NAMES_MAX = 4;
 
 export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formulator-detail' }: RecipeDetailSheetProps) {
   const { t } = useLocale();
@@ -52,9 +58,13 @@ export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formul
   const [load, setLoad] = useState<Load>('loading');
   const [attempt, setAttempt] = useState(0);
   const [finalizeOpen, setFinalizeOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const deleteBusy = useRef(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [checkingUsage, setCheckingUsage] = useState(false);
+  /** null = the check failed: the sheet says so rather than implying the recipe is unused. */
+  const [usage, setUsage] = useState<RecipeUsage | null>(null);
+  const [archiving, setArchiving] = useState(false);
+  const archiveBusy = useRef(false);
 
   const id = recipe?.id ?? null;
 
@@ -80,7 +90,7 @@ export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formul
   }, [client, id, attempt]);
 
   const canUpdate = can(permissions, 'feed.update');
-  const canDelete = can(permissions, 'feed.delete');
+  const canArchive = can(permissions, 'feed.delete');
   const shown = detail ?? recipe;
 
   const rows = useMemo(() => {
@@ -90,21 +100,47 @@ export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formul
     return fitRows(totals, [], { dm: { need: req.dmKg, max: null }, cp: { need: req.cpKg, max: null }, me: { need: req.meMj, max: null } }, bands);
   }, [shown, bands]);
 
-  const doDelete = async () => {
-    if (!recipe || deleteBusy.current) return;
-    deleteBusy.current = true;
-    setDeleting(true);
+  const askArchive = async () => {
+    if (!recipe || archiveBusy.current) return;
+    archiveBusy.current = true;
+    setCheckingUsage(true);
+    let found: RecipeUsage | null = null;
+    try {
+      const res = await client.get<unknown>(`/feed/concentrations/${encodeURIComponent(recipe.id)}/usage`);
+      found = parseUsage(res.data);
+    } catch {
+      found = null;
+    }
+    setUsage(found);
+    setCheckingUsage(false);
+    archiveBusy.current = false;
+    setArchiveOpen(true);
+  };
+
+  const usageText = (): string => {
+    if (usage === null) return t('formulator.archive.usageUnknown');
+    if (usage.names.length === 0) return '';
+    const listed = usage.names.slice(0, USAGE_NAMES_MAX).join(', ');
+    const rest = usage.names.length - USAGE_NAMES_MAX;
+    const names = rest > 0 ? t('formulator.archive.more', { names: listed, count: format.numberSafe(rest) }) : listed;
+    return [t('formulator.archive.inUse', { names }), usage.applied ? t('formulator.archive.applied') : ''].filter(Boolean).join(' ');
+  };
+
+  const doArchive = async () => {
+    if (!recipe || archiveBusy.current) return;
+    archiveBusy.current = true;
+    setArchiving(true);
     try {
       await client.delete(`/feed/concentrations/${encodeURIComponent(recipe.id)}`);
-      toast.show({ message: t('formulator.delete.done'), tone: 'success', bottomOffset: 90 });
-      setDeleteOpen(false);
+      toast.show({ message: t('formulator.archive.done'), tone: 'success', bottomOffset: 90 });
+      setArchiveOpen(false);
       onChanged();
       onClose();
     } catch {
-      toast.show({ message: t('formulator.delete.failed'), tone: 'error', bottomOffset: 90 });
+      toast.show({ message: t('formulator.archive.failed'), tone: 'error', bottomOffset: 90 });
     } finally {
-      deleteBusy.current = false;
-      setDeleting(false);
+      archiveBusy.current = false;
+      setArchiving(false);
     }
   };
 
@@ -209,28 +245,30 @@ export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formul
             )}
           </ScrollView>
 
-          {shown && (canDelete || (canUpdate && !shown.finalized)) ? (
-            <View
-              testID={`${testID}-footer`}
-              style={{ flexDirection: 'row', gap: tokens.spacing.sm, paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}
-            >
-              {canDelete ? (
-                <View style={{ flex: 1 }}>
-                  <Button label={t('formulator.delete.open')} variant="secondary" size="lg" onPress={() => setDeleteOpen(true)} testID={`${testID}-delete`} />
-                </View>
-              ) : null}
+          {shown && (canArchive || canUpdate) ? (
+            <View testID={`${testID}-footer`} style={{ gap: tokens.spacing.sm, paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
               {canUpdate && !shown.finalized ? (
-                <View style={{ flex: 1 }}>
-                  <Button
-                    label={t('formulator.finalize.open')}
-                    variant="primary"
-                    size="lg"
-                    disabled={load !== 'ready'}
-                    onPress={() => setFinalizeOpen(true)}
-                    testID={`${testID}-finalize`}
-                  />
-                </View>
+                <Button
+                  label={t('formulator.finalize.open')}
+                  variant="primary"
+                  size="lg"
+                  disabled={load !== 'ready'}
+                  onPress={() => setFinalizeOpen(true)}
+                  testID={`${testID}-finalize`}
+                />
               ) : null}
+              <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+                {canUpdate ? (
+                  <View style={{ flex: 1, flexDirection: 'row' }}>
+                    <Button label={t('formulator.edit.open')} variant="secondary" size="lg" grow disabled={load !== 'ready'} onPress={() => setEditOpen(true)} testID={`${testID}-edit`} />
+                  </View>
+                ) : null}
+                {canArchive ? (
+                  <View style={{ flex: 1, flexDirection: 'row' }}>
+                    <Button label={t('formulator.archive.open')} variant="secondary" size="lg" grow loading={checkingUsage} onPress={() => void askArchive()} testID={`${testID}-archive`} />
+                  </View>
+                ) : null}
+              </View>
             </View>
           ) : null}
         </View>
@@ -249,15 +287,27 @@ export function RecipeDetailSheet({ recipe, onClose, onChanged, testID = 'formul
         />
       ) : null}
 
+      <RecipeBuilderSheet
+        visible={editOpen && detail !== null}
+        recipe={detail}
+        onClose={() => setEditOpen(false)}
+        onSaved={() => {
+          setEditOpen(false);
+          onChanged();
+          setAttempt((n) => n + 1); // stay on the recipe and show what the server saved
+        }}
+        testID="formulator-editor"
+      />
+
       <ConfirmSheet
-        visible={deleteOpen}
-        title={t('formulator.delete.title')}
-        message={t('formulator.delete.message', { name: shown?.name ?? '' })}
-        confirmLabel={t('formulator.delete.confirm')}
+        visible={archiveOpen}
+        title={t(usage !== null && usage.names.length > 0 ? 'formulator.archive.titleInUse' : 'formulator.archive.title')}
+        message={[usageText(), t('formulator.archive.message', { name: shown?.name ?? '' })].filter(Boolean).join('\n\n')}
+        confirmLabel={t('formulator.archive.confirm')}
         tone="destructive"
-        loading={deleting}
-        onConfirm={() => void doDelete()}
-        onCancel={() => setDeleteOpen(false)}
+        loading={archiving}
+        onConfirm={() => void doArchive()}
+        onCancel={() => setArchiveOpen(false)}
       />
     </>
   );

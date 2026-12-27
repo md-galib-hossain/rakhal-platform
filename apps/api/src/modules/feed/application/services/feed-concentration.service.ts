@@ -401,6 +401,66 @@ export class FeedConcentrationService {
     return this.enrich(farmId, updated, true);
   }
 
+  /**
+   * Where a recipe is still used: active feed plans (naming it directly, or through the inventory item a
+   * finalized Concentrate Mixer is published as) and other live recipes built on that item. Read-only: the app
+   * shows it before archiving, because `remove()` does not refuse a recipe that is in use.
+   */
+  async usage(farmId: string, id: string) {
+    await this.getOrThrow(farmId, id);
+    const promoted = await this.prisma.feedItem.findMany({
+      where: { farmId, sourceConcentrationId: id, deletedAt: null },
+      select: { id: true },
+    });
+    const promotedIds = promoted.map((i) => i.id);
+    const [plans, recipes] = await Promise.all([
+      this.prisma.feedPlan.findMany({
+        where: {
+          farmId,
+          isActive: true,
+          lines: {
+            some: {
+              OR: [
+                { concentrationId: id },
+                { feedItemId: { in: promotedIds } },
+              ],
+            },
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+          assignments: {
+            where: { removedAt: null },
+            select: { id: true },
+            take: 1,
+          },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      promotedIds.length
+        ? this.prisma.feedConcentration.findMany({
+            where: {
+              farmId,
+              deletedAt: null,
+              id: { not: id },
+              items: { some: { feedItemId: { in: promotedIds } } },
+            },
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' },
+          })
+        : ([] as { id: string; name: string }[]),
+    ]);
+    return {
+      plans: plans.map((p) => ({
+        id: p.id,
+        name: p.name,
+        applied: p.assignments.length > 0,
+      })),
+      recipes: recipes.map((r) => ({ id: r.id, name: r.name })),
+    };
+  }
+
   /** Archiving a concentration must also archive the `FeedItem` promoted from it
    * (`finalize()`'s `sourceConcentrationId`) — otherwise the ghost item stays selectable in every
    * picker forever, even though the user believes they deleted it (user report 2026-07-18). */

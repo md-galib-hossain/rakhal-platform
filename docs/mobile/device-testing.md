@@ -214,3 +214,13 @@ Use prefixed test rows: applying a plan creates cases or rounds.
 - Seen: More > Subscription; plan cards with neighbours peeking; Free card with excluded features; renew sheet (keyboard open on the coupon field); dark theme at 200% font (cards, price buttons, sheet); Bangla at 1x light. TalkBack on: `uiautomator dump` labels of the screen and the sheet.
 - Not run: any submit (pay, coupon, downgrade, free activation), the waiting state after bKash, a trial or expired farm, a role without `subscription.manage`, spoken announcements, physical device, iOS.
 - By hand: on a test farm, choose a plan, accept the terms, Pay with bKash (sandbox), return to the app, press Check payment; cancel in bKash and use Start again.
+
+## Recipe edit, plan filter, archive warning (T-20261227-galib-09), checked on the device 2026-12-27
+
+Pixel 8 AVD, Expo Go SDK 58, Metro 8086 and an API built from the branch on 5016, Demo Farm, own `ZZ Edit ...` rows (archived afterwards).
+
+- English, light, 1x: More, Feed Formulator, open a draft TMR, Edit: name, target and amounts are filled in, the type is text and cannot change. Plus on one line, Save: the detail shows the new amount and totals. Archive on a recipe in a plan says "This recipe is in use" and names the plan; confirm removes it from the list. Feed plans, filter icon, "Active and archived", Apply: archived plans appear and the icon shows 1.
+- Bangla, dark, 200% font: finalized mixer detail, edit form (with the keyboard open the amount field sits above it), archive sheet and filter sheet. Found and fixed: the type badge lost its second word, now plain text.
+- TalkBack on (English, 1x): labels and roles of Edit, Archive, Finalize, the filter button and the filter sheet read from the dump; focus lands on "Filter plans. Heading".
+
+NOT run on a device: TalkBack swipe order and TalkBack on the edit form, a recipe with a pinned lot or an archived feed (tests only), cow and group targets in edit, a worker login, the archive wording on animal groups, health plans and protocols, iOS.

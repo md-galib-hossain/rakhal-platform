@@ -445,3 +445,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-27, Claude Code session (T-20261227-galib-01, mobile subscription)
 
 - **A replayed `POST /billing/checkout` can come back `PENDING` with no redirect URL.** That is a payment still open, not a failure. Watch that invoice's status, not the subscription: a trial farm's subscription looks fine even when the payment failed.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-09, recipe edit)
+
+- **`loginAs(owner)` in the e2e helper can land on a leftover farm on the Free plan**, so every `feed.formulator` write answers 403 "Feature is not enabled" (also in specs that passed before). It takes the first of the owner's ~100 farms, and their membership dates are equal. In a new spec log in to the worker's farm: the worker belongs to Demo Farm only.
+- **A `StatusBadge` can lose its last Bangla word at 200% font even in a wrap row** ("কনসেন্ট্রেট মিক্সার" painted as "কনসেন্ট্রেট"). Where it is not a status, use full-width text.
