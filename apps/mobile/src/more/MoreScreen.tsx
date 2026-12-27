@@ -439,22 +439,6 @@ export function MoreScreen() {
       {farmSheet === 'followUps' ? <FollowUpsSheet onClose={() => setFarmSheet(null)} /> : null}
       {farmSheet === 'roles' ? <RolesSheet onClose={() => setFarmSheet(null)} /> : null}
 
-      {can(permissions, 'activity.read') ? (
-        <Card testID="more-activity-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-          <Heading role="h2">{t('activity.title')}</Heading>
-          <Text role="body" color="mutedForeground">
-            {t('activity.openHint')}
-          </Text>
-          <Button
-            label={t('activity.open')}
-            variant="secondary"
-            size="md"
-            onPress={() => router.push('/activity')}
-            testID="more-open-activity"
-          />
-        </Card>
-      ) : null}
-
       {/* Detailed Sync & Offline Status Section */}
       <Card testID="more-sync-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
         {/* At large text the badge drops under a full-width title; a content-sized Bangla title loses its last word. */}

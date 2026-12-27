@@ -10,7 +10,7 @@ test('bar shows exactly Home, Animal, Milk, Feeding', () => {
 });
 
 test('owner sees every More item in order', () => {
-  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator', 'purchasing', 'sales', 'finance', 'inventory', 'settings']);
+  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator', 'purchasing', 'sales', 'finance', 'inventory', 'activity', 'settings']);
 });
 
 test('More items follow permissions; Settings is always there', () => {
@@ -48,7 +48,7 @@ test('areas group items: Purchasing, Sales and Inventory share Business; empty a
   assert.deepEqual(shape(['*']), [
     ['farm', ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator']],
     ['business', ['purchasing', 'sales', 'finance', 'inventory']],
-    ['app', ['settings']],
+    ['app', ['activity', 'settings']],
   ]);
   assert.deepEqual(shape(['purchasing.read']), [
     ['business', ['purchasing']],
