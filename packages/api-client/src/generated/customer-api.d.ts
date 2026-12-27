@@ -1907,6 +1907,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feed/concentrations/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FeedController_concentrationUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/feed/concentrations/{id}/versions": {
         parameters: {
             query?: never;
@@ -7493,6 +7509,20 @@ export interface components {
             starch_kg: number;
             tdn_kg: number;
             total_cost_tk: number;
+        };
+        ConcentrationUsagePlanDto: {
+            /** @description True while the plan is applied to animals, a group or the herd. */
+            applied: boolean;
+            id: string;
+            name: string;
+        };
+        ConcentrationUsageRecipeDto: {
+            id: string;
+            name: string;
+        };
+        ConcentrationUsageResponseDto: {
+            plans: components["schemas"]["ConcentrationUsagePlanDto"][];
+            recipes: components["schemas"]["ConcentrationUsageRecipeDto"][];
         };
         ConcentrationVersionDetailDto: {
             /** Format: date-time */
@@ -15685,6 +15715,31 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["ConcentrationVersionDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    FeedController_concentrationUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ConcentrationUsageResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };

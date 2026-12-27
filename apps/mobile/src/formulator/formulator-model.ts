@@ -9,7 +9,7 @@
  * Every field is checked before use, so one odd row never blanks a list. Server values are never re-derived here except
  * the nutrient totals of a DRAFT, which the user is still editing (see `formula-math.ts`).
  */
-import { toFeedRow, type FeedNutrition, type FeedRow } from '../inventory/inventory-model.ts';
+import { NUTRIENT_KEYS, toFeedRow, type FeedNutrition, type FeedRow } from '../inventory/inventory-model.ts';
 import type { FitBands, NeedMap } from './fit.ts';
 import { DEFAULT_BANDS } from './fit.ts';
 import type { MathLine } from './formula-math.ts';
@@ -101,7 +101,11 @@ export interface RecipeLineRow {
   meMj: number;
   costTk: number;
   feedItemId: string | null;
+  /** The line is pinned to this lot of the feed item (set on the web); null = whichever lot is next. */
+  feedItemBatchId: string | null;
   feedStockId: string | null;
+  /** Nutrition worked back from the server's figures for this line; the edit form's fallback when the item is not readable. */
+  nutrition: FeedNutrition | null;
 }
 
 export interface RecipeDetail extends RecipeRow {
@@ -144,6 +148,34 @@ export function toRecipeRow(raw: Record<string, unknown>): RecipeRow | null {
   };
 }
 
+/**
+ * Percentages worked back from a saved line's kilograms. The server writes 0 for a nutrient nobody measured, so a 0 outside
+ * DM, CP and ME reads as "not measured" (null), never as a real zero. Null when the line has no amount or no dry matter.
+ */
+function nutritionFromLine(l: Record<string, unknown>, amountKg: number): FeedNutrition | null {
+  const dm = num(l.dm_kg) ?? 0;
+  if (!(amountKg > 0) || !(dm > 0)) return null;
+  const cp = num(l.cp_kg) ?? 0;
+  const pct = (value: unknown, base: number): number | null => {
+    const kg = num(value);
+    return kg === null || kg <= 0 || base <= 0 ? null : (kg / base) * 100;
+  };
+  const out = Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, null])) as FeedNutrition;
+  out.dmPct = (dm / amountKg) * 100;
+  out.cpPct = (cp / dm) * 100;
+  out.meMjPerKgDm = (num(l.me_mj) ?? 0) / dm;
+  out.fatPct = pct(l.fat_kg, dm);
+  out.ndfPct = pct(l.ndf_kg, dm);
+  out.adfPct = pct(l.adf_kg, dm);
+  out.tdnPct = pct(l.tdn_kg, dm);
+  out.starchPct = pct(l.starch_kg, dm);
+  out.calciumPct = pct(l.calcium_kg, dm);
+  out.phosphorusPct = pct(l.phosphorus_kg, dm);
+  out.rdpPct = pct(l.rdp_kg, cp);
+  out.rupPct = pct(l.rup_kg, cp);
+  return out;
+}
+
 export function toRecipeDetail(raw: unknown): RecipeDetail | null {
   const r = rec(raw);
   if (!r) return null;
@@ -153,9 +185,10 @@ export function toRecipeDetail(raw: unknown): RecipeDetail | null {
   for (const entry of Array.isArray(r.lines) ? r.lines : []) {
     const l = rec(entry);
     if (!l) continue;
-    const name = typeof l.name === 'string' ? l.name : null;
     const amount = num(l.amount_kg);
-    if (name === null || amount === null) continue;
+    if (amount === null) continue;
+    // A line whose feed has no name any more still belongs to the recipe: dropping it would delete it on the next edit.
+    const name = text(l.name) ?? '\u2026';
     lines.push({
       name,
       amountKg: amount,
@@ -164,7 +197,9 @@ export function toRecipeDetail(raw: unknown): RecipeDetail | null {
       meMj: num(l.me_mj) ?? 0,
       costTk: num(l.cost_tk) ?? 0,
       feedItemId: text(l.feed_item_id),
+      feedItemBatchId: text(l.feed_item_batch_id),
       feedStockId: text(l.feed_stock_id),
+      nutrition: nutritionFromLine(l, amount),
     });
   }
   return { ...row, lines };
@@ -330,10 +365,14 @@ export function validAnimal(weightKg: number | null, milkLitres: number | null):
 /* ------------------------------------------------------------------ the draft being built */
 
 export interface DraftLine {
-  /** The feed item: one line per item. */
+  /** The feed item: one line per item. On a saved line that is not a plain feed item, `item.id` is only the row's key. */
   item: PickItem;
   /** null = empty field. */
   amountKg: number | null;
+  /** What a saved line points at when it is a pinned lot or a prepared batch; absent = the feed item `item.id`. */
+  source?: { feedItemId?: string; feedItemBatchId?: string; feedStockId?: string };
+  /** The feed was archived: the server refuses a changed ingredient list that still holds it. */
+  archived?: boolean;
 }
 
 export type DraftTarget =
@@ -377,7 +416,7 @@ export function toMathLines(lines: readonly DraftLine[]): MathLine[] {
   return lines.map((l) => ({ amountKg: l.amountKg ?? 0, nutrition: l.item.nutrition, pricePerKg: l.item.pricePerKg }));
 }
 
-export type DraftError = 'name' | 'noLines' | 'amount' | 'target';
+export type DraftError = 'name' | 'noLines' | 'amount' | 'target' | 'archivedFeed';
 
 /** First problem that blocks saving, or null. Order matches the form, top to bottom. */
 export function draftError(draft: Draft): DraftError | null {
@@ -394,29 +433,125 @@ export function draftError(draft: Draft): DraftError | null {
   return null;
 }
 
+function itemsBody(lines: readonly DraftLine[]): Record<string, unknown>[] {
+  return lines.map((l) => ({ ...(l.source ?? { feedItemId: l.item.id }), amountKg: l.amountKg ?? 0 }));
+}
+
+function targetBody(draft: Draft): Record<string, unknown> {
+  if (draft.kind !== 'FEED_MIXTURE') return {};
+  const t = draft.target;
+  if (t.mode === 'cow') return { targetType: 'INDIVIDUAL', cattleId: t.cattleId };
+  // No cow and no weight: the server scores it against the mean of the group's current members.
+  if (t.mode === 'group') return { targetType: 'GROUP', animalGroupId: t.groupId };
+  if (t.mode === 'average') return { targetType: 'HERD', targetWeightKg: t.weightKg, targetMilkL: t.milkLitres };
+  return {};
+}
+
 /** Body of `POST /feed/concentrations`. No farm id: the farm comes from the token. */
 export function buildCreateBody(draft: Draft): Record<string, unknown> {
-  const body: Record<string, unknown> = {
-    kind: draft.kind,
-    name: draft.name.trim(),
-    items: draft.lines.map((l) => ({ feedItemId: l.item.id, amountKg: l.amountKg ?? 0 })),
-  };
-  if (draft.kind === 'FEED_MIXTURE') {
-    const t = draft.target;
-    if (t.mode === 'cow') {
-      body.targetType = 'INDIVIDUAL';
-      body.cattleId = t.cattleId;
-    } else if (t.mode === 'group') {
-      // No cow and no weight: the server scores it against the mean of the group's current members.
-      body.targetType = 'GROUP';
-      body.animalGroupId = t.groupId;
-    } else if (t.mode === 'average') {
-      body.targetType = 'HERD';
-      body.targetWeightKg = t.weightKg;
-      body.targetMilkL = t.milkLitres;
+  return { kind: draft.kind, name: draft.name.trim(), items: itemsBody(draft.lines), ...targetBody(draft) };
+}
+
+/* ------------------------------------------------------------------ editing a saved recipe */
+
+/** What the edit form looked up about one feed item of the recipe. `item` null = it could not be read (offline, no permission). */
+export interface RecipeFeedLookup {
+  item: PickItem | null;
+  archived: boolean;
+}
+
+/** `GET /inventory/feed-items/:id` answers for an archived item too; `deletedAt` tells them apart. */
+export function toFeedLookup(raw: unknown): RecipeFeedLookup {
+  const r = rec(raw);
+  return { item: r ? toPickItem(r) : null, archived: r !== null && text(r.deletedAt) !== null };
+}
+
+/** The feed items to look up for the edit form. A pinned lot or a prepared batch has its own nutrition, but its item can still be archived. */
+export function feedItemIdsOf(detail: RecipeDetail): string[] {
+  return [...new Set(detail.lines.map((l) => l.feedItemId).filter((id): id is string => id !== null))];
+}
+
+/** The draft of a saved recipe. Two lines of the same source become one (the form has one row per feed): amounts add up. */
+export function draftFromRecipe(detail: RecipeDetail, feeds: ReadonlyMap<string, RecipeFeedLookup>, cowLabel: string): Draft {
+  const lines: DraftLine[] = [];
+  for (const l of detail.lines) {
+    const found = l.feedItemId !== null ? feeds.get(l.feedItemId) : undefined;
+    const plain = l.feedItemId !== null && l.feedItemBatchId === null;
+    const key = plain ? (l.feedItemId as string) : l.feedItemId !== null ? `${l.feedItemId}#${l.feedItemBatchId}` : `stock:${l.feedStockId}`;
+    const same = lines.findIndex((x) => x.item.id === key);
+    if (same >= 0) {
+      const prev = lines[same]!;
+      lines[same] = { ...prev, amountKg: Math.round(((prev.amountKg ?? 0) + l.amountKg) * 100) / 100 };
+      continue;
     }
+    // A plain line takes the item's own figures (null = not measured); a lot or a batch keeps what the server used for it.
+    const item: PickItem =
+      plain && found?.item
+        ? found.item
+        : { id: key, name: l.name, feedClass: found?.item?.feedClass ?? 'OTHER', nutrition: l.nutrition, pricePerKg: l.amountKg > 0 ? l.costTk / l.amountKg : null, stockKg: 0 };
+    const line: DraftLine = { item, amountKg: l.amountKg };
+    if (!plain) {
+      line.source =
+        l.feedItemId !== null
+          ? { feedItemId: l.feedItemId, feedItemBatchId: l.feedItemBatchId as string }
+          : { feedStockId: l.feedStockId ?? '' };
+    }
+    if (found?.archived) line.archived = true;
+    lines.push(line);
+  }
+  let target: DraftTarget = { mode: 'none' };
+  if (detail.kind === 'FEED_MIXTURE') {
+    if (detail.targetType === 'INDIVIDUAL') target = { mode: 'cow', cattleId: detail.cattleId ?? '', label: cowLabel };
+    else if (detail.targetType === 'GROUP') {
+      target = { mode: 'group', groupId: detail.groupRemoved ? '' : (detail.animalGroupId ?? ''), label: detail.groupName ?? '' };
+    } else target = { mode: 'average', weightKg: detail.targetWeightKg, milkLitres: detail.targetMilkL };
+  }
+  return { kind: detail.kind, name: detail.name, lines, target };
+}
+
+/**
+ * Body of `PATCH /feed/concentrations/:id`: only what changed. Ingredients left alone are not sent, so renaming a recipe
+ * never rewrites its amounts and is not refused because one of its feeds was archived since. Empty = nothing changed.
+ */
+export function buildUpdateBody(original: Draft, draft: Draft): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (draft.name.trim() !== original.name.trim()) body.name = draft.name.trim();
+  const items = itemsBody(draft.lines);
+  if (JSON.stringify(items) !== JSON.stringify(itemsBody(original.lines))) body.items = items;
+  const target = targetBody(draft);
+  if (JSON.stringify(target) !== JSON.stringify(targetBody(original))) {
+    Object.assign(body, target);
+    // The server clears the cow itself only when the recipe moves to a group.
+    if (original.target.mode === 'cow' && draft.target.mode === 'average') body.cattleId = null;
   }
   return body;
+}
+
+/** `draftError` plus the one rule of an edit: a changed ingredient list cannot keep an archived feed. */
+export function editError(original: Draft, draft: Draft): DraftError | null {
+  const base = draftError(draft);
+  if (base !== null) return base;
+  return 'items' in buildUpdateBody(original, draft) && draft.lines.some((l) => l.archived) ? 'archivedFeed' : null;
+}
+
+/* ------------------------------------------------------------------ where a recipe is used */
+
+export interface RecipeUsage {
+  /** Names of the active plans and live recipes that use it, plans first. */
+  names: string[];
+  /** At least one of those plans is applied to animals now. */
+  applied: boolean;
+}
+
+/** `GET /feed/concentrations/:id/usage`; null when the answer cannot be read, which the app says instead of "not used". */
+export function parseUsage(data: unknown): RecipeUsage | null {
+  const d = rec(data);
+  if (!d || !Array.isArray(d.plans) || !Array.isArray(d.recipes)) return null;
+  const rows = [...d.plans, ...d.recipes].map(rec);
+  return {
+    names: rows.map((r) => (r ? text(r.name) : null)).filter((n): n is string => n !== null),
+    applied: d.plans.some((p) => rec(p)?.applied === true),
+  };
 }
 
 /* ------------------------------------------------------------------ finalize */
