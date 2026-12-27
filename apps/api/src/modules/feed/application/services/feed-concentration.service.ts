@@ -449,7 +449,7 @@ export class FeedConcentrationService {
             select: { id: true, name: true },
             orderBy: { name: 'asc' },
           })
-        : [],
+        : ([] as { id: string; name: string }[]),
     ]);
     return {
       plans: plans.map((p) => ({

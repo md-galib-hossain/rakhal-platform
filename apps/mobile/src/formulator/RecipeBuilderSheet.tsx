@@ -19,7 +19,6 @@ import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
-import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
@@ -280,8 +279,11 @@ export function RecipeBuilderSheet({ visible, recipe = null, onClose, onSaved, t
                 </Text>
 
                 {recipe ? (
-                  <View style={{ gap: tokens.spacing.xs, alignItems: 'flex-start' }}>
-                    <StatusBadge tone="info" label={t(RECIPE_KIND_LABEL[recipe.kind])} testID={`${testID}-kind`} />
+                  <View style={{ gap: tokens.spacing.xs }}>
+                    {/* Text, not a badge: at 200% Bangla a badge here cut off its second word (seen on the emulator). */}
+                    <Text role="label" color="foreground" testID={`${testID}-kind`}>
+                      {t(RECIPE_KIND_LABEL[recipe.kind])}
+                    </Text>
                     {recipe.finalized ? (
                       <Text role="caption" color="mutedForeground" testID={`${testID}-finalized-note`}>
                         {t(recipe.kind === 'CONCENTRATE_TEMPLATE' ? 'formulator.builder.editFinalizedMixer' : 'formulator.builder.editFinalizedTmr')}
