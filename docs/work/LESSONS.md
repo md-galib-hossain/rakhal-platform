@@ -441,3 +441,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **Never edit an `ActivityLog` row on a shared farm in a test.** `timestamp` is part of the row hash, so the AQR trend spec's backdating made Demo Farm's chain badge red (29 rows). Run such specs on a throwaway farm.
 - **`deleteThrowawayOwner` alone leaves a farm that registered an animal behind, silently** (every step swallows its error). Delete tasks, notifications and schedules, reproduction profiles, cattle, `FarmSubscription`, `FarmModuleSettings` and `Breed` first, then check the farm is gone.
 - Demo Farm in an old dev DB stays "Tampering found": it also holds forks from before PR 227. That is old data, not a new bug.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-01, mobile subscription)
+
+- **A replayed `POST /billing/checkout` can come back `PENDING` with no redirect URL.** That is a payment still open, not a failure. Watch that invoice's status, not the subscription: a trial farm's subscription looks fine even when the payment failed.

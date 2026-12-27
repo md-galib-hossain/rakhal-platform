@@ -207,3 +207,10 @@ Use prefixed test rows: applying a plan creates cases or rounds.
 4. Apply, then check the animals on the web (Healthcare > Protocols). Apply again: they are reported as skipped.
 5. Edit and delete the plan.
 6. Bangla, dark theme, 200% font, keyboard over the lower fields, TalkBack (new controls).
+
+## Subscription (T-20261227-galib-01), checked on the device 2026-12-27 (no writes)
+
+- Pixel 8 emulator, Expo Go SDK 58, Metro from the worktree on 8083, demo owner on Demo Farm.
+- Seen: More > Subscription; plan cards with neighbours peeking; Free card with excluded features; renew sheet (keyboard open on the coupon field); dark theme at 200% font (cards, price buttons, sheet); Bangla at 1x light. TalkBack on: `uiautomator dump` labels of the screen and the sheet.
+- Not run: any submit (pay, coupon, downgrade, free activation), the waiting state after bKash, a trial or expired farm, a role without `subscription.manage`, spoken announcements, physical device, iOS.
+- By hand: on a test farm, choose a plan, accept the terms, Pay with bKash (sandbox), return to the app, press Check payment; cancel in bKash and use Start again.
