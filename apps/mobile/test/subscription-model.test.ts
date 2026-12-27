@@ -7,8 +7,7 @@ import {
   planAction,
   startIndex,
   yearlySaving,
-  type Subscription,
-} from '../src/subscription/subscription-model.ts';
+  type Subscription, daysLeft } from '../src/subscription/subscription-model.ts';
 
 const plans = parsePlans([
   { id: 'pro', name: 'Pro', monthly_price: 2500, yearly_price: 25000, limits: { max_cattle: null, max_farm_members: null }, features: ['reports.generate'] },
@@ -54,4 +53,12 @@ test('checkout outcomes: redirect, no gateway, free', () => {
   assert.equal(parseCheckout({ invoice: { ...invoice, status: 'PAID' }, checkout: null })?.invoiceStatus, 'PAID');
   assert.equal(parseCheckout({ invoice, checkout: null, idempotent: true })?.replayed, true);
   assert.equal(parseCheckout({}), null);
+});
+
+test('days left counts a part day and never goes below zero', () => {
+  const now = new Date('2026-12-27T12:00:00Z');
+  assert.equal(daysLeft('2026-12-28T00:00:00Z', now), 1);
+  assert.equal(daysLeft('2027-01-06T12:00:00Z', now), 10);
+  assert.equal(daysLeft('2026-12-01T00:00:00Z', now), 0);
+  assert.equal(daysLeft('not a date', now), 0);
 });

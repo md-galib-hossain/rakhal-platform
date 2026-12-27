@@ -262,3 +262,9 @@ const INVOICE_STATUS: Readonly<Record<string, { key: MessageKey; tone: InvoiceTo
 };
 export const invoiceStatus = (status: string): { key: MessageKey; tone: InvoiceTone } =>
   INVOICE_STATUS[status] ?? { key: 'billing.invoice.pending', tone: 'neutral' };
+
+/** Whole days until the plan ends, counting a part day as one; never negative. */
+export function daysLeft(expiresAt: string, now: Date): number {
+  const ms = new Date(expiresAt).getTime() - now.getTime();
+  return Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / 86_400_000)) : 0;
+}

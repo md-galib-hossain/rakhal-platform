@@ -6,9 +6,6 @@
 import { useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { Button } from '../components/actions/Button.tsx';
-import { Card } from '../components/display/Card.tsx';
-import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { Heading, Text } from '../components/primitives/Text.tsx';
@@ -19,8 +16,10 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { spacing } from '../theme/tokens.ts';
 import { CheckoutSheet, type Choice } from './CheckoutSheet.tsx';
+import { PaymentsList } from './PaymentsList.tsx';
 import { PlanCard, type CardTone } from './PlanCard.tsx';
-import { invoiceStatus, isFree, isUsable, planAction, startIndex, statusKey, type Period, type Plan, type Subscription } from './subscription-model.ts';
+import { StandingCard } from './StandingCard.tsx';
+import { isFree, isUsable, planAction, startIndex, type Period, type Plan } from './subscription-model.ts';
 import { useBilling } from './useBilling.ts';
 
 /** Card width as a share of the screen, so the next card shows at the edge. */
@@ -156,34 +155,7 @@ function Subscriptions() {
           {!canManage ? <Text color="mutedForeground">{t('billing.ownerOnly')}</Text> : null}
           <StandingCard sub={sub} canManage={canManage} cancelling={cancelling} onKeepPlan={() => void keepPlan()} />
 
-          <View style={{ gap: spacing.sm }}>
-            <Text role="title" accessibilityRole="header">
-              {t('billing.payments')}
-            </Text>
-            {invoices.status === 'error' ? (
-              <Button label={t('common.retry')} variant="secondary" size="md" onPress={billing.reload} testID="invoices-retry" />
-            ) : !invoices.data ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : invoices.data.length === 0 ? (
-              <Text color="mutedForeground">{t('billing.noPayments')}</Text>
-            ) : (
-              invoices.data.map((invoice) => {
-                const status = invoiceStatus(invoice.status);
-                return (
-                  <Card key={invoice.id} testID={`invoice-${invoice.id}`} style={{ gap: spacing.xs }}>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm }}>
-                      <Text role="label">{list.find((p) => p.id === invoice.planId)?.name ?? t('billing.plan')}</Text>
-                      <Text role="title">{format.money(invoice.total)}</Text>
-                    </View>
-                    <Text role="caption" color="mutedForeground">
-                      {[invoice.number, invoice.createdAt ? date(invoice.createdAt) : null].filter(Boolean).join(' · ')}
-                    </Text>
-                    <StatusBadge label={t(status.key)} tone={status.tone} singleLine />
-                  </Card>
-                );
-              })
-            )}
-          </View>
+          <PaymentsList invoices={invoices.data ?? undefined} failed={invoices.status === 'error'} plans={list} onRetry={billing.reload} />
         </View>
       </ScrollView>
 
@@ -200,46 +172,5 @@ function Subscriptions() {
         />
       ) : null}
     </View>
-  );
-}
-
-function StandingCard({ sub, canManage, cancelling, onKeepPlan }: { sub: Subscription; canManage: boolean; cancelling: boolean; onKeepPlan: () => void }) {
-  const { t } = useLocale();
-  const format = useFormat();
-  const usable = isUsable(sub.status);
-  const count = (used: number, max: number | null) =>
-    max === null ? format.number(used) : t('billing.ofLimit', { used: format.number(used), max: format.number(max) });
-  const tone = sub.status === 'ACTIVE' ? 'success' : sub.status === 'TRIALING' ? 'info' : 'warning';
-
-  return (
-    <Card testID="billing-standing" padding="lg" style={{ gap: spacing.sm }}>
-      <Text role="title" accessibilityRole="header">
-        {usable && sub.planName ? sub.planName : t('billing.noPlan')}
-      </Text>
-      <StatusBadge label={t(statusKey(sub.status))} tone={tone} singleLine testID="billing-status" />
-      {sub.expiresAt ? (
-        <Text color="mutedForeground">
-          {t(usable ? 'billing.validUntil' : 'billing.endedOn', { date: format.dateSafe(new Date(sub.expiresAt)) })}
-        </Text>
-      ) : null}
-      {usable ? (
-        <>
-          <Text>{t('billing.usageCattle', { count: count(sub.usageCattle, sub.maxCattle) })}</Text>
-          <Text>{t('billing.usageMembers', { count: count(sub.usageMembers, sub.maxMembers) })}</Text>
-        </>
-      ) : (
-        <Text color="warningText">{t('billing.expiredNote')}</Text>
-      )}
-      {sub.pendingPlanName && sub.pendingAt ? (
-        <View style={{ gap: spacing.sm }} testID="billing-pending-change">
-          <Text color="mutedForeground">
-            {t('billing.pendingChange', { plan: sub.pendingPlanName, date: format.dateSafe(new Date(sub.pendingAt)) })}
-          </Text>
-          {canManage ? (
-            <Button label={t('billing.keepPlan')} variant="secondary" size="md" loading={cancelling} onPress={onKeepPlan} testID="billing-keep-plan" />
-          ) : null}
-        </View>
-      ) : null}
-    </Card>
   );
 }
