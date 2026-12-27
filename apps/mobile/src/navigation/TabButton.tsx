@@ -34,6 +34,7 @@ import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { ClockIcon } from '../cattle/CattleIcons.tsx';
 import { ReproductionIcon } from '../reproduction/ReproductionIcon.tsx';
 import { SubscriptionIcon } from '../subscription/SubscriptionIcon.tsx';
 import { splitsWord } from './label-wrap.ts';
@@ -79,6 +80,8 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <SalesIcon size={size} color={color} focused={isFocused} />;
     case 'reproduction':
       return <ReproductionIcon size={size} color={color} focused={isFocused} />;
+    case 'activity':
+      return <ClockIcon size={size} color={color} />;
     case 'subscription':
       return <SubscriptionIcon size={size} color={color} focused={isFocused} />;
     case 'settings':

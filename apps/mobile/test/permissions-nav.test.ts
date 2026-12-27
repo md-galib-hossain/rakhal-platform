@@ -30,7 +30,7 @@ test('canAny: any one of the permissions is enough; an empty list is no requirem
 });
 
 test('owner (*) sees every tab, Feeding before Events', () => {
-  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'feed', 'events', 'health', 'healthPlans', 'inventory', 'purchasing', 'sales', 'finance', 'tasks', 'formulator', 'reproduction', 'subscription', 'more']);
+  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'feed', 'events', 'health', 'healthPlans', 'inventory', 'purchasing', 'sales', 'finance', 'tasks', 'formulator', 'reproduction', 'activity', 'subscription', 'more']);
 });
 
 test('healthcare.read alone adds only the Healthcare tab', () => {
