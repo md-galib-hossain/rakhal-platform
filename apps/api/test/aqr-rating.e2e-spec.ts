@@ -78,7 +78,11 @@ describe('AQR rating + scoreboard (e2e)', () => {
         (['MORNING', 'EVENING'] as const).map((session) => ({
           farmId: farm.farmId,
           cattleId: id,
-          logDate: day(n),
+          // Some old rows carry a time of day; they still count as one day.
+          logDate:
+            session === 'EVENING'
+              ? new Date(day(n).getTime() + 8 * 3_600_000)
+              : day(n),
           session,
           yieldL: litres / 2,
           disposition: 'SALEABLE' as const,

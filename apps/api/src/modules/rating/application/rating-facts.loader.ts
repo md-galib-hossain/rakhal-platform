@@ -285,17 +285,20 @@ export class RatingFactsLoader {
     });
   }
 
-  /** Farm-wide litres per day, with whether each day was logged on time. */
+  /**
+   * Farm-wide litres per day, with whether each day was logged on time. Rows are grouped by calendar day: some old
+   * `logDate` values carry a time of day, and grouping by the raw value counted one day several times.
+   */
   async milkDays(farmId: string, today: Date): Promise<FarmMilkDay[]> {
     return this.prisma.$queryRaw<FarmMilkDay[]>`
-      SELECT "logDate" AS day,
+      SELECT date_trunc('day', "logDate") AS day,
              SUM("yieldL")::float8 AS litres,
-             MIN("createdAt") < "logDate" + make_interval(days => ${FARM_RULES.onTimeDays + 1}::int) AS "onTime"
+             MIN("createdAt") < date_trunc('day', MIN("logDate")) + make_interval(days => ${FARM_RULES.onTimeDays + 1}::int) AS "onTime"
       FROM "MilkLogEntry"
       WHERE "farmId" = ${farmId}
         AND "logDate" >= ${back(today, STREAK_LOOKBACK_DAYS)}
-        AND "logDate" <= ${today}
-      GROUP BY "logDate"`;
+        AND "logDate" < ${back(today, -1)}
+      GROUP BY 1`;
   }
 
   // ---- helpers ------------------------------------------------------------
@@ -376,11 +379,11 @@ export class RatingFactsLoader {
         ) l ON TRUE
         WHERE c."farmId" = ${farmId} AND c."herdStatus" = 'ACTIVE' AND c."deletedAt" IS NULL ${only}
       ), per_day AS (
-        SELECT m."cattleId", m."logDate", SUM(m."yieldL") AS litres, BOOL_OR(m."anomalyFlag") AS dropped
+        SELECT m."cattleId", date_trunc('day', m."logDate") AS "logDate", SUM(m."yieldL") AS litres, BOOL_OR(m."anomalyFlag") AS dropped
         FROM span s
         JOIN "MilkLogEntry" m
           ON m."cattleId" = s."cattleId" AND m."logDate" >= s."from" AND m."logDate" < s."to"
-        GROUP BY m."cattleId", m."logDate"
+        GROUP BY 1, 2
       )
       SELECT "cattleId",
              COUNT(*)::int AS days,
