@@ -106,7 +106,8 @@ describe('SubscriptionScreen', () => {
     expect(screen.getByTestId('plan-starter-current')).toBeTruthy();
     expect(label('plan-starter-reports.generate-no')).toBe('Not included: Reports, also scheduled');
     expect(label('plan-pro-reports.generate-yes')).toBe('Included: Reports, also scheduled');
-    expect(screen.getByText('Cattle: 42 of 100')).toBeTruthy();
+    expect(screen.getByText('42 of 100')).toBeTruthy();
+    expect(screen.getByLabelText('Cattle: 42 of 100')).toBeTruthy();
   });
 
   it('a member without subscription.manage gets no price buttons', async () => {
