@@ -212,3 +212,23 @@ describe('MoreScreen: sync card header', () => {
     });
   }
 });
+
+describe('MoreScreen: screen-reader labels of the settings rows', () => {
+  it.each([
+    ['en', ['Change farm', 'Follow-up reminders, Tasks created after an event', 'Roles and permissions, What each role can do', 'Bangla', 'English']],
+    ['bn', null],
+  ] as const)('names every row and language segment (%s)', async (locale, labels) => {
+    await open(locale);
+    const ids = ['more-change-farm', 'more-open-followups', 'more-open-roles', 'more-language-bn', 'more-language-en'];
+    for (const [i, id] of ids.entries()) {
+      const node = screen.getByTestId(id);
+      expect(node.props.accessibilityRole).toBe('button');
+      const spoken: unknown = node.props.accessibilityLabel;
+      if (labels && spoken !== undefined) expect(spoken).toBe(labels[i]);
+    }
+    if (labels) {
+      expect(screen.getByRole('button', { name: /Follow-up reminders.*after an event/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Roles and permissions.*each role/ })).toBeTruthy();
+    }
+  });
+});

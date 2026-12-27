@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
-import { Card } from '../components/display/Card.tsx';
+import { ListRow } from '../components/display/ListRow.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
-import { Heading, Text } from '../components/primitives/Text.tsx';
+import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { MoonIcon, SunCloudIcon, SunIcon } from '../milk/MilkCustomIcons.tsx';
 import {
@@ -26,6 +26,8 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FollowUpsSheet } from '../settings/FollowUpsSheet.tsx';
 import { RolesSheet } from '../settings/RolesSheet.tsx';
+import { ButtonPair } from '../settings/SettingsSheetFrame.tsx';
+import { Divider, IconTile, RowTitle, Segmented, SettingsGroup } from '../settings/SettingsGroup.tsx';
 import type { ThemePref } from '../theme/theme-pref.ts';
 
 const THEME_PREFS: readonly ThemePref[] = ['system', 'light', 'dark'];
@@ -184,165 +186,99 @@ export function MoreScreen() {
   const params = pill.params?.count !== undefined ? { count: format.numberSafe(pill.params.count as number) } : undefined;
   const pillLabel = t(pill.key, params);
 
+  const rowPadding = { padding: tokens.spacing.md, gap: tokens.spacing.sm };
+  const initial = (user?.name ?? farmName ?? '').trim().charAt(0).toUpperCase();
+
   return (
     <ScrollView
       testID="screen-more"
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: tokens.spacing.xl, gap: tokens.spacing.lg }}
+      style={{ flex: 1, backgroundColor: colors.card }}
+      contentContainerStyle={{ padding: tokens.spacing.md, paddingBottom: tokens.spacing.xl, gap: tokens.spacing.lg }}
     >
-      <Heading role="h2">{t('more.account')}</Heading>
-      <Text>{user ? user.name : t('home.signedIn')}</Text>
-      {farmName ? <Text color="mutedForeground">{farmName}</Text> : null}
-      <Button label={t('home.changeFarm')} variant="secondary" onPress={() => router.push('/farm')} />
-      <Button label={t('home.signOut')} variant="ghost" size="md" onPress={onSignOut} testID="sign-out" />
+      <Text role="title" accessibilityRole="header" style={{ fontWeight: '700' }}>
+        {t('nav.settings')}
+      </Text>
 
-      {/* Settings / Language Section */}
-      <Card testID="more-language-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Heading role="h2">{t('common.language')}</Heading>
+      <SettingsGroup title={t('more.account')}>
+        <View style={{ ...rowPadding, flexDirection: 'row', alignItems: 'center' }}>
           <View
-            style={{
-              flexDirection: 'row',
-              borderRadius: tokens.radius.full,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
-              overflow: 'hidden',
-            }}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ width: 48, height: 48, borderRadius: tokens.radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('language.bn')}
-              accessibilityState={{ selected: locale === 'bn' }}
-              testID="more-language-bn"
-              onPress={() => setLocale('bn')}
-              style={{
-                paddingVertical: tokens.spacing.xs,
-                paddingHorizontal: tokens.spacing.md,
-                minWidth: 48,
-                minHeight: 36,
-                borderRadius: tokens.radius.full,
-                backgroundColor: locale === 'bn' ? colors.primary : colors.card,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text
-                weight="semibold"
-                color={locale === 'bn' ? 'primaryForeground' : 'foreground'}
-                style={{ fontSize: 13 }}
-              >
-                বাং
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('language.en')}
-              accessibilityState={{ selected: locale === 'en' }}
-              testID="more-language-en"
-              onPress={() => setLocale('en')}
-              style={{
-                paddingVertical: tokens.spacing.xs,
-                paddingHorizontal: tokens.spacing.md,
-                minWidth: 48,
-                minHeight: 36,
-                borderRadius: tokens.radius.full,
-                backgroundColor: locale === 'en' ? colors.primary : colors.card,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text
-                weight="semibold"
-                color={locale === 'en' ? 'primaryForeground' : 'foreground'}
-                style={{ fontSize: 13 }}
-              >
-                EN
-              </Text>
-            </Pressable>
+            <Text role="title" color="primaryForeground">
+              {initial}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text role="title">{user ? user.name : t('home.signedIn')}</Text>
+            {farmName ? <Text color="mutedForeground">{farmName}</Text> : null}
           </View>
         </View>
-      </Card>
+        <Divider />
+        <ListRow
+          title={t('home.changeFarm')}
+          leading={<IconTile name="farm" />}
+          onPress={() => router.push('/farm')}
+          testID="more-change-farm"
+        />
+      </SettingsGroup>
 
-      {/* Theme: stored per device; "system" follows the phone setting. */}
-      <Card testID="more-theme-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-        <Heading role="h2">{t('common.theme')}</Heading>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
-          {THEME_PREFS.map((value) => {
-            const selected = preference === value;
-            return (
-              <PressableSurface
-                key={value}
-                accessibilityRole="button"
-                accessibilityLabel={t(`theme.${value}`)}
-                accessibilityState={{ selected }}
-                pressedStyle="overlay"
-                onPress={() => setPreference(value)}
-                testID={`more-theme-${value}`}
-                style={{
-                  flexGrow: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: tokens.spacing.xs,
-                  minHeight: tokens.touchTarget.min,
-                  paddingHorizontal: tokens.spacing.md,
-                  borderRadius: tokens.radius.lg,
-                  borderWidth: 1,
-                  borderColor: selected ? colors.primaryEdge : colors.border,
-                  backgroundColor: selected ? colors.primary : colors.card,
-                }}
-              >
-                {selected ? <Glyph name="check" size={16} color="primaryForeground" /> : null}
-                <Text role="label" color={selected ? 'primaryForeground' : 'foreground'}>
-                  {t(`theme.${value}`)}
-                </Text>
-              </PressableSurface>
-            );
-          })}
+      <SettingsGroup title={t('more.preferences')}>
+        <View testID="more-language-section" style={rowPadding}>
+          <RowTitle icon="language" title={t('common.language')} />
+          <Segmented
+            value={locale}
+            onChange={setLocale}
+            segments={[
+              { value: 'bn', label: 'বাংলা', accessibilityLabel: t('language.bn'), testID: 'more-language-bn' },
+              { value: 'en', label: 'English', accessibilityLabel: t('language.en'), testID: 'more-language-en' },
+            ]}
+          />
         </View>
-      </Card>
+        <Divider />
+        {/* Theme is stored per device; "system" follows the phone setting. */}
+        <View testID="more-theme-section" style={rowPadding}>
+          <RowTitle icon="theme" title={t('common.theme')} />
+          <Segmented
+            value={preference}
+            onChange={setPreference}
+            segments={THEME_PREFS.map((value) => ({ value, label: t(`theme.${value}`), testID: `more-theme-${value}` }))}
+          />
+        </View>
+      </SettingsGroup>
 
       {/* Milking Sessions Configuration (gated by settings.milk-sessions-manage) */}
       {canManageSessions ? (
-        <Card testID="more-milk-sessions-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-          <Heading role="h2">{t('more.milkSessions.title')}</Heading>
-          <Text role="caption" color="mutedForeground">
+        <SettingsGroup title={t('more.milkSessions.title')} testID="more-milk-sessions-section">
+          <Text role="caption" color="mutedForeground" style={{ padding: tokens.spacing.md, paddingBottom: tokens.spacing.xs }}>
             {t('more.milkSessions.description')}
           </Text>
-
-          <View style={{ gap: tokens.spacing.xs, marginTop: tokens.spacing.xs }}>
-            {DEFAULT_SESSIONS.map((s) => {
-              const isActive = selectedSessions.includes(s);
-              return (
+          {DEFAULT_SESSIONS.map((s) => {
+            const isActive = selectedSessions.includes(s);
+            return (
+              <View key={s}>
                 <PressableSurface
-                  key={s}
                   accessibilityRole="checkbox"
                   accessibilityLabel={t(SESSION_LABEL_KEYS[s])}
                   accessibilityState={{ checked: isActive }}
                   pressedStyle="overlay"
+                  focusInset
                   onPress={() => toggleSession(s)}
                   testID={`more-milk-session-${s.toLowerCase()}`}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingVertical: tokens.spacing.sm,
-                    paddingHorizontal: tokens.spacing.md,
-                    borderRadius: tokens.radius.lg,
-                    borderWidth: 1,
-                    borderColor: isActive ? colors.primaryEdge : colors.border,
-                    backgroundColor: isActive ? colors.successTint : colors.card,
+                    gap: tokens.spacing.sm,
                     minHeight: tokens.touchTarget.min,
+                    paddingHorizontal: tokens.spacing.md,
+                    paddingVertical: tokens.spacing.sm,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
-                    {renderSessionIcon(s, isActive)}
-                    <Text role="label" color={isActive ? 'foreground' : 'mutedForeground'}>
-                      {t(SESSION_LABEL_KEYS[s])}
-                    </Text>
-                  </View>
-
+                  <View style={{ width: 36, alignItems: 'center' }}>{renderSessionIcon(s, isActive)}</View>
+                  <Text role="label" color={isActive ? 'foreground' : 'mutedForeground'} style={{ flex: 1 }}>
+                    {t(SESSION_LABEL_KEYS[s])}
+                  </Text>
                   <View
                     style={{
                       width: 24,
@@ -358,10 +294,11 @@ export function MoreScreen() {
                     {isActive ? <Glyph name="check" size={16} color="primaryForeground" /> : null}
                   </View>
                 </PressableSurface>
-              );
-            })}
-          </View>
-
+                <Divider />
+              </View>
+            );
+          })}
+          <View style={rowPadding}>
           {sessionsFeedback ? (
             <View
               testID="more-milk-sessions-feedback"
@@ -390,7 +327,7 @@ export function MoreScreen() {
             </View>
           ) : null}
 
-          <View style={{ marginTop: tokens.spacing.xs }}>
+          <View>
             <Button
               label={t('milk.saveSessions')}
               variant="primary"
@@ -401,98 +338,77 @@ export function MoreScreen() {
               testID="more-milk-sessions-save"
             />
           </View>
-        </Card>
+          </View>
+        </SettingsGroup>
       ) : null}
 
       {canReadSettings ? (
-        <>
-          <Card testID="more-followups-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-            <Heading role="h2">{t('followUps.title')}</Heading>
-            <Text role="body" color="mutedForeground">
-              {t('followUps.description')}
-            </Text>
-            <Button
-              label={t('settings.open')}
-              accessibilityLabel={t('followUps.title')}
-              variant="secondary"
-              size="md"
+        <SettingsGroup title={t('more.farmSettings')}>
+          <View testID="more-followups-section">
+            <ListRow
+              title={t('followUps.title')}
+              subtitle={t('more.followUpsHint')}
+              leading={<IconTile name="bell" />}
               onPress={() => setFarmSheet('followUps')}
               testID="more-open-followups"
             />
-          </Card>
-          <Card testID="more-roles-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-            <Heading role="h2">{t('roles.title')}</Heading>
-            <Text role="body" color="mutedForeground">
-              {t('roles.description')}
-            </Text>
-            <Button
-              label={t('settings.open')}
-              accessibilityLabel={t('roles.title')}
-              variant="secondary"
-              size="md"
+          </View>
+          <Divider />
+          <View testID="more-roles-section">
+            <ListRow
+              title={t('roles.title')}
+              subtitle={t('more.rolesHint')}
+              leading={<IconTile name="shield" />}
               onPress={() => setFarmSheet('roles')}
               testID="more-open-roles"
             />
-          </Card>
-        </>
+          </View>
+        </SettingsGroup>
       ) : null}
       {farmSheet === 'followUps' ? <FollowUpsSheet onClose={() => setFarmSheet(null)} /> : null}
       {farmSheet === 'roles' ? <RolesSheet onClose={() => setFarmSheet(null)} /> : null}
 
-      {/* Detailed Sync & Offline Status Section */}
-      <Card testID="more-sync-section" padding="lg" style={{ gap: tokens.spacing.sm }}>
-        {/* At large text the badge drops under a full-width title; a content-sized Bangla title loses its last word. */}
-        <View
-          testID="more-sync-header"
-          style={
-            stackSyncHeader
-              ? { flexDirection: 'column', gap: tokens.spacing.sm }
-              : {
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: tokens.spacing.sm,
-                }
-          }
-        >
-          <Heading role="h2">{t('more.sync')}</Heading>
-          <StatusBadge label={pillLabel} tone={pill.tone} testID="more-sync-badge" />
-        </View>
+      <SettingsGroup title={t('more.data')} testID="more-sync-section">
+        <View style={rowPadding}>
+          {/* At large text the badge drops under a full-width title; a content-sized Bangla title loses its last word. */}
+          <View
+            testID="more-sync-header"
+            style={
+              stackSyncHeader
+                ? { flexDirection: 'column', gap: tokens.spacing.sm }
+                : {
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: tokens.spacing.sm,
+                  }
+            }
+          >
+            <RowTitle icon="sync" title={t('more.sync')} />
+            <StatusBadge label={pillLabel} tone={pill.tone} testID="more-sync-badge" />
+          </View>
 
-        <Text role="body" color="mutedForeground" testID="more-last-updated">
-          {sync.snapshot.lastSyncedAt !== null
-            ? t('more.lastSynced', { time: format.dateTimeSafe(sync.snapshot.lastSyncedAt) })
-            : t('more.neverSynced')}
-        </Text>
-
-        {sync.snapshot.waiting > 0 ? (
-          <Text role="body" color="warningText" testID="more-pending-count">
-            {t('more.pendingCount', { count: format.numberSafe(sync.snapshot.waiting) })}
+          <Text role="body" color="mutedForeground" testID="more-last-updated">
+            {sync.snapshot.lastSyncedAt !== null
+              ? t('more.lastSynced', { time: format.dateTimeSafe(sync.snapshot.lastSyncedAt) })
+              : t('more.neverSynced')}
           </Text>
-        ) : null}
 
-        <View style={{ flexDirection: 'row', gap: tokens.spacing.sm, marginTop: tokens.spacing.xs }}>
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('sync.sheet.syncNow')}
-              variant="secondary"
-              size="md"
-              onPress={() => void sync.syncNow()}
-              testID="more-sync-now"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              label={t('more.viewSyncSheet')}
-              variant="secondary"
-              size="md"
-              onPress={() => setShowSyncSheet(true)}
-              testID="more-view-sync-sheet"
-            />
-          </View>
+          {sync.snapshot.waiting > 0 ? (
+            <Text role="body" color="warningText" testID="more-pending-count">
+              {t('more.pendingCount', { count: format.numberSafe(sync.snapshot.waiting) })}
+            </Text>
+          ) : null}
+
+          <ButtonPair>
+            <Button label={t('sync.sheet.syncNow')} variant="secondary" size="md" onPress={() => void sync.syncNow()} testID="more-sync-now" />
+            <Button label={t('more.viewSyncSheet')} variant="secondary" size="md" onPress={() => setShowSyncSheet(true)} testID="more-view-sync-sheet" />
+          </ButtonPair>
         </View>
-      </Card>
+      </SettingsGroup>
+
+      <Button label={t('home.signOut')} variant="secondary" onPress={onSignOut} testID="sign-out" />
 
       <SyncSheet visible={showSyncSheet} onClose={() => setShowSyncSheet(false)} />
 
