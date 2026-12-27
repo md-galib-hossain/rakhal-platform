@@ -19,7 +19,7 @@ Rakhal: a dairy-farm SaaS for Bangladesh (Bangla-first, currency BDT). One pnpm 
 Packages export TypeScript source (no `dist`).
 
 ## Read before you start
-- `docs/work/README.md` (claims, lifecycle, where knowledge goes) and `docs/work/LESSONS.md` (traps already hit).
+- `docs/work/README.md` (claims, lifecycle, where knowledge goes) and `docs/work/LESSONS-INDEX.md` (traps by topic; open the entries you need in `LESSONS.md`).
 - `docs/mobile/M4-mobile-plan-2026-11-15.md`: the mobile plan: requirements, work packages (WP4..WP13), owner decisions (D1..D10), risks. **Source of truth for mobile.**
 - `docs/decisions/ADR-005-mobile-app-in-monorepo.md`, `ADR-006-offline-sync.md` (outbox, idempotency keys, conflict rules; read the "Implementation notes" sections).
 - `docs/mobile/device-testing.md`: how to run and check the app on the Android emulator.
@@ -33,7 +33,7 @@ Tasks are tracked as one file each in `docs/work/claims/<id>.md` (status, agent,
 3. **Branch/worktree from `origin/develop`**, and make the claim file the **first commit** of the branch (status `active`).
 4. **Work only inside your claim's `paths`.** Never edit files covered by another `active`/`review` claim. If you need a file outside your `paths`: extend `paths` in your own claim in the same PR (CI re-checks overlap), or ask the owner. Files listed under `shared` (i18n messages, pull entries) may be appended to by several tasks: append only, rebase carefully.
 5. **Keep it current:** bump `updated` when you push (`node scripts/work.mjs status <id> <status>` does it), append notes to the claim body. Open PR: status `review`. Last commit before merge: `done`, plus the plan row and `docs/mobile/HANDOVER.md` "What is built". Stop early: `abandoned` with a handover note.
-6. **Record knowledge where it belongs** (ADR notes, plan row, claim, `docs/work/LESSONS.md` for traps, HANDOVER): table in `docs/work/README.md`. A trap you hit goes into LESSONS in the same PR.
+6. **Record knowledge where it belongs** (ADR notes, plan row, claim, `docs/work/LESSONS.md` for traps, HANDOVER): table in `docs/work/README.md`. A trap you hit goes into LESSONS in the same PR, with its line in `LESSONS-INDEX.md`.
 7. Run `node scripts/work.mjs check --no-network` before you push. Exempt from a claim: branches `hotfix/*`, label `no-claim`, PRs touching only `docs/work/**`.
 
 ## Ground rules (violations are review blockers)
