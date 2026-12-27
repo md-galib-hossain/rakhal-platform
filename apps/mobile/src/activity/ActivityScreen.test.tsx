@@ -78,6 +78,24 @@ describe('ActivityScreen', () => {
     await act(async () => {});
   });
 
+  it('folds and unfolds the entries of a date, and still reaches older dates while folded', async () => {
+    const older = { ...entry('old'), timestamp: '2026-12-19T06:00:00.000Z' };
+    await open((url) => (url.includes('cursor=c2') ? page([older]) : page([entry('a')], 'c2')));
+    await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
+    const header = screen.getByTestId('activity-day-2026-12-20');
+    expect(header).toBeExpanded();
+    expect(screen.getByLabelText('20 Dec, 2026')).toBeTruthy();
+
+    await fireEvent.press(header);
+    expect(screen.queryByTestId('activity-entry-a')).toBeNull();
+    expect(screen.getByTestId('activity-day-2026-12-20')).toBeCollapsed();
+    await waitFor(() => expect(screen.getByTestId('activity-entry-old')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('activity-day-2026-12-20'));
+    expect(screen.getByTestId('activity-entry-a')).toBeTruthy();
+    await act(async () => {});
+  });
+
   it('does not load more on scroll while a search is typed', async () => {
     const { urls } = await open(() => page([entry('a')], 'c2'));
     await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());

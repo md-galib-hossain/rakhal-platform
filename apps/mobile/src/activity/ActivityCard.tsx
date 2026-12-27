@@ -100,7 +100,7 @@ export const ActivityCard = memo(function ActivityCard({ entry, onOpenAnimal }: 
           testID={`activity-animal-${entry.id}`}
           style={{ minHeight: tokens.touchTarget.min, flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}
         >
-          <Text role="label" color="primary">
+          <Text role="label" color="primary" style={{ flex: 1 }}>
             {t('activity.viewAnimal')}
           </Text>
           <ChevronRightIcon size={16} color={colors.primary} />
