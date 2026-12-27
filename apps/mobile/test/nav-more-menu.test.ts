@@ -10,7 +10,7 @@ test('bar shows exactly Home, Animal, Milk, Feeding', () => {
 });
 
 test('owner sees every More item in order', () => {
-  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator', 'purchasing', 'sales', 'finance', 'inventory', 'activity', 'subscription', 'settings']);
+  assert.deepEqual(keys(['*']), ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator', 'scoreboard', 'purchasing', 'sales', 'finance', 'inventory', 'activity', 'subscription', 'settings']);
 });
 
 test('More items follow permissions; Settings is always there', () => {
@@ -46,7 +46,7 @@ test('isMorePath marks the screens reached through More', () => {
 test('areas group items: Purchasing, Sales and Inventory share Business; empty areas are dropped', () => {
   const shape = (granted: string[] | null) => visibleMoreGroups(granted).map((g) => [g.key, g.items.map((i) => i.key)]);
   assert.deepEqual(shape(['*']), [
-    ['farm', ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator']],
+    ['farm', ['events', 'reproduction', 'health', 'healthPlans', 'tasks', 'formulator', 'scoreboard']],
     ['business', ['purchasing', 'sales', 'finance', 'inventory']],
     ['app', ['activity', 'subscription', 'settings']],
   ]);

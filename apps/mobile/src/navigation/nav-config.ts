@@ -24,6 +24,7 @@ export type TabKey =
   | 'tasks'
   | 'formulator'
   | 'reproduction'
+  | 'scoreboard'
   | 'activity'
   | 'subscription'
   | 'more';
@@ -48,6 +49,7 @@ export interface TabConfig {
     | '/tasks'
     | '/formulator'
     | '/reproduction'
+    | '/scoreboard'
     | '/activity'
     | '/subscription'
     | '/more';
@@ -88,6 +90,13 @@ export const TABS: readonly TabConfig[] = [
     labelKey: 'nav.reproduction',
     permission: 'reproduction.read',
   },
+  {
+    key: 'scoreboard',
+    routeName: 'scoreboard',
+    href: '/scoreboard',
+    labelKey: 'nav.scoreboard',
+    permission: 'scoreboard.read',
+  },
   { key: 'activity', routeName: 'activity', href: '/activity', labelKey: 'activity.title', permission: 'activity.read' },
   {
     key: 'subscription',
@@ -111,7 +120,7 @@ export function tabByHref(href: string): TabConfig | undefined {
 /** Tabs drawn in the bottom bar itself. Every other tab, plus the extra screens, lives in the More sheet. */
 export const BAR_TAB_KEYS: readonly TabKey[] = ['home', 'cattle', 'milk', 'feed'];
 
-export type MoreItemKey = 'inventory' | 'purchasing' | 'sales' | 'finance' | 'tasks' | 'events' | 'health' | 'healthPlans' | 'formulator' | 'reproduction' | 'activity' | 'subscription' | 'settings';
+export type MoreItemKey = 'inventory' | 'purchasing' | 'sales' | 'finance' | 'tasks' | 'events' | 'health' | 'healthPlans' | 'formulator' | 'reproduction' | 'scoreboard' | 'activity' | 'subscription' | 'settings';
 
 /** An area of the More sheet: related items shown together under one header. */
 export type MoreGroupKey = 'farm' | 'business' | 'app';
@@ -120,7 +129,7 @@ export interface MoreItem {
   key: MoreItemKey;
   group: MoreGroupKey;
   /** Where the item goes. Inventory, Purchasing, Tasks, Events, Formulator and Settings are hidden tabs (the bottom bar stays). */
-  href: '/inventory' | '/purchasing' | '/sales' | '/finance' | '/tasks' | '/events' | '/health' | '/health-plans' | '/formulator' | '/reproduction' | '/activity' | '/subscription' | '/more';
+  href: '/inventory' | '/purchasing' | '/sales' | '/finance' | '/tasks' | '/events' | '/health' | '/health-plans' | '/formulator' | '/reproduction' | '/scoreboard' | '/activity' | '/subscription' | '/more';
   labelKey: MessageKey;
   permission: Permission | null;
 }
@@ -145,6 +154,7 @@ export const MORE_ITEMS: readonly MoreItem[] = [
   { key: 'healthPlans', group: 'farm', href: '/health-plans', labelKey: 'nav.healthPlans', permission: 'healthcare.read' },
   { key: 'tasks', group: 'farm', href: '/tasks', labelKey: 'nav.tasks', permission: 'task.read' },
   { key: 'formulator', group: 'farm', href: '/formulator', labelKey: 'nav.formulator', permission: 'feed.read' },
+  { key: 'scoreboard', group: 'farm', href: '/scoreboard', labelKey: 'nav.scoreboard', permission: 'scoreboard.read' },
   { key: 'purchasing', group: 'business', href: '/purchasing', labelKey: 'nav.purchasing', permission: 'purchasing.read' },
   { key: 'sales', group: 'business', href: '/sales', labelKey: 'nav.sales', permission: 'sales.read' },
   { key: 'finance', group: 'business', href: '/finance', labelKey: 'nav.finance', permission: 'finance.read' },
