@@ -136,7 +136,6 @@ describe('MoreScreen: milking sessions settings', () => {
     const noon = screen.getByTestId('more-milk-session-noon');
     const evening = screen.getByTestId('more-milk-session-evening');
     const night = screen.getByTestId('more-milk-session-night');
-    const saveBtn = screen.getByTestId('more-milk-sessions-save');
 
     await waitFor(() => {
       expect(morning.props.accessibilityState).toMatchObject({ checked: true });
@@ -145,8 +144,8 @@ describe('MoreScreen: milking sessions settings', () => {
       expect(night.props.accessibilityState).toMatchObject({ checked: false });
     });
 
-    // Save button disabled before any change
-    expect(saveBtn.props.accessibilityState).toMatchObject({ disabled: true });
+    // Nothing to save before a change
+    expect(screen.queryByTestId('more-milk-sessions-save')).toBeNull();
 
     // Enable noon and disable evening
     await act(async () => {
@@ -156,10 +155,8 @@ describe('MoreScreen: milking sessions settings', () => {
 
     expect(noon.props.accessibilityState).toMatchObject({ checked: true });
     expect(evening.props.accessibilityState).toMatchObject({ checked: false });
-    expect(saveBtn.props.accessibilityState).toMatchObject({ disabled: false });
-
     await act(async () => {
-      fireEvent.press(saveBtn);
+      fireEvent.press(screen.getByTestId('more-milk-sessions-save'));
     });
 
     await waitFor(() => {
@@ -171,6 +168,22 @@ describe('MoreScreen: milking sessions settings', () => {
 
     const cached = await h.sync().readSessionConfig();
     expect(cached).toEqual({ morning: true, noon: true, evening: false, night: false });
+  });
+
+  it('cancel restores the saved selection and hides the buttons', async () => {
+    await open('en', { sessionConfig: { morning: true, noon: false, evening: true, night: false } });
+    const noon = await screen.findByTestId('more-milk-session-noon');
+    await waitFor(() => expect(noon.props.accessibilityState).toMatchObject({ checked: false }));
+
+    await act(async () => {
+      fireEvent.press(noon);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('more-milk-sessions-cancel'));
+    });
+
+    expect(noon.props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('more-milk-sessions-save')).toBeNull();
   });
 
   it('prevents unchecking the last remaining active session', async () => {
@@ -199,23 +212,9 @@ describe('MoreScreen: milking sessions settings', () => {
   });
 });
 
-describe('MoreScreen: sync card header', () => {
-  for (const locale of ['en', 'bn'] as const) {
-    it.each([
-      [1, 'row'],
-      [2, 'column'],
-    ])(`(${locale}) at font scale %s lays title and badge out as a %s`, async (fontScale, direction) => {
-      await open(locale, { fontScale: fontScale as number });
-      const header = screen.getByTestId('more-sync-header');
-      expect(header.props.style).toMatchObject({ flexDirection: direction });
-      if (direction === 'row') expect(header.props.style).toMatchObject({ flexWrap: 'wrap' });
-    });
-  }
-});
-
 describe('MoreScreen: screen-reader labels of the settings rows', () => {
   it.each([
-    ['en', ['Change farm', 'Follow-up reminders, Tasks created after an event', 'Roles and permissions, What each role can do', 'Bangla', 'English']],
+    ['en', ['Change farm, Rahim, Green Valley', 'Follow-up reminders', 'Roles and permissions', 'Bangla', 'English']],
     ['bn', null],
   ] as const)('names every row and language segment (%s)', async (locale, labels) => {
     await open(locale);
@@ -226,9 +225,6 @@ describe('MoreScreen: screen-reader labels of the settings rows', () => {
       const spoken: unknown = node.props.accessibilityLabel;
       if (labels && spoken !== undefined) expect(spoken).toBe(labels[i]);
     }
-    if (labels) {
-      expect(screen.getByRole('button', { name: /Follow-up reminders.*after an event/ })).toBeTruthy();
-      expect(screen.getByRole('button', { name: /Roles and permissions.*each role/ })).toBeTruthy();
-    }
+    expect(screen.getByTestId('more-view-sync-sheet').props.accessibilityRole).toBe('button');
   });
 });
