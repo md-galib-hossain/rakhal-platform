@@ -138,6 +138,24 @@ describe('SubscriptionScreen', () => {
     await waitFor(() => expect(screen.getByText('The payment is not confirmed yet.')).toBeTruthy());
   });
 
+  it('waits on the same invoice when the server replays a checkout, and can start again', async () => {
+    await open({ checkout: ok({ invoice: { id: 'i1', total: 2500, status: 'PENDING' }, checkout: null, idempotent: true }) });
+    await ready();
+    await press('plan-pro-monthly');
+    await canSubmit();
+    await press('checkout-submit');
+    await waitFor(() => expect(screen.getByTestId('checkout-waiting')).toBeTruthy());
+    await press('checkout-start-again');
+    expect(screen.queryByTestId('checkout-waiting')).toBeNull();
+  });
+
+  it('warns that going free now drops the current plan', async () => {
+    await open({ subscription: SUB('TRIALING', 'starter') });
+    await ready();
+    await press('plan-free-choose');
+    expect(screen.getByTestId('checkout-replace-note')).toBeTruthy();
+  });
+
   it('says so when the server has no payment gateway', async () => {
     await open({
       checkout: ok({ invoice: { id: 'i1', total: 2500, status: 'PENDING' }, checkout: { provider_configured: false } }),

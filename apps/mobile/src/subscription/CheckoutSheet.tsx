@@ -54,6 +54,9 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
   const consent = useConsent(visible && needsConsent);
   const contact = useFarmContact(visible && activates);
   const alreadyAccepted = consent.accepted.data === true;
+  // Nobody accepts terms they could not be shown.
+  const consentReady = alreadyAccepted || (consent.accepted.data === false && !!consent.documents.data);
+  const consentFailed = consent.accepted.failed || (consent.accepted.data === false && consent.documents.failed);
 
   const [agreed, setAgreed] = useState(false);
   const [openDoc, setOpenDoc] = useState<string | null>(null);
@@ -78,8 +81,18 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
     setAddress((v) => v || loadedContact.address);
   }, [loadedContact]);
 
+  /** A new attempt: whatever the last key stood for is left behind. */
+  const startAgain = useCallback(() => {
+    key.current = newIdempotencyKey();
+    setPendingInvoice(null);
+    setNotYet(false);
+    setError(null);
+  }, []);
+
   const finish = useCallback(
     (message: string) => {
+      // The sheet stays mounted after closing; drop the watcher so it does not announce this payment again.
+      setPendingInvoice(null);
       toast.show({ message, tone: 'success', bottomOffset: 90 });
       onChanged();
       onClose();
@@ -151,9 +164,15 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
         { planId: plan.id, billingPeriod: period, ...(charges && code ? { couponCode: code } : null) },
         { headers: { 'Idempotency-Key': key.current } },
       );
-      key.current = newIdempotencyKey();
       const outcome = parseCheckout(res.data);
       if (!outcome) throw new Error('bad payload');
+      // The first answer was lost: wait on that invoice instead of opening a second one.
+      if (outcome.replayed && outcome.invoiceStatus === 'PENDING') {
+        setPendingInvoice(outcome.invoiceId);
+        setNotYet(true);
+        return;
+      }
+      key.current = newIdempotencyKey();
       if (outcome.invoiceStatus === 'PAID') {
         finish(t('billing.paid', { plan: plan.name }));
         return;
@@ -167,7 +186,8 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
       setNotYet(false);
       await Linking.openURL(outcome.redirectUrl);
     } catch (e) {
-      if (e instanceof ApiError) key.current = newIdempotencyKey();
+      // A 5xx may come after the invoice was saved, so only a refusal retires the key.
+      if (e instanceof ApiError && e.status < 500) key.current = newIdempotencyKey();
       setError(e instanceof ApiError ? e.message : t('billing.error.network'));
     } finally {
       guard.current = false;
@@ -183,7 +203,7 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
       ? t('billing.scheduleAction')
       : activates
         ? t('billing.activate')
-        : t('billing.payBkash', { price: format.money(total) });
+        : t('billing.payBkash');
 
   const row = (label: string, value: string, strong = false) => (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm }}>
@@ -217,6 +237,7 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
                   {t('billing.waitingNotYet')}
                 </Text>
               ) : null}
+              <Button label={t('billing.startAgain')} variant="ghost" size="md" onPress={startAgain} testID="checkout-start-again" />
             </View>
           ) : action === 'schedule' ? (
             <Text testID="checkout-schedule-note">{t('billing.scheduleNote', { plan: plan.name })}</Text>
@@ -229,6 +250,11 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
                   {preview && preview.tax > 0 ? row(t('billing.tax'), format.money(preview.tax)) : null}
                   {preview && preview.credit > 0 ? row(t('billing.credit'), `- ${format.money(preview.credit)}`) : null}
                   {row(t('billing.total'), format.money(total), true)}
+                  {!preview ? (
+                    <Text role="caption" color="mutedForeground">
+                      {t('billing.creditNote')}
+                    </Text>
+                  ) : null}
                   <Text role="caption" color="mutedForeground">
                     {t(action === 'renew' ? 'billing.renewNote' : replacesPlan ? 'billing.replaceNote' : 'billing.startNote')}
                   </Text>
@@ -243,6 +269,7 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
                     value={coupon}
                     onChangeText={(v) => {
                       setCoupon(v);
+                      key.current = newIdempotencyKey();
                       setPreview(null);
                       setCouponError(null);
                     }}
@@ -265,14 +292,35 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
               {activates ? (
                 <View style={{ gap: spacing.sm }}>
                   <Text color="mutedForeground">{t('billing.freeNote')}</Text>
+                  {replacesPlan ? (
+                    <Text color="warningText" testID="checkout-replace-note">
+                      {t('billing.replaceNote')}
+                    </Text>
+                  ) : null}
                   <TextField label={t('billing.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="checkout-phone" />
                   <TextField label={t('billing.address')} value={address} onChangeText={setAddress} testID="checkout-address" />
                 </View>
               ) : null}
 
-              {consent.accepted.data === false ? (
+              {needsConsent && consentFailed ? (
+                <View style={{ gap: spacing.xs }}>
+                  <Text color="destructiveText">{t('billing.error.terms')}</Text>
+                  <Button
+                    label={t('common.retry')}
+                    variant="secondary"
+                    size="md"
+                    onPress={() => {
+                      consent.accepted.reload();
+                      consent.documents.reload();
+                    }}
+                    testID="checkout-terms-retry"
+                  />
+                </View>
+              ) : null}
+
+              {consent.accepted.data === false && consent.documents.data ? (
                 <View style={{ gap: spacing.sm }}>
-                  {(consent.documents.data ?? []).map((doc) => (
+                  {consent.documents.data.map((doc) => (
                     <View key={doc.id} style={{ gap: spacing.xs }}>
                       <Button
                         label={t('billing.readDocument', { title: doc.title })}
@@ -334,7 +382,7 @@ export function CheckoutSheet({ choice, visible, onClose, onChanged }: CheckoutS
               size="lg"
               grow
               loading={busy}
-              disabled={needsConsent && !pendingInvoice && consent.accepted.data === null}
+              disabled={needsConsent && !pendingInvoice && !consentReady}
               onPress={() => void (pendingInvoice ? check() : submit())}
               testID="checkout-submit"
             />

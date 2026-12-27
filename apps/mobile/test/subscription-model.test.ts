@@ -52,5 +52,6 @@ test('checkout outcomes: redirect, no gateway, free', () => {
   assert.equal(parseCheckout({ invoice, checkout: { redirect_url: 'https://pay.test/x' } })?.redirectUrl, 'https://pay.test/x');
   assert.equal(parseCheckout({ invoice, checkout: { provider_configured: false } })?.gatewayReady, false);
   assert.equal(parseCheckout({ invoice: { ...invoice, status: 'PAID' }, checkout: null })?.invoiceStatus, 'PAID');
+  assert.equal(parseCheckout({ invoice, checkout: null, idempotent: true })?.replayed, true);
   assert.equal(parseCheckout({}), null);
 });

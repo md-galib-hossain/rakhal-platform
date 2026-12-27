@@ -59,6 +59,8 @@ export interface CheckoutOutcome {
   redirectUrl: string | null;
   /** False when the server has no payment gateway configured. */
   gatewayReady: boolean;
+  /** The server already had this attempt: it returns the invoice, not a new payment page. */
+  replayed: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -148,6 +150,7 @@ export function parseCheckout(raw: unknown): CheckoutOutcome | null {
     invoiceStatus: invoice.status,
     redirectUrl: str(checkout?.redirect_url),
     gatewayReady: checkout?.provider_configured !== false,
+    replayed: o.idempotent === true,
   };
 }
 
