@@ -213,6 +213,7 @@ function ActivityLog() {
                 tone={chain.valid ? 'success' : 'destructive'}
                 label={t(chain.valid ? 'activity.chain.verified' : 'activity.chain.broken')}
                 testID="activity-chain"
+                singleLine
               />
             ) : null}
           </View>
