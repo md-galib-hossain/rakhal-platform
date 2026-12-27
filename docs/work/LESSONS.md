@@ -435,3 +435,9 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **A permission key can have more than one dot** (`cattle.event.void`, `milk.quality.read`). `buildCatalogue` split on every dot, so the role editor had no cell for them and saving a role silently dropped the grants. It now keeps the rest of the key as the action; the matrix spec checks every concrete key has a cell.
 - **`@rakhal/api-client` had no `put`.** Added. A new verb goes in the client, never a bare `fetch`.
 - **Content-sized checkbox chips drop the last Bangla word** ("ঘটনা লেখা" painted as "ঘটনা"). Give them a `flexBasis` (two per row) and the label `flex: 1`.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-02, "Tampering found" on Demo Farm)
+
+- **Never edit an `ActivityLog` row on a shared farm in a test.** `timestamp` is part of the row hash, so the AQR trend spec's backdating made Demo Farm's chain badge red (29 rows). Run such specs on a throwaway farm.
+- **`deleteThrowawayOwner` alone leaves a farm that registered an animal behind, silently** (every step swallows its error). Delete tasks, notifications and schedules, reproduction profiles, cattle, `FarmSubscription`, `FarmModuleSettings` and `Breed` first, then check the farm is gone.
+- Demo Farm in an old dev DB stays "Tampering found": it also holds forks from before PR 227. That is old data, not a new bug.
