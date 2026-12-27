@@ -1,6 +1,6 @@
 # Lessons (append-only)
 
-Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.** Never edit or delete old entries; add a correction as a new one.
+Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.** Never edit or delete old entries; add a correction as a new one. Looking for a topic? Start with [`LESSONS-INDEX.md`](LESSONS-INDEX.md).
 
 ## 2026-11-16, repo owner sessions (seeded from `AGENTS.md`)
 
