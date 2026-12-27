@@ -435,3 +435,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **A permission key can have more than one dot** (`cattle.event.void`, `milk.quality.read`). `buildCatalogue` split on every dot, so the role editor had no cell for them and saving a role silently dropped the grants. It now keeps the rest of the key as the action; the matrix spec checks every concrete key has a cell.
 - **`@rakhal/api-client` had no `put`.** Added. A new verb goes in the client, never a bare `fetch`.
 - **Content-sized checkbox chips drop the last Bangla word** ("ঘটনা লেখা" painted as "ঘটনা"). Give them a `flexBasis` (two per row) and the label `flex: 1`.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-01, mobile subscription)
+
+- **A replayed `POST /billing/checkout` can come back `PENDING` with no redirect URL.** That is a payment still open, not a failure. Watch that invoice's status, not the subscription: a trial farm's subscription looks fine even when the payment failed.
