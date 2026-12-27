@@ -1,6 +1,13 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
-import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import {
+  AuthedUser,
+  createTestApp,
+  createThrowawayOwner,
+  deleteThrowawayOwner,
+  TestContext,
+  ThrowawayOwner,
+} from './utils/e2e';
 
 /**
  * RD-012(a) — `aqr_change_pct` on `GET /cattle/:id/overview` (the real live handler,
@@ -12,11 +19,15 @@ import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
  * (the API has no way to backdate an event) — same technique
  * `safety-withdrawal-release.e2e-spec.ts` uses for backdating a `SafetyWithdrawal`.
  *
- * Requires the dev stack up + `pnpm seed`.
+ * Runs on its own throwaway farm: `timestamp` is part of the Activity Log hash, so editing it breaks that farm's
+ * chain ("Tampering found"), which must never happen to the shared Demo Farm.
+ *
+ * Requires the dev stack up.
  */
 describe('Cattle — AQR trend reconstructed from ActivityLog (e2e, RD-012a)', () => {
   let ctx: TestContext;
   let prisma: PrismaService;
+  let farm: ThrowawayOwner;
   let owner: AuthedUser;
 
   const auth = (u: AuthedUser): [string, string] => [
@@ -29,10 +40,36 @@ describe('Cattle — AQR trend reconstructed from ActivityLog (e2e, RD-012a)', (
   beforeAll(async () => {
     ctx = await createTestApp();
     prisma = ctx.app.get(PrismaService);
-    owner = await loginAs(ctx, 'owner@demo.rakhal.test', 'DemoPass123');
+    farm = await createThrowawayOwner(ctx, prisma, 'E2E AQR Trend');
+    owner = farm.owner;
   }, 30_000);
 
   afterAll(async () => {
+    if (farm) {
+      const where = { farmId: farm.farmId };
+      await prisma.healthTask.deleteMany({ where }).catch(() => undefined);
+      await prisma.healthCase.deleteMany({ where }).catch(() => undefined);
+      await prisma.activityLog.deleteMany({ where }).catch(() => undefined);
+      // Registration also creates tasks, notifications and a reproduction profile; each blocks the farm delete.
+      await prisma.notificationSchedule
+        .deleteMany({ where })
+        .catch(() => undefined);
+      await prisma.notification.deleteMany({ where }).catch(() => undefined);
+      await prisma.task.deleteMany({ where }).catch(() => undefined);
+      await prisma.reproductionProfile
+        .deleteMany({ where: { cattle: where } })
+        .catch(() => undefined);
+      await prisma.cattle.deleteMany({ where }).catch(() => undefined);
+      // `FarmService.create` seeds these, and they do not cascade with the farm.
+      await prisma.farmSubscription
+        .deleteMany({ where })
+        .catch(() => undefined);
+      await prisma.farmModuleSettings
+        .deleteMany({ where })
+        .catch(() => undefined);
+      await prisma.breed.deleteMany({ where }).catch(() => undefined);
+      await deleteThrowawayOwner(prisma, farm);
+    }
     await ctx.app.close();
   });
 
@@ -98,8 +135,7 @@ describe('Cattle — AQR trend reconstructed from ActivityLog (e2e, RD-012a)', (
   });
 
   it('GET /cattle/highlights returns a numeric (or null) herd-level aqr_change_pct, not hardcoded null', async () => {
-    // Farm-wide aggregate over shared dev-DB state — only smoke-checked (type/route), not an
-    // exact value, since other e2e specs and seed data share this farm's active herd.
+    // Farm-wide aggregate, only smoke-checked (type/route).
     const res = await request(server())
       .get(api('/cattle/highlights'))
       .set(...auth(owner));
