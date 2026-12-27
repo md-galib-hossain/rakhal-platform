@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { ChevronDownIcon, ChevronRightIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -15,6 +16,7 @@ import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx'
 import { DatePill } from '../components/forms/DatePill.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
+import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../components/picker/index.ts';
 import { Text } from '../components/primitives/Text.tsx';
 import { usePagedList } from '../formulator/usePagedList.ts';
@@ -49,7 +51,7 @@ const FOG_HEIGHT = 16;
 /** One page of `activityQuery`. */
 const PAGE_SIZE = 20;
 
-type Row = { kind: 'day'; day: string } | { kind: 'entry'; entry: ActivityEntry };
+type Row = { kind: 'day'; day: string; key: string } | { kind: 'entry'; entry: ActivityEntry };
 
 function ActivityLog() {
   const { client, permissions } = useAuth();
@@ -85,13 +87,23 @@ function ActivityLog() {
     };
   }, [client, chainAttempt]);
 
+  // Folded dates. Everything starts expanded.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleDay = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  const groups = useMemo(() => groupByDay(searchEntries(list.items, search)), [list.items, search]);
   const rows = useMemo<Row[]>(
     () =>
-      groupByDay(searchEntries(list.items, search)).flatMap((group) => [
-        { kind: 'day' as const, day: group.day },
-        ...group.entries.map((entry) => ({ kind: 'entry' as const, entry })),
+      groups.flatMap((group) => [
+        { kind: 'day' as const, day: group.day, key: `${group.day}-${group.entries[0]?.id}` },
+        ...(collapsed.has(group.day) ? [] : group.entries.map((entry) => ({ kind: 'entry' as const, entry }))),
       ]),
-    [list.items, search],
+    [groups, collapsed],
   );
 
   const canOpenAnimal = can(permissions, 'cattle.read');
@@ -115,6 +127,15 @@ function ActivityLog() {
     if (list.status !== 'ready' || !list.hasMore || list.moreFailed || list.refreshing || search.trim()) return;
     list.loadMore();
   };
+
+  // Rows loaded into a folded last date add no height, so scrolling would never ask for the next page and older
+  // dates would be unreachable. Keep loading until an older date shows.
+  const lastDay = groups[groups.length - 1]?.day;
+  const lastFolded = lastDay !== undefined && collapsed.has(lastDay);
+  useEffect(() => {
+    if (lastFolded) loadOnScroll();
+    // loadOnScroll is rebuilt each render; these are the values that can make it act.
+  }, [lastFolded, list.items.length, list.status, list.refreshing]);
 
   const dayLabel = (key: string) => format.dateSafe(Date.parse(`${key}T12:00:00+06:00`));
 
@@ -183,7 +204,7 @@ function ActivityLog() {
               role="title"
               color="foreground"
               accessibilityRole="header"
-              style={{ flexShrink: 0, maxWidth: '100%', fontWeight: '700' }}
+              style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }}
             >
               {t('activity.title')}
             </Text>
@@ -192,6 +213,7 @@ function ActivityLog() {
                 tone={chain.valid ? 'success' : 'destructive'}
                 label={t(chain.valid ? 'activity.chain.verified' : 'activity.chain.broken')}
                 testID="activity-chain"
+                singleLine
               />
             ) : null}
           </View>
@@ -263,7 +285,7 @@ function ActivityLog() {
       <FlatList
         testID="activity-list"
         data={rows}
-        keyExtractor={(row, index) => (row.kind === 'day' ? `${row.day}-${index}` : row.entry.id)}
+        keyExtractor={(row) => (row.kind === 'day' ? row.key : row.entry.id)}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: tokens.spacing.md,
@@ -290,9 +312,30 @@ function ActivityLog() {
         removeClippedSubviews
         renderItem={({ item }) =>
           item.kind === 'day' ? (
-            <Text role="caption" weight="semibold" color="foreground" style={{ marginTop: tokens.spacing.xs }}>
-              {dayLabel(item.day)}
-            </Text>
+            <PressableSurface
+              accessibilityRole="button"
+              accessibilityLabel={dayLabel(item.day)}
+              accessibilityState={{ expanded: !collapsed.has(item.day) }}
+              pressedStyle="overlay"
+              onPress={() => toggleDay(item.day)}
+              testID={`activity-day-${item.day}`}
+              style={{
+                minHeight: tokens.touchTarget.min,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: tokens.spacing.xs,
+                borderRadius: tokens.radius.md,
+              }}
+            >
+              {collapsed.has(item.day) ? (
+                <ChevronRightIcon size={18} color={colors.foreground} />
+              ) : (
+                <ChevronDownIcon size={18} color={colors.foreground} />
+              )}
+              <Text role="label" color="foreground" style={{ flex: 1 }}>
+                {dayLabel(item.day)}
+              </Text>
+            </PressableSurface>
           ) : (
             <ActivityCard entry={item.entry} onOpenAnimal={canOpenAnimal ? openAnimal : undefined} />
           )
@@ -304,7 +347,10 @@ function ActivityLog() {
         onClose={() => setPicking(false)}
         mode="single"
         value={day}
-        onConfirmSingle={setDay}
+        onConfirmSingle={(value) => {
+          setCollapsed(new Set());
+          setDay(value);
+        }}
         maxDate={format.farmDay(Date.now())}
         title={t('activity.dateFilter')}
       />
