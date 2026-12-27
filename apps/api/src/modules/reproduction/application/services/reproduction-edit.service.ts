@@ -697,7 +697,7 @@ export class ReproductionEditService {
     });
 
     // §3.2 row 4: PREGNANT → NOT_PREGNANT — retire the Pregnancy it created,
-    // reverse the AQR +5 it earned.
+    // log the reversal and re-rate her.
     if (
       existing.result === PregnancyDiagnosisResult.PREGNANT &&
       dto.result === PregnancyDiagnosisResult.NOT_PREGNANT &&
@@ -714,7 +714,6 @@ export class ReproductionEditService {
           farmId,
           relatedCattleId: existing.cattleId,
           eventTitle: 'Pregnancy Confirmed',
-          aqrImpact: { not: null },
         },
         orderBy: { timestamp: 'desc' },
       });

@@ -107,6 +107,9 @@ model Farm {
   requirementOverrides      CattleRequirementOverride[]
   reports                   Report[]                    @relation("FarmToReport")
   notificationSchedules     NotificationSchedule[]
+  animalRatingMonths        AnimalRatingMonth[]
+  farmRatingMonths          FarmRatingMonth[]
+  ratingBadges              RatingBadge[]
 
   @@index([ownerId])
   @@index([slug])

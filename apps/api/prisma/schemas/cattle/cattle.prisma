@@ -37,9 +37,9 @@ model Cattle {
   /// after the new upload is processed + READY; the previous asset is soft-deleted.
   profilePhotoAssetId String?
 
-  /// Animal Quality Rating (0–100), event-driven via the AQR engine (PRD §19.2,
-  /// §25.7). Null = nullified (e.g. on mortality); excluded from the herd mean.
-  aqrScore Float? @default(0)
+  /// Animal Quality Rating (0-100), computed from records by `AqrRatingService` (ADR-009). Never written by anything
+  /// else. Null = not enough records to rate, or not in the herd; excluded from the herd mean.
+  aqrScore Float?
 
   /// RAKHAL-397 (ADR-024): record-level soft delete, independent of
   /// `herdStatus`. An animal leaves the active herd via a `CattleDisposition`
@@ -104,6 +104,8 @@ model Cattle {
   dispositions           CattleDisposition[]         @relation("CattleToCattleDisposition")
   disposition            CattleDisposition?          @relation("CattleDispositionRecord", fields: [dispositionId], references: [id])
   requirementOverrides   CattleRequirementOverride[]
+  ratingMonths           AnimalRatingMonth[]
+  ratingBadges           RatingBadge[]
 
   @@unique([farmId, tagNumber])
   @@index([farmId])

@@ -19,7 +19,6 @@ import { CacheService } from 'src/core/cache/cache.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { FarmClockService } from 'src/common/farm-time/farm-clock.service';
-import { AqrService } from 'src/modules/activity/application/services/aqr.service';
 import { ActivityLogService } from 'src/modules/activity/application/services/activity-log.service';
 import { MilkTankService } from 'src/modules/inventory/application/services/milk-tank.service';
 import { FarmSettingsService } from 'src/modules/farm-settings/farm-settings.service';
@@ -89,7 +88,6 @@ export class MilkService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly aqrService: AqrService,
     private readonly activityLog: ActivityLogService,
     private readonly milkTankService: MilkTankService,
     private readonly farmSettings: FarmSettingsService,
@@ -697,21 +695,6 @@ export class MilkService {
         }
         return { mainUpdated, withholdingUpdated };
       },
-    );
-
-    // AQR: milk session logged (+0.5) per newly-submitted cow (RD-006 last emitter).
-    // Parallelized across pending cattle to avoid sequential N-query round-trip bottlenecks.
-    await Promise.all(
-      pending.map((entry) =>
-        this.aqrService.applyEvent(
-          farmId,
-          entry.cattleId,
-          'milk_session_logged',
-          {
-            actorId: userId,
-          },
-        ),
-      ),
     );
 
     // Activity Log: session summary (PRD §10.5.4).

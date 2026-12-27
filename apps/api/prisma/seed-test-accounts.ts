@@ -89,7 +89,6 @@ async function seedHerd(
         lastWeightKg: 400,
         sourceType: 'PURCHASED',
         notes: 'Open — cycling normally after last calving',
-        aqrScore: 70,
         createdBy: ownerId,
       },
       {
@@ -104,7 +103,6 @@ async function seedHerd(
         lastWeightKg: 390,
         sourceType: 'PURCHASED',
         notes: 'Open — cycling normally after last calving',
-        aqrScore: 66,
         createdBy: ownerId,
       },
       {
@@ -119,7 +117,6 @@ async function seedHerd(
         lastWeightKg: 410,
         sourceType: 'PURCHASED',
         notes: 'Confirmed pregnant, still milking',
-        aqrScore: 68,
         createdBy: ownerId,
       },
       {
@@ -134,7 +131,6 @@ async function seedHerd(
         lastWeightKg: 350,
         sourceType: 'PURCHASED',
         notes: 'Inseminated — pregnancy check pending',
-        aqrScore: 58,
         createdBy: ownerId,
       },
       {
@@ -149,7 +145,6 @@ async function seedHerd(
         lastWeightKg: 380,
         sourceType: 'BORN',
         notes: 'Open, not yet re-bred',
-        aqrScore: 60,
         createdBy: ownerId,
       },
       {
@@ -163,7 +158,6 @@ async function seedHerd(
         lastWeightKg: 38,
         motherId: c1,
         sourceType: 'BORN',
-        aqrScore: 50,
         createdBy: ownerId,
       },
       {
@@ -177,7 +171,6 @@ async function seedHerd(
         lastWeightKg: 46,
         motherId: c2,
         sourceType: 'BORN',
-        aqrScore: 50,
         createdBy: ownerId,
       },
     ],

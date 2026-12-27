@@ -4087,12 +4087,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -4109,9 +4109,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -6302,8 +6302,8 @@
           },
           "type": {
             "enum": [
-              "MFS",
               "CASH",
+              "MFS",
               "BANK"
             ],
             "type": "string"
@@ -6415,12 +6415,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -6440,9 +6440,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -6485,10 +6485,10 @@
         "properties": {
           "category": {
             "enum": [
-              "BREEDING",
-              "TREATMENT",
               "VACCINATION",
               "DEWORMING",
+              "BREEDING",
+              "TREATMENT",
               "PREVENTION",
               "ROUTINE"
             ],
@@ -6496,12 +6496,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -6733,11 +6733,11 @@
           },
           "provider": {
             "enum": [
+              "OTHER",
               "BKASH",
               "NAGAD",
               "ROCKET",
-              "UPAY",
-              "OTHER"
+              "UPAY"
             ],
             "type": "string"
           }
@@ -6938,9 +6938,9 @@
           },
           "method": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -7442,8 +7442,8 @@
             "enum": [
               "GENERAL",
               "HEALTHCARE",
-              "BREEDING",
               "MILKING",
+              "BREEDING",
               "FEEDING",
               "MAINTENANCE",
               "CALF_CARE"
@@ -7469,9 +7469,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
+              "LOW",
               "MEDIUM",
-              "LOW"
+              "HIGH"
             ],
             "type": "string"
           },
@@ -8145,9 +8145,9 @@
           },
           "type": {
             "enum": [
+              "DEATH",
               "SALE",
               "TRANSFER",
-              "DEATH",
               "CULL"
             ],
             "type": "string"
@@ -12172,9 +12172,9 @@
           },
           "paymentMethod": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           }
@@ -16208,12 +16208,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -16227,9 +16227,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -19785,9 +19785,9 @@
           },
           "method": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -20158,13 +20158,13 @@
           },
           "category": {
             "enum": [
-              "BREEDING",
               "OTHER",
+              "HEALTH",
+              "BREEDING",
               "SALARY",
               "UTILITIES",
               "TRANSFER_FEE",
-              "DEPRECIATION",
-              "HEALTH"
+              "DEPRECIATION"
             ],
             "type": "string"
           },
@@ -20333,12 +20333,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -22540,9 +22540,9 @@
           },
           "paymentMethod": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -24619,8 +24619,8 @@
           },
           "status": {
             "enum": [
-              "OPEN",
               "CLOSED",
+              "OPEN",
               "RESOLVED",
               "IN_REVIEW"
             ],
@@ -24692,12 +24692,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -24714,9 +24714,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -24746,10 +24746,10 @@
         "properties": {
           "category": {
             "enum": [
-              "BREEDING",
-              "TREATMENT",
               "VACCINATION",
               "DEWORMING",
+              "BREEDING",
+              "TREATMENT",
               "PREVENTION",
               "ROUTINE"
             ],
@@ -24757,12 +24757,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -24899,11 +24899,11 @@
           },
           "provider": {
             "enum": [
+              "OTHER",
               "BKASH",
               "NAGAD",
               "ROCKET",
-              "UPAY",
-              "OTHER"
+              "UPAY"
             ],
             "type": "string"
           }
@@ -25447,8 +25447,8 @@
             "enum": [
               "GENERAL",
               "HEALTHCARE",
-              "BREEDING",
               "MILKING",
+              "BREEDING",
               "FEEDING",
               "MAINTENANCE",
               "CALF_CARE"
@@ -25466,9 +25466,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
+              "LOW",
               "MEDIUM",
-              "LOW"
+              "HIGH"
             ],
             "type": "string"
           },
@@ -25496,8 +25496,8 @@
             "enum": [
               "CANCELLED",
               "PENDING",
-              "IN_PROGRESS",
               "COMPLETED",
+              "IN_PROGRESS",
               "BLOCKED"
             ],
             "type": "string"
@@ -28377,9 +28377,9 @@
             "schema": {
               "enum": [
                 "PREGNANT",
-                "OPEN",
-                "POSTPARTUM_WAITING",
                 "NOT_ELIGIBLE",
+                "POSTPARTUM_WAITING",
+                "OPEN",
                 "BRED_AWAITING_CONFIRMATION"
               ],
               "type": "string"
@@ -28577,6 +28577,13 @@
         },
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -28707,6 +28714,34 @@
       "get": {
         "operationId": "CattleController_downloadImportTemplate",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Cattle"
+        ]
+      }
+    },
+    "/api/v1/cattle/{cattleId}/aqr": {
+      "get": {
+        "operationId": "AqrController_breakdown",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cattleId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -36249,10 +36284,10 @@
             "required": false,
             "schema": {
               "enum": [
-                "BREEDING",
-                "TREATMENT",
                 "VACCINATION",
                 "DEWORMING",
+                "BREEDING",
+                "TREATMENT",
                 "PREVENTION",
                 "ROUTINE"
               ],
@@ -36265,12 +36300,12 @@
             "required": false,
             "schema": {
               "enum": [
-                "OTHER",
                 "MASTITIS",
                 "LAMENESS",
                 "METRITIS",
                 "KETOSIS",
                 "MILK_FEVER",
+                "OTHER",
                 "FEVER",
                 "INJURY"
               ],
@@ -37432,9 +37467,9 @@
             "required": false,
             "schema": {
               "enum": [
-                "HIGH",
-                "MEDIUM",
                 "LOW",
+                "MEDIUM",
+                "HIGH",
                 "CRITICAL"
               ],
               "type": "string"
@@ -37589,10 +37624,10 @@
             "schema": {
               "enum": [
                 "PENDING",
-                "OVERDUE",
-                "SKIPPED",
                 "COMPLETED",
                 "MISSED",
+                "OVERDUE",
+                "SKIPPED",
                 "RESCHEDULED"
               ],
               "type": "string"
@@ -37606,10 +37641,10 @@
               "items": {
                 "enum": [
                   "PENDING",
-                  "OVERDUE",
-                  "SKIPPED",
                   "COMPLETED",
                   "MISSED",
+                  "OVERDUE",
+                  "SKIPPED",
                   "RESCHEDULED"
                 ],
                 "type": "string"
@@ -37661,10 +37696,10 @@
             "schema": {
               "enum": [
                 "OTHER",
-                "VACCINATION",
-                "DEWORMING",
                 "MEDICINE",
                 "OBSERVATION",
+                "VACCINATION",
+                "DEWORMING",
                 "CHECKUP",
                 "LAB_TEST"
               ],
@@ -44449,13 +44484,13 @@
             "required": false,
             "schema": {
               "enum": [
-                "BREEDING",
                 "OTHER",
+                "HEALTH",
+                "BREEDING",
                 "SALARY",
                 "UTILITIES",
                 "TRANSFER_FEE",
-                "DEPRECIATION",
-                "HEALTH"
+                "DEPRECIATION"
               ],
               "type": "string"
             }
@@ -45857,9 +45892,9 @@
             "schema": {
               "enum": [
                 "PREGNANT",
-                "OPEN",
-                "POSTPARTUM_WAITING",
                 "NOT_ELIGIBLE",
+                "POSTPARTUM_WAITING",
+                "OPEN",
                 "BRED_AWAITING_CONFIRMATION"
               ],
               "type": "string"
@@ -46377,8 +46412,8 @@
               "enum": [
                 "ACTIVE",
                 "FAILED",
-                "ABORTED",
                 "CALVED",
+                "ABORTED",
                 "CANCELLED_CORRECTION"
               ],
               "type": "string"
@@ -47509,9 +47544,81 @@
         ]
       }
     },
-    "/api/v1/scoreboard/highlights": {
+    "/api/v1/scoreboard/animals": {
       "get": {
-        "operationId": "ScoreboardController_highlights",
+        "operationId": "ScoreboardController_animals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "default": "COW",
+              "enum": [
+                "COW",
+                "HEIFER",
+                "CALF"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 1,
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/badges": {
+      "get": {
+        "operationId": "ScoreboardController_badges",
         "parameters": [],
         "responses": {
           "200": {
@@ -47580,28 +47687,24 @@
         "parameters": [
           {
             "in": "query",
-            "name": "scope",
+            "name": "category",
             "required": true,
             "schema": {
-              "default": "national",
+              "default": "COW",
               "enum": [
-                "national",
-                "district",
-                "division"
+                "COW",
+                "HEIFER",
+                "CALF"
               ],
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "view",
-            "required": true,
+            "name": "month",
+            "required": false,
             "schema": {
-              "default": "star_cows",
-              "enum": [
-                "star_cows",
-                "top_firms"
-              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
               "type": "string"
             }
           },
@@ -47633,6 +47736,47 @@
               "maximum": 50,
               "minimum": 1
             }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "default": "national",
+              "enum": [
+                "national",
+                "district",
+                "division"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": true,
+            "schema": {
+              "default": "star_cows",
+              "enum": [
+                "star_cows",
+                "top_firms"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "herd_size",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1-10",
+                "11-50",
+                "51-200",
+                "201+"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -47644,6 +47788,25 @@
                 }
               }
             },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/summary": {
+      "get": {
+        "operationId": "ScoreboardController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -49450,8 +49613,8 @@
                 "enum": [
                   "CANCELLED",
                   "PENDING",
-                  "IN_PROGRESS",
                   "COMPLETED",
+                  "IN_PROGRESS",
                   "BLOCKED"
                 ],
                 "type": "string"
@@ -49476,8 +49639,8 @@
               "enum": [
                 "GENERAL",
                 "HEALTHCARE",
-                "BREEDING",
                 "MILKING",
+                "BREEDING",
                 "FEEDING",
                 "MAINTENANCE",
                 "CALF_CARE"
@@ -49491,9 +49654,9 @@
             "required": false,
             "schema": {
               "enum": [
-                "HIGH",
+                "LOW",
                 "MEDIUM",
-                "LOW"
+                "HIGH"
               ],
               "type": "string"
             }

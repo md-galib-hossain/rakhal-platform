@@ -239,13 +239,9 @@ describe.skip('Reproduction — edit (RAKHAL-305, e2e)', () => {
     expect(calfAfter.fatherId).toBe(newBull.id);
   });
 
-  // §3.2 row 4: Diagnosis PREGNANT→NOT_PREGNANT — retires Pregnancy + reverses AQR.
-  it('editPregnancyDiagnosis retires the Pregnancy and reverses AQR on PREGNANT→NOT_PREGNANT', async () => {
+  // §3.2 row 4: Diagnosis PREGNANT→NOT_PREGNANT — retires Pregnancy + logs the reversal.
+  it('editPregnancyDiagnosis retires the Pregnancy and logs the reversal on PREGNANT→NOT_PREGNANT', async () => {
     const cow = await createCow('RETIRE');
-    const scoreBefore = (
-      await prisma.cattle.findUniqueOrThrow({ where: { id: cow.id } })
-    ).aqrScore;
-
     const diagnosis = await request(server())
       .post(api('/reproduction/pregnancy-diagnoses'))
       .set(...auth(owner))
@@ -266,11 +262,6 @@ describe.skip('Reproduction — edit (RAKHAL-305, e2e)', () => {
     });
     expect(pregnancy.status).toBe('ACTIVE');
 
-    const scoreAfterConfirm = (
-      await prisma.cattle.findUniqueOrThrow({ where: { id: cow.id } })
-    ).aqrScore;
-    expect(scoreAfterConfirm).toBe((scoreBefore ?? 0) + 5);
-
     await request(server())
       .patch(api(`/reproduction/pregnancy-diagnoses/${diagnosisId}`))
       .set(...auth(owner))
@@ -282,10 +273,14 @@ describe.skip('Reproduction — edit (RAKHAL-305, e2e)', () => {
     });
     expect(pregnancyAfter.status).toBe('FAILED');
 
-    const scoreAfterRetire = (
-      await prisma.cattle.findUniqueOrThrow({ where: { id: cow.id } })
-    ).aqrScore;
-    expect(scoreAfterRetire).toBe(scoreBefore ?? 0);
+    expect(
+      await prisma.activityLog.count({
+        where: {
+          relatedCattleId: cow.id,
+          eventTitle: 'Reversal: Pregnancy Confirmed',
+        },
+      }),
+    ).toBe(1);
   });
 
   // §3.2 row 5: Diagnosis expectedCalvingDate change — Pregnancy + Lactation.recommendedDryOffAt.

@@ -52,7 +52,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Jest finds nothing in a worktree: 2026-11-16 (mobile), T-20261222-galib-13 and T-20261224-galib-01 (API)
 - React Native Testing Library `act`, unmount, await every press: inventory series, T-20261208-galib-05, T-20261222-galib-11
 - e2e owner login lands on a Free-plan farm, 403 on formulator routes: T-20261227-galib-09
-- e2e: run in batches or one spec at a time: T-20261208-galib-04, T-20261208-galib-09, T-20261219-galib-01, T-20261221-galib-01
+- e2e: a name pattern can match your worktree folder and run everything: T-20261227-galib-10. Run in batches or one spec at a time: T-20261208-galib-04, T-20261208-galib-09, T-20261219-galib-01, T-20261221-galib-01
 - Animation and load flakes: T-20261208-galib-10, T-20261219-galib-03, T-20261218-claude-07
 - `Promise resolution is still pending`: T-20261208-galib-10. Focus effect loops in Jest: T-20261224-galib-06
 - Fixtures must copy a real response: T-20261224-galib-01 (Finance device check), T4-S2
@@ -66,6 +66,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Sickness goes through cattle events: T4. Double-tap guard: inventory series
 - Permission keys with several dots: T-20261226-galib-01 (settings). New verbs go in the API client: same
 - Activity log chain needs a lock: 2026-12-24 (hash chain). Lists over 100 pages: T4-FIX
+- AQR is computed, never add points; closed health cases have `deletedAt`; OpenAPI enum order moves: T-20261227-galib-10
 - Push notifications: T8. Refresh token call: T-20261221-galib-01
 
 ## Database and migrations
@@ -75,6 +76,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 ## Files, shell and git
 - CRLF files and safe edits: T3 (feed grid), T-20261216-galib-08, T-20261219-galib-02
 - i18n keys are camelCase: T-20261221-galib-02
+- `next-id` can return a used claim ID: T-20261227-galib-10
 - PowerShell and cmd quoting, `pnpm.cmd`, BOM in commits: T-20261208-galib-02, T-20261208-galib-04, T-20261221-galib-02
 - New worktree: install, `next-env.d.ts`, junctions: T-20261208-galib-07, T-20261219-galib-02, T-20261222-galib-13, T-20261208-galib-04
 - API lint rewrites files: T-20261208-galib-09. `expo install` reformats `app.json`: 2026-11-16

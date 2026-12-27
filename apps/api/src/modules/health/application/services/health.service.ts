@@ -503,7 +503,7 @@ export class HealthService {
     const description = this.caseDescription(dto);
 
     if (dto.careType === HealthCareType.CURATIVE) {
-      // AQR: Animal Sickness Reported (−10) + immutable Activity Log entry.
+      // Immutable Activity Log entry + re-rate her (ADR-009).
       await this.aqrService.applyEvent(
         farmId,
         dto.cattleId,
@@ -544,9 +544,8 @@ export class HealthService {
       });
     } else {
       // Preventive care (vaccine/deworming/routine checkup/etc.) is not
-      // sickness — no sickness AQR penalty, no "review sickness" task, no
-      // owner/manager sickness alert. Zero-impact AQR event keeps an Activity
-      // Log trail without penalizing the score.
+      // sickness: no "review sickness" task, no owner/manager alert, only an
+      // Activity Log entry.
       await this.aqrService.applyEvent(
         farmId,
         dto.cattleId,
@@ -670,9 +669,11 @@ export class HealthService {
             actionDetails: curative
               ? `Sickness reported for [${tag}] — ${description} (group report of ${toCreate.length}).`
               : `Preventive care logged for [${tag}] — ${description} (group report of ${toCreate.length}).`,
+            refresh: false,
           },
         );
       }
+      if (curative) await this.aqrService.refreshAnimals(farmId, toCreate);
 
       if (curative) {
         const tags = toCreate.map((id) => byId.get(id)!.tagNumber);
@@ -1476,7 +1477,6 @@ export class HealthService {
         farmId,
         relatedCattleId: cattleId,
         eventTitle,
-        aqrImpact: { not: null },
         timestamp: { gte: since, lte: new Date(since.getTime() + 60_000) },
       },
       orderBy: { timestamp: 'asc' },
@@ -1486,7 +1486,6 @@ export class HealthService {
     await this.aqrService.reverseEvent(farmId, cattleId, source.id, {
       actorId: userId,
       actionDetails,
-      relative: true,
     });
   }
 
@@ -1906,7 +1905,7 @@ export class HealthService {
 
     await this.notifyCaseAutoClosed(log.autoClosed, userId);
 
-    // AQR: a completed, scheduled dose counts as a treatment completed (+3).
+    // Activity Log entry for a completed, scheduled dose.
     if (task) {
       await this.aqrService.applyEvent(
         farmId,
@@ -2315,7 +2314,7 @@ export class HealthService {
       await this.stepNotices.syncCases(null, farmId, [id]),
     );
 
-    // AQR: Animal Recovered (+5) + immutable Activity Log entry.
+    // Immutable Activity Log entry; her sickness loss starts fading (ADR-009).
     await this.aqrService.applyEvent(farmId, healthCase.cattleId, 'recovered', {
       actorId: userId,
       actionDetails: `Case [${healthCase.caseCode}] closed — animal recovered.`,
@@ -2415,7 +2414,7 @@ export class HealthService {
       });
     }
 
-    // AQR: Animal Mortality — removes the animal from the herd mean (nullify).
+    // Activity Log entry; a dead animal has no score.
     await this.aqrService.applyEvent(farmId, healthCase.cattleId, 'mortality', {
       actorId: userId,
       actionDetails: `Mortality recorded for case [${healthCase.caseCode}] — ${dto.primaryCauseOfDeath}.`,
