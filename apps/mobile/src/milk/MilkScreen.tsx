@@ -43,7 +43,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
-import { KeyboardRoom, useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
+import { useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
 import { CalendarIcon } from './CalendarIcon.tsx';
 import { FilterIcon } from './FilterIcon.tsx';
 import { MilkAnalyticsView } from './MilkAnalyticsView.tsx';
@@ -739,8 +739,8 @@ export function MilkScreenContent() {
           />
         </View>
       ) : (
-        // The save button stays on screen while typing: the room below it grows by what the keyboard covers.
-        <KeyboardRoom>
+        // The footer stays while typing: Android shrinks this screen for the keyboard, so it needs no extra room.
+        <View style={{ flex: 1 }}>
           {/* Cow Milking Cards SectionList with Sticky Section Controls */}
           <SectionList
             ref={listRef}
@@ -795,7 +795,7 @@ export function MilkScreenContent() {
               />
             </View>
           </View>
-        </KeyboardRoom>
+        </View>
       )}
 
       {/* Date Picker Bottom Sheet (With calendar dots & jump to today) */}
