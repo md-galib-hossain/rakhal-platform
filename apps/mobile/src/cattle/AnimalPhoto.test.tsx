@@ -26,13 +26,20 @@ jest.mock('expo-file-system', () => ({
     }
   },
 }));
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: { manipulate: jest.fn() },
+}));
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(),
   launchCameraAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
 }));
 
-type Picked = { canceled: boolean; assets: { uri: string }[] | null };
+type Picked = { canceled: boolean; assets: { uri: string; width: number; height: number }[] | null };
+const { ImageManipulator } = jest.requireMock('expo-image-manipulator') as { ImageManipulator: { manipulate: jest.Mock } };
+const resize = jest.fn();
+const picked = (uri: string, width = 1200, height = 1200): Picked => ({ canceled: false, assets: [{ uri, width, height }] });
 const picker = jest.requireMock('expo-image-picker') as {
   requestCameraPermissionsAsync: jest.Mock<() => Promise<{ granted: boolean }>>;
   launchCameraAsync: jest.Mock<() => Promise<Picked>>;
@@ -41,8 +48,14 @@ const picker = jest.requireMock('expo-image-picker') as {
 
 beforeEach(() => {
   picker.requestCameraPermissionsAsync.mockReset().mockResolvedValue({ granted: true });
-  picker.launchCameraAsync.mockReset().mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/camera.jpg' }] });
-  picker.launchImageLibraryAsync.mockReset().mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/gallery.jpg' }] });
+  picker.launchCameraAsync.mockReset().mockResolvedValue(picked('file:///cache/camera.jpg'));
+  picker.launchImageLibraryAsync.mockReset().mockResolvedValue(picked('file:///cache/gallery.jpg'));
+  resize.mockReset();
+  ImageManipulator.manipulate.mockReset().mockImplementation(() => ({
+    resize,
+    release: jest.fn(),
+    renderAsync: async () => ({ release: jest.fn(), saveAsync: async () => ({ uri: 'file:///cache/small.jpg' }) }),
+  }));
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   appended = jest.spyOn(FormData.prototype, 'append');
 });
@@ -52,6 +65,7 @@ afterEach(() => {
 });
 
 const photo = { asset_id: 'asset-1', thumb_url: 'https://files.test/thumb-1?sig=a', full_url: null };
+const newPhoto = { asset_id: 'asset-2', thumb_url: 'https://files.test/thumb-2?sig=b', full_url: null };
 const row = { id: 'c1', tagNumber: 'BD-001', name: 'Rupa', gender: 'FEMALE', herdStatus: 'ACTIVE', healthStatus: 'HEALTHY', animalCategory: 'COW' };
 
 interface ServerOptions {
@@ -59,9 +73,12 @@ interface ServerOptions {
   hasPhoto?: boolean;
   /** Answer of POST/DELETE on the photo route. */
   photoReply?: Reply;
+  /** `/cattle/:id` fails once the photo has changed. */
+  detailFailsAfterChange?: boolean;
 }
 
-function server({ permissions = ['*'], hasPhoto = false, photoReply }: ServerOptions = {}): Handler {
+function server({ permissions = ['*'], hasPhoto = false, photoReply, detailFailsAfterChange }: ServerOptions = {}): Handler {
+  let changed = false;
   let current = hasPhoto ? photo : null;
   return (url, _body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
@@ -69,12 +86,13 @@ function server({ permissions = ['*'], hasPhoto = false, photoReply }: ServerOpt
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
     if (url.endsWith('/photo')) {
       if (photoReply) return photoReply;
-      current = method === 'DELETE' ? null : photo;
-      return ok(method === 'DELETE' ? { removed: true } : photo);
+      current = method === 'DELETE' ? null : newPhoto;
+      changed = true;
+      return ok(method === 'DELETE' ? { removed: true } : newPhoto);
     }
     if (method === 'POST' && url.endsWith('/cattle')) return ok({ id: 'new-1', tagNumber: 'COW-1' });
     if (url.endsWith('/cattle/c1/profile')) return ok(row);
-    if (url.endsWith('/cattle/c1')) return ok({ ...row, profile_photo: current });
+    if (url.endsWith('/cattle/c1')) return changed && detailFailsAfterChange ? fail(500) : ok({ ...row, profile_photo: current });
     if (url.includes('/notifications')) return ok({ unread_count: 0, notifications: [], meta: { page: 1, per_page: 20, total: 0 } });
     if (method === 'GET' && /\/cattle(\?|$)/.test(url)) return ok([{ ...row, profile_photo: current }]);
     if (method === 'GET') return ok([]);
@@ -251,6 +269,67 @@ describe('Animal photo: detail screen', () => {
     await openDetail(h);
     await waitFor(() => expect(screen.getByTestId('workspace-avatar-image')).toBeTruthy());
     expect(screen.queryByTestId('header-btn-photo')).toBeNull();
+  });
+});
+
+describe('Animal photo: a failed reload after a change', () => {
+  const avatarUrl = () => (screen.getByTestId('workspace-avatar-image').props.source as { uri: string }[] | { uri: string });
+  const detailReads = (h: Harness) => h.api.requests.filter((r) => r.url.endsWith('/cattle/c1')).length;
+
+  it('does not bring a removed photo back', async () => {
+    const h = syncHarness({ handler: server({ hasPhoto: true, detailFailsAfterChange: true }) });
+    await openDetail(h);
+    await waitFor(() => expect(screen.getByTestId('workspace-avatar-image')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('header-btn-photo'));
+    await fireEvent.press(screen.getByTestId('photo-source-remove'));
+
+    await waitFor(() => expect(detailReads(h)).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByTestId('workspace-avatar-image')).toBeNull());
+  });
+
+  it('keeps the replacement, not the old photo', async () => {
+    const h = syncHarness({ handler: server({ hasPhoto: true, detailFailsAfterChange: true }) });
+    await openDetail(h);
+    await waitFor(() => expect(screen.getByTestId('workspace-avatar-image')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('header-btn-photo'));
+    await fireEvent.press(screen.getByTestId('photo-source-gallery'));
+
+    await waitFor(() => expect(detailReads(h)).toBeGreaterThan(1));
+    await waitFor(() => expect(JSON.stringify(avatarUrl())).toContain('thumb-2'));
+  });
+});
+
+describe('Animal photo: size before upload', () => {
+  it.each([
+    ['landscape', 6000, 4000, { width: 1600 }],
+    ['portrait', 4000, 6000, { height: 1600 }],
+  ])('shrinks a large %s picture to 1600px on its long side', async (_name, width, height, size) => {
+    picker.launchImageLibraryAsync.mockResolvedValue(picked('file:///cache/huge.jpg', width, height));
+    const h = syncHarness({ handler: server() });
+    await openDetail(h);
+
+    await fireEvent.press(screen.getByTestId('header-btn-photo'));
+    await fireEvent.press(screen.getByTestId('photo-source-gallery'));
+
+    await waitFor(() => expect(screen.getByText('Photo saved')).toBeTruthy());
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith('file:///cache/huge.jpg');
+    expect(resize).toHaveBeenCalledWith(size);
+    expect(sentFile(photoRequests(h)[0]!.body).uri).toBe('file:///cache/small.jpg');
+  });
+
+  it('sends a small picture as it is', async () => {
+    picker.launchImageLibraryAsync.mockResolvedValue(picked('file:///cache/ok.jpg', 1600, 900));
+    const h = syncHarness({ handler: server() });
+    await openDetail(h);
+
+    await fireEvent.press(screen.getByTestId('header-btn-photo'));
+    await fireEvent.press(screen.getByTestId('photo-source-gallery'));
+
+    await waitFor(() => expect(screen.getByText('Photo saved')).toBeTruthy());
+    expect(ImageManipulator.manipulate).not.toHaveBeenCalled();
+    expect(sentFile(photoRequests(h)[0]!.body).uri).toBe('file:///cache/ok.jpg');
   });
 });
 

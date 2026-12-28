@@ -36,6 +36,7 @@ import { radius } from '../theme/tokens.ts';
 import { photoErrorKey, removeCattlePhoto, uploadCattlePhoto } from './animal-photo.ts';
 import { PhotoSourceSheet } from './PhotoSourceSheet.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
+import type { CattlePhoto } from './cattle-model.ts';
 import { ArrowLeftIcon, BellIcon, MoreVerticalIcon, PencilIcon, Trash2Icon, WifiOffIcon } from './CattleIcons.tsx';
 import { OfflineDetailsSheet } from './OfflineDetailsSheet.tsx';
 import { useNotificationContext } from '../notifications/NotificationContext.tsx';
@@ -85,7 +86,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const { versions: syncVersions, invalidate } = useSync();
   const canSeeMoney = can(permissions, 'finance.read');
 
-  const { state, lastSyncedAt, financeLoading, attempt, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
+  const { state, lastSyncedAt, financeLoading, attempt, reload, patchPhoto, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
     useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
@@ -105,15 +106,16 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const photoBusyRef = useRef(false);
 
   // Online-only (ADR-006): sent now or reported, never queued.
-  const changePhoto = async (action: () => Promise<void>, done: MessageKey, failed: MessageKey) => {
+  const changePhoto = async (action: () => Promise<CattlePhoto | null | undefined>, done: MessageKey, failed: MessageKey) => {
     if (photoBusyRef.current) return;
     photoBusyRef.current = true;
     setPhotoBusy(true);
     try {
-      await action();
+      const photo = await action();
+      if (photo !== undefined) patchPhoto(photo);
       toast?.show({ message: t(done) });
+      // The version effect above reloads the screen.
       invalidate(['cattle'], { pull: true });
-      reload();
     } catch (error) {
       toast?.show({ message: t(photoErrorKey(error, failed)), tone: 'error' });
     } finally {

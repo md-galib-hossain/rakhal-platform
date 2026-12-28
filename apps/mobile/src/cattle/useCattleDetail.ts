@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
-import { toCattleItem, toPhoto } from './cattle-model.ts';
+import { toCattleItem, toPhoto, type CattlePhoto } from './cattle-model.ts';
 import {
   fromCacheItem,
   parseCattleFeedProgram,
@@ -63,6 +63,8 @@ export interface UseCattleDetailResult {
   financeLoading: boolean;
   attempt: number;
   reload(): void;
+  /** Apply an upload or removal at once, so a failed reload cannot bring the old photo back. */
+  patchPhoto(photo: CattlePhoto | null): void;
   refreshTasks(): Promise<void>;
   refreshFeeding(): Promise<void>;
   ensureFinanceLoaded(): Promise<void>;
@@ -85,6 +87,8 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
   const [attempt, setAttempt] = useState(0);
   const [financeLoading, setFinanceLoading] = useState(false);
   const cached = useRef<CattleDetail | null>(null);
+  /** Latest photo heard from the server, for reloads where `/cattle/:id` fails. */
+  const serverPhoto = useRef<{ id: string; photo: CattlePhoto | null } | null>(null);
   const live = useRef(false);
   const failure = useRef<'offline' | 'failed' | null>(null);
   const financeStatusRef = useRef<'idle' | 'loading' | 'loaded'>('idle');
@@ -164,10 +168,12 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
               ? rawDetail.reproductiveStatus
               : parsed.reproductiveStatus;
 
+          if (rawDetail) serverPhoto.current = { id, photo: toPhoto(rawDetail.profile_photo) };
+
           let detail: CattleDetail = {
             ...parsed,
-            // Only `/cattle/:id` carries the photo; keep the cached one if that call failed.
-            photo: rawDetail ? toPhoto(rawDetail.profile_photo) : (cached.current?.photo ?? null),
+            // Only `/cattle/:id` carries the photo; keep the last known one if that call failed.
+            photo: serverPhoto.current?.id === id ? serverPhoto.current.photo : (cached.current?.photo ?? null),
             lactationStage: liveLactation ?? parsed.lactationStage,
             reproductiveStatus: liveRepro ?? parsed.reproductiveStatus,
             overview,
@@ -306,6 +312,15 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     setAttempt((n) => n + 1);
   }, []);
 
+  const patchPhoto = useCallback(
+    (photo: CattlePhoto | null) => {
+      serverPhoto.current = { id, photo };
+      if (cached.current) cached.current = { ...cached.current, photo };
+      setState((prev) => (prev.phase === 'ready' ? { ...prev, detail: { ...prev.detail, photo } } : prev));
+    },
+    [id],
+  );
+
   const refreshTasks = useCallback(async () => {
     if (!id) return;
     const encId = encodeURIComponent(id);
@@ -429,6 +444,7 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
     financeLoading,
     attempt,
     reload,
+    patchPhoto,
     refreshTasks,
     refreshFeeding,
     ensureFinanceLoaded,
