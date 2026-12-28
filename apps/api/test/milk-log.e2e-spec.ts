@@ -81,10 +81,7 @@ describe('Milk log → submit → tank collection is atomic (e2e)', () => {
   }
 
   it('re-rates the cows right away, so the herd list shows the new AQR', async () => {
-    const refresh = jest.spyOn(
-      ctx.app.get(AqrRatingService),
-      'refreshAnimals',
-    );
+    const refresh = jest.spyOn(ctx.app.get(AqrRatingService), 'refreshAnimals');
     await request(server())
       .post(api('/milk/log'))
       .set(...auth(owner))
