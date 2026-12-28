@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import Scoreboard from '../../app/(tabs)/scoreboard.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
@@ -101,8 +101,8 @@ describe('ScoreboardScreen', () => {
     await open();
     await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
     expect(screen.getByLabelText('Farm score, 71.5 of 100, +1.5 since last month')).toBeTruthy();
-    expect(screen.getByText('9 days')).toBeTruthy();
-    expect(screen.getByText('7 days of records')).toBeTruthy();
+    expect(screen.getByLabelText('Milk logged in a row, 9 days')).toBeTruthy();
+    expect(screen.getByLabelText('Badges, 1 of 8')).toBeTruthy();
     expect(screen.getByText('December 2026, days left: 4')).toBeTruthy();
     expect(screen.getByLabelText('Place 1, Cow 1, T-1, 14 L a day, 89 of 100, Up 2')).toBeTruthy();
 
@@ -111,6 +111,44 @@ describe('ScoreboardScreen', () => {
     expect(screen.getByLabelText('Mastitis (High), under treatment, −25')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('aqr-open-animal'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/cattle/[id]', params: { id: 'c1' } });
+  });
+
+  it('shows the badge shelf: earned, locked with how to earn it, and the next streak goal', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByLabelText('Badges, 1 of 8')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-badges'));
+    await waitFor(() => expect(screen.getByText('21 more days of milk records to the 30-day badge')).toBeTruthy());
+    expect(screen.getAllByText('Not earned yet')).toHaveLength(7);
+    expect(screen.getByText('Log milk 30 days in a row')).toBeTruthy();
+    expect(screen.queryByText('Log milk 7 days in a row')).toBeNull();
+  });
+
+  it('puts three on the podium and the rest in rows; rows only at large text', async () => {
+    const board = () => ok({ entries: [1, 2, 3, 4].map((r) => animal(r)), own: [], meta: { page: 1, has_more: false } });
+    await open({ board });
+    await waitFor(() => expect(screen.getByTestId('board-podium')).toBeTruthy());
+    const inside = within(screen.getByTestId('board-podium'));
+    expect(inside.getByTestId('board-row-1-2')).toBeTruthy();
+    expect(inside.queryByTestId('board-row-1-3')).toBeNull();
+    expect(screen.getByLabelText('Place 4, Cow 4, T-4, 14 L a day, 86 of 100, New')).toBeTruthy();
+  });
+
+  it('names a past month as its winners', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByText('December 2026, days left: 4')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-filter-button'));
+    await waitFor(() => expect(screen.getByTestId('board-month-2026-11')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-month-2026-11'));
+    await fireEvent.press(screen.getByTestId('board-filter-apply'));
+    await waitFor(() => expect(screen.getByText('Best of November 2026')).toBeTruthy());
+  });
+
+  it('has no podium at 200% text, and every place is still there', async () => {
+    const board = () => ok({ entries: [1, 2, 3, 4].map((r) => animal(r)), own: [], meta: { page: 1, has_more: false } });
+    await open({ board, mount: { locale: 'bn', scheme: 'dark', fontScale: 2 } });
+    await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
+    expect(screen.queryByTestId('board-podium')).toBeNull();
+    expect(screen.getByTestId('board-row-1-3')).toBeTruthy();
   });
 
   it('explains the farm score', async () => {
@@ -165,7 +203,7 @@ describe('ScoreboardScreen', () => {
     await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('board-view-animals'));
     await waitFor(() => expect(screen.getByText('Your best place')).toBeTruthy());
-    expect(screen.getByTestId('board-row-own-0')).toBeTruthy();
+    expect(screen.getByLabelText('Your best place, Place 60, Cow 60, You, Green Valley, T-60, 14 L a day, 30 of 100, New')).toBeTruthy();
     expect(screen.getByLabelText('Place 1, Cow 1, Rahim Dairy, Pabna, 89 of 100, Up 2').props.accessibilityRole).toBeUndefined();
     expect(screen.queryByTestId('board-join-banner')).toBeNull();
     expect(screen.getByTestId('board-leave')).toBeTruthy();

@@ -1,12 +1,11 @@
 /**
- * Scoreboard (T-20261227-galib-11, ADR-009), a hidden tab reached from More. Own animals are ranked on every plan; the
+ * Scoreboard (T-20261227-galib-11, stage and podium T-20261228-galib-02, ADR-009), a hidden tab reached from More. Own animals are ranked on every plan; the
  * lists with other farms need Pro (the server answers 403) and a farm joins them only by agreeing in the join sheet.
  */
 import { ApiError, NetworkError } from '@rakhal/api-client';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -15,7 +14,7 @@ import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
-import { FilterChips } from '../components/forms/FilterChips.tsx';
+import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { usePagedList } from '../formulator/usePagedList.ts';
@@ -24,13 +23,16 @@ import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useBoardText } from './useBoardText.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
-import { Segmented } from '../settings/SettingsGroup.tsx';
+import { boardArt as art } from '../theme/mobile-only.ts';
 import { AqrSheet } from './AqrSheet.tsx';
+import { BadgeSheet } from './BadgeSheet.tsx';
+import type { PortraitKind } from './BoardArt.tsx';
 import { BoardFilterSheet } from './BoardFilterSheet.tsx';
-import { BoardRow } from './BoardRow.tsx';
-import { FarmHeader } from './FarmHeader.tsx';
+import { BoardRow, OwnPlaceBar } from './BoardRow.tsx';
 import { FarmScoreSheet } from './FarmScoreSheet.tsx';
 import { JoinSheet } from './JoinSheet.tsx';
+import { Podium } from './Podium.tsx';
+import { HeaderBackdrop, StageEdge, StageSwitch, StageTabs, StageTiles } from './Stage.tsx';
 import {
   CATEGORIES,
   CATEGORY_KEYS,
@@ -48,7 +50,7 @@ import {
 } from './scoreboard-model.ts';
 import { useSummary } from './useSummary.ts';
 
-const FOG_HEIGHT = 16;
+const PODIUM = 3;
 const PAGE_SIZE = 50;
 
 export function ScoreboardScreen() {
@@ -75,6 +77,8 @@ function Scoreboard() {
   const [own, setOwn] = useState<BoardEntry[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [farmOpen, setFarmOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const stacked = shouldStack(useWindowDimensions().fontScale);
   const [joinOpen, setJoinOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -111,9 +115,11 @@ function Scoreboard() {
   const canJoin = can(permissions, 'scoreboard.join');
   const canOpenAnimal = can(permissions, 'cattle.read');
   const filterCount = (month === null ? 0 : 1) + (others && area !== 'national' ? 1 : 0);
-  // Own places that the loaded rows do not show yet.
-  const shownRanks = new Set(list.items.filter((e) => e.own).map((e) => e.rank));
-  const pinnedOwn = others && showItems ? own.filter((e) => !shownRanks.has(e.rank)).slice(0, 1) : [];
+  const kind: PortraitKind = view === 'farms' ? 'FARM' : category;
+  // The farm's best place stays in view below the list, as long as the farm is on it.
+  const ownBest = others && showItems ? own[0] : undefined;
+  // Large text: the first three are rows, a third of the width is too narrow for a name.
+  const podium = showItems && !stacked ? list.items.slice(0, PODIUM) : [];
 
   // One screen, one failure message: the list's error stands for the header's too, and either retry reloads both.
   const headerError = list.status === 'ready' ? summaryError : null;
@@ -142,19 +148,20 @@ function Scoreboard() {
     }
   }
 
-  const controls = (
-    <View style={{ backgroundColor: colors.card, zIndex: 10 }}>
-      <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.md }}>
+  const header = (
+    <View>
+      <HeaderBackdrop />
+      <View style={{ gap: tokens.spacing.md, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text role="title" accessibilityRole="header" style={{ fontWeight: '700' }}>
+            <Text role="h1" accessibilityRole="header" style={{ color: art.onStage }}>
               {t('nav.scoreboard')}
             </Text>
             {summary ? (
-              <Text role="caption" color="mutedForeground" testID="board-season">
+              <Text role="label" style={{ color: art.onStageMuted }} testID="board-season">
                 {month === null
                   ? t('board.subtitle', { month: monthLabel(summary.month, locale, digits), days: format.numberSafe(summary.daysLeft) })
-                  : monthLabel(month, locale, digits)}
+                  : t('board.champions', { month: monthLabel(month, locale, digits) })}
               </Text>
             ) : null}
           </View>
@@ -170,53 +177,46 @@ function Scoreboard() {
               justifyContent: 'center',
               width: tokens.touchTarget.min,
               height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.md,
+              borderRadius: tokens.radius.full,
               borderWidth: 1,
-              borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-              backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
+              borderColor: filterCount > 0 ? art.gold : art.hillFront,
+              backgroundColor: filterCount > 0 ? art.gold : art.stageRaised,
             }}
           >
-            <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
+            <FilterIcon size={18} color={filterCount > 0 ? art.ink : art.onStage} />
           </PressableSurface>
         </View>
-        <View style={{ alignItems: 'flex-start' }}>
-          <Segmented<BoardView>
-            value={view}
-            onChange={setView}
-            segments={[
-              { value: 'mine', label: t('board.view.mine'), testID: 'board-view-mine' },
-              { value: 'animals', label: t('board.view.animals'), testID: 'board-view-animals' },
-              { value: 'farms', label: t('board.view.farms'), testID: 'board-view-farms' },
-            ]}
-          />
-        </View>
-        {view === 'farms' ? (
-          <FilterChips<HerdSize>
-            accessibilityLabel={t('board.herdSize')}
-            selected={herdSize}
-            onSelect={setPickedSize}
-            options={HERD_SIZES.map((s) => ({ key: s, label: t(HERD_SIZE_KEYS[s]), testID: `board-size-${s}` }))}
-          />
-        ) : (
-          <FilterChips<Category>
-            accessibilityLabel={t('board.category')}
-            selected={category}
-            onSelect={setCategory}
-            options={CATEGORIES.map((c) => ({ key: c, label: t(CATEGORY_KEYS[c]), testID: `board-category-${c}` }))}
-          />
-        )}
+        {summary ? <StageTiles summary={summary} badges={badges} onScore={() => setFarmOpen(true)} onBadges={() => setBadgesOpen(true)} /> : null}
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT / 2, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
-        <Svg width="100%" height={FOG_HEIGHT}>
-          <Defs>
-            <LinearGradient id="boardStickyFog" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
-              <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height={FOG_HEIGHT} fill="url(#boardStickyFog)" />
-        </Svg>
-      </View>
+    </View>
+  );
+
+  const controls = (
+    <View style={{ backgroundColor: art.stage, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, zIndex: 10 }}>
+      <StageSwitch<BoardView>
+        value={view}
+        onChange={setView}
+        tabs={[
+          { key: 'mine', label: t('board.view.mine'), testID: 'board-view-mine' },
+          { key: 'animals', label: t('board.view.animals'), testID: 'board-view-animals' },
+          { key: 'farms', label: t('board.view.farms'), testID: 'board-view-farms' },
+        ]}
+      />
+      {view === 'farms' ? (
+        <StageTabs<HerdSize>
+          label={t('board.herdSize')}
+          value={herdSize}
+          onChange={setPickedSize}
+          tabs={HERD_SIZES.map((s) => ({ key: s, label: t(HERD_SIZE_KEYS[s]), testID: `board-size-${s}` }))}
+        />
+      ) : (
+        <StageTabs<Category>
+          label={t('board.category')}
+          value={category}
+          onChange={setCategory}
+          tabs={CATEGORIES.map((c) => ({ key: c, label: t(CATEGORY_KEYS[c]), testID: `board-category-${c}` }))}
+        />
+      )}
     </View>
   );
 
@@ -254,6 +254,9 @@ function Scoreboard() {
 
   const footer = (
     <View style={{ flexGrow: 1, gap: tokens.spacing.sm, paddingTop: showItems ? 0 : tokens.spacing.sm }}>
+      {!summary && headerError ? (
+        <ErrorState kind={headerError} onRetry={reloadSummary} testID="board-summary-error" />
+      ) : null}
       {state}
       {showItems && list.loadingMore ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} /> : null}
       {showItems && list.moreFailed ? (
@@ -270,8 +273,9 @@ function Scoreboard() {
   );
 
   // Row 0 is the controls block, so it sticks under the header (cell 0).
-  type Row = 'controls' | 'top' | BoardEntry;
-  const rows: Row[] = ['controls', ...(banner || pinnedOwn.length > 0 ? (['top'] as const) : []), ...(showItems ? list.items : [])];
+  type Row = 'controls' | 'podium' | 'banner' | BoardEntry;
+  const rows: Row[] = ['controls', 'podium', ...(banner ? (['banner'] as const) : []), ...(showItems ? list.items.slice(podium.length) : [])];
+  const onOpen = canOpenAnimal ? openEntry : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-scoreboard">
@@ -280,35 +284,22 @@ function Scoreboard() {
         data={rows}
         keyExtractor={(row) => (typeof row === 'string' ? row : row.id)}
         stickyHeaderIndices={[1]}
-        ListHeaderComponent={
-          <View style={{ paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.xs }}>
-            {summary ? (
-              <FarmHeader summary={summary} badges={badges} onOpen={() => setFarmOpen(true)} />
-            ) : headerError ? (
-              <ErrorState kind={headerError} onRetry={reloadSummary} testID="board-summary-error" />
-            ) : summaryError ? null : (
-              <SkeletonList rows={2} />
-            )}
-          </View>
-        }
+        ListHeaderComponent={header}
         renderItem={({ item }) =>
           item === 'controls' ? (
             controls
+          ) : item === 'podium' ? (
+            podium.length > 0 ? (
+              // A new list brings its winners on stage again.
+              <Podium key={`${view}-${category}-${herdSize}-${area}-${month}`} entries={podium} kind={kind} markOwn={others} onOpen={onOpen} />
+            ) : (
+              <View style={{ backgroundColor: art.stage }}>
+                <StageEdge />
+              </View>
+            )
           ) : (
-            <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm, gap: tokens.spacing.sm }}>
-              {item === 'top' ? (
-                <>
-                  {banner}
-                  {pinnedOwn.map((entry) => (
-                    <View key={entry.id} style={{ gap: tokens.spacing.xs }}>
-                      <Text role="label">{t('board.yourBest')}</Text>
-                      <BoardRow entry={entry} markOwn onOpen={canOpenAnimal ? openEntry : undefined} />
-                    </View>
-                  ))}
-                </>
-              ) : (
-                <BoardRow entry={item} markOwn={others} onOpen={canOpenAnimal ? openEntry : undefined} />
-              )}
+            <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
+              {item === 'banner' ? banner : <BoardRow entry={item} kind={kind} markOwn={others} onOpen={onOpen} />}
             </View>
           )
         }
@@ -332,9 +323,11 @@ function Scoreboard() {
           />
         }
       />
+      {ownBest ? <OwnPlaceBar entry={ownBest} kind={kind} onOpen={onOpen} /> : null}
 
       {summary ? (
         <>
+          <BadgeSheet visible={badgesOpen} badges={badges} streakDays={summary.streakDays} onClose={() => setBadgesOpen(false)} />
           <FarmScoreSheet summary={summary} visible={farmOpen} onClose={() => setFarmOpen(false)} />
           <BoardFilterSheet
             visible={filterOpen}

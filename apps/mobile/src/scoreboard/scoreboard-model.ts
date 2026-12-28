@@ -307,7 +307,10 @@ export function parseSummary(data: unknown): Summary {
 
 export const parseBadges = (data: unknown): Badge[] => arr(rec(data).entries).map(parseBadge);
 
-export const BADGE_KEYS: Record<string, MessageKey> = {
+export const BADGE_CODES = ['STREAK_7', 'STREAK_30', 'STREAK_100', 'HEALTHY_90', 'HEALTHY_CALVING', 'TOP_MILKER', 'MOST_IMPROVED', 'SEASON_TOP3'] as const;
+export type BadgeCode = (typeof BADGE_CODES)[number];
+
+export const BADGE_KEYS: Record<BadgeCode, MessageKey> = {
   TOP_MILKER: 'board.badge.topMilker',
   MOST_IMPROVED: 'board.badge.mostImproved',
   HEALTHY_90: 'board.badge.healthy90',
@@ -317,6 +320,39 @@ export const BADGE_KEYS: Record<string, MessageKey> = {
   STREAK_100: 'board.badge.streak100',
   SEASON_TOP3: 'board.badge.seasonTop3',
 };
+
+/** How a badge is earned (server rules: apps/api badge.service.ts). */
+export const BADGE_HOW_KEYS: Record<BadgeCode, MessageKey> = {
+  TOP_MILKER: 'board.badgeHow.topMilker',
+  MOST_IMPROVED: 'board.badgeHow.mostImproved',
+  HEALTHY_90: 'board.badgeHow.healthy90',
+  HEALTHY_CALVING: 'board.badgeHow.healthyCalving',
+  STREAK_7: 'board.badgeHow.streak7',
+  STREAK_30: 'board.badgeHow.streak30',
+  STREAK_100: 'board.badgeHow.streak100',
+  SEASON_TOP3: 'board.badgeHow.seasonTop3',
+};
+
+/** Every badge there is, each with the times it was earned (newest first), earned ones first. */
+export function badgeShelf(badges: readonly Badge[]): { code: BadgeCode; earned: Badge[] }[] {
+  const shelf = BADGE_CODES.map((code) => ({ code, earned: badges.filter((b) => b.code === code) }));
+  return [...shelf.filter((b) => b.earned.length > 0), ...shelf.filter((b) => b.earned.length === 0)];
+}
+
+const STREAK_GOALS = [7, 30, 100] as const;
+
+/** The next streak badge, or null once all are earned. */
+export function nextStreakGoal(days: number): { goal: number; left: number } | null {
+  const goal = STREAK_GOALS.find((g) => days < g);
+  return goal === undefined ? null : { goal, left: goal - days };
+}
+
+/** A steady pick from the drawn coats, so the same animal always looks the same. */
+export function coatIndex(seed: string, count: number): number {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return h % count;
+}
 
 export interface BoardEntry {
   /** Stable list key: other farms' ids are never sent. */
@@ -406,4 +442,9 @@ export function monthLabel(month: string, locale: Locale, digits: DigitSystem): 
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   const name = m ? MONTHS_LONG[locale][Number(m[2]) - 1] : undefined;
   return m && name ? applyDigits(`${name} ${m[1]}`, digits) : month;
+}
+
+/** Gold, silver and bronze go by place, so a shared first place gives two golds. */
+export function metalOf(rank: number): 1 | 2 | 3 | null {
+  return rank === 1 || rank === 2 || rank === 3 ? rank : null;
 }

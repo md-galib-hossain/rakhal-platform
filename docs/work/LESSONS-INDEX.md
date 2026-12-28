@@ -21,6 +21,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Last word missing in a badge, chip or tag: T-20261217-galib-03, T-20261224-galib-16, T4-FIX
 - Last word missing in a header, label or button: T-20261218-claude-06, T-20261222-galib-06, T-20261224-galib-13, T-20261226-galib-01 (settings)
 - Label growth broke a content-sized button: T-20261222-galib-09
+- SVG backdrop does not grow, podium order by content height, taps landing outside Expo Go: T-20261228-galib-02
 - Stack at large font instead of squeezing: T-20261217-galib-02, T-20261218-claude-11, T-20261222-galib-14, T-20261226-galib-04
 - Title and button in one row: T-20261222-galib-10, T-20261222-galib-11. One-line figures: T-20261218-claude-09
 - Text moved off a picture needs the theme colour: T-20261222-galib-15. Hard-coded units: T-20261216-galib-11

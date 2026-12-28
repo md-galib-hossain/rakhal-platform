@@ -464,3 +464,9 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-28, Claude Code session (T-20261228-galib-01, one network message per screen)
 
 - **Two loaders on one screen give two error blocks.** The Scoreboard header and list each drew `ErrorState`, so with the API down the owner saw two "Try again" buttons. Draw one for the screen and let its retry reload both. Component tests that fail one request at a time do not catch it: fail all of them.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-02, Scoreboard stage)
+
+- **An `Svg` with `height="100%"` behind growing content keeps its first height.** The header grew when the summary arrived and the backdrop stopped halfway. Put the fill on a plain absolute `View` and give the `Svg` a fixed height.
+- **A podium aligned to the bottom lets the longest name win.** With `alignItems: 'flex-end'` a long name lifted third place above second. Align to the top with a fixed offset per place.
+- **Check that Expo Go is in front before a scripted tap.** When the app had not loaded, taps opened the launcher's Google app. Wait for a known testID in the `uiautomator` dump first.
