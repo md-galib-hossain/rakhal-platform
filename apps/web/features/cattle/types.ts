@@ -191,7 +191,8 @@ export interface CattleListItem {
 export interface CattleHighlights {
   total_active: number;
   total_change_pct: number | null;
-  avg_herd_aqr: number;
+  /** Null while no animal has enough records to be rated. */
+  avg_herd_aqr: number | null;
   aqr_change_pct: number | null;
   breeding_ready_count: number;
   todays_yield_l: number;

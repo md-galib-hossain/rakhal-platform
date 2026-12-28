@@ -102,7 +102,7 @@ import {
 } from '../../presentation/dto/list-cattle-query.dto';
 import { UpcomingEventsQueryDto } from '../../presentation/dto/upcoming-events-query.dto';
 import { UpdateCattleDto } from '../../presentation/dto/update-cattle.dto';
-import { computeAqrScoreAsOf } from './aqr-trend';
+import { previousMonthScores } from 'src/modules/rating/application/aqr-rating.service';
 
 type CattleSummary = Pick<Cattle, 'id' | 'name' | 'tagNumber'>;
 
@@ -515,20 +515,15 @@ export class CattleService {
 
       this.log.info('Cattle created', { cattleId: cattle.id, farmId });
 
-      // AQR: Animal Registered (+50) + immutable Activity Log entry (PRD §19.2).
-      const aqr = await this.aqrService.applyEvent(
-        farmId,
-        cattle.id,
-        'animal_registered',
-        {
-          actorId: userId,
-          actionDetails: `New cattle [${cattle.name ?? cattle.tagNumber}] registered.`,
-        },
-      );
+      // Immutable Activity Log entry. A new animal has no score until she has records (ADR-009).
+      await this.aqrService.applyEvent(farmId, cattle.id, 'animal_registered', {
+        actorId: userId,
+        actionDetails: `New cattle [${cattle.name ?? cattle.tagNumber}] registered.`,
+      });
 
       await this.invalidateDashboardBatch(farmId);
 
-      return { ...this.composeStatus(cattle), aqrScore: aqr.aqrScore };
+      return this.composeStatus(cattle);
     } catch (error) {
       if (this.isUniqueError(error)) {
         throw new ConflictException('Tag number already exists for this farm');
@@ -1205,13 +1200,13 @@ export class CattleService {
 
     const activeWhere: Prisma.CattleWhereInput = activeHerd(farmId);
 
-    const [totalActive, prevActiveCattle, aqrAgg, breedingReady] =
+    const [totalActive, prevActive, lastMonth, aqrAgg, breedingReady] =
       await Promise.all([
         this.prisma.cattle.count({ where: activeWhere }),
-        this.prisma.cattle.findMany({
+        this.prisma.cattle.count({
           where: { ...activeWhere, createdAt: { lte: monthAgo } },
-          select: { id: true, aqrScore: true },
         }),
+        previousMonthScores(this.prisma, farmId),
         this.prisma.cattle.aggregate({
           where: { ...activeWhere, aqrScore: { not: null } },
           _avg: { aqrScore: true },
@@ -1232,22 +1227,9 @@ export class CattleService {
           },
         }),
       ]);
-    // Same cohort `total_change_pct` already compares against (active now + existed 30d ago) —
-    // fetched as rows rather than a bare count so RD-012(a) can reconstruct each cow's AQR as of
-    // `monthAgo` from the same set, one extra query instead of two.
-    const prevActive = prevActiveCattle.length;
-
-    const aqrThenByCattle = await computeAqrScoreAsOf(
-      this.prisma,
-      farmId,
-      prevActiveCattle,
-      monthAgo,
-    );
-    const aqrThenScores = [...aqrThenByCattle.values()].filter(
-      (s): s is number => s !== null,
-    );
-    const avgHerdAqrThen = aqrThenScores.length
-      ? aqrThenScores.reduce((sum, s) => sum + s, 0) / aqrThenScores.length
+    const avgHerdAqr = aqrAgg._avg.aqrScore;
+    const avgHerdAqrThen = lastMonth.size
+      ? [...lastMonth.values()].reduce((sum, v) => sum + v, 0) / lastMonth.size
       : null;
 
     const { todayL, yesterdayL } = await this.dailyYield(farmId, now);
@@ -1255,10 +1237,12 @@ export class CattleService {
     return {
       total_active: totalActive,
       total_change_pct: this.pctChange(totalActive, prevActive),
-      avg_herd_aqr: this.round(aqrAgg._avg.aqrScore ?? 0),
+      // Null, never 0, while no animal has enough records to be rated.
+      avg_herd_aqr: avgHerdAqr === null ? null : this.round(avgHerdAqr),
+      // Against last month's closing scores (ADR-009).
       aqr_change_pct:
-        avgHerdAqrThen !== null
-          ? this.pctChange(aqrAgg._avg.aqrScore ?? 0, avgHerdAqrThen)
+        avgHerdAqr !== null && avgHerdAqrThen !== null
+          ? this.pctChange(avgHerdAqr, avgHerdAqrThen)
           : null,
       breeding_ready_count: breedingReady,
       todays_yield_l: this.round(todayL),

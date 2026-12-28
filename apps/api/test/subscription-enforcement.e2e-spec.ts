@@ -93,7 +93,7 @@ describe('Subscription enforcement (e2e)', () => {
       .set(...bearer(owner))
       .expect(200);
     await request(ctx.app.getHttpServer())
-      .get(`${ctx.prefix}/scoreboard/highlights`)
+      .get(`${ctx.prefix}/scoreboard/leaderboard`)
       .set(...bearer(owner))
       .expect(200);
   });
@@ -112,7 +112,7 @@ describe('Subscription enforcement (e2e)', () => {
       .send({})
       .expect(403);
     await request(ctx.app.getHttpServer())
-      .get(`${ctx.prefix}/scoreboard/highlights`)
+      .get(`${ctx.prefix}/scoreboard/leaderboard`)
       .set(...bearer(owner))
       .expect(403);
 

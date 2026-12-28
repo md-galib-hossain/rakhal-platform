@@ -450,3 +450,13 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **`loginAs(owner)` in the e2e helper can land on a leftover farm on the Free plan**, so every `feed.formulator` write answers 403 "Feature is not enabled" (also in specs that passed before). It takes the first of the owner's ~100 farms, and their membership dates are equal. In a new spec log in to the worker's farm: the worker belongs to Demo Farm only.
 - **A `StatusBadge` can lose its last Bangla word at 200% font even in a wrap row** ("কনসেন্ট্রেট মিক্সার" painted as "কনসেন্ট্রেট"). Where it is not a status, use full-width text.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-10, computed AQR and scoreboard API)
+
+- **A Jest name pattern also matches the folder of your worktree.** In `.claude/worktrees/aqr-rating`, `jest --config test/jest-e2e.json aqr-rating` ran all 229 e2e specs against the shared dev database and died at the 4 GB heap limit, skipping the cleanup of the spec it was in. Use a pattern that only a file can match (`"[\\/]aqr-rating\.e2e-spec"`) or `--runTestsByPath`. For the whole suite start a new process every 20 files.
+- **`work.mjs next-id` can return an ID that is already on `develop`**, and writing the claim file then overwrites another task's claim. Check `git ls-tree --name-only origin/develop docs/work/claims/` before you create the file.
+- **Closing a health case also sets `deletedAt`.** `closedDate` null together with `deletedAt` means the case was removed as a mistake; both set means it was closed. Anything that looks back at past sickness must not filter on `deletedAt: null`.
+- **Never keep a rating as a running total.** The old AQR added points per event: it could not fade, could not be undone in the right order, and raced. Compute it from the records (ADR-009) so a refresh can run any time and a deleted record fixes the score by itself.
+- **`gen:openapi` can reorder enum values you never touched.** The order comes from TypeScript's union order, which moves when source files change. It is the same on every run of the same source, so commit it.
+- **`MilkLogEntry.logDate` is not always midnight.** Older rows carry a time of day, so grouping by the raw column counted one day several times ("53 of 30 days logged"). Group by `date_trunc('day', "logDate")` and use an exclusive upper bound. Synthetic midnight rows in a test hide this; the e2e spec now writes evening rows at 08:00.
+- **The e2e helper `loginAs` now picks Demo Farm when the user belongs to it** (see T-20261227-galib-09 for the old trap).

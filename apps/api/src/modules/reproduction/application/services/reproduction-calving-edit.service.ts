@@ -204,7 +204,7 @@ export class ReproductionCalvingEditService {
     }
 
     // §3.2: calves[] remove — archive, never delete; 409 if she has her own
-    // records; reverse her registration AQR +50.
+    // records; log the reversal of her registration.
     for (const calfBirthId of dto.removeCalfBirthIds ?? []) {
       const birth = existing.calfBirths.find((b) => b.id === calfBirthId);
       if (!birth) {
@@ -226,7 +226,6 @@ export class ReproductionCalvingEditService {
             farmId,
             relatedCattleId: birth.calfId,
             eventTitle: 'Animal Registered',
-            aqrImpact: { not: null },
           },
           orderBy: { timestamp: 'desc' },
         });

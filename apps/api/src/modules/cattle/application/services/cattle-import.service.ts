@@ -485,7 +485,7 @@ export class CattleImportService {
       }
     }
 
-    // AQR: Animal Registered (+50) per imported cow, for parity with single
+    // Activity Log: Animal Registered per imported cow, for parity with single
     // create; RAKHAL-308 also ends each row with the same derived-state
     // recompute create() uses so the response is immediately correct.
     for (const cattle of created) {

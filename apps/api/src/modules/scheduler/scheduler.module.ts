@@ -9,6 +9,7 @@ import { FarmSettingsModule } from '../farm-settings/farm-settings.module';
 import { HealthModule } from '../health/health.module';
 import { TaskModule } from '../task/task.module';
 import { FeedModule } from '../feed/feed.module';
+import { RatingModule } from '../rating/rating.module';
 import { FarmTimeModule } from 'src/common/farm-time/farm-time.module';
 import { AnimalEventsModule } from '../animal-events/animal-events.module';
 import { SchedulerService } from './application/services/scheduler.service';
@@ -32,6 +33,7 @@ import { OverdueNagService } from './application/services/overdue-nag.service';
     HealthModule,
     TaskModule,
     FeedModule,
+    RatingModule,
     FarmTimeModule,
     AnimalEventsModule,
   ],
