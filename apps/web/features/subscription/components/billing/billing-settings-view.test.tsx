@@ -126,6 +126,15 @@ describe("BillingSettingsView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("keeps one card dark when the farm is already on the top plan", async () => {
+    api.current.mockResolvedValue({ ...SUB, plan_id: "max", plan_name: "Max" });
+    renderView();
+    expect(await button("Current plan")).toBeDisabled();
+    expect(screen.getByRole("listitem", { name: "Max" })).toHaveClass("bg-sidebar");
+    expect(screen.getByRole("listitem", { name: "Pro" })).not.toHaveClass("bg-sidebar");
+    expect(screen.queryByText("Recommended")).not.toBeInTheDocument();
+  });
+
   it("checks out a paid plan inline behind consent, with a coupon preview and no amount sent", async () => {
     api.previewCheckout.mockResolvedValue({
       plan_id: "max",
