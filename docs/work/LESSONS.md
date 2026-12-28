@@ -464,3 +464,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-28, Claude Code session (T-20261228-galib-01, one network message per screen)
 
 - **Two loaders on one screen give two error blocks.** The Scoreboard header and list each drew `ErrorState`, so with the API down the owner saw two "Try again" buttons. Draw one for the screen and let its retry reload both. Component tests that fail one request at a time do not catch it: fail all of them.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-02, web settings)
+
+- **A query the app shell already cached makes the server render and the first client render differ** (React #418, seen on the billing plan card). The server has no data, the client does. Render the loading state until mounted.
