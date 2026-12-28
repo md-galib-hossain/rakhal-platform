@@ -2,6 +2,7 @@
  * The Scoreboard stage: an evening pasture that carries the header, the tabs and the podium, and ends in hills where the
  * list begins. Always dark green, in both themes, like a picture; text on it uses the `boardArt.onStage` colours.
  */
+import type { ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { shouldStack } from '../components/internal/layout-rules.ts';
@@ -33,6 +34,46 @@ export function HeaderBackdrop() {
         <Rect width="100%" height={DUSK} fill="url(#stageHeader)" />
       </Svg>
     </View>
+  );
+}
+
+/** A round icon button in the header; gold when `on`. */
+export function HeaderButton({
+  label,
+  on = false,
+  disabled,
+  onPress,
+  testID,
+  children,
+}: {
+  label: string;
+  on?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  testID: string;
+  children: ReactNode;
+}) {
+  return (
+    <PressableSurface
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      pressedStyle="overlay"
+      disabled={disabled}
+      onPress={onPress}
+      testID={testID}
+      style={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: touchTarget.min,
+        height: touchTarget.min,
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: on ? art.gold : art.hillFront,
+        backgroundColor: on ? art.gold : art.stageRaised,
+      }}
+    >
+      {children}
+    </PressableSurface>
   );
 }
 

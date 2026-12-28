@@ -216,7 +216,7 @@ export function ruleTexts(category: Category | null, rules: Rec, t: T, f: Num): 
     const c = rec(rules.colostrum);
     add('aqr.rules.colostrum', { max: max.colostrum, early: c.early, late: c.late, earlyHours: c.earlyHours, lateHours: c.lateHours });
   }
-  out.push(t('aqr.rules.daily'));
+  out.push(t('aqr.rules.daily'), t(category === 'COW' ? 'aqr.rules.tieCow' : 'aqr.rules.tieYoung'));
   return out;
 }
 
@@ -326,6 +326,19 @@ export const BADGE_KEYS: Record<BadgeCode, MessageKey> = {
   STREAK_100: 'board.badge.streak100',
   SEASON_TOP3: 'board.badge.seasonTop3',
 };
+
+/** Numbers the guide shows without asking the server. A test compares them with the server's rule book. */
+export const GUIDE = {
+  parts: {
+    COW: { milk: 55, health: 25, breeding: 20 },
+    HEIFER: { growth: 40, health: 35, breeding: 25 },
+    CALF: { growth: 45, health: 35, colostrum: 20 },
+    FARM: { milk: 40, health: 25, breeding: 20, records: 15 },
+  },
+  minLoggedDays: 20,
+  windowDays: 30,
+  onTimeDays: 3,
+} as const;
 
 /** How a badge is earned (server rules: apps/api badge.service.ts). */
 export const BADGE_HOW_KEYS: Record<BadgeCode, MessageKey> = {

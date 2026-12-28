@@ -31,6 +31,10 @@ model AnimalRatingMonth {
   score        Float?
   /// Litres/day behind the score; milking cows only.
   litresPerDay Float?
+  /// Decides between equal scores: milk or weight as a share of what is usual, without the ceiling the points have.
+  tieMerit     Float?
+  /// Next decider: days of milk logged, or the date of the weight (days since 1970).
+  tieRecords   Int?
   ratedOn      DateTime @db.Date
 
   cattle Cattle @relation(fields: [cattleId], references: [id], onDelete: Cascade)

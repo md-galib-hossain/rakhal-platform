@@ -46,6 +46,15 @@ export interface AnimalRating {
     params: Record<string, number | string | null>;
   } | null;
   parts: RatingPart[];
+  /** Decides between equal scores (ADR-009); null without a score. */
+  tie: TieBreak | null;
+}
+
+export interface TieBreak {
+  /** Milk or weight as a share of what is usual. Points have a ceiling, this does not. */
+  merit: number;
+  /** Better records: days of milk logged, or how recent the weight is (days since 1970). */
+  records: number;
 }
 
 export interface SicknessFact {
@@ -115,10 +124,17 @@ function part(key: PartKey, max: number, lines: RatingLine[]): RatingPart {
   };
 }
 
-function milkPart(
-  f: AnimalFacts,
-  now: Date,
-): { part: RatingPart; missing: AnimalRating['missing'] } {
+/** The part an animal cannot be scored without, and what it says about a tie. */
+interface MainPart {
+  part: RatingPart;
+  missing: AnimalRating['missing'];
+  tie: TieBreak | null;
+}
+/** Enough digits to tell two animals apart, few enough to hide floating-point noise. */
+const share = (actual: number, expected: number) =>
+  Math.round((actual / expected) * 1e6) / 1e6;
+
+function milkPart(f: AnimalFacts, now: Date): MainPart {
   const max = PART_MAX.COW.milk!;
   const dry = f.lactation?.ended ?? false;
   const need = dry ? MILK_RULES.minDaysDry : MILK_RULES.minDays;
@@ -135,6 +151,7 @@ function milkPart(
         code: fresh ? 'newly_calved' : 'few_milk_records',
         params: { logged, needed: need },
       },
+      tie: null,
     };
   }
   const m = f.milk;
@@ -172,7 +189,15 @@ function milkPart(
   // `milk_steady` stays visible at 0: "you lost this" is the useful part.
   const p = part('milk', max, lines);
   if (p.lines.length === 1) p.lines.push({ ...lines[1], points: 0 });
-  return { part: p, missing: null };
+  return {
+    part: p,
+    missing: null,
+    tie: {
+      merit: share(actual, expected),
+      // A dry cow's whole lactation must not count as "more records" than a milking cow's window.
+      records: Math.min(m.days, MILK_RULES.windowDays),
+    },
+  };
 }
 
 function healthPart(f: AnimalFacts, max: number, now: Date): RatingPart {
@@ -300,16 +325,21 @@ function growthPart(
   f: AnimalFacts,
   category: 'HEIFER' | 'CALF',
   now: Date,
-): { part: RatingPart; missing: AnimalRating['missing'] } {
+): MainPart {
   const max = PART_MAX[category].growth!;
   const empty = { key: 'growth' as const, max, points: null, lines: [] };
   if (!f.dateOfBirth)
-    return { part: empty, missing: { code: 'no_birth_date', params: {} } };
+    return {
+      part: empty,
+      missing: { code: 'no_birth_date', params: {} },
+      tie: null,
+    };
   const limit = GROWTH_RULES.maxAgeOfWeightDays[category];
   if (!f.weight || days(f.weight.date, now) > limit)
     return {
       part: empty,
       missing: { code: 'no_recent_weight', params: { days: limit } },
+      tie: null,
     };
   const expected = readCurve(
     EXPECTED_WEIGHT_CURVE,
@@ -327,6 +357,10 @@ function growthPart(
       },
     ]),
     missing: null,
+    tie: {
+      merit: share(f.weight.kg, expected),
+      records: Math.floor(f.weight.date.getTime() / DAY_MS),
+    },
   };
 }
 
@@ -354,6 +388,7 @@ export function rateAnimal(f: AnimalFacts, now: Date): AnimalRating {
       score: null,
       missing: { code: 'category_not_rated', params: {} },
       parts: [],
+      tie: null,
     };
   const first =
     f.category === 'COW' ? milkPart(f, now) : growthPart(f, f.category, now);
@@ -373,5 +408,6 @@ export function rateAnimal(f: AnimalFacts, now: Date): AnimalRating {
       : r1(parts.reduce((s, p) => s + (p.points ?? 0), 0)),
     missing: first.missing,
     parts,
+    tie: first.tie,
   };
 }

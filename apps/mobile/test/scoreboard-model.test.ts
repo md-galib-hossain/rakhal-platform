@@ -23,6 +23,7 @@ import {
   ruleTexts,
   signed,
   BADGE_HOW_KEYS,
+  GUIDE,
   BADGE_KEYS,
   badgeShelf,
   canOpen,
@@ -77,12 +78,27 @@ test('the rules use the server numbers and leave out a rule without them', () =>
     breeding: { openTiers: [[120, 20]] },
   };
   const text = ruleTexts('COW', rules, en, f);
-  assert.equal(text.length, 6);
+  assert.equal(text.length, 7);
+  assert.equal(text[6], en('aqr.rules.tieCow'));
   assert.match(text[0]!, /^Milk, 55 points: .*last 30 days.*earns 30, 1\.5 times as much earns 45\./);
   assert.match(text[2]!, /takes 3 \(low\), 6 \(medium\), 12 \(high\) or 20 \(critical\).*30 to 90 days/);
   assert.match(text[4]!, /within 120 days/);
   assert.ok(ruleTexts('COW', rules, bn, bindFormatters('bn', 'beng'))[0]!.includes('৫৫'));
-  assert.deepEqual(ruleTexts('CALF', {}, en, f), [en('aqr.rules.daily')]);
+  assert.deepEqual(ruleTexts('CALF', {}, en, f), [en('aqr.rules.daily'), en('aqr.rules.tieYoung')]);
+});
+
+test('the guide shows the numbers the server uses', () => {
+  const rules = api('domain/aqr-rules.ts');
+  const number = (name: string, from: string) => Number(new RegExp(`${name}: (\\d+)`).exec(from)?.[1]);
+  const partMax = rules.slice(rules.indexOf('PART_MAX'));
+  for (const type of ['COW', 'HEIFER', 'CALF'] as const) {
+    const block = partMax.slice(partMax.indexOf(`${type}: {`)).split('}')[0]!;
+    for (const [part, max] of Object.entries(GUIDE.parts[type])) assert.equal(number(part, block), max, `${type} ${part}`);
+  }
+  const farm = rules.slice(rules.indexOf('FARM_RULES'));
+  for (const [part, max] of Object.entries(GUIDE.parts.FARM)) assert.equal(number(`${part}Max`, farm), max, part);
+  for (const key of ['minLoggedDays', 'windowDays', 'onTimeDays'] as const) assert.equal(number(key, farm), GUIDE[key], key);
+  for (const parts of Object.values(GUIDE.parts)) assert.equal(Object.values(parts).reduce((a, b) => a + b, 0), 100);
 });
 
 test('no score stays null, never 0', () => {
