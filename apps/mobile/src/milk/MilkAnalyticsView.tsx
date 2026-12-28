@@ -118,7 +118,7 @@ export function MilkAnalyticsView({
             {t('milk.analytics.todayYield')}
           </Text>
           <Text role="title" color="foreground" style={{ fontWeight: '800', fontSize: 22 }}>
-            {format.numberSafe(totals.totalL)} L
+            {format.numberSafe(totals.totalL, { fractionDigits: 1 })} L
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Glyph name="check" size={16} color="primary" />
@@ -145,7 +145,7 @@ export function MilkAnalyticsView({
             {t('milk.analytics.avgPerCow')}
           </Text>
           <Text role="title" color="foreground" style={{ fontWeight: '800', fontSize: 22 }}>
-            {format.numberSafe(Math.round(avgPerCow * 10) / 10)} L
+            {format.numberSafe(avgPerCow, { fractionDigits: 1 })} L
           </Text>
           <Text role="caption" color="mutedForeground" style={{ fontSize: 11 }}>
             {t('milk.analytics.activeCows', { count: activeMilkingCows.length })}
@@ -248,7 +248,7 @@ export function MilkAnalyticsView({
                 {/* Value Label (fixed height, stays strictly below title) */}
                 <View style={{ height: 18, justifyContent: 'center', alignItems: 'center' }}>
                   <Text role="caption" color="mutedForeground" style={{ fontSize: 10 }}>
-                    {format.numberSafe(Math.round(item.yieldL))}
+                    {format.numberSafe(item.yieldL, { fractionDigits: 1 })}
                   </Text>
                 </View>
 
@@ -321,7 +321,7 @@ export function MilkAnalyticsView({
                     {tank.name}
                   </Text>
                   <Text role="caption" color="mutedForeground">
-                    {format.numberSafe(volume)} / {format.numberSafe(cap)} L ({pct}%)
+                    {format.numberSafe(volume, { fractionDigits: 1 })} / {format.numberSafe(cap, { fractionDigits: 1 })} L ({pct}%)
                   </Text>
                 </View>
 
@@ -387,7 +387,7 @@ export function MilkAnalyticsView({
                   {SESSION_COMPACT_LABELS[s]}
                 </Text>
                 <Text role="label" color="foreground" style={{ fontWeight: '700' }}>
-                  {format.numberSafe(val)} L
+                  {format.numberSafe(val, { fractionDigits: 1 })} L
                 </Text>
               </View>
             );

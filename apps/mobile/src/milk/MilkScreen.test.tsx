@@ -340,6 +340,18 @@ describe('MilkScreen', () => {
     await waitFor(() => expect(screen.getByTestId('milk-date-picker-sheet')).toBeTruthy());
   });
 
+  it('shows the decimal litres on the save button', async () => {
+    const h = syncHarness({ handler: serverHandler() });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('milk-stepper-c2-input'), '3.4');
+    });
+
+    expect(screen.getAllByText(/3\.4/).length).toBeGreaterThan(0);
+  });
+
   it('updates yield from numeric input field and reactively updates totals', async () => {
     const h = syncHarness({
       handler: serverHandler(),

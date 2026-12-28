@@ -67,7 +67,7 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
         ? `${format.numberSafe(detail.avgDailyYield7d, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
         : '—';
 
-  const weightValue = weightKg != null ? `${format.numberSafe(weightKg)} ${t('cattle.unit.kg')}` : '—';
+  const weightValue = weightKg != null ? `${format.numberSafe(weightKg, { fractionDigits: 1 })} ${t('cattle.unit.kg')}` : '—';
 
   if (isFemale && dim != null) {
     cells.push({

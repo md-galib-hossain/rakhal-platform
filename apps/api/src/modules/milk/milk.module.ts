@@ -9,6 +9,7 @@ import { FarmSettingsModule } from '../farm-settings/farm-settings.module';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { HealthModule } from '../health/health.module';
 import { CattleModule } from '../cattle/cattle.module';
+import { RatingModule } from '../rating/rating.module';
 import { MilkAvailabilityService } from './application/services/milk-availability.service';
 import { MilkExportService } from './application/services/milk-export.service';
 import { MilkImportService } from './application/services/milk-import.service';
@@ -32,6 +33,8 @@ import { MilkController } from './presentation/controllers/milk.controller';
     // doesn't import MilkModule anywhere, so no circular-dependency risk (same
     // pattern ReproductionModule already established for RAKHAL-272).
     CattleModule,
+    // A saved yield changes AQR; without this the herd list stays stale until a score is opened.
+    RatingModule,
   ],
   controllers: [MilkController],
   providers: [
