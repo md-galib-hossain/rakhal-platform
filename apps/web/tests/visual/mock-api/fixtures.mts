@@ -532,12 +532,46 @@ const reportTemplates: ReportTemplatesResponse = {
   limits: { maxMetrics: 20, maxCustomRangeDays: 366 },
 };
 
+// --- billing (settings) -----------------------------------------------------------------------------------
+
+const plan = (n: number, name: string, monthly: number, cattle: number | null, members: number | null, features: number) => ({
+  id: n === 2 ? subscription.plan_id! : id(900 + n),
+  name,
+  description: null,
+  monthly_price: monthly,
+  yearly_price: monthly * 10,
+  limits: { max_cattle: cattle, max_farm_members: members },
+  features: Array.from({ length: features }, (_, i) => `feature.${i}`),
+});
+const plans = [plan(1, "Free", 0, 10, 2, 4), plan(2, "Pro", 1200, 100, 10, 12), plan(3, "Enterprise", 3500, null, null, 20)];
+
+const invoice = (n: number, status: string) => ({
+  id: id(960 + n),
+  invoice_number: `INV-2025-00${n}`,
+  plan_id: subscription.plan_id!,
+  billing_period: "MONTHLY",
+  currency: "BDT",
+  subtotal: 1200,
+  discount_total: 0,
+  referral_credit_applied: 0,
+  tax_rate: 0,
+  tax_amount: 0,
+  total: 1200,
+  status,
+  paid_at: status === "PAID" ? `2025-1${n}-05T06:00:00.000Z` : null,
+  created_at: `2025-1${n}-05T06:00:00.000Z`,
+});
+
 // --- route table ------------------------------------------------------------------------------------------
 
 export const routes: Record<string, Handler> = {
   "GET /auth/me": { data: profile },
   "GET /farms": { data: farms },
   "GET /subscription": { data: subscription },
+  "GET /plans": { data: plans },
+  "GET /billing/invoices": page([invoice(2, "PAID"), invoice(1, "FAILED"), invoice(0, "PAID")]),
+  "GET /legal/consent": { data: { documents: [], all_accepted: false } },
+  "GET /settings/farm": { data: { farm_id: id(1), farm_name: "Demo Farm", phone: null, address: null } },
   "GET /notifications": { data: notifications },
 
   "GET /breeds": page(breeds, 100),

@@ -1,29 +1,23 @@
-"use client";
+"use client"; // shared by the settings billing view
 
 import { useTranslations } from "next-intl";
 import { Smartphone } from "lucide-react";
-import { SettingsCard } from "@/features/settings/components/settings-ui";
 
 /**
- * Figma "Payment Method" row (node `1039:51296`) — the mock shows a stored "Visa - 4242" card, but
- * Rakhal's only gateway is **bKash**, which is tokenized per-checkout and stores no card/wallet on
- * file (the backend has no saved-payment-method store — `GET /settings/billing` returns
- * `payment_method: null`). So we render bKash honestly as the checkout method rather than a fake
- * saved card, and drop the mock's "Update" affordance (there's nothing stored to update).
+ * Rakhal's only gateway is **bKash**, tokenized per checkout: nothing is stored on file
+ * (`GET /settings/billing` returns `payment_method: null`), so there is nothing to "update".
  */
 export function PaymentMethodCard() {
   const t = useTranslations("billing");
   return (
-    <SettingsCard title={t("paymentMethod.title")}>
-      <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Smartphone className="size-5" aria-hidden />
-        </span>
-        <div className="flex flex-col">
-          <p className="text-sm font-semibold text-foreground">{t("paymentMethod.bkash")}</p>
-          <p className="text-xs text-muted-foreground">{t("paymentMethod.description")}</p>
-        </div>
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:px-5">
+      <Smartphone className="size-5 shrink-0 text-primary" aria-hidden />
+      <div className="flex min-w-0 flex-col">
+        <p className="text-sm font-semibold text-foreground">
+          {t("paymentMethod.title")}: {t("paymentMethod.bkash")}
+        </p>
+        <p className="text-xs text-muted-foreground">{t("paymentMethod.description")}</p>
       </div>
-    </SettingsCard>
+    </div>
   );
 }
