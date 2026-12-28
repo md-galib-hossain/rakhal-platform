@@ -5,7 +5,8 @@
  * Strictly ADR-007 compliant (zero drop shadows, 1px border separation, token fills).
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Stepped } from '../../components/forms/Stepped.tsx';
 import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
@@ -21,7 +22,9 @@ import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
-import { buildTreatmentPayload, parseSymptomsList, useEventFormLookups } from './event-form-lookups.ts';
+import { canReportSickness } from '../../health/health-model.ts';
+import { ReportSicknessSheet } from '../../health/ReportSicknessSheet.tsx';
+import { buildTreatmentPayload, useEventFormLookups } from './event-form-lookups.ts';
 import {
   ArrowLeftIcon,
   CalendarClockIcon,
@@ -29,6 +32,7 @@ import {
   ChevronRightIcon,
   EventKindIcon,
 } from '../CattleIcons.tsx';
+import { KeyboardScrollView } from '../../components/internal/KeyboardRoom.tsx';
 
 export interface RecordEventModalProps {
   visible: boolean;
@@ -110,17 +114,6 @@ const BACKEND_TYPE_MAP: Record<string, string> = {
   CUSTOM: 'CUSTOM',
 };
 
-const CONDITIONS = [
-  { id: 'MASTITIS', labelEn: 'Mastitis', labelBn: 'ওলান প্রদাহ' },
-  { id: 'FEVER', labelEn: 'Fever', labelBn: 'জ্বর' },
-  { id: 'LAMENESS', labelEn: 'Lameness', labelBn: 'খুড়া রোগ' },
-  { id: 'METRITIS', labelEn: 'Metritis', labelBn: 'জরায়ু প্রদাহ' },
-  { id: 'KETOSIS', labelEn: 'Ketosis', labelBn: 'কিটোসিস' },
-  { id: 'MILK_FEVER', labelEn: 'Milk Fever', labelBn: 'মিল্ক ফিভার' },
-  { id: 'INJURY', labelEn: 'Injury', labelBn: 'আঘাত' },
-  { id: 'OTHER', labelEn: 'Other', labelBn: 'অন্যান্য' },
-] as const;
-
 function generateIdempotencyKey(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
@@ -141,9 +134,9 @@ export function RecordEventModal({
   testID = 'record-event-modal',
 }: RecordEventModalProps) {
   const { colors } = useTheme();
-  const { t, locale, digits } = useLocale();
+  const { t, digits } = useLocale();
   const format = useFormat();
-  const { client } = useAuth();
+  const { client, permissions } = useAuth();
   const sync = useSync();
   const { medicines, sheds, customTypes, units } = useEventFormLookups(
     visible,
@@ -251,11 +244,6 @@ export function RecordEventModal({
   const [disposeReason, setDisposeReason] = useState('');
   const [customTypeId, setCustomTypeId] = useState('');
 
-  // ILLNESS fields
-  const [condition, setCondition] = useState<string>('MASTITIS');
-  const [severity, setSeverity] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'>('MEDIUM');
-  const [symptoms, setSymptoms] = useState('');
-
   // VACCINATION / DEWORMING / TREATMENT fields
   const [outsideInventory, setOutsideInventory] = useState(false);
   const [selectedMedicineId, setSelectedMedicineId] = useState('');
@@ -280,7 +268,6 @@ export function RecordEventModal({
     setSireNameOrCode('');
     setInseminator('');
     setServiceCost('');
-    setSymptoms('');
     setOutsideInventory(false);
     setSelectedMedicineId('');
     setMedicineName('');
@@ -453,16 +440,6 @@ export function RecordEventModal({
           setSubmitting(false);
           return;
         }
-      } else if (currentEventKey === 'ILLNESS') {
-        if (!condition) {
-          setError(t('cattle.eventForm.error.conditionRequired'));
-          setSubmitting(false);
-          return;
-        }
-        payload.condition = condition;
-        payload.severity = severity;
-        const parsedSymptoms = parseSymptomsList(symptoms);
-        if (parsedSymptoms) payload.symptoms = parsedSymptoms;
       } else if (currentEventKey === 'VACCINATION' || currentEventKey === 'DEWORMING' || currentEventKey === 'TREATMENT') {
         if (!outsideInventory && !selectedMedicineId) {
           setError(t('cattle.eventForm.error.medicineRequired'));
@@ -541,6 +518,7 @@ export function RecordEventModal({
   ];
 
   const visibleOptions = EVENT_OPTIONS.filter((opt) => {
+    if (opt.key === 'ILLNESS' && !canReportSickness(permissions)) return false;
     if (selectedCategory !== 'ALL' && opt.category !== selectedCategory) return false;
     // Hide reproduction for non-females
     if (opt.category === 'REPRODUCTION' && detail.gender !== 'FEMALE') return false;
@@ -575,6 +553,22 @@ export function RecordEventModal({
         return t('cattle.eventForm.title');
     }
   };
+
+  // Sickness has one form (Healthcare's), queued in the outbox so it also works offline.
+  if (currentEventKey === 'ILLNESS') {
+    return (
+      <ReportSicknessSheet
+        visible={visible}
+        cow={{ id: detail.id, tagNumber: detail.tagNumber, name: detail.name }}
+        onClose={handleClose}
+        onQueued={(message) => {
+          sync.invalidate(['events', 'cattle', 'dashboard'], { pull: true });
+          handleClose();
+          onSuccess(message);
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -654,7 +648,7 @@ export function RecordEventModal({
           </View>
 
           {/* Event List */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
           >
@@ -700,7 +694,7 @@ export function RecordEventModal({
                 </View>
               </PressableSurface>
             ))}
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       ) : (
         /* 2. Specific Event Recording Form */
@@ -758,7 +752,7 @@ export function RecordEventModal({
           ) : null}
 
           {/* Form Scrollable Content */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
@@ -1341,25 +1335,27 @@ export function RecordEventModal({
                 <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                   {t('cattle.eventForm.weight.input')}
                 </Text>
-                <TextInput
-                  value={weightKg}
-                  onChangeText={setWeightKg}
-                  keyboardType="numeric"
-                  placeholder="e.g. 385"
-                  placeholderTextColor={colors.mutedForeground}
-                  testID="input-weight-kg"
-                  style={{
-                    minHeight: 46,
-                    borderWidth: 1,
-                    borderColor: colors.inputBorder,
-                    borderRadius: radius.md,
-                    paddingHorizontal: 12,
-                    backgroundColor: colors.card,
-                    color: colors.foreground,
-                    fontSize: 16,
-                    fontWeight: '600',
-                  }}
-                />
+                <Stepped value={weightKg} onChangeText={setWeightKg} label={t('cattle.eventForm.weight.input')} digits="latn" testID="input-weight-kg">
+                  <TextInput
+                    value={weightKg}
+                    onChangeText={setWeightKg}
+                    keyboardType="numeric"
+                    placeholder="e.g. 385"
+                    placeholderTextColor={colors.mutedForeground}
+                    testID="input-weight-kg"
+                    style={{
+                      minHeight: 46,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                      fontSize: 16,
+                      fontWeight: '600',
+                    }}
+                  />
+                </Stepped>
               </View>
             ) : null}
 
@@ -1603,119 +1599,6 @@ export function RecordEventModal({
                       </PressableSurface>
                     );
                   })}
-                </View>
-              </View>
-            ) : null}
-
-            {/* 7. ILLNESS / SICKNESS */}
-            {currentEventKey === 'ILLNESS' ? (
-              <View style={{ gap: 14 }}>
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.illness.condition')}
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {CONDITIONS.map((cond) => {
-                      const isSel = condition === cond.id;
-                      const label = locale === 'bn' ? cond.labelBn : cond.labelEn;
-                      return (
-                        <PressableSurface
-                          key={cond.id}
-                          accessibilityRole="button"
-                          pressedStyle="overlay"
-                          testID={`condition-${cond.id.toLowerCase()}`}
-                          onPress={() => setCondition(cond.id)}
-                          style={{
-                            minHeight: 40,
-                            paddingHorizontal: 12,
-                            borderRadius: radius.full,
-                            backgroundColor: isSel ? colors.primary : colors.muted,
-                            borderWidth: 1,
-                            borderColor: isSel ? colors.primary : colors.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text
-                            role="caption"
-                            style={{
-                              fontWeight: '600',
-                              color: isSel ? colors.primaryForeground : colors.foreground,
-                            }}
-                          >
-                            {label}
-                          </Text>
-                        </PressableSurface>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {/* Severity */}
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.illness.severity')}
-                  </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map((sev) => {
-                      const isSel = severity === sev;
-                      return (
-                        <PressableSurface
-                          key={sev}
-                          accessibilityRole="button"
-                          pressedStyle="overlay"
-                          testID={`severity-${sev.toLowerCase()}`}
-                          onPress={() => setSeverity(sev)}
-                          style={{
-                            flexGrow: 1,
-                            minHeight: 44,
-                            paddingHorizontal: 12,
-                            paddingVertical: 8,
-                            borderRadius: radius.md,
-                            backgroundColor: isSel ? colors.primary : colors.muted,
-                            borderWidth: 1,
-                            borderColor: isSel ? colors.primary : colors.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <Text
-                            role="caption"
-                            style={{
-                              fontWeight: '600',
-                              color: isSel ? colors.primaryForeground : colors.foreground,
-                            }}
-                          >
-                            {sev}
-                          </Text>
-                        </PressableSurface>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {/* Symptoms description */}
-                <View style={{ gap: 6 }}>
-                  <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
-                    {t('cattle.eventForm.illness.symptoms')}
-                  </Text>
-                  <TextInput
-                    value={symptoms}
-                    onChangeText={setSymptoms}
-                    placeholder="e.g. Swollen udder, reduced feed intake"
-                    placeholderTextColor={colors.mutedForeground}
-                    testID="input-illness-symptoms"
-                    style={{
-                      minHeight: 46,
-                      borderWidth: 1,
-                      borderColor: colors.inputBorder,
-                      borderRadius: radius.md,
-                      paddingHorizontal: 12,
-                      backgroundColor: colors.card,
-                      color: colors.foreground,
-                      fontSize: 15,
-                    }}
-                  />
                 </View>
               </View>
             ) : null}
@@ -2037,22 +1920,24 @@ export function RecordEventModal({
                 <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                   {t('cattle.eventForm.weaning.weight')}
                 </Text>
-                <TextInput
-                  value={weaningWeightKg}
-                  onChangeText={setWeaningWeightKg}
-                  keyboardType="numeric"
-                  placeholder="e.g. 65"
-                  placeholderTextColor={colors.mutedForeground}
-                  style={{
-                    minHeight: 44,
-                    borderWidth: 1,
-                    borderColor: colors.inputBorder,
-                    borderRadius: radius.md,
-                    paddingHorizontal: 12,
-                    backgroundColor: colors.card,
-                    color: colors.foreground,
-                  }}
-                />
+                <Stepped value={weaningWeightKg} onChangeText={setWeaningWeightKg} label={t('cattle.eventForm.weaning.weight')} digits="latn" testID="input-weaning-weight">
+                  <TextInput
+                    value={weaningWeightKg}
+                    onChangeText={setWeaningWeightKg}
+                    keyboardType="numeric"
+                    placeholder="e.g. 65"
+                    placeholderTextColor={colors.mutedForeground}
+                    style={{
+                      minHeight: 44,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                    }}
+                  />
+                </Stepped>
               </View>
             ) : null}
 
@@ -2252,7 +2137,7 @@ export function RecordEventModal({
                 />
               </View>
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Sticky Action Footer */}
           <View

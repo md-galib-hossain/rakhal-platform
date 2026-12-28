@@ -13,17 +13,14 @@ import {
   bucketLabel,
   buildReceiptBody,
   buildReceiveBody,
-  canCancelDispatch,
   canConfirmReceipt,
+  parseDelivery,
   canReceive,
-  dispatchQuery,
   emptyReceipt,
   emptyReceive,
   granularityFor,
   invoiceDisplay,
   invoiceQuery,
-  parseDispatchRow,
-  parseDispatchSummary,
   parseInvoiceRow,
   parseSalesSummary,
   reverseAction,
@@ -142,8 +139,14 @@ test('queries: list filters go on the wire, defaults send nothing extra, trend g
   assert.equal(q.paymentStatus, 'OVERDUE');
   assert.equal(q.cursor, 'CUR');
   assert.equal(q.from, undefined);
-  const d = dispatchQuery('', { ...DEFAULT_SALES_FILTERS, dispatch: 'PENDING' }, null, TODAY);
-  assert.equal(d.status, 'PENDING');
+  assert.equal(base.lineType, undefined);
+  const milk = invoiceQuery('', { ...DEFAULT_SALES_FILTERS, product: 'MILK', delivery: 'PENDING' }, null, TODAY);
+  assert.equal(milk.lineType, 'MILK');
+  assert.equal(milk.deliveryStatus, 'PENDING');
+  // A delivery filter left over from Milk is not sent for another product.
+  const manure = invoiceQuery('', { ...DEFAULT_SALES_FILTERS, product: 'MANURE', delivery: 'PENDING' }, null, TODAY);
+  assert.equal(manure.lineType, 'MANURE');
+  assert.equal(manure.deliveryStatus, undefined);
   assert.equal(granularityFor('month'), 'day');
   assert.equal(granularityFor('days30'), 'day');
   assert.equal(granularityFor('year'), 'month');
@@ -151,60 +154,37 @@ test('queries: list filters go on the wire, defaults send nothing extra, trend g
 });
 
 test('filter count only counts what the open tab uses', () => {
-  const f = { ...DEFAULT_SALES_FILTERS, invoice: 'PAID' as const, dispatch: 'CANCELLED' as const };
+  const f = { ...DEFAULT_SALES_FILTERS, invoice: 'PAID' as const, product: 'MILK' as const, delivery: 'CANCELLED' as const };
   assert.equal(activeFilterCount(DEFAULT_SALES_FILTERS, 'invoices'), 0);
-  assert.equal(activeFilterCount(f, 'invoices'), 1);
-  assert.equal(activeFilterCount(f, 'dispatches'), 1);
+  assert.equal(activeFilterCount(f, 'invoices'), 3);
+  assert.equal(activeFilterCount({ ...f, product: 'ANIMAL' }, 'invoices'), 2);
   assert.equal(activeFilterCount(f, 'overview'), 0);
-  assert.equal(activeFilterCount({ ...f, period: 'year' }, 'invoices'), 2);
+  assert.equal(activeFilterCount({ ...f, period: 'year' }, 'invoices'), 4);
 });
 
-test('tabs follow permissions: Invoices need sales.read, Dispatches need finance.read', () => {
-  assert.deepEqual(visibleSalesTabs(true, true), ['overview', 'invoices', 'dispatches']);
-  assert.deepEqual(visibleSalesTabs(true, false), ['overview', 'invoices']);
-  assert.deepEqual(visibleSalesTabs(false, true), ['dispatches']);
-  assert.deepEqual(visibleSalesTabs(false, false), []);
+test('tabs follow permissions: both need sales.read', () => {
+  assert.deepEqual(visibleSalesTabs(true), ['overview', 'invoices']);
+  assert.deepEqual(visibleSalesTabs(false), []);
 });
 
-// A real `GET /buyers/dispatches` row: litres are numbers, the buyer is nested.
-const DISPATCH = {
-  id: 'd1',
-  dispatchNumber: 'DSP-0001',
-  buyerId: 'b1',
-  buyer: { id: 'b1', name: 'Dairy Co' },
-  dispatchedAt: '2026-12-21T06:00:00.000Z',
-  volumeDispatchedL: 100,
-  volumeReceivedL: null,
-  driverName: null,
-  calculatedAmount: 6000,
-  saleId: null,
-  status: 'PENDING',
-};
+// The `delivery` of a milk row on `GET /sales`.
+const DELIVERY = { id: 'd1', dispatchNumber: 'DSP-0001', volumeDispatchedL: 100, volumeReceivedL: null, driverName: null, status: 'PENDING' };
 
-test('parseDispatchRow and summary', () => {
-  const row = parseDispatchRow(DISPATCH)!;
+test('parseDelivery', () => {
+  const row = parseDelivery(DELIVERY)!;
   assert.equal(row.number, 'DSP-0001');
-  assert.equal(row.buyerName, 'Dairy Co');
-  assert.equal(row.date, '2026-12-21');
   assert.equal(row.litres, 100);
   assert.equal(row.received, null);
   assert.equal(row.status, 'PENDING');
-  assert.equal(parseDispatchRow({ ...DISPATCH, status: 'DELIVERED', volumeReceivedL: 98 })!.received, 98);
-  assert.equal(parseDispatchRow({ ...DISPATCH, status: '???' })!.status, 'PENDING');
-  assert.equal(parseDispatchRow({}), null);
-  assert.deepEqual(
-    parseDispatchSummary({ total: 3, delivered: { count: 1, pct: 33 }, inTransit: { count: 1, pct: 33 }, cancelled: { count: 1, pct: 33 } }),
-    { total: 3, delivered: 1, inTransit: 1, cancelled: 1 },
-  );
-  assert.equal(parseDispatchSummary(7), null);
+  assert.equal(parseDelivery({ ...DELIVERY, status: 'DELIVERED', volumeReceivedL: 98 })!.received, 98);
+  assert.equal(parseDelivery({ ...DELIVERY, status: '???' })!.status, 'PENDING');
+  assert.equal(parseDelivery(null), null);
 });
 
-test('dispatch actions: a cancelled dispatch is final', () => {
+test('a cancelled delivery cannot be confirmed', () => {
   assert.equal(canConfirmReceipt({ status: 'PENDING' }), true);
   assert.equal(canConfirmReceipt({ status: 'DELIVERED' }), true);
   assert.equal(canConfirmReceipt({ status: 'CANCELLED' }), false);
-  assert.equal(canCancelDispatch({ status: 'PENDING' }), true);
-  assert.equal(canCancelDispatch({ status: 'CANCELLED' }), false);
 });
 
 test('receive form: defaults to what is owed, cannot exceed it, no future date, body shape', () => {
@@ -223,7 +203,7 @@ test('receive form: defaults to what is owed, cannot exceed it, no future date, 
 });
 
 test('receipt form: starts from what was sent, zero is allowed, shortfall shows the gap, body shape', () => {
-  const row = parseDispatchRow(DISPATCH)!;
+  const row = parseDelivery(DELIVERY)!;
   const draft = emptyReceipt(row);
   assert.equal(draft.litres, 100);
   assert.deepEqual(validateReceipt(draft), {});

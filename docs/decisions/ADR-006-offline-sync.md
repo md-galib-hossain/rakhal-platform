@@ -291,3 +291,9 @@ Ship **"Add stock" + "Resend" only**. The restock-request entity is deferred; re
 - **Question 2, per-source-group confirm: YES.** A short source group is refused alone; groups with enough stock are saved. The response lists saved and refused groups.
 - **Question 4, warn on a second confirm for the same cow and date: YES, as a warning only, never a block, and only for confirms that arrive from a queued row.** Real two-a-day feedings stay allowed.
 - Question 1 (accept "refuse and keep a failed row") was not answered in this exchange and stays open. The amendment as a whole is still PROPOSED and nothing is built; T3 ships online-only first.
+
+## Implementation notes: T4 mobile sickness report (2026-12-24)
+- The outbox endpoint `health.createCase` sends `POST /cattle/{id}/events` with type `ILLNESS`, not `POST /health/cases`: the health route creates no `AnimalEvent`, so the report would be missing from the animal timeline and Events history. The event route takes the same `Idempotency-Key`. It needs `cattle.event` and `healthcare.report-sickness`.
+- Hard rules (wrong date, animal left the herd) answer 422: the row is kept as failed. An open case for the same condition is only a warning there (`OPEN_CASE_EXISTS`): a queued report is saved as a second case, with the warning stored on the event. The form blocks this only while it can read the sick bay.
+- A 409 "already in progress" from the event route has no `IDEMPOTENCY_IN_PROGRESS` code, so the sender marks the row failed; "Send again" replays with the same key.
+- `payload.animalLabel` is sent so the sync list can name the animal; the server drops it.

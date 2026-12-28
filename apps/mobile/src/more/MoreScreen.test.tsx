@@ -17,6 +17,7 @@ async function open(
   options?: {
     permissions?: string[];
     sessionConfig?: Record<string, boolean>;
+    fontScale?: number;
   },
 ) {
   const perms = options?.permissions ?? ['*'];
@@ -40,7 +41,7 @@ async function open(
     <h.Tree>
       <More />
     </h.Tree>,
-    { locale },
+    { locale, fontScale: options?.fontScale },
   );
   await waitFor(() => expect(h.sync().ready).toBe(true));
   return h;
@@ -78,6 +79,41 @@ describe('MoreScreen: language settings', () => {
   });
 });
 
+describe('MoreScreen: theme settings', () => {
+  it.each([
+    ['en', ['System', 'Light', 'Dark']],
+    ['bn', ['সিস্টেম', 'হালকা', 'গাঢ়']],
+  ] as const)('reads each theme button by name (%s)', async (locale, labels) => {
+    await open(locale);
+    const ids = ['system', 'light', 'dark'];
+    ids.forEach((id, i) => {
+      const button = screen.getByTestId(`more-theme-${id}`);
+      expect(button.props.accessibilityRole).toBe('button');
+      expect(button.props.accessibilityLabel).toBe(labels[i]);
+    });
+  });
+
+  it('starts on system and switches the selection to dark and back to light', async () => {
+    await open('en');
+    const system = screen.getByTestId('more-theme-system');
+    const light = screen.getByTestId('more-theme-light');
+    const dark = screen.getByTestId('more-theme-dark');
+    expect(system.props.accessibilityState).toMatchObject({ selected: true });
+
+    await act(async () => {
+      fireEvent.press(dark);
+    });
+    expect(dark.props.accessibilityState).toMatchObject({ selected: true });
+    expect(system.props.accessibilityState).toMatchObject({ selected: false });
+
+    await act(async () => {
+      fireEvent.press(light);
+    });
+    expect(light.props.accessibilityState).toMatchObject({ selected: true });
+    expect(dark.props.accessibilityState).toMatchObject({ selected: false });
+  });
+});
+
 describe('MoreScreen: navigation lives in the bottom bar expansion', () => {
   it('has no Tasks or Feeding rows (they are in the More expansion)', async () => {
     await open('en', { permissions: ['*'] });
@@ -100,7 +136,6 @@ describe('MoreScreen: milking sessions settings', () => {
     const noon = screen.getByTestId('more-milk-session-noon');
     const evening = screen.getByTestId('more-milk-session-evening');
     const night = screen.getByTestId('more-milk-session-night');
-    const saveBtn = screen.getByTestId('more-milk-sessions-save');
 
     await waitFor(() => {
       expect(morning.props.accessibilityState).toMatchObject({ checked: true });
@@ -109,8 +144,8 @@ describe('MoreScreen: milking sessions settings', () => {
       expect(night.props.accessibilityState).toMatchObject({ checked: false });
     });
 
-    // Save button disabled before any change
-    expect(saveBtn.props.accessibilityState).toMatchObject({ disabled: true });
+    // Nothing to save before a change
+    expect(screen.queryByTestId('more-milk-sessions-save')).toBeNull();
 
     // Enable noon and disable evening
     await act(async () => {
@@ -120,10 +155,8 @@ describe('MoreScreen: milking sessions settings', () => {
 
     expect(noon.props.accessibilityState).toMatchObject({ checked: true });
     expect(evening.props.accessibilityState).toMatchObject({ checked: false });
-    expect(saveBtn.props.accessibilityState).toMatchObject({ disabled: false });
-
     await act(async () => {
-      fireEvent.press(saveBtn);
+      fireEvent.press(screen.getByTestId('more-milk-sessions-save'));
     });
 
     await waitFor(() => {
@@ -135,6 +168,22 @@ describe('MoreScreen: milking sessions settings', () => {
 
     const cached = await h.sync().readSessionConfig();
     expect(cached).toEqual({ morning: true, noon: true, evening: false, night: false });
+  });
+
+  it('cancel restores the saved selection and hides the buttons', async () => {
+    await open('en', { sessionConfig: { morning: true, noon: false, evening: true, night: false } });
+    const noon = await screen.findByTestId('more-milk-session-noon');
+    await waitFor(() => expect(noon.props.accessibilityState).toMatchObject({ checked: false }));
+
+    await act(async () => {
+      fireEvent.press(noon);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('more-milk-sessions-cancel'));
+    });
+
+    expect(noon.props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('more-milk-sessions-save')).toBeNull();
   });
 
   it('prevents unchecking the last remaining active session', async () => {
@@ -160,5 +209,22 @@ describe('MoreScreen: milking sessions settings', () => {
 
     await waitFor(() => expect(screen.getByTestId('more-language-section')).toBeTruthy());
     expect(screen.queryByTestId('more-milk-sessions-section')).toBeNull();
+  });
+});
+
+describe('MoreScreen: screen-reader labels of the settings rows', () => {
+  it.each([
+    ['en', ['Change farm, Rahim, Green Valley', 'Follow-up reminders', 'Roles and permissions', 'Bangla', 'English']],
+    ['bn', null],
+  ] as const)('names every row and language segment (%s)', async (locale, labels) => {
+    await open(locale);
+    const ids = ['more-change-farm', 'more-open-followups', 'more-open-roles', 'more-language-bn', 'more-language-en'];
+    for (const [i, id] of ids.entries()) {
+      const node = screen.getByTestId(id);
+      expect(node.props.accessibilityRole).toBe('button');
+      const spoken: unknown = node.props.accessibilityLabel;
+      if (labels && spoken !== undefined) expect(spoken).toBe(labels[i]);
+    }
+    expect(screen.getByTestId('more-view-sync-sheet').props.accessibilityRole).toBe('button');
   });
 });

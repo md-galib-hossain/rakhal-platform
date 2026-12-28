@@ -94,7 +94,7 @@ export function CattleHighlightsBar() {
             icon={<Award className="size-4 text-info" aria-hidden />}
             iconBg="bg-info-tint"
             label={t("avgHerdAqr")}
-            value={query.data.avg_herd_aqr}
+            value={query.data.avg_herd_aqr ?? "—"}
             changePct={query.data.aqr_change_pct}
             footnote={query.data.aqr_change_pct != null ? t("vsLastMonth") : undefined}
           />

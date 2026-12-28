@@ -25,6 +25,7 @@ import { FarmSettingsService } from 'src/modules/farm-settings/farm-settings.ser
 import { HealthService } from 'src/modules/health/application/services/health.service';
 import { HealthCycleService } from 'src/modules/health/application/services/health-cycle.service';
 import { TaskService } from 'src/modules/task/application/services/task.service';
+import { AqrRatingService } from 'src/modules/rating/application/aqr-rating.service';
 import { FeedPlanFitSweepService } from 'src/modules/feed/application/services/feed-plan-fit-sweep.service';
 import { DEFAULT_SESSION_CONFIG } from 'src/modules/milk/domain/milk-anomaly';
 import { buildDailyYieldSeries } from 'src/modules/reproduction/domain/lactation-curve';
@@ -95,6 +96,8 @@ export class SchedulerService {
     private readonly overdueNag: OverdueNagService,
     // WP8a (ADR-006): drop `Idempotency-Key` rows past the retention window. Rides the existing daily run.
     private readonly idempotency: IdempotencyService,
+    // ADR-009: AQR + farm ratings. Rides the existing daily run.
+    private readonly ratings: AqrRatingService,
     logger: LoggerService,
   ) {
     this.log = logger.setContext(SchedulerService.name);
@@ -134,6 +137,7 @@ export class SchedulerService {
       ['overdue_nag', () => this.overdueNag.sweepAll()],
       // WP8a: bookkeeping rows for offline-queued writes expire after 35 days (ADR-006).
       ['idempotency_expiry', () => this.idempotency.purgeExpired()],
+      ['aqr_rating', () => this.ratings.sweepAll()],
     ] as const) {
       try {
         results[name] = await sweep();

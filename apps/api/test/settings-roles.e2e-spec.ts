@@ -112,6 +112,22 @@ describe('Settings — roles & permissions (e2e)', () => {
       expect(Array.isArray(res.body.data.catalogue)).toBe(true);
     });
 
+    it('returns the Manager and Worker default grants as concrete keys', async () => {
+      const res = await request(server())
+        .get(api('/settings/roles'))
+        .set(...auth(owner))
+        .expect(200);
+
+      const templates: { base: string; permission_keys: string[] }[] =
+        res.body.data.templates;
+      expect(templates.map((t) => t.base)).toEqual(['manager', 'worker']);
+      for (const t of templates) {
+        expect(t.permission_keys.some((k) => k.includes('*'))).toBe(false);
+      }
+      expect(templates[0].permission_keys).toContain('cattle.delete');
+      expect(templates[1].permission_keys).not.toContain('cattle.delete');
+    });
+
     it('expands the Owner wildcard so the matrix shows what it actually grants', async () => {
       const res = await request(server())
         .get(api('/settings/roles'))

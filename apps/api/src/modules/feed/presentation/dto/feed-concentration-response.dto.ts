@@ -120,6 +120,29 @@ export class ConcentrationRemoveResponseDto {
   archived!: boolean;
 }
 
+export class ConcentrationUsagePlanDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({
+    description:
+      'True while the plan is applied to animals, a group or the herd.',
+  })
+  applied!: boolean;
+}
+
+export class ConcentrationUsageRecipeDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
+/** What still uses a recipe (GET /feed/concentrations/:id/usage): active plans and live recipes. */
+export class ConcentrationUsageResponseDto {
+  @ApiProperty({ type: () => [ConcentrationUsagePlanDto] })
+  plans!: ConcentrationUsagePlanDto[];
+  @ApiProperty({ type: () => [ConcentrationUsageRecipeDto] })
+  recipes!: ConcentrationUsageRecipeDto[];
+}
+
 export class ConcentrationVersionDto {
   @ApiProperty() id!: string;
   @ApiProperty() version_number!: number;
@@ -251,6 +274,7 @@ export type FeedConcentrationShapeGuards = [
   Assert<Ret<'update'> extends ConcentrationSummaryDto ? true : false>,
   Assert<Same<DetailBranch<Ret<'update'>>, ConcentrationDetailDto>>,
   Assert<Same<Ret<'remove'>, ConcentrationRemoveResponseDto>>,
+  Assert<Same<Ret<'usage'>, ConcentrationUsageResponseDto>>,
   Assert<Same<Ret<'saveAsVersion'>, ConcentrationVersionDto>>,
   Assert<Same<Ret<'listVersions'>, ConcentrationVersionDetailDto[]>>,
   Assert<Same<Ret<'normalize'>, ConcentrationNormalizeResponseDto>>,

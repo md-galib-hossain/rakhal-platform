@@ -24,7 +24,7 @@ import {
   filterUnreversedExpenses,
   resolveEffectiveMilkRate,
 } from './cattle-finance-aggregation';
-import { computeAqrScoreAsOf } from './aqr-trend';
+import { previousMonthScores } from 'src/modules/rating/application/aqr-rating.service';
 
 /**
  * Read-only aggregator for the Cattle detail page tabs (PRD §8.5 / API §4):
@@ -51,14 +51,11 @@ export class CattleDetailService {
     const cattle = await this.getCattleOrThrow(farmId, cattleId);
     const now = new Date();
 
-    // RD-012(a): same 30-day window as `CattleService.highlights()`'s herd-level `aqr_change_pct`.
-    const aqrThenMap = await computeAqrScoreAsOf(
-      this.prisma,
-      farmId,
-      [{ id: cattle.id, aqrScore: cattle.aqrScore }],
-      this.daysAgo(now, 30),
-    );
-    const aqrThen = aqrThenMap.get(cattle.id) ?? null;
+    // Against last month's closing score (ADR-009), like the herd average in `CattleService.highlights()`.
+    const aqrThen =
+      (await previousMonthScores(this.prisma, farmId, cattle.id)).get(
+        cattle.id,
+      ) ?? null;
 
     const [weightRecords, bcsRecords, activeLactation, last14Days, lifetime] =
       await Promise.all([

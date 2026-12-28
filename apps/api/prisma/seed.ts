@@ -1063,7 +1063,6 @@ async function seedDemoCattle(
       farmId,
       tagNumber: `DEMO-${String(i + 1).padStart(3, '0')}`,
       gender: i < 6 ? CattleGender.FEMALE : CattleGender.MALE,
-      aqrScore: 50,
       createdBy,
     })),
   });

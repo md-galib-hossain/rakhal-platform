@@ -3,7 +3,9 @@
  * Strictly adheres to ADR-006 (offline-safe outbox enqueue) and ADR-007 (zero drop shadows).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, useWindowDimensions, View } from 'react-native';
+import { Stepped } from '../../components/forms/Stepped.tsx';
+import { shouldStack } from '../../components/internal/layout-rules.ts';
 import Svg, { Path } from 'react-native-svg';
 import { farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
@@ -30,6 +32,7 @@ import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
 import { CalendarIcon, ChevronRightIcon } from '../CattleIcons.tsx';
 import { parseLocalDayMs, type CattleDetail } from '../cattle-detail-model.ts';
+import { KeyboardScrollView } from '../../components/internal/KeyboardRoom.tsx';
 
 export interface LogMilkModalProps {
   visible: boolean;
@@ -160,6 +163,7 @@ export function LogMilkModal({
   const { colors } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
+  const stacked = shouldStack(useWindowDimensions().fontScale);
   const { client } = useAuth();
   const sync = useSync();
 
@@ -491,7 +495,7 @@ export function LogMilkModal({
           ) : null}
 
           {/* Scrollable Form Content */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
@@ -619,21 +623,29 @@ export function LogMilkModal({
               <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                 {t('cattle.logMilk.yieldLabel')}
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'stretch', gap: 8 }}>
+                <View style={stacked ? undefined : { flex: 2.3, minWidth: 0 }}>
                 {/* Yield Input Pill with Droplet */}
+                <Stepped
+                  value={yieldText}
+                  onChangeText={handleYieldChange}
+                  label={t('cattle.logMilk.yieldLabel')}
+                  digits="latn"
+                  disabled={detail.hasMilkHold || submitting}
+                  testID="log-milk-yield-input"
+                >
                 <View
                   style={{
-                    flex: 1.2,
                     flexDirection: 'row',
                     alignItems: 'center',
                     borderWidth: 1,
                     borderColor: error ? colors.destructive : colors.border,
                     borderRadius: radius.md,
                     backgroundColor: detail.hasMilkHold ? colors.muted : colors.card,
-                    paddingHorizontal: 12,
+                    paddingHorizontal: 8,
                     minHeight: 48,
                     opacity: detail.hasMilkHold ? 0.6 : 1,
-                    gap: 6,
+                    gap: 4,
                   }}
                 >
                   <DropletIcon
@@ -652,6 +664,8 @@ export function LogMilkModal({
                     testID="log-milk-yield-input"
                     style={{
                       flex: 1,
+                      minWidth: 0,
+                      paddingHorizontal: 0,
                       color: colors.foreground,
                       fontSize: 15,
                       fontWeight: '700',
@@ -661,6 +675,8 @@ export function LogMilkModal({
                   <Text role="caption" color="mutedForeground" style={{ fontSize: 13, fontWeight: '600' }}>
                     {t('cattle.unit.litre')}
                   </Text>
+                </View>
+                </Stepped>
                 </View>
 
                 {/* Milk Tank Selector Chip */}
@@ -676,11 +692,13 @@ export function LogMilkModal({
                   }}
                   testID="log-milk-tank-btn"
                   style={{
-                    flex: 1.3,
+                    flex: stacked ? undefined : 1,
+                    minWidth: 0,
+                    gap: 4,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    paddingHorizontal: 12,
+                    paddingHorizontal: 8,
                     borderRadius: radius.md,
                     borderWidth: 1,
                     borderColor: detail.hasMilkHold ? colors.destructiveTint : colors.border,
@@ -697,8 +715,8 @@ export function LogMilkModal({
                     <Text
                       role="caption"
                       color={detail.hasMilkHold ? 'destructiveText' : 'foreground'}
-                      style={{ fontSize: 12, fontWeight: '600' }}
-                      numberOfLines={1}
+                      style={{ fontSize: 12, fontWeight: '600', flexShrink: 1 }}
+                      numberOfLines={2}
                       ellipsizeMode="tail"
                       testID="log-milk-tank-name"
                     >
@@ -719,7 +737,7 @@ export function LogMilkModal({
                 </PressableSurface>
               </View>
             </View>
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Sticky Footer */}
           <View

@@ -1,6 +1,5 @@
-/** Settings tab-rail (Figma `1039:51236`). `billing` (RFE-036) and `team` (this pass) have real
- * content; `workspace`/`modules` are the rest of RFE-045 and render a placeholder for now. */
-export const SETTINGS_TABS = ["workspace", "team", "modules", "billing", "notifications", "followUps"] as const;
+/** Settings sections, in nav order. The key is the `?tab=` value, so renaming one breaks saved links. */
+export const SETTINGS_TABS = ["workspace", "sheds", "team", "followUps", "appearance", "notifications", "billing"] as const;
 
 export type SettingsTabKey = (typeof SETTINGS_TABS)[number];
 
@@ -133,22 +132,4 @@ export interface ServiceProvider {
 
 export interface ServiceProviderListResult {
   service_providers: ServiceProvider[];
-}
-
-export const MILK_SESSION_KEYS = ["morning", "noon", "evening", "night"] as const;
-export type MilkSessionKey = (typeof MILK_SESSION_KEYS)[number];
-
-/** `GET /settings/modules` (`WorkspaceSettingsService#mapModules`). */
-export interface ModuleSettings {
-  milk: {
-    active_sessions: MilkSessionKey[];
-  };
-}
-
-export interface UpdateMilkSessionsInput {
-  active_sessions: MilkSessionKey[];
-}
-
-export interface UpdateMilkSessionsResponse {
-  active_sessions: MilkSessionKey[];
 }

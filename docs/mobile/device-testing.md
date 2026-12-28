@@ -195,23 +195,78 @@ Not covered on device: TalkBack, Bangla, dark theme, 200% font scale, iOS, offli
 
 - Needs the NEW routes (`GET /feed/concentrations/page`, idempotent finalize): run the API from the branch (`node dist/main` after `pnpm build`, with `PORT` set), not a dev API started from another checkout. The dev API on 5005 was the main checkout's older code and answers `/feed/concentrations/page` as an id lookup (404).
 - Seen on the Pixel 8 emulator (Expo Go, light, then dark at 200% font): More, Feed Formulator; Recipes list (row, Draft badge, kind chips, search); recipe detail (lines, totals, footer Delete + Finalize fixed); New recipe (mixer and TMR, average animal fields, Add feed picker with class chips, amounts, live Balance score and the fit grid with Close / Off target / Not measured badges); Needs (average animal 550 kg, 20 L: DM 17.85, CP 2.13, ME 155.65, calcium 40 g).
-- NOT run on a device: Save, Finalize, Delete (the logged-in farm was a real one, so no write was pressed), Bangla, TalkBack, a worker login, scrolling past one page of recipes. Covered by jest only: `src/formulator/FormulatorScreen.test.tsx`.
-- Expo Go's own floating tools button sits over the right end of the title row and search field; it is not part of the app.
+- On Demo Farm (`owner@demo.rakhal.test`): create a plan, edit its length, apply to one animal with a far-future start date, delete the plan. Found: a deleted plan stays listed while animals are on it, now tagged Deleted and read only (seen on device).
 
-## Feed Formulator, Feed plans segment (T-20261222-galib-11), checked on the device 2026-12-22 (partly)
+NOT run on a device: re-apply skip message, type chips and search, a worker login, the keyboard over lower fields, TalkBack.
 
-- Run the API and Metro from the branch worktree on free ports (API `PORT=5006`, Metro `--port 8082` with `EXPO_PUBLIC_API_PORT=5006`); the Metro on 8081 may be another checkout. Plans use `GET/POST/PATCH/DELETE /feed/plans`, `POST /feed/plans/preview-fit` and `POST /feed/plans/:id/apply`, all already in `develop`.
-- Seen on the Pixel 8 emulator (Expo Go, light, English, default font, demo owner, real seed data): More, Feed Formulator, chip "Feed plans"; list (status badge, summary, search, Active / With archived chips, New plan); detail (lines, recipe line marked, total, server fit grid for an average animal, Apply fixed above Edit and Archive); Edit sheet (name, notes, lines with kg, Add feed, Add recipe, total, fit reference chips, Cancel and Save pinned).
-- NOT run on a device: Save (create or edit), Apply, Archive and its "in use" second confirmation (the farm holds real-looking data, so no write was pressed), Add feed and Add recipe pickers, the fit grid with measured nutrients (the E2E plans have unmeasured feeds), dark theme, Bangla, 200% font, TalkBack, a worker login. Covered by jest only: `src/formulator/PlansScreen.test.tsx` (labels en and bn, permissions, apply body and done view, apply conflict, archive 409 then removeAssignments, editor validation, paging) and `test/formulator-plans-model.test.ts`.
-- Expo Go on the emulator logs a red "Cannot find native module ExpoApplication" box on first load (from `expo-notifications`, which Expo Go does not ship); dismiss it. It is not part of this change.
+Use prefixed test rows: applying a plan creates cases or rounds.
 
-## Purchasing (T-20261221-galib-02), checked on the device 2026-12-21
+1. More > Health plans. The list, search and the type chips load; a worker without `healthcare.create` sees no "New plan".
+2. New plan: pick a medicine for each step, check the unit chips, save with a missing dose first (nothing is sent).
+3. Open the plan, Apply to animals: choose two animals and a date. The dated steps show; with little stock the shortfall shows and Apply is disabled.
+4. Apply, then check the animals on the web (Healthcare > Protocols). Apply again: they are reported as skipped.
+5. Edit and delete the plan.
+6. Bangla, dark theme, 200% font, keyboard over the lower fields, TalkBack (new controls).
 
-Pixel 8 AVD, Expo Go SDK 58, Metro on 8082, API from the task worktree on 5015 (owner login, Demo Farm). Verified: More lists Purchasing (owner); the screen opens with KPI tiles, segment chips, search, filter button and "Record purchase"; the Record purchase sheet shows a fixed header, a scrolling body and the pinned footer (Cancel + Record purchase).
-Not covered on device: Pay / Void / expense / supplier flows with real rows (jest covers them against real payload shapes), TalkBack, Bangla, dark theme, 200% font scale (jest only for the last two), iOS, offline state. Expo Go shows a red "Cannot find native module 'ExpoApplication'" screen once at start (expo-notifications in Expo Go); dismiss it, it is not Purchasing.
-Test rows use the `ZZ-MOB-` prefix; deactivate suppliers with `PATCH /settings/suppliers/:id {"deleted_at": ...}` and void purchases/expenses through the API afterwards.
+## Subscription (T-20261227-galib-01), checked on the device 2026-12-27 (no writes)
 
-## Feed Formulator group target (T-20261221-galib-05)
+- Pixel 8 emulator, Expo Go SDK 58, Metro from the worktree on 8083, demo owner on Demo Farm.
+- Seen: More > Subscription; plan cards with neighbours peeking; Free card with excluded features; renew sheet (keyboard open on the coupon field); dark theme at 200% font (cards, price buttons, sheet); Bangla at 1x light. TalkBack on: `uiautomator dump` labels of the screen and the sheet.
+- Not run: any submit (pay, coupon, downgrade, free activation), the waiting state after bKash, a trial or expired farm, a role without `subscription.manage`, spoken announcements, physical device, iOS.
+- By hand: on a test farm, choose a plan, accept the terms, Pay with bKash (sandbox), return to the app, press Check payment; cancel in bKash and use Start again.
 
-- Check by hand: New recipe, TMR, "A group", pick a group; the "average of N animals" line and, for a mixed group, the warning text appear; Save posts `GROUP` + `animalGroupId`; the detail sheet shows "Made for the group". Delete the group in Animals and reopen the recipe: "This group was removed".
-- Covered by jest only (`FormulatorScreen.test.tsx`, node `formulator-model.test.ts`); not run on a device. TalkBack not run (a new control and label were added: the group picker buttons and the group note).
+## Recipe edit, plan filter, archive warning (T-20261227-galib-09), checked on the device 2026-12-27
+
+Pixel 8 AVD, Expo Go SDK 58, Metro 8086 and an API built from the branch on 5016, Demo Farm, own `ZZ Edit ...` rows (archived afterwards).
+
+- English, light, 1x: More, Feed Formulator, open a draft TMR, Edit: name, target and amounts are filled in, the type is text and cannot change. Plus on one line, Save: the detail shows the new amount and totals. Archive on a recipe in a plan says "This recipe is in use" and names the plan; confirm removes it from the list. Feed plans, filter icon, "Active and archived", Apply: archived plans appear and the icon shows 1.
+- Bangla, dark, 200% font: finalized mixer detail, edit form (with the keyboard open the amount field sits above it), archive sheet and filter sheet. Found and fixed: the type badge lost its second word, now plain text.
+- TalkBack on (English, 1x): labels and roles of Edit, Archive, Finalize, the filter button and the filter sheet read from the dump; focus lands on "Filter plans. Heading".
+
+NOT run on a device: TalkBack swipe order and TalkBack on the edit form, a recipe with a pinned lot or an archived feed (tests only), cow and group targets in edit, a worker login, the archive wording on animal groups, health plans and protocols, iOS.
+
+## One place each and the guide (T-20261228-galib-06), checked on the device 2026-12-28
+
+Pixel 8 emulator, Expo Go, API from this branch on a throwaway copy of the dev database.
+
+- English, light, 1x: info button, the whole guide, All animals > Heifers: three heifers with 100 points hold places 1, 2 and 3; many with 72.8 are numbered on without a gap.
+- Bangla, dark: board with ties at 1x, header and guide at 200% font.
+- The info button is a new control: its label and the guide are in Jest (en light 1x, bn dark 2x). TalkBack was not run.
+- Not checked on a device: the guide in Bangla at 1x, the tie line in the AQR and farm score sheets, iOS.
+- Expo Go shares the sign-in between Metro ports, also with another `slug`. An API on a database copy renews the token there, and the app on the real database then asks to sign in again: use an account made for the test.
+
+## Scoreboard stage and podium (T-20261228-galib-03), checked on the device 2026-12-28
+
+Pixel 8 emulator, Expo Go, API from this branch on a throwaway copy of the dev database (extra cows and renamed rival farms).
+
+- English, light, 1x: own cows, heifers, calves, All animals, Farms, badge sheet, AQR sheet from the pinned own place.
+- Bangla, dark, 1x: All animals, Farms, badge sheet, filter sheet. Bangla, dark, 200% font: rows instead of the podium.
+- Ties (three first places) gave three gold medals; replaced the same day by one place each (ADR-009 "Equal scores"). A long name lengthens its banner only.
+- Screen-reader labels, roles and selected state read from the `uiautomator` dump. The podium reads second, first, third (left to right); each label starts with its place.
+- Not checked: TalkBack speech, iOS, a small phone, reduced motion and the past-month title on a device (Jest covers the title).
+
+### Rakhal IDs and profiles (same task)
+
+- English, light, 1x: IDs on podium and rows (four farms named "Jamuna Dairy"), animal profile, her farm with Back, own farm score sheet with ID, join text, joining.
+- Bangla, dark: farm profile at 1x and 200% font, farm rows at 200%. IDs keep Latin digits.
+- Not checked on a device: a farm that left (Jest covers it), TalkBack speech, iOS.
+- After a Metro restart Expo Go can close while the first bundle builds: start the app a second time.
+
+## AQR explanation and Scoreboard (T-20261227-galib-11), checked on the device 2026-12-27
+
+Pixel 8 AVD, Expo Go SDK 58, Metro 8083 and an API built from the branch on 5017, demo owner on Demo Farm, three own demo cows (deleted afterwards).
+
+- English, light, 1x: More > Scoreboard, own cows, a row opens the AQR sheet, farm score sheet, Farms view, join with a district (search with the keyboard open), district filter, All animals, leave. AQR on an animal card and on the animal page opens the same sheet.
+- Bangla, dark, 200% font: Scoreboard and AQR sheet. Bangla, dark, 1x: Scoreboard, both sheets, animal page.
+- TalkBack on (English, 1x): labels and roles of the Scoreboard screen read from the `uiautomator` dump.
+
+NOT run on a device: TalkBack swipe order and TalkBack on the sheets, a Free plan farm, a worker login, a past month, rankings with other farms in them, heifers and calves, offline, a physical device, iOS.
+
+## Animal photo (T-20261228-galib-08)
+Run 2026-12-28 on the Pixel 8 emulator (Expo Go): add with a gallery photo, thumbnails, change (36 MP image), remove, camera permission denied. NOT run: camera capture, offline, Bangla, dark theme, font scale 2, TalkBack. Checklist:
+- Add Animal: photo from the camera and from the gallery; save; the photo shows in the list and on the animal.
+- Animal screen: tap the avatar, change, then remove. Deny the camera permission once and read the message.
+- Stop the API, try a change (message), and reopen the list: a photo seen before still shows from the image cache.
+- TalkBack on the avatar button and the chooser; both themes; Bangla at font scale 2.
+- A large camera photo uploads (server limit 8 MB, `MEDIA_MAX_UPLOAD_BYTES`).
+- The permission strings in `app.json` need a new native build; Expo Go shows its own.

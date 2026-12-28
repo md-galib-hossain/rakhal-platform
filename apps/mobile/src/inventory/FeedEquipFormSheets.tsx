@@ -13,7 +13,7 @@
  * Online-only writes; offline disables Save with the note (ADR-006 D6).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
@@ -53,6 +53,7 @@ import {
   type FeedFormValues,
   type UnitOption,
 } from './feed-equip-write-model.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 type PickerKind = 'class' | 'subType' | 'unit' | 'purchaseDate' | null;
 
@@ -187,7 +188,7 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess, init
               {formError}
             </Text>
           ) : null}
-          <ScrollView
+          <KeyboardScrollView
             ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
@@ -273,7 +274,7 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess, init
             <TextField label={t('inventory.field.supplier')} value={values.supplier} onChangeText={(v) => set('supplier', v)} optional autoCapitalize="none" testID="inventory-feed-field-supplier" />
             <TextField label={t('inventory.field.notes')} value={values.notes} onChangeText={(v) => set('notes', v)} optional multiline autoCapitalize="none" testID="inventory-feed-field-notes" />
 
-          </ScrollView>
+          </KeyboardScrollView>
           {/* Pinned footer: never scrolls with the form. */}
           <View style={{ gap: tokens.spacing.sm, paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
             {offline ? (
@@ -379,7 +380,7 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
               {formError}
             </Text>
           ) : null}
-          <ScrollView
+          <KeyboardScrollView
             ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
@@ -394,7 +395,7 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
             <TextField label={t('inventory.field.assetId')} value={values.assetId} onChangeText={(v) => set('assetId', v)} optional autoCapitalize="none" testID="inventory-equipment-field-asset" />
             <StepperField label={t('inventory.form.lowStockThreshold')} value={values.lowStockThreshold} onChange={(v) => set('lowStockThreshold', v)} min={0} step={1} decimals={2} error={errors.lowStockThreshold} testID="inventory-equipment-field-threshold" />
             <TextField label={t('inventory.field.notes')} value={values.notes} onChangeText={(v) => set('notes', v)} optional multiline autoCapitalize="none" testID="inventory-equipment-field-notes" />
-          </ScrollView>
+          </KeyboardScrollView>
           <View style={{ gap: tokens.spacing.sm }}>
             {offline ? (
               <Text role="caption" color="warningText" testID="inventory-equipment-form-offline-note">

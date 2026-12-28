@@ -4087,12 +4087,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -4109,9 +4109,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -5430,6 +5430,62 @@
         ],
         "type": "object"
       },
+      "ConcentrationUsagePlanDto": {
+        "properties": {
+          "applied": {
+            "description": "True while the plan is applied to animals, a group or the herd.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "applied"
+        ],
+        "type": "object"
+      },
+      "ConcentrationUsageRecipeDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ConcentrationUsageResponseDto": {
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationUsagePlanDto"
+            },
+            "type": "array"
+          },
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationUsageRecipeDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "recipes"
+        ],
+        "type": "object"
+      },
       "ConcentrationVersionDetailDto": {
         "properties": {
           "created_at": {
@@ -6246,8 +6302,8 @@
           },
           "type": {
             "enum": [
-              "MFS",
               "CASH",
+              "MFS",
               "BANK"
             ],
             "type": "string"
@@ -6359,12 +6415,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -6384,9 +6440,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -6429,10 +6485,10 @@
         "properties": {
           "category": {
             "enum": [
-              "BREEDING",
-              "TREATMENT",
               "VACCINATION",
               "DEWORMING",
+              "BREEDING",
+              "TREATMENT",
               "PREVENTION",
               "ROUTINE"
             ],
@@ -6440,12 +6496,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -6677,11 +6733,11 @@
           },
           "provider": {
             "enum": [
+              "OTHER",
               "BKASH",
               "NAGAD",
               "ROCKET",
-              "UPAY",
-              "OTHER"
+              "UPAY"
             ],
             "type": "string"
           }
@@ -6882,9 +6938,9 @@
           },
           "method": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -7386,8 +7442,8 @@
             "enum": [
               "GENERAL",
               "HEALTHCARE",
-              "BREEDING",
               "MILKING",
+              "BREEDING",
               "FEEDING",
               "MAINTENANCE",
               "CALF_CARE"
@@ -7413,9 +7469,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
+              "LOW",
               "MEDIUM",
-              "LOW"
+              "HIGH"
             ],
             "type": "string"
           },
@@ -8089,9 +8145,9 @@
           },
           "type": {
             "enum": [
+              "DEATH",
               "SALE",
               "TRANSFER",
-              "DEATH",
               "CULL"
             ],
             "type": "string"
@@ -12116,9 +12172,9 @@
           },
           "paymentMethod": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           }
@@ -16152,12 +16208,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -16171,9 +16227,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -19729,9 +19785,9 @@
           },
           "method": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -20102,13 +20158,13 @@
           },
           "category": {
             "enum": [
-              "BREEDING",
               "OTHER",
+              "HEALTH",
+              "BREEDING",
               "SALARY",
               "UTILITIES",
               "TRANSFER_FEE",
-              "DEPRECIATION",
-              "HEALTH"
+              "DEPRECIATION"
             ],
             "type": "string"
           },
@@ -20277,12 +20333,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -21650,11 +21706,19 @@
               "$ref": "#/components/schemas/RoleResponseDto"
             },
             "type": "array"
+          },
+          "templates": {
+            "description": "Default grants a custom role can be reset to.",
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplateDto"
+            },
+            "type": "array"
           }
         },
         "required": [
           "roles",
-          "catalogue"
+          "catalogue",
+          "templates"
         ],
         "type": "object"
       },
@@ -21706,6 +21770,28 @@
           "member_count",
           "permission_keys",
           "matrix"
+        ],
+        "type": "object"
+      },
+      "RoleTemplateDto": {
+        "properties": {
+          "base": {
+            "enum": [
+              "manager",
+              "worker"
+            ],
+            "type": "string"
+          },
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "permission_keys"
         ],
         "type": "object"
       },
@@ -21956,6 +22042,44 @@
         ],
         "type": "object"
       },
+      "SaleDeliveryDto": {
+        "properties": {
+          "dispatchNumber": {
+            "type": "string"
+          },
+          "driverName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "volumeDispatchedL": {
+            "type": "number"
+          },
+          "volumeReceivedL": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "dispatchNumber",
+          "volumeDispatchedL",
+          "volumeReceivedL",
+          "driverName",
+          "status"
+        ],
+        "type": "object"
+      },
       "SaleLineSummaryDto": {
         "properties": {
           "description": {
@@ -21996,6 +22120,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/SaleCustomerRefDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "delivery": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleDeliveryDto"
               }
             ],
             "nullable": true,
@@ -22057,7 +22190,8 @@
           "dueAmount",
           "paymentStatus",
           "dueDate",
-          "lineSummary"
+          "lineSummary",
+          "delivery"
         ],
         "type": "object"
       },
@@ -22406,9 +22540,9 @@
           },
           "paymentMethod": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -24485,8 +24619,8 @@
           },
           "status": {
             "enum": [
-              "OPEN",
               "CLOSED",
+              "OPEN",
               "RESOLVED",
               "IN_REVIEW"
             ],
@@ -24558,12 +24692,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -24580,9 +24714,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -24612,10 +24746,10 @@
         "properties": {
           "category": {
             "enum": [
-              "BREEDING",
-              "TREATMENT",
               "VACCINATION",
               "DEWORMING",
+              "BREEDING",
+              "TREATMENT",
               "PREVENTION",
               "ROUTINE"
             ],
@@ -24623,12 +24757,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -24765,11 +24899,11 @@
           },
           "provider": {
             "enum": [
+              "OTHER",
               "BKASH",
               "NAGAD",
               "ROCKET",
-              "UPAY",
-              "OTHER"
+              "UPAY"
             ],
             "type": "string"
           }
@@ -25313,8 +25447,8 @@
             "enum": [
               "GENERAL",
               "HEALTHCARE",
-              "BREEDING",
               "MILKING",
+              "BREEDING",
               "FEEDING",
               "MAINTENANCE",
               "CALF_CARE"
@@ -25332,9 +25466,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
+              "LOW",
               "MEDIUM",
-              "LOW"
+              "HIGH"
             ],
             "type": "string"
           },
@@ -25362,8 +25496,8 @@
             "enum": [
               "CANCELLED",
               "PENDING",
-              "IN_PROGRESS",
               "COMPLETED",
+              "IN_PROGRESS",
               "BLOCKED"
             ],
             "type": "string"
@@ -27769,8 +27903,8 @@
             "required": false,
             "schema": {
               "enum": [
-                "OPEN",
                 "CLOSED",
+                "OPEN",
                 "RESOLVED",
                 "IN_REVIEW"
               ],

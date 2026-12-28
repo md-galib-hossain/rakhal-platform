@@ -2,6 +2,7 @@
  * What the pill and the sheet say (WP8b). Pure: message keys and tones only, no React Native import, so
  * `node --test` checks every state. Components turn the keys into text with `t()` and format numbers for the locale.
  */
+import { CONDITION_KEYS } from '../health/health-model.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import type { OutboxRow, OutboxStatus } from './outbox.ts';
 import type { SyncSnapshot } from './sync-engine.ts';
@@ -49,8 +50,11 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 
-/** A short title for a queued write. `date` is the raw day (YYYY-MM-DD); the component formats it. */
-export function describeRow(row: Pick<OutboxRow, 'endpoint' | 'body'>): { key: MessageKey; params?: Params; date?: string; count?: number } {
+/**
+ * A short title for a queued write. `date` is the raw day (YYYY-MM-DD); the component formats it, and translates
+ * `paramKeys` into params of the same name.
+ */
+export function describeRow(row: Pick<OutboxRow, 'endpoint' | 'body'>): { key: MessageKey; params?: Params; paramKeys?: Record<string, MessageKey>; date?: string; count?: number } {
   const body = record(row.body);
   switch (row.endpoint) {
     case 'milk.saveLog': {
@@ -59,8 +63,14 @@ export function describeRow(row: Pick<OutboxRow, 'endpoint' | 'body'>): { key: M
     }
     case 'milk.submit':
       return { key: 'sync.item.milkSubmit', date: typeof body.date === 'string' ? body.date : undefined };
-    case 'health.createCase':
-      return { key: 'sync.item.sickness' };
+    case 'health.createCase': {
+      const payload = record(body.payload);
+      const animal = typeof payload.animalLabel === 'string' ? payload.animalLabel : '';
+      const condition = CONDITION_KEYS[payload.condition as keyof typeof CONDITION_KEYS];
+      return animal && condition
+        ? { key: 'sync.item.sicknessNamed', params: { animal }, paramKeys: { condition } }
+        : { key: 'sync.item.sickness' };
+    }
     case 'task.complete':
       return { key: 'sync.item.taskComplete' };
     default:

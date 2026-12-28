@@ -10,14 +10,19 @@ import {
   buildPickerQuery,
   buildRecipeQuery,
   buildRequirementBody,
+  buildUpdateBody,
   draftError,
+  draftFromRecipe,
+  editError,
   emptyDraft,
   parseBands,
   parseGroupRequirement,
   parseInventoryCheck,
   parseRequirement,
+  parseUsage,
   removeItem,
   setAmount,
+  toFeedLookup,
   toMathLines,
   toPickItem,
   toRecipeDetail,
@@ -245,4 +250,72 @@ test('parseInventoryCheck reads shortfalls and refuses a body without can_finali
   assert.deepEqual(c.shortfalls, [{ name: 'Green maize fodder', neededKg: 10, availableKg: 5 }]);
   assert.equal(parseInventoryCheck({}), null);
   assert.deepEqual(parseInventoryCheck({ can_finalize: true, missing: [{ name: 'X' }, 'Y'] })!.missing, ['X', 'Y']);
+});
+
+/* ---- editing a saved recipe ---- */
+
+const line = (patch: Record<string, unknown>) => ({ name: 'Maize', amount_kg: 10, dm_kg: 2.2, cp_kg: 0.2, me_mj: 22, cost_tk: 300, feed_item_id: 'f1', ...patch });
+const saved = (lines: unknown[], patch: Record<string, unknown> = {}) => toRecipeDetail({ ...LIST_ROW, ...patch, lines })!;
+const FEEDS = new Map([['f1', toFeedLookup(FEED_ITEM)]]);
+
+test('the edit draft uses the item figures for a plain line and the saved figures for a lot or a batch', () => {
+  const d = draftFromRecipe(
+    saved([line({}), line({ feed_item_batch_id: 'b1' }), line({ feed_item_id: null, feed_stock_id: 's1', name: 'Mix', fat_kg: 0 })]),
+    FEEDS,
+    '',
+  );
+  assert.deepEqual(d.lines.map((l) => l.item.id), ['f1', 'f1#b1', 'stock:s1']);
+  assert.equal(d.lines[0]!.item.pricePerKg, 30);
+  assert.equal(Math.round(d.lines[2]!.item.nutrition!.dmPct!), 22);
+  assert.equal(d.lines[2]!.item.nutrition!.fatPct, null, 'a saved 0 means not measured');
+  assert.equal(d.lines[2]!.item.pricePerKg, 30);
+  assert.deepEqual(d.target, { mode: 'average', weightKg: 450, milkLitres: 15 });
+});
+
+test('two lines of one feed become one row with the summed amount', () => {
+  const d = draftFromRecipe(saved([line({ amount_kg: 1.1 }), line({ amount_kg: 2.2 })]), FEEDS, '');
+  assert.equal(d.lines.length, 1);
+  assert.equal(d.lines[0]!.amountKg, 3.3);
+});
+
+test('the update body holds only what changed and keeps lot and batch references', () => {
+  const original = draftFromRecipe(saved([line({}), line({ feed_item_batch_id: 'b1' }), line({ feed_item_id: null, feed_stock_id: 's1' })]), FEEDS, '');
+  assert.deepEqual(buildUpdateBody(original, original), {});
+  assert.deepEqual(buildUpdateBody(original, { ...original, name: ' New ' }), { name: 'New' });
+  assert.deepEqual(buildUpdateBody(original, { ...original, lines: setAmount(original.lines, 'f1', 4) }), {
+    items: [
+      { feedItemId: 'f1', amountKg: 4 },
+      { feedItemId: 'f1', feedItemBatchId: 'b1', amountKg: 10 },
+      { feedStockId: 's1', amountKg: 10 },
+    ],
+  });
+});
+
+test('moving from one cow to an average animal clears the cow', () => {
+  const original = draftFromRecipe(saved([line({})], { target_type: 'INDIVIDUAL', cattle_id: 'c9' }), FEEDS, 'RK-9');
+  assert.deepEqual(original.target, { mode: 'cow', cattleId: 'c9', label: 'RK-9' });
+  assert.deepEqual(buildUpdateBody(original, { ...original, target: { mode: 'average', weightKg: 500, milkLitres: 10 } }), {
+    targetType: 'HERD',
+    targetWeightKg: 500,
+    targetMilkL: 10,
+    cattleId: null,
+  });
+});
+
+test('an archived feed allows a rename but not a changed ingredient list', () => {
+  const feeds = new Map([['f1', toFeedLookup({ ...FEED_ITEM, deletedAt: '2026-12-01T00:00:00.000Z' })]]);
+  const original = draftFromRecipe(saved([line({})]), feeds, '');
+  assert.equal(editError(original, { ...original, name: 'New' }), null);
+  assert.equal(editError(original, { ...original, lines: setAmount(original.lines, 'f1', 4) }), 'archivedFeed');
+});
+
+test('a recipe whose group was removed must be given a new target', () => {
+  const original = draftFromRecipe(saved([line({})], { target_type: 'GROUP', animal_group_id: null, group_removed: true }), FEEDS, '');
+  assert.equal(editError(original, original), 'target');
+});
+
+test('usage: plans first, applied flag, and an unreadable answer is null rather than "not used"', () => {
+  assert.deepEqual(parseUsage({ plans: [{ id: 'p', name: 'Plan', applied: true }], recipes: [{ id: 'r', name: 'TMR' }] }), { names: ['Plan', 'TMR'], applied: true });
+  assert.deepEqual(parseUsage({ plans: [], recipes: [] }), { names: [], applied: false });
+  assert.equal(parseUsage(null), null);
 });

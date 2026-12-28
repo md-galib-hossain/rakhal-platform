@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
+import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
@@ -45,6 +45,15 @@ const DETAIL = {
   lines: [{ name: 'Green maize', amount_kg: 10, dm_kg: 3.3, me_mj: 40, cp_kg: 0.3, cost_tk: 150, feed_item_id: 'f1' }],
 };
 
+const FEED = {
+  id: 'f1',
+  name: 'Green maize',
+  feedClass: 'FORAGE',
+  effectivePricePerKg: 15,
+  nutrition: { dmPct: 33, cpPct: 9, meMjPerKgDm: 12 },
+  deletedAt: null,
+};
+
 function page(list: unknown[], meta: Record<string, unknown> = {}) {
   return {
     status: 200,
@@ -55,10 +64,12 @@ function page(list: unknown[], meta: Record<string, unknown> = {}) {
 interface Seen {
   urls: string[];
   posts: { url: string; body: unknown }[];
+  /** PATCH and DELETE calls. */
+  writes: { method: string; url: string; body: unknown }[];
 }
 
-function makeHandler(opts: { permissions?: string[]; enough?: boolean; pages?: unknown[][]; detail?: unknown } = {}) {
-  const seen: Seen = { urls: [], posts: [] };
+function makeHandler(opts: { permissions?: string[]; enough?: boolean; pages?: unknown[][]; detail?: unknown; usage?: unknown; feed?: unknown } = {}) {
+  const seen: Seen = { urls: [], posts: [], writes: [] };
   const perms = opts.permissions ?? ['*'];
   const handler: Handler = (url, body, method) => {
     seen.urls.push(url);
@@ -82,6 +93,12 @@ function makeHandler(opts: { permissions?: string[]; enough?: boolean; pages?: u
       );
     }
     if (method === 'GET' && /\/feed\/concentrations\/r1$/.test(url)) return ok(opts.detail ?? DETAIL);
+    if (method === 'GET' && /\/feed\/concentrations\/r1\/usage$/.test(url)) return opts.usage === undefined ? fail(500, 'down') : ok(opts.usage);
+    if ((method === 'PATCH' || method === 'DELETE') && /\/feed\/concentrations\/r1$/.test(url)) {
+      seen.writes.push({ method, url, body });
+      return ok({ id: 'r1' });
+    }
+    if (method === 'GET' && /\/inventory\/feed-items\/f1$/.test(url)) return ok(opts.feed ?? FEED);
     if (method === 'GET' && /\/animal-groups/.test(url)) return ok({ items: [{ id: 'g1', name: 'High yielders', memberCount: 4 }] });
     if (method === 'GET' && /\/feed\/requirements\?animalGroupId=g1/.test(url)) {
       return ok({
@@ -229,5 +246,68 @@ describe('FormulatorScreen', () => {
     fireEvent.press(screen.getByTestId('formulator-tab-needs'));
     await waitFor(() => expect(screen.getByTestId('formulator-needs-weight')).toBeTruthy());
     expect(screen.getByTestId('formulator-needs-milk')).toBeTruthy();
+  });
+
+  async function openDetail(opts: Parameters<typeof makeHandler>[0] = {}, locale: 'en' | 'bn' = 'en') {
+    const r = await open(opts, locale);
+    await waitFor(() => expect(screen.getByTestId('formulator-row-r1')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('formulator-row-r1'));
+    await waitFor(() => expect(screen.getByText('Green maize')).toBeTruthy());
+    return r;
+  }
+
+  async function openEdit(opts: Parameters<typeof makeHandler>[0] = {}) {
+    const r = await openDetail(opts);
+    await fireEvent.press(screen.getByTestId('formulator-detail-edit'));
+    await waitFor(() => expect(screen.getByTestId('formulator-editor-name')).toBeTruthy());
+    return r;
+  }
+
+  it('edit: opens with the saved recipe, keeps the type fixed, and a rename sends only the name', async () => {
+    const { seen } = await openEdit();
+    expect(screen.getByText('Edit recipe')).toBeTruthy();
+    expect(screen.getByTestId('formulator-editor-name').props.value).toBe('Morning TMR');
+    expect(screen.queryByTestId('formulator-editor-kinds')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('formulator-editor-name'), 'Evening TMR');
+    await fireEvent.press(screen.getByTestId('formulator-editor-save'));
+    await waitFor(() => expect(seen.writes.length).toBe(1));
+    expect(seen.writes[0]).toMatchObject({ method: 'PATCH', body: { name: 'Evening TMR' } });
+    expect(Object.keys(seen.writes[0]!.body as object)).toEqual(['name']);
+  });
+
+  it('edit: saving with nothing changed sends nothing', async () => {
+    const { seen } = await openEdit();
+    await fireEvent.press(screen.getByTestId('formulator-editor-save'));
+    await waitFor(() => expect(screen.queryByTestId('formulator-editor-save')).toBeNull());
+    expect(seen.writes).toEqual([]);
+  });
+
+  it('edit: a feed archived in inventory is marked on its line', async () => {
+    await openEdit({ feed: { ...FEED, deletedAt: '2026-12-01T00:00:00.000Z' } });
+    expect(screen.getByTestId('formulator-editor-archived-f1')).toBeTruthy();
+  });
+
+  it('edit and archive follow the permissions', async () => {
+    await openDetail({ permissions: ['feed.read'] });
+    expect(screen.queryByTestId('formulator-detail-edit')).toBeNull();
+    expect(screen.queryByTestId('formulator-detail-archive')).toBeNull();
+  });
+
+  it('archive: names the plans and recipes that use it, then archives on confirm', async () => {
+    const { seen } = await openDetail({ usage: { plans: [{ id: 'p1', name: 'Milking plan', applied: true }], recipes: [{ id: 'r9', name: 'Big TMR' }] } });
+    await fireEvent.press(screen.getByTestId('formulator-detail-archive'));
+    await waitFor(() => expect(screen.getByText('This recipe is in use')).toBeTruthy());
+    expect(screen.getByText(/Milking plan, Big TMR/)).toBeTruthy();
+    expect(screen.getByText(/applied to animals now/)).toBeTruthy();
+    expect(seen.writes).toEqual([]);
+    await fireEvent.press(screen.getByTestId('confirm-sheet-confirm'));
+    await waitFor(() => expect(seen.writes.length).toBe(1));
+    expect(seen.writes[0]!.method).toBe('DELETE');
+  });
+
+  it('archive: a failed usage check is said, not read as "unused" (bn)', async () => {
+    await openDetail({}, 'bn');
+    await fireEvent.press(screen.getByTestId('formulator-detail-archive'));
+    await waitFor(() => expect(screen.getByText(/কোথায় ব্যবহার হচ্ছে তা দেখা যায়নি/)).toBeTruthy());
   });
 });

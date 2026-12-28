@@ -61,6 +61,8 @@ export interface OverviewTabProps {
   onRecordEvent: (type?: string) => void;
   onSeeAllTimeline: () => void;
   onLogMilk: () => void;
+  /** `healthcare.report-sickness`; false hides the Report sickness button. */
+  canReportSickness?: boolean;
   onRefreshTasks?: () => void;
   onInnerScrollActiveChange?: (active: boolean) => void;
   testID?: string;
@@ -106,6 +108,7 @@ export function OverviewTab({
   onRecordEvent,
   onSeeAllTimeline,
   onLogMilk,
+  canReportSickness = true,
   onRefreshTasks,
   onInnerScrollActiveChange,
   testID = 'tab-overview',
@@ -597,13 +600,15 @@ export function OverviewTab({
             </View>
           ) : null}
 
-          <Button
-            variant="secondary"
-            size="md"
-            label={t('cattle.workspace.overview.reportSickness')}
-            onPress={() => onRecordEvent('ILLNESS')}
-            testID="btn-report-sickness"
-          />
+          {canReportSickness ? (
+            <Button
+              variant="secondary"
+              size="md"
+              label={t('cattle.workspace.overview.reportSickness')}
+              onPress={() => onRecordEvent('ILLNESS')}
+              testID="btn-report-sickness"
+            />
+          ) : null}
         </View>
       </Card>
 
@@ -643,7 +648,7 @@ export function OverviewTab({
                 {t('cattle.workspace.overview.weight')}
               </Text>
               <Text role="h2" style={{ fontWeight: '700', marginTop: 2 }}>
-                {lastWeightVal != null ? `${format.numberSafe(lastWeightVal)} ${t('cattle.unit.kg')}` : '—'}
+                {lastWeightVal != null ? `${format.numberSafe(lastWeightVal, { fractionDigits: 1 })} ${t('cattle.unit.kg')}` : '—'}
               </Text>
             </View>
 
@@ -667,7 +672,7 @@ export function OverviewTab({
                   ? '—'
                   : weightData.delta30 === 0
                     ? `${format.numberSafe(0)} ${t('cattle.unit.kg')}`
-                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30))} ${t('cattle.unit.kg')}`}
+                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30), { fractionDigits: 1 })} ${t('cattle.unit.kg')}`}
               </Text>
             </View>
 

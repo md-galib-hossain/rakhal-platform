@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { createNodeSqliteDb } from '../../test/helpers/node-sqlite-db.ts';
-import { fakeApi, ok, sessionReply } from '../test-utils/auth-harness.tsx';
+import { fail, fakeApi, ok, sessionReply } from '../test-utils/auth-harness.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { memoryPrefs } from '../storage/prefs.ts';
 import { migrate } from './migrations.ts';
@@ -54,6 +54,26 @@ describe('SyncProvider', () => {
     expect(h.writes()[0]?.headers['Idempotency-Key']).toBe('key-1');
     expect(h.writes()[0]?.body).toEqual({ notes: 'done' });
     await waitFor(() => expect(h.sync().snapshot.waiting).toBe(0));
+  });
+
+  it('a sent sickness report reloads cattle, events and dashboard; a refused one does not', async () => {
+    let refuse = true;
+    const h = syncHarness({ write: () => (refuse ? fail(422, 'no') : ok({ ok: true })) });
+    await render(<h.Tree />);
+    await waitFor(() => expect(h.sync().snapshot.lastSyncedAt).not.toBeNull());
+    const report = { endpoint: 'health.createCase', method: 'POST', path: '/cattle/c1/events', body: { type: 'ILLNESS' } } as const;
+
+    await act(async () => {
+      await h.sync().enqueue(report);
+    });
+    await waitFor(() => expect(h.sync().snapshot.failed).toBe(1));
+    expect(h.sync().versions).toMatchObject({ cattle: 0, events: 0 });
+
+    refuse = false;
+    await act(async () => {
+      await h.sync().retry('key-1');
+    });
+    await waitFor(() => expect(h.sync().versions).toMatchObject({ cattle: 1, events: 1 }));
   });
 
   it('offline: the write waits and is counted; when the network returns it is sent', async () => {

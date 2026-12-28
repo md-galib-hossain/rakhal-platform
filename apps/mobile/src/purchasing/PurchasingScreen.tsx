@@ -65,10 +65,15 @@ type Row =
 const FOG_HEIGHT = 16;
 const PURCHASING_PERMISSION = TABS.find((tab) => tab.key === 'purchasing')?.permission ?? 'purchasing.read';
 
-export function PurchasingScreen() {
+export interface PurchasingScreenProps {
+  /** Set (a new value per tap) when Finance sends the user here to see what is still owed. */
+  duesRequest?: string;
+}
+
+export function PurchasingScreen({ duesRequest }: PurchasingScreenProps = {}) {
   return (
     <PermissionGate permission={PURCHASING_PERMISSION}>
-      <PurchasingContent />
+      <PurchasingContent duesRequest={duesRequest} />
     </PermissionGate>
   );
 }
@@ -255,7 +260,7 @@ function FilterSheet({
 
 /* ------------------------------------------------------------------ screen */
 
-function PurchasingContent() {
+function PurchasingContent({ duesRequest }: PurchasingScreenProps) {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
@@ -279,6 +284,14 @@ function PurchasingContent() {
     const timer = setTimeout(() => setSearch(localSearch.trim()), 250);
     return () => clearTimeout(timer);
   }, [localSearch]);
+
+  useEffect(() => {
+    if (!duesRequest) return;
+    setTab('purchases');
+    setLocalSearch('');
+    setSearch('');
+    setFilters({ period: 'all', payment: 'DUE' });
+  }, [duesRequest]);
 
   const purchases = usePurchases(search, filters, tab === 'purchases');
   const expenses = useExpenses(search, filters, tab === 'expenses');

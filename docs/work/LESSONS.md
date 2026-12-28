@@ -1,6 +1,6 @@
 # Lessons (append-only)
 
-Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.** Never edit or delete old entries; add a correction as a new one.
+Hard-won traps. Add an entry at the bottom: **date, who, what happened, the fix.** Never edit or delete old entries; add a correction as a new one. Looking for a topic? Start with [`LESSONS-INDEX.md`](LESSONS-INDEX.md).
 
 ## 2026-11-16, repo owner sessions (seeded from `AGENTS.md`)
 
@@ -341,3 +341,149 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
   `apps/api` reports 1 suite / 5 tests and looks green. Fix:
   `pnpm exec jest --testMatch "**/*.spec.ts" "**/!(*.e2e-spec).spec.ts"`.
 
+## 2026-12-24, Claude Code (T-20261224-galib-06, mobile Finance)
+
+- **`useSafeFocusEffect` runs on EVERY render under Jest** (it falls back to `useEffect` with no dependency list). A focus callback that sets state (a refresh) loops for ever and the tests only time out. Use expo-router's `useFocusEffect` for that and mock it in the test.
+- **There is one emulator and several sessions drive it** (force-stop, font scale, dark theme, their own Metro port). Check `adb logcat -d -s adbd:I` for other sessions' `am` / `input` commands before you tap, and check the screenshot shows your own app.
+
+## 2026-12-24, Claude Code (T-20261224-galib-01, Finance device check)
+
+- **A hand-written fixture can hide a wrong payload shape.** Purchasing KPI tiles show 0 on the device while Jest is green: the fixture has plain numbers, the API sends `{current, previous, changePct}`. Copy test payloads from a real response.
+
+## 2026-12-24, Claude Code (T-20261224-galib-07)
+
+- **`format.number` / `numberSafe` round to whole numbers unless told otherwise.** 4.5 L received read as
+  "5 L" next to "1 L less than sent". Pass `{ fractionDigits: 2 }` for litres. Component tests with whole-litre
+  fixtures do not show it.
+
+## 2026-12-24, Claude Code (T4)
+
+- **`POST /health/cases` creates the case but no `AnimalEvent`, so a report sent there never shows in the animal timeline or Events history.** Send sickness through `POST /cattle/{id}/events` with `type: ILLNESS`, which creates both. Before moving a write to another route, compare what each route creates.
+
+## 2026-12-24, claude-code (e2e cleanup guard)
+
+- **An unset id in a Prisma filter matches every row.** An `afterAll` after a failed `beforeAll` removed every `FarmMember` row in a dev DB. `createTestApp()` now makes `deleteMany`/`updateMany` throw on a missing or `undefined` filter (raw SQL and `$transaction` callbacks are not covered). One Jest process also runs out of heap on the full suite: use `pnpm test:e2e --shard=1/10` ... `10/10`.
+
+## 2026-12-24, Claude Code (T-20261224-galib-09)
+
+- **A `SheetModal` does not move for the Android keyboard, so fields low in a long form are typed blind.** Jest cannot see this; type into the lowest field on the emulator. `ProtocolFormSheet` handles it locally: `scrollable={false}`, its own `ScrollView`, and a spacer of the keyboard height under it.
+
+## 2026-12-24, Claude Code (T4-FIX)
+
+- **Android can cut off a wrapped badge label** ("Awaiting" for "Awaiting treatment") at 100% and 200% font; the box is sized for the whole label. `textBreakStrategy="simple"` did not help; pass `singleLine` for a short status word. Jest cannot see this; look on the device.
+- **A cached list that says "Synced" can still be empty.** A farm with over 10,000 animals needs more than 100 pages: the old page guard threw, and page 101 is also rate limited (100 requests a minute per route). `pullEntity` now waits out the 429.
+
+## 2026-12-24, claude-code (activity log hash chain)
+
+- **Read-then-insert chaining needs a lock, and `@default(now())` is the wrong order key under one.** Concurrent `record()` calls forked the chain (20 writes, 7 distinct `prevHash`). Postgres `now()` is the transaction start time, so a writer that waited for the lock can still sort before the row it chained to: set `createdAt` in code, after the lock, strictly increasing. Chains forked before the fix still fail `verify-chain`.
+
+## 2026-12-24, claude-code (full e2e run wiped dev memberships)
+
+- **`deleteMany({ where: { userId: undefined } })` deletes every row.** `notification-scheduler.e2e-spec.ts` `beforeAll` threw (`Could not generate a unique farm slug`, the dev DB is full of throwaway farms), then `afterAll` ran `farmMember.deleteMany` with an unset id and removed all memberships in the dev DB (demo logins then fail with "No farms for ..."). Guard every cleanup on the id being set. Not fixed yet; do not run the full suite against a dev DB you care about.
+
+## 2026-12-24, claude-code (mobile activity log)
+
+- **A `flexWrap: 'wrap'` row inside a `FlatList` header can keep the height of two lines after a second item appears**, leaving a blank gap above the list (seen on the Pixel 8, not in Jest). Fix: do not wrap a row whose items fit; check the header on the device after a filter adds a button.
+
+## 2026-12-24, Claude Code (T-20261224-galib-15)
+
+- **An Android `Modal` does not resize for the keyboard**, so a bottom sheet with an input sits completely behind it and Jest cannot see that. `SheetModal` now lifts itself; do not add a keyboard spacer inside a sheet.
+
+## 2026-12-24, Claude Code (T-20261224-galib-13)
+
+- **The Bangla clip also hits a regular-weight label that may shrink.** `InfoLine` painted "পরিশোধের" for
+  "পরিশোধের তারিখ" at normal font (fine at 200%, after a fresh relaunch, accessibility tree complete).
+  `flexGrow: 1` on the label (keeping `flexShrink: 1`) fixed it. Do not use `flex: 1` there: a long value
+  then squeezes the label to one glyph per line.
+
+## 2026-12-24, Claude Code (T4-S2)
+
+- **A Prisma `Decimal` reaches the app as a string.** A parser that accepts only numbers drops the value with no error (health update temperature). Accept both, and put a string in the test fixture.
+
+## 2026-12-26, Claude Code session (T-20261224-galib-16, FilterChips Bangla clip)
+
+- **A chip label that must never wrap needs `numberOfLines={1}`.** Without it Android drew a Bangla label from what looked like a stale wrapped layout: the chip was full width and the last word was missing ("নজর দিন" showed as "নজর"). The clip was seen after switching the language in the running app. A Jest test can only pin the prop; check the drawing on the emulator.
+
+## 2026-12-26, Claude Code session (T-20261226-galib-03, milk session leak)
+
+- **Unsaved input state must be keyed by everything the field is keyed by.** Milk kept typed litres per cow AND per cow+session; the per-cow map applied to whichever session was selected, so Morning 10 L appeared under Evening and Save could write it there. Keep one map keyed by cow+session.
+
+## 2026-12-26, Claude Code session (T-20261226-galib-04, sync card at large font)
+
+- **Expo Go can run another session's cached bundle while the URL says your Metro.** After `am start exp://<ip>:<port>` the screen showed an unmerged section from another worktree; Reload gave `java.io.IOException: Failed to download remote update`. Before judging a fix, prove the bundle is yours: a temporary `console.log` in the edited screen must appear in your Metro terminal. Requesting the manifest's `launchAsset` URL with `curl` once and then relaunching loaded it.
+- **A title and a `StatusBadge` in one `space-between` row break at 200% in Bangla** (title cut, badge past the card). Stack them when `shouldStack(fontScale)`; `flexWrap` for normal size.
+
+## 2026-12-26, Claude Code (T-20261226-galib-01)
+
+- **A page (not a sheet) is not resized for the Android keyboard either** (edge to edge). `KeyboardRoom` pads the tab area and animal page; a scrolling screen with inputs low down also needs `useScrollToFocused(ref)`, because Android only scrolls part of the way. `KeyboardAvoidingView` with `behavior={undefined}` does nothing on Android.
+- **`measureInWindow` leaves out the status bar on Android, the keyboard's `screenY` does not.** Use `measure` (`pageY`) when comparing a view with the keyboard.
+
+## 2026-12-26, Claude Code (T-20261226-galib-05)
+
+- **A wrapper View around an input and its buttons must be allowed to shrink** (`flexShrink: 1`, `minWidth: 0`). Without it the minus button of a step pair was pushed off the card on feed lines. Jest does not lay out, so check every row that uses the component on a device, and search for every screen with the same control before calling a layout change done (the Log Milk sheet was missed).
+
+## 2026-12-26, Claude Code (T-20261226-galib-07)
+
+- **Scroll a focused input against the list's visible height, not the keyboard alone.** RN's `scrollResponderScrollNativeHandleToKeyboard` assumes the list ends at the keyboard top and overshot to the end of the Milk list.
+- **Android runs its own minimal scroll to the focused input**, which can land after yours and leave the box edge hidden. A 100 ms delay lost that race in some runs; 350 ms did not in six. Repeat a keyboard check several times.
+- **A blind `adb input tap` low on the Milk page can press Save**, which queues `milk.submit` even with no litres. Screenshot first, and never tap where a footer button can appear.
+- 2026-12-27 (T4-S4): after `am force-stop`, the deep link can land on the Android launcher. Blind `adb input tap` there opened Google Lens and uploaded an old screenshot. Check `dumpsys window | grep mCurrentFocus` is `host.exp.exponent` before every tap.
+- 2026-12-27 (T4-S4): hiding a form sheet (`visible={false}`) while a picker is open drops its scroll position. Keep the form visible and stack the picker over it.
+
+## 2026-12-27, Claude Code session (T-20261226-galib-01, settings: reminders and roles)
+
+- **A permission key can have more than one dot** (`cattle.event.void`, `milk.quality.read`). `buildCatalogue` split on every dot, so the role editor had no cell for them and saving a role silently dropped the grants. It now keeps the rest of the key as the action; the matrix spec checks every concrete key has a cell.
+- **`@rakhal/api-client` had no `put`.** Added. A new verb goes in the client, never a bare `fetch`.
+- **Content-sized checkbox chips drop the last Bangla word** ("ঘটনা লেখা" painted as "ঘটনা"). Give them a `flexBasis` (two per row) and the label `flex: 1`.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-02, "Tampering found" on Demo Farm)
+
+- **Never edit an `ActivityLog` row on a shared farm in a test.** `timestamp` is part of the row hash, so the AQR trend spec's backdating made Demo Farm's chain badge red (29 rows). Run such specs on a throwaway farm.
+- **`deleteThrowawayOwner` alone leaves a farm that registered an animal behind, silently** (every step swallows its error). Delete tasks, notifications and schedules, reproduction profiles, cattle, `FarmSubscription`, `FarmModuleSettings` and `Breed` first, then check the farm is gone.
+- Demo Farm in an old dev DB stays "Tampering found": it also holds forks from before PR 227. That is old data, not a new bug.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-01, mobile subscription)
+
+- **A replayed `POST /billing/checkout` can come back `PENDING` with no redirect URL.** That is a payment still open, not a failure. Watch that invoice's status, not the subscription: a trial farm's subscription looks fine even when the payment failed.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-09, recipe edit)
+
+- **`loginAs(owner)` in the e2e helper can land on a leftover farm on the Free plan**, so every `feed.formulator` write answers 403 "Feature is not enabled" (also in specs that passed before). It takes the first of the owner's ~100 farms, and their membership dates are equal. In a new spec log in to the worker's farm: the worker belongs to Demo Farm only.
+- **A `StatusBadge` can lose its last Bangla word at 200% font even in a wrap row** ("কনসেন্ট্রেট মিক্সার" painted as "কনসেন্ট্রেট"). Where it is not a status, use full-width text.
+
+## 2026-12-27, Claude Code session (T-20261227-galib-10, computed AQR and scoreboard API)
+
+- **A Jest name pattern also matches the folder of your worktree.** In `.claude/worktrees/aqr-rating`, `jest --config test/jest-e2e.json aqr-rating` ran all 229 e2e specs against the shared dev database and died at the 4 GB heap limit, skipping the cleanup of the spec it was in. Use a pattern that only a file can match (`"[\\/]aqr-rating\.e2e-spec"`) or `--runTestsByPath`. For the whole suite start a new process every 20 files.
+- **`work.mjs next-id` can return an ID that is already on `develop`**, and writing the claim file then overwrites another task's claim. Check `git ls-tree --name-only origin/develop docs/work/claims/` before you create the file.
+- **Closing a health case also sets `deletedAt`.** `closedDate` null together with `deletedAt` means the case was removed as a mistake; both set means it was closed. Anything that looks back at past sickness must not filter on `deletedAt: null`.
+- **Never keep a rating as a running total.** The old AQR added points per event: it could not fade, could not be undone in the right order, and raced. Compute it from the records (ADR-009) so a refresh can run any time and a deleted record fixes the score by itself.
+- **`gen:openapi` can reorder enum values you never touched.** The order comes from TypeScript's union order, which moves when source files change. It is the same on every run of the same source, so commit it.
+- **`MilkLogEntry.logDate` is not always midnight.** Older rows carry a time of day, so grouping by the raw column counted one day several times ("53 of 30 days logged"). Group by `date_trunc('day', "logDate")` and use an exclusive upper bound. Synthetic midnight rows in a test hide this; the e2e spec now writes evening rows at 08:00.
+- **The e2e helper `loginAs` now picks Demo Farm when the user belongs to it** (see T-20261227-galib-09 for the old trap).
+
+## 2026-12-28, Claude Code session (T-20261228-galib-01, one network message per screen)
+
+- **Two loaders on one screen give two error blocks.** The Scoreboard header and list each drew `ErrorState`, so with the API down the owner saw two "Try again" buttons. Draw one for the screen and let its retry reload both. Component tests that fail one request at a time do not catch it: fail all of them.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-02, web settings)
+
+- **A query the app shell already cached makes the server render and the first client render differ** (React #418, seen on the billing plan card). The server has no data, the client does. Render the loading state until mounted.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-03, Scoreboard stage)
+
+- **An `Svg` with `height="100%"` behind growing content keeps its first height.** The header grew when the summary arrived and the backdrop stopped halfway. Put the fill on a plain absolute `View` and give the `Svg` a fixed height.
+- **A podium aligned to the bottom lets the longest name win.** With `alignItems: 'flex-end'` a long name lifted third place above second. Align to the top with a fixed offset per place.
+- **Check that Expo Go is in front before a scripted tap.** When the app had not loaded, taps opened the launcher's Google app. Wait for a known testID in the `uiautomator` dump first.
+- **The API unit tests also find almost nothing in a worktree under `.claude/`.** `pnpm exec jest` in `apps/api` ran 1 suite of 164 and said "passed". Use `--testMatch "**/src/**/*.spec.ts" "**/test/architecture.spec.ts"` and look at the suite count.
+- **A generated ID must not go through `t()`.** `useBoardText` turns digits into Bangla ones, and nobody can type such an ID back. Join it to the translated text.
+- **Checking a column default on a database with a helper trigger proves nothing.** Turn the trigger off before the e2e run.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-08, mobile animal photo)
+
+- **React Native's `{ uri, name, type }` file part does not upload on Expo SDK 58.** The global `fetch` is `expo/fetch`, which only takes strings, `Blob`s or objects with `bytes()` and throws `Unsupported FormDataPart implementation` otherwise. Append `new File(uri)` from `expo-file-system`. A Jest fake `fetch` cannot see this.
+- **`GET /cattle/:id/profile` has no `profile_photo`.** The photo comes from `GET /cattle/:id` (full and thumb) and `GET /cattle` (thumb).
+
+
+## 2026-12-28, Claude Code (T-20261228-galib-09)
+
+- **A tab screen is already shrunk by Android for the keyboard; `KeyboardRoom` there adds the room a second time.** On the Milk tab it left a half-screen gap and hid the focused input. Keep a footer in normal flow and check with the keyboard open on a device.

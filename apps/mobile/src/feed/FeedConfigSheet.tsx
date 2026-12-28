@@ -7,7 +7,7 @@
  * other animals on it are never touched. The bottom bar of the screen still saves the day.
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -20,6 +20,7 @@ import { FeedPickerView } from './FeedPickerView.tsx';
 import { KgInput } from './KgInput.tsx';
 import { MAX_LINE_KG, fitTone, totalKg, type FeedCow, type FeedLine } from './feed-model.ts';
 import type { useFeedScreen } from './useFeedScreen.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 type Feed = ReturnType<typeof useFeedScreen>;
 type View_ = 'edit' | 'add';
@@ -34,14 +35,11 @@ export interface FeedConfigSheetProps {
 function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; showTag: boolean; disabled: boolean; f: Feed; cattleId: string }) {
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
-  // At large text the name, its tag and the kg box cannot share one line: stack them, so no label is squeezed or clipped.
-  const stacked = useWindowDimensions().fontScale >= 1.3;
   return (
     <View
       testID={`feed-line-${line.key}`}
       style={{
-        flexDirection: stacked ? 'column' : 'row',
-        alignItems: stacked ? 'stretch' : 'center',
+        // The name sits above the amount: the minus and plus buttons need the width.
         gap: tokens.spacing.sm,
         paddingVertical: tokens.spacing.xs,
         paddingLeft: tokens.spacing.sm,
@@ -52,7 +50,7 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
         backgroundColor: colors.card,
       }}
     >
-      <View style={{ flex: stacked ? undefined : 1, minWidth: 0, gap: 4 }}>
+      <View style={{ minWidth: 0, gap: 4 }}>
         <Text role="label" weight="semibold">
           {line.name}
         </Text>
@@ -68,7 +66,7 @@ function LineRow({ line, showTag, disabled, f, cattleId }: { line: FeedLine; sho
         ) : null}
         {line.source === null ? <StatusBadge tone="warning" label={t('feed.noBatch')} /> : null}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: stacked ? 'space-between' : 'flex-end', gap: tokens.spacing.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.sm }}>
         {line.source === null ? null : (
           <KgInput
             compact
@@ -160,7 +158,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             ) : null}
           </View>
 
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexShrink: 1, flexGrow: 0 }}
             contentContainerStyle={{ gap: tokens.spacing.sm, paddingBottom: tokens.spacing.xs }}
             keyboardShouldPersistTaps="handled"
@@ -201,8 +199,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
             {total > 0 ? (
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
+                  alignItems: 'flex-end',
                   gap: tokens.spacing.sm,
                   paddingVertical: tokens.spacing.xs,
                   paddingLeft: tokens.spacing.sm,
@@ -213,7 +210,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
                   backgroundColor: colors.card,
                 }}
               >
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ alignSelf: 'stretch' }}>
                   <Text role="label" weight="semibold">
                     {t('feed.refusal')}
                   </Text>
@@ -232,7 +229,7 @@ export function FeedConfigSheet({ cow, f, onClose }: FeedConfigSheetProps) {
                 />
               </View>
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Fixed footer: the total and the two actions never scroll away. */}
           <View style={{ gap: tokens.spacing.sm, paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>

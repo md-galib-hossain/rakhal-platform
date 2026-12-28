@@ -1,0 +1,28 @@
+/* Fixed pictures of both themes for the Appearance cards: each must look the same whichever theme is on,
+   so the values are copied from `app/globals.css` (`:root` and `.dark`) instead of read from the live tokens. */
+.light {
+  --preview-page: #f2f3f5;
+  --preview-card: #ffffff;
+  --preview-border: #e7e9ec;
+  --preview-ink: #171d22;
+  --preview-line: #e7e9ec;
+  --preview-rail: #055640;
+  --preview-accent: #00a86b;
+}
+
+.dark {
+  --preview-page: #10151a;
+  --preview-card: #171d22;
+  --preview-border: #262e35;
+  --preview-ink: #eef1f3;
+  --preview-line: #262e35;
+  --preview-rail: #06301f;
+  --preview-accent: #1ec883;
+}
+
+.page { background: var(--preview-page); }
+.card { background: var(--preview-card); border-color: var(--preview-border); }
+.ink { background: var(--preview-ink); }
+.line { background: var(--preview-line); }
+.rail { background: var(--preview-rail); }
+.accent { background: var(--preview-accent); }

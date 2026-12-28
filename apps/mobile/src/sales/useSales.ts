@@ -6,18 +6,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { todayIso } from '../cattle/cattle-detail-model.ts';
+import { useFillFiltered } from '../purchasing/usePurchasing.ts';
 import {
-  dispatchQuery,
   invoiceQuery,
-  parseDispatchRow,
-  parseDispatchSummary,
+  parseDueInvoiceRow,
   parseInvoiceRow,
   parsePage,
   parsePayments,
   parseSalesSummary,
   summaryQuery,
-  type DispatchRow,
-  type DispatchSummary,
   type InvoiceRow,
   type PaymentView,
   type SalesFilters,
@@ -39,9 +36,9 @@ export interface PagedList<T> {
 }
 
 type QueryValue = string | number | boolean | null | undefined;
-type QueryBuilder = (search: string, filters: SalesFilters, cursor: string | null, today: string) => Record<string, QueryValue>;
+type QueryBuilder<F> = (search: string, filters: F, cursor: string | null, today: string) => Record<string, QueryValue>;
 
-function usePagedList<T>(path: string, parse: (raw: unknown) => T | null, build: QueryBuilder, search: string, filters: SalesFilters, enabled: boolean): PagedList<T> {
+export function usePagedList<T, F>(path: string, parse: (raw: unknown) => T | null, build: QueryBuilder<F>, search: string, filters: F, enabled: boolean): PagedList<T> {
   const { client } = useAuth();
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [items, setItems] = useState<T[]>([]);
@@ -105,28 +102,29 @@ function usePagedList<T>(path: string, parse: (raw: unknown) => T | null, build:
 }
 
 export function useInvoices(search: string, filters: SalesFilters, enabled: boolean): PagedList<InvoiceRow> {
-  return usePagedList('/sales', parseInvoiceRow, invoiceQuery, search, filters, enabled);
-}
-
-export function useDispatches(filters: SalesFilters, enabled: boolean): PagedList<DispatchRow> {
-  return usePagedList('/buyers/dispatches', parseDispatchRow, dispatchQuery, '', filters, enabled);
+  const due = filters.invoice === 'DUE';
+  const list = usePagedList('/sales', due ? parseDueInvoiceRow : parseInvoiceRow, invoiceQuery, search, filters, enabled);
+  return useFillFiltered(list, due && enabled);
 }
 
 export interface Loaded<T> {
   status: LoadStatus;
   data: T | null;
   refreshing: boolean;
+  /** The last request failed (older `data` may still be there). */
+  failed: boolean;
   reload: () => void;
   refresh: () => void;
 }
 
 /** One GET parsed into a value; the last good value stays on screen while a refresh or a new query loads. */
-function useLoaded<T>(path: string, query: Record<string, QueryValue>, parse: (raw: unknown) => T | null, enabled: boolean, depKey: string): Loaded<T> {
+export function useLoaded<T>(path: string, query: Record<string, QueryValue>, parse: (raw: unknown) => T | null, enabled: boolean, depKey: string): Loaded<T> {
   const { client } = useAuth();
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [data, setData] = useState<T | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const seq = useRef(0);
   const hasData = useRef(false);
   hasData.current = data !== null;
@@ -141,9 +139,11 @@ function useLoaded<T>(path: string, query: Record<string, QueryValue>, parse: (r
       const parsed = parse(res.data);
       if (parsed === null) throw new Error('bad payload');
       setData(parsed);
+      setFailed(false);
       setStatus('ready');
     } catch {
       if (run !== seq.current) return;
+      setFailed(true);
       setStatus(hasData.current ? 'ready' : 'error');
     } finally {
       if (run === seq.current) setRefreshing(false);
@@ -161,6 +161,7 @@ function useLoaded<T>(path: string, query: Record<string, QueryValue>, parse: (r
     status,
     data,
     refreshing,
+    failed,
     reload: useCallback(() => setAttempt((n) => n + 1), []),
     refresh: useCallback(() => {
       setRefreshing(true);
@@ -175,10 +176,6 @@ export function useSalesSummary(filters: SalesFilters, enabled: boolean): Loaded
 }
 
 const NO_QUERY: Record<string, QueryValue> = {};
-export function useDispatchSummary(enabled: boolean): Loaded<DispatchSummary> {
-  return useLoaded('/buyers/dispatches/summary', NO_QUERY, parseDispatchSummary, enabled, 'dispatch-summary');
-}
-
 const parsePaymentList = (raw: unknown): PaymentView[] | null => (Array.isArray(raw) ? parsePayments(raw) : null);
 
 /** Payments taken against one sale, oldest first. Nothing is fetched until a sale is open. */

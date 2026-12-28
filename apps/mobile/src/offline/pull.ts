@@ -1,3 +1,4 @@
+import { ApiError } from '@rakhal/api-client';
 import type { SqlDb } from './sql-db.ts';
 
 export type CacheEntity = 'cattle' | 'sheds' | 'milkTanks' | 'tasks' | 'milkLog' | 'animalGroups';
@@ -30,8 +31,11 @@ export interface ApiGetter {
 }
 
 const PAGE_LIMIT = 100;
-/** A farm with more than this many pages (10 000 rows) of one entity is not a v1 case; fail loudly instead of looping. */
-const MAX_PAGES = 100;
+/** Guard against a cursor that never ends: fail loudly past this many pages (30 000 rows) of one entity. */
+const MAX_PAGES = 300;
+/** The API allows 100 requests a minute per route, so a farm with over 10 000 rows of one entity must wait and go on. */
+const RATE_LIMIT_WAIT_MS = 61_000;
+const MAX_RATE_LIMIT_WAITS = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const TASK_WINDOW_DAYS = 30;
 
@@ -98,6 +102,7 @@ export function buildPullSpecs(now: number): PullSpec[] {
         const id = str(row.id);
         if (!id || row.deletedAt) return null;
         const nextEvRaw = record(row.next_event) ?? record(row.nextEvent);
+        const photo = record(row.profile_photo);
         const labelParams = nextEvRaw ? record(nextEvRaw.labelParams) : null;
         const nextEvent = nextEvRaw
           ? {
@@ -142,6 +147,8 @@ export function buildPullSpecs(now: number): PullSpec[] {
                 ? (row.groupIds as unknown[]).map(str).filter((g): g is string => g !== null)
                 : [],
             nextEvent,
+            // Signed URLs expire; the asset id keys the image cache so a seen photo still shows offline.
+            profile_photo: photo ? { asset_id: str(photo.asset_id), thumb_url: str(photo.thumb_url) } : null,
             updatedAt: row.updatedAt ?? null,
           },
         };
@@ -244,13 +251,41 @@ export function buildPullSpecs(now: number): PullSpec[] {
  * page (network, parse) throws before the transaction starts, so the previous cache is kept whole: never a partial wipe.
  * Rows missing from the answer disappear from the cache, which is how a deletion on the server reaches the device.
  */
-export async function pullEntity(api: ApiGetter, db: SqlDb, farmId: string, spec: PullSpec, now: number): Promise<number> {
+export interface PullControl {
+  /** Wait out a rate limit. Without it a 429 fails the pull like any other error. */
+  pause?: (ms: number) => Promise<void>;
+  /** True once the caller no longer wants the result (signed out, farm switched): nothing more is fetched or written. */
+  cancelled?: () => boolean;
+}
+
+export async function pullEntity(
+  api: ApiGetter,
+  db: SqlDb,
+  farmId: string,
+  spec: PullSpec,
+  now: number,
+  control: PullControl = {},
+): Promise<number> {
+  const stopIfCancelled = () => {
+    if (control.cancelled?.()) throw new Error('Pull cancelled');
+  };
+  let waits = 0;
   const rows: ProjectedRow[] = [];
   let cursor: string | undefined;
   let pages = 0;
   let sessionConfigToStore: string | null = null;
-  do {
-    const res = await api.get<unknown>(spec.path, { query: { ...spec.query, ...(cursor ? { cursor } : {}) } });
+  let more = true;
+  while (more) {
+    stopIfCancelled();
+    let res;
+    try {
+      res = await api.get<unknown>(spec.path, { query: { ...spec.query, ...(cursor ? { cursor } : {}) } });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 429 || !control.pause || waits >= MAX_RATE_LIMIT_WAITS) throw error;
+      waits += 1;
+      await control.pause(RATE_LIMIT_WAIT_MS);
+      continue;
+    }
     const items = spec.extractRows ? spec.extractRows(res.data) : res.data;
     if (!Array.isArray(items)) throw new Error(`Unexpected ${spec.entity} response`);
     if (spec.entity === 'milkLog') {
@@ -267,8 +302,10 @@ export async function pullEntity(api: ApiGetter, db: SqlDb, farmId: string, spec
     const hasNext = spec.paged && res.meta?.hasNextPage === true;
     cursor = hasNext ? (str(res.meta?.endCursor) ?? undefined) : undefined;
     pages += 1;
-    if (cursor && pages >= MAX_PAGES) throw new Error(`Too many pages of ${spec.entity}`);
-  } while (cursor);
+    more = cursor !== undefined;
+    if (more && pages >= MAX_PAGES) throw new Error(`Too many pages of ${spec.entity}`);
+  }
+  stopIfCancelled();
 
   await db.transaction(async (tx) => {
     await tx.run('DELETE FROM cache_rows WHERE farm_id = ? AND entity = ?', [farmId, spec.entity]);

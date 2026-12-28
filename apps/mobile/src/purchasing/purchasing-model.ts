@@ -83,9 +83,10 @@ export const PERIOD_PRESETS: readonly { key: PeriodPreset; labelKey: MessageKey 
   { key: 'all', labelKey: 'purchasing.period.all' },
 ];
 
-export type PaymentFilter = 'ALL' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
+export type PaymentFilter = 'ALL' | 'DUE' | 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE';
 export const PAYMENT_FILTERS: readonly { key: PaymentFilter; labelKey: MessageKey }[] = [
   { key: 'ALL', labelKey: 'purchasing.filter.all' },
+  { key: 'DUE', labelKey: 'purchasing.filter.due' },
   { key: 'UNPAID', labelKey: 'purchasing.pay.unpaid' },
   { key: 'PARTIALLY_PAID', labelKey: 'purchasing.pay.partial' },
   { key: 'PAID', labelKey: 'purchasing.pay.paid' },
@@ -144,12 +145,13 @@ type Query = Record<string, string | number | boolean | null | undefined>;
 
 export function buildListQuery(search: string, filters: ListFilters, cursor: string | null, today: string): Query {
   const range = filters.period === 'all' ? null : periodRange(filters.period, today);
+  // `DUE` (anything still owed) has no server filter: rows are picked on the phone.
   return {
-    limit: 20,
+    limit: filters.payment === 'DUE' ? 100 : 20,
     sortOrder: 'desc',
     cursor: cursor ?? undefined,
     search: search.trim() === '' ? undefined : search.trim(),
-    paymentStatus: filters.payment === 'ALL' ? undefined : filters.payment,
+    paymentStatus: filters.payment === 'ALL' || filters.payment === 'DUE' ? undefined : filters.payment,
     from: range?.from,
     to: range?.to,
   };
@@ -264,6 +266,10 @@ export function parseExpenseRow(raw: unknown): ExpenseRow | null {
   };
 }
 
+const stillOwed = <T extends { voided: boolean; outstanding: number }>(row: T | null): T | null => (row && !row.voided && row.outstanding > 0.004 ? row : null);
+export const parseDuePurchaseRow = (raw: unknown): PurchaseRow | null => stillOwed(parsePurchaseRow(raw));
+export const parseDueExpenseRow = (raw: unknown): ExpenseRow | null => stillOwed(parseExpenseRow(raw));
+
 /** HEALTH and BREEDING expenses are posted by Health / Reproduction: voiding them here would leave the source record behind (W7). */
 export function canVoidExpense(row: ExpenseRow): boolean {
   return !row.voided && row.category !== 'HEALTH' && row.category !== 'BREEDING';
@@ -335,12 +341,13 @@ export interface PurchasingKpis {
 export function parseSummary(raw: unknown): PurchasingKpis | null {
   const kpis = rec(rec(raw)?.kpis);
   if (!kpis) return null;
-  const orders = rec(kpis.purchaseOrders);
+  // Each figure is `{ current, previous, changePct }` (PurchasingSummaryService).
+  const current = (key: string) => num(rec(kpis[key])?.current);
   return {
-    totalPurchases: num(kpis.totalPurchases),
-    paid: num(kpis.paidAmount),
-    payable: num(kpis.payable),
-    orders: orders ? num(orders.current) : 0,
+    totalPurchases: current('totalPurchases'),
+    paid: current('paidAmount'),
+    payable: current('payable'),
+    orders: current('purchaseOrders'),
   };
 }
 

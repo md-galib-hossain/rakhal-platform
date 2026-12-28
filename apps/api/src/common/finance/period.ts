@@ -41,9 +41,10 @@ export function derivePreviousPeriod(period: PeriodRange): PeriodRange {
  * Percent change from `previous` to `current`, rounded to 1 decimal place.
  * Returns `null` when `previous` is `0` — never `Infinity`, never a
  * fabricated `100` — so the UI can render "—"/"New" instead of a nonsense
- * number.
+ * number. Measured against the size of `previous`, so a loss that turns into a
+ * profit reads as up.
  */
 export function changePct(current: number, previous: number): number | null {
   if (!previous) return null;
-  return Math.round(((current - previous) / previous) * 1000) / 10;
+  return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
 }

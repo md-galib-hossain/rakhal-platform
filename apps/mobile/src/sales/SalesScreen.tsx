@@ -1,15 +1,16 @@
 /**
  * Sales hub (T-20261222-galib-12), slice 1. Same page format as Purchasing: KPI tiles that scroll away, then ONE sticky block (title, search + filter,
- * segment chips Overview | Invoices | Dispatches) over a single FlatList with infinite scroll, a retry line and
+ * segment chips Overview | Invoices) over a single FlatList with infinite scroll, a retry line and
  * pull-to-refresh. Overview is one row of the same list (KPI tiles, trend bars, by product, top buyers: plain Views, no
- * chart library). Invoices need `sales.read`; Dispatches need `finance.read` (the `/buyers` routes). Receiving money,
- * cancel / refund and dispatch receipt are online-only writes with idempotency keys (ADR-006 section 2). ADR-007: no shadows.
+ * chart library). Both tabs need `sales.read`; a milk invoice carries its delivery. Receiving money,
+ * cancel / refund and delivery receipt are online-only writes with idempotency keys (ADR-006 section 2). ADR-007: no shadows.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
+import { BarLine, DayHeader, GroupRow, Section } from '../components/display/GroupList.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
@@ -27,7 +28,6 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import { PurchasingKpiRow, type KpiTile } from '../purchasing/PurchasingKpiRow.tsx';
 import { FieldHeader, PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
 import { parseDay } from '../purchasing/purchasing-model.ts';
-import { DispatchDetailSheet } from './DispatchSheets.tsx';
 import { InvoiceDetailSheet } from './InvoiceSheets.tsx';
 import { SellFlow } from './sell/SellSheets.tsx';
 import { sellKindsFor } from './sell/sell-model.ts';
@@ -35,80 +35,46 @@ import {
   DEFAULT_SALES_FILTERS,
   DISPATCH_FILTERS,
   DISPATCH_STATUS_KEY,
-  DISPATCH_TONE,
   INVOICE_DISPLAY_KEY,
   INVOICE_FILTERS,
+  PRODUCT_FILTERS,
   INVOICE_TONE,
   LINE_TYPE_KEY,
   PERIOD_PRESETS,
   SALES_TABS,
   activeFilterCount,
-  addDays,
   barFraction,
   bucketLabel,
   invoiceDisplay,
   visibleSalesTabs,
-  type DispatchRow,
   type InvoiceRow,
   type SalesFilters,
   type SalesSummary,
   type SalesTab,
 } from './sales-model.ts';
-import { useDispatchSummary, useDispatches, useInvoices, useSalesSummary, type Loaded } from './useSales.ts';
+import { useInvoices, useSalesSummary, type Loaded } from './useSales.ts';
 
 type Row =
   | { kind: 'controls'; key: 'controls' }
   | { kind: 'overview'; key: 'overview' }
   | { kind: 'day'; key: string; day: string }
   | { kind: 'invoice'; key: string; row: InvoiceRow; first: boolean; last: boolean }
-  | { kind: 'dispatch'; key: string; row: DispatchRow; first: boolean; last: boolean }
   | { kind: 'state'; key: 'state' };
 
-export function SalesScreen() {
+export interface SalesScreenProps {
+  /** Set (a new value per tap) when Finance sends the user here to see the unpaid invoices. */
+  duesRequest?: string;
+}
+
+export function SalesScreen({ duesRequest }: SalesScreenProps = {}) {
   return (
     <PermissionGate permission="sales.read">
-      <SalesContent />
+      <SalesContent duesRequest={duesRequest} />
     </PermissionGate>
   );
 }
 
 /* ------------------------------------------------------------------ rows */
-
-/** Rows of one day are drawn as one bordered group: the first and last row round the corners. */
-function GroupRow({ children, label, first, last, onPress, testID }: { children: ReactNode; label: string; first: boolean; last: boolean; onPress: () => void; testID: string }) {
-  const { colors, tokens } = useTheme();
-  const top = first ? tokens.radius.md : 0;
-  const bottom = last ? tokens.radius.md : 0;
-  return (
-    <View style={{ paddingHorizontal: tokens.spacing.md }}>
-      <PressableSurface
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        pressedStyle="overlay"
-        onPress={onPress}
-        testID={testID}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing.sm,
-          minHeight: 64,
-          paddingHorizontal: tokens.spacing.sm,
-          paddingVertical: tokens.spacing.sm,
-          borderWidth: 1,
-          borderTopWidth: first ? 1 : 0,
-          borderColor: colors.border,
-          borderTopLeftRadius: top,
-          borderTopRightRadius: top,
-          borderBottomLeftRadius: bottom,
-          borderBottomRightRadius: bottom,
-          backgroundColor: colors.card,
-        }}
-      >
-        {children}
-      </PressableSurface>
-    </View>
-  );
-}
 
 /** The buyer's first letter in a tinted square: a quick anchor for the eye. Dropped at large font to keep the width. */
 function Initial({ name }: { name: string }) {
@@ -162,21 +128,6 @@ function useDay() {
   };
 }
 
-function DayHeader({ day }: { day: string }) {
-  const { t } = useLocale();
-  const { tokens } = useTheme();
-  const label = useDay();
-  const today = todayIso();
-  const text = day === today ? t('tasks.create.dueToday') : day === addDays(today, -1) ? t('purchasing.date.yesterday') : label(day);
-  return (
-    <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.xs }}>
-      <Text role="caption" color="mutedForeground" style={{ fontWeight: '700' }} accessibilityRole="header">
-        {text}
-      </Text>
-    </View>
-  );
-}
-
 function InvoiceCard({ row, first, last, onOpen }: { row: InvoiceRow; first: boolean; last: boolean; onOpen: (row: InvoiceRow) => void }) {
   const { t } = useLocale();
   const format = useFormat();
@@ -185,9 +136,10 @@ function InvoiceCard({ row, first, last, onOpen }: { row: InvoiceRow; first: boo
   const status = t(INVOICE_DISPLAY_KEY[display]);
   const buyer = row.customerName ?? t('sales.customer.walkIn');
   const owed = row.status === 'CONFIRMED' && row.due > 0.004 ? row.due : 0;
+  const delivery = row.delivery ? `${format.numberSafe(row.delivery.litres, { fractionDigits: 2 })} ${t('sales.unit.litre')} · ${t(DISPATCH_STATUS_KEY[row.delivery.status])}` : null;
   return (
     <GroupRow
-      label={`${row.number}, ${buyer}, ${day(row.date)}, ${format.moneySafe(row.total)}, ${status}${owed > 0 ? `, ${t('sales.detail.due')} ${format.moneySafe(owed)}` : ''}`}
+      label={`${row.number}, ${buyer}, ${day(row.date)}, ${format.moneySafe(row.total)}, ${status}${delivery ? `, ${delivery}` : ''}${owed > 0 ? `, ${t('sales.detail.due')} ${format.moneySafe(owed)}` : ''}`}
       first={first}
       last={last}
       onPress={() => onOpen(row)}
@@ -195,31 +147,11 @@ function InvoiceCard({ row, first, last, onOpen }: { row: InvoiceRow; first: boo
     >
       <SaleRowBody
         buyer={buyer}
-        detail={`${row.number}${row.lineType ? ` · ${t(LINE_TYPE_KEY[row.lineType])}` : ''}`}
+        detail={`${row.number}${row.lineType ? ` · ${t(LINE_TYPE_KEY[row.lineType])}` : ''}${delivery ? ` · ${delivery}` : ''}`}
         amount={format.moneySafe(row.total)}
         badge={<StatusBadge tone={INVOICE_TONE[display]} label={status} />}
         owed={owed > 0 && row.total - owed > 0.004 ? `${t('sales.detail.due')} ${format.moneySafe(owed)}` : null}
       />
-    </GroupRow>
-  );
-}
-
-function DispatchCard({ row, first, last, onOpen }: { row: DispatchRow; first: boolean; last: boolean; onOpen: (row: DispatchRow) => void }) {
-  const { t } = useLocale();
-  const format = useFormat();
-  const day = useDay();
-  const status = t(DISPATCH_STATUS_KEY[row.status]);
-  const buyer = row.buyerName ?? t('sales.customer.walkIn');
-  const litres = `${format.numberSafe(row.litres)} ${t('sales.unit.litre')}`;
-  return (
-    <GroupRow
-      label={`${row.number}, ${buyer}, ${day(row.date)}, ${litres}, ${format.moneySafe(row.amount)}, ${status}`}
-      first={first}
-      last={last}
-      onPress={() => onOpen(row)}
-      testID={`sales-dispatch-${row.id}`}
-    >
-      <SaleRowBody buyer={buyer} detail={`${row.number} · ${litres}`} amount={format.moneySafe(row.amount)} badge={<StatusBadge tone={DISPATCH_TONE[row.status]} label={status} />} />
     </GroupRow>
   );
 }
@@ -235,18 +167,6 @@ function groupByDay<T extends { id: string; date: string }>(list: readonly T[], 
 }
 
 /* ------------------------------------------------------------------ overview */
-
-function Section({ title, children, testID }: { title: string; children: ReactNode; testID: string }) {
-  const { colors, tokens } = useTheme();
-  return (
-    <View style={{ gap: tokens.spacing.xs, padding: tokens.spacing.sm, borderRadius: tokens.radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }} testID={testID}>
-      <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
 
 /** One column per day or month, so a month of zeroes takes no room. The best one is named above the columns. */
 function TrendColumns({ points, money }: { points: readonly { bucket: string; amount: number }[]; money: (n: number) => string }) {
@@ -283,26 +203,6 @@ function TrendColumns({ points, money }: { points: readonly { bucket: string; am
             {bucketLabel(points[points.length - 1]!.bucket)}
           </Text>
         ) : null}
-      </View>
-    </View>
-  );
-}
-
-/** One horizontal bar: caption left, figure right, a filled track under them (width = share of the biggest). */
-function BarLine({ label, value, fraction, testID }: { label: string; value: string; fraction: number; testID?: string }) {
-  const { colors, tokens } = useTheme();
-  return (
-    <View accessible accessibilityLabel={`${label}, ${value}`} style={{ gap: 2 }} testID={testID}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <Text role="caption" color="mutedForeground" style={{ flexShrink: 1 }}>
-          {label}
-        </Text>
-        <Text role="caption" color="foreground" style={{ fontWeight: '600', flexShrink: 0 }}>
-          {value}
-        </Text>
-      </View>
-      <View style={{ height: 6, borderRadius: tokens.radius.full, backgroundColor: colors.muted, overflow: 'hidden' }}>
-        <View style={{ height: 6, width: `${Math.round(fraction * 100)}%`, borderRadius: tokens.radius.full, backgroundColor: colors.primary }} />
       </View>
     </View>
   );
@@ -373,20 +273,30 @@ function FilterSheet({ visible, tab, filters, onChange, onClose }: { visible: bo
       </View>
       {tab === 'invoices' ? (
         <View style={{ gap: 6 }}>
-          <FieldHeader label={t('purchasing.filter.payment')} required />
-          <ChipGroup accessibilityLabel={t('purchasing.filter.payment')}>
-            {INVOICE_FILTERS.map((p) => (
-              <Chip key={p.key} label={t(p.labelKey)} selected={filters.invoice === p.key} onPress={() => onChange({ ...filters, invoice: p.key })} testID={`sales-filter-pay-${p.key}`} />
+          <FieldHeader label={t('sales.filter.product')} required />
+          <ChipGroup accessibilityLabel={t('sales.filter.product')}>
+            {PRODUCT_FILTERS.map((p) => (
+              <Chip key={p.key} label={t(p.labelKey)} selected={filters.product === p.key} onPress={() => onChange({ ...filters, product: p.key, delivery: p.key === 'MILK' ? filters.delivery : 'ALL' })} testID={`sales-filter-product-${p.key}`} />
             ))}
           </ChipGroup>
         </View>
       ) : null}
-      {tab === 'dispatches' ? (
+      {tab === 'invoices' && filters.product === 'MILK' ? (
         <View style={{ gap: 6 }}>
-          <FieldHeader label={t('sales.filter.status')} required />
-          <ChipGroup accessibilityLabel={t('sales.filter.status')}>
+          <FieldHeader label={t('sales.filter.delivery')} required />
+          <ChipGroup accessibilityLabel={t('sales.filter.delivery')}>
             {DISPATCH_FILTERS.map((p) => (
-              <Chip key={p.key} label={t(p.labelKey)} selected={filters.dispatch === p.key} onPress={() => onChange({ ...filters, dispatch: p.key })} testID={`sales-filter-status-${p.key}`} />
+              <Chip key={p.key} label={t(p.labelKey)} selected={filters.delivery === p.key} onPress={() => onChange({ ...filters, delivery: p.key })} testID={`sales-filter-delivery-${p.key}`} />
+            ))}
+          </ChipGroup>
+        </View>
+      ) : null}
+      {tab === 'invoices' ? (
+        <View style={{ gap: 6 }}>
+          <FieldHeader label={t('purchasing.filter.payment')} required />
+          <ChipGroup accessibilityLabel={t('purchasing.filter.payment')}>
+            {INVOICE_FILTERS.map((p) => (
+              <Chip key={p.key} label={t(p.labelKey)} selected={filters.invoice === p.key} onPress={() => onChange({ ...filters, invoice: p.key })} testID={`sales-filter-pay-${p.key}`} />
             ))}
           </ChipGroup>
         </View>
@@ -397,12 +307,12 @@ function FilterSheet({ visible, tab, filters, onChange, onClose }: { visible: bo
 
 /* ------------------------------------------------------------------ screen */
 
-function SalesContent() {
+function SalesContent({ duesRequest }: SalesScreenProps) {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
-  const tabs = visibleSalesTabs(can(permissions, 'sales.read'), can(permissions, 'finance.read'));
+  const tabs = visibleSalesTabs(can(permissions, 'sales.read'));
 
   const [tab, setTab] = useState<SalesTab>('overview');
   const [localSearch, setLocalSearch] = useState('');
@@ -410,7 +320,6 @@ function SalesContent() {
   const [filters, setFilters] = useState<SalesFilters>(DEFAULT_SALES_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selInvoice, setSelInvoice] = useState<InvoiceRow | null>(null);
-  const [selDispatch, setSelDispatch] = useState<DispatchRow | null>(null);
   const [sellOpen, setSellOpen] = useState(false);
   const canSell = sellKindsFor((permission) => can(permissions, permission as Parameters<typeof can>[1])).length > 0;
 
@@ -419,22 +328,27 @@ function SalesContent() {
     return () => clearTimeout(timer);
   }, [localSearch]);
 
+  useEffect(() => {
+    if (!duesRequest) return;
+    setTab('invoices');
+    setLocalSearch('');
+    setSearch('');
+    setFilters({ ...DEFAULT_SALES_FILTERS, period: 'all', invoice: 'DUE' });
+  }, [duesRequest]);
+
   const invoices = useInvoices(search, filters, tab === 'invoices');
-  const dispatches = useDispatches(filters, tab === 'dispatches');
-  const summary = useSalesSummary(filters, tab !== 'dispatches');
-  const dispatchSummary = useDispatchSummary(tab === 'dispatches');
+  const summary = useSalesSummary(filters, true);
 
   const filterCount = activeFilterCount(filters, tab);
   const hasQuery = tab === 'invoices' ? search !== '' || filterCount > 0 : filterCount > 0;
-  const list = tab === 'invoices' ? invoices : tab === 'dispatches' ? dispatches : null;
+  const list = tab === 'invoices' ? invoices : null;
   const status = tab === 'overview' ? 'ready' : (list?.status ?? 'loading');
   const refreshing = tab === 'overview' ? summary.refreshing : (list?.refreshing ?? false);
 
   const items: Row[] = useMemo(() => {
     if (tab === 'invoices') return groupByDay(invoices.items, (row, first, last) => ({ kind: 'invoice', key: row.id, row, first, last }));
-    if (tab === 'dispatches') return groupByDay(dispatches.items, (row, first, last) => ({ kind: 'dispatch', key: row.id, row, first, last }));
     return [{ kind: 'overview', key: 'overview' }];
-  }, [tab, invoices.items, dispatches.items]);
+  }, [tab, invoices.items]);
   const showItems = status === 'ready' && items.length > 0;
   const rows = useMemo<Row[]>(() => [{ kind: 'controls', key: 'controls' }, ...(showItems ? items : [{ kind: 'state', key: 'state' } as Row])], [showItems, items]);
 
@@ -446,10 +360,8 @@ function SalesContent() {
 
   const reloadAll = useCallback(() => {
     invoices.reload();
-    dispatches.reload();
     summary.reload();
-    dispatchSummary.reload();
-  }, [invoices, dispatches, summary, dispatchSummary]);
+  }, [invoices, summary]);
 
   const tabOptions: FilterChipOption<SalesTab>[] = SALES_TABS.filter((entry) => tabs.includes(entry.key)).map((entry) => ({
     key: entry.key,
@@ -461,11 +373,6 @@ function SalesContent() {
   useEffect(() => {
     if (tabs.length > 0 && !tabs.includes(tab)) setTab(tabs[0]!);
   }, [tabs, tab]);
-
-  const dispatchTiles: KpiTile[] = [
-    { key: 'delivered', label: t('sales.dispatch.delivered'), value: dispatchSummary.data ? dispatchSummary.data.delivered : null, format: (n) => format.numberSafe(n) },
-    { key: 'transit', label: t('sales.dispatch.pending'), value: dispatchSummary.data ? dispatchSummary.data.inTransit : null, format: (n) => format.numberSafe(n) },
-  ];
 
   const filterButton = (
     <PressableSurface
@@ -537,7 +444,7 @@ function SalesContent() {
   // KPI tiles sit above the sticky controls and scroll away, as on the other list pages.
   const listHeader = (
     <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.xs, backgroundColor: colors.card }}>
-      {tab === 'dispatches' ? <PurchasingKpiRow tiles={dispatchTiles} testID="sales-dispatch-kpis" /> : <PurchasingKpiRow tiles={salesTiles} testID="sales-kpis" />}
+      <PurchasingKpiRow tiles={salesTiles} testID="sales-kpis" />
     </View>
   );
 
@@ -560,7 +467,7 @@ function SalesContent() {
       />
     );
   } else {
-    empty = <EmptyState testID="sales-empty" title={t(`sales.empty.${tab === 'dispatches' ? 'dispatches' : 'invoices'}.title`)} description={t(`sales.empty.${tab === 'dispatches' ? 'dispatches' : 'invoices'}.message`)} />;
+    empty = <EmptyState testID="sales-empty" title={t('sales.empty.invoices.title')} description={t('sales.empty.invoices.message')} />;
   }
 
   const footer =
@@ -592,14 +499,13 @@ function SalesContent() {
       case 'invoice':
         return <InvoiceCard row={item.row} first={item.first} last={item.last} onOpen={setSelInvoice} />;
       default:
-        return <DispatchCard row={item.row} first={item.first} last={item.last} onOpen={setSelDispatch} />;
+        return null;
     }
   };
 
   const refreshList = () => {
     list?.refresh();
-    if (tab === 'dispatches') dispatchSummary.refresh();
-    else summary.refresh();
+    summary.refresh();
   };
 
   return (
@@ -638,14 +544,6 @@ function SalesContent() {
         onClose={() => setSelInvoice(null)}
         onChanged={() => {
           setSelInvoice(null);
-          reloadAll();
-        }}
-      />
-      <DispatchDetailSheet
-        row={selDispatch}
-        onClose={() => setSelDispatch(null)}
-        onChanged={() => {
-          setSelDispatch(null);
           reloadAll();
         }}
       />

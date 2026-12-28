@@ -28,7 +28,7 @@
  * 6. ADR-007 compliant: strictly zero drop shadows, 1px border and token fills only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, PanResponder, Platform, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
+import { PanResponder, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
@@ -43,6 +43,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
+import { useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
 import { CalendarIcon } from './CalendarIcon.tsx';
 import { FilterIcon } from './FilterIcon.tsx';
 import { MilkAnalyticsView } from './MilkAnalyticsView.tsx';
@@ -132,6 +133,8 @@ export function MilkScreenContent() {
   }, [setSearch]);
 
   // Track latest activeTab and modal visibility in refs for PanResponder
+  const listRef = useRef<SectionList<MilkCowRow, { key: string; data: MilkCowRow[] }>>(null);
+  useScrollToFocused(listRef);
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
 
@@ -210,7 +213,7 @@ export function MilkScreenContent() {
   // Button label with current session total embedded
   const buttonLabel =
     currentSessionTotal > 0
-      ? t('milk.saveCollectionWithTotal', { total: format.numberSafe(currentSessionTotal) })
+      ? t('milk.saveCollectionWithTotal', { total: format.numberSafe(currentSessionTotal, { fractionDigits: 1 }) })
       : t('milk.saveCollection');
 
   const handleOpenTankPicker = (cattleId: string, targetSession: MilkSession) => {
@@ -387,7 +390,7 @@ export function MilkScreenContent() {
                   color="primary"
                   style={{ fontWeight: '800', fontSize: 16 }}
                 >
-                  {format.numberSafe(liveTotals.totalL)} L
+                  {format.numberSafe(liveTotals.totalL, { fractionDigits: 1 })} L
                 </Text>
               </View>
             </View>
@@ -718,10 +721,8 @@ export function MilkScreenContent() {
   );
 
   return (
-    <KeyboardAvoidingView
+    <View
       testID="screen-milk"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      enabled={Platform.OS === 'ios'}
       style={{ flex: 1, backgroundColor: colors.card }}
       {...panResponder.panHandlers}
     >
@@ -738,9 +739,12 @@ export function MilkScreenContent() {
           />
         </View>
       ) : (
+        // The footer stays while typing: Android shrinks this screen for the keyboard, so it needs no extra room.
         <View style={{ flex: 1 }}>
           {/* Cow Milking Cards SectionList with Sticky Section Controls */}
           <SectionList
+            ref={listRef}
+            keyboardShouldPersistTaps="handled"
             sections={sections}
             keyExtractor={(item: MilkCowRow) => item.cattleId}
             renderItem={renderItem}
@@ -750,7 +754,7 @@ export function MilkScreenContent() {
             contentContainerStyle={{
               gap: tokens.spacing.sm,
               paddingTop: tokens.spacing.xs,
-              paddingBottom: 90, // Generous clearance for docked footer
+              paddingBottom: tokens.spacing.xs,
             }}
             ListEmptyComponent={
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
@@ -765,10 +769,6 @@ export function MilkScreenContent() {
 
           <View
             style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
               backgroundColor: colors.card,
               paddingHorizontal: tokens.spacing.md,
               paddingTop: tokens.spacing.sm,
@@ -859,7 +859,7 @@ export function MilkScreenContent() {
         onSelectTank={handleAssignTank}
         testID="tank-selector-sheet"
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

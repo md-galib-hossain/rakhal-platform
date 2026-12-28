@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { PageHeader } from "@rakhal/ui/shared/page-header";
+import { PageCard } from "@rakhal/ui/shared/page-card";
 import { SettingsTabs } from "@/features/settings/components/settings-tabs";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -9,18 +9,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `${t("title")} — Rakhal`, robots: { index: false } };
 }
 
-/** Settings — Figma "Settings/Module Settings" frame (`1039:51174`, file `SCfMPdxP6vgW1uTxfqCtz7`).
- * Tab-rail + routed content; the Billing & Subscription tab (RFE-036) is the one built this pass. */
+/** Settings: a section nav and the chosen section (`?tab=`), on the same white page card as Animals. */
 export default async function SettingsPage() {
   const t = await getTranslations("settings");
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={t("title")} />
-      {/* SettingsTabs reads the `?tab=` query param via nuqs (useSearchParams) — Suspense-wrapped
-          per Next's requirement, mirroring the Finance page. */}
+    <PageCard title={t("title")}>
+      <p className="-mt-3 text-sm text-muted-foreground">{t("description")}</p>
+      {/* SettingsTabs reads `?tab=` (useSearchParams), so Next requires a Suspense boundary. */}
       <Suspense fallback={null}>
         <SettingsTabs />
       </Suspense>
-    </div>
+    </PageCard>
   );
 }

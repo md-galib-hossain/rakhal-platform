@@ -1,28 +1,60 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { HerdStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
+import { AqrRatingService } from 'src/modules/rating/application/aqr-rating.service';
+import {
+  ANIMAL_PLACE_ORDER,
+  FARM_PLACE_ORDER,
+} from 'src/modules/rating/application/place-order';
+import {
+  previousSeason,
+  seasonDaysLeft,
+  seasonOf,
+} from 'src/modules/rating/application/season';
+import { FARM_RULES, HerdSize } from 'src/modules/rating/domain/aqr-rules';
 import { JoinScoreboardDto } from '../../presentation/dto/join-scoreboard.dto';
-import { LeaderboardQueryDto } from '../../presentation/dto/leaderboard-query.dto';
+import {
+  FarmBoardQueryDto,
+  LeaderboardQueryDto,
+  ScoreboardScope,
+} from '../../presentation/dto/leaderboard-query.dto';
 
-// RAKHAL-269/397: lifecycle exits are captured by `herdStatus` + `deletedAt`
-// (the herd-membership/soft-delete split, `cattle/domain/herd-scope.ts`).
-// `Cattle.isActive` no longer exists — the stale filter crashed every
-// scoreboard read with a PrismaClientValidationError (500).
-const ACTIVE_HERD = {
-  herdStatus: HerdStatus.ACTIVE,
-  deletedAt: null,
-} as const;
-const TOP_TIER_AQR = 90;
-const round1 = (n: number) => Math.round(n * 10) / 10;
+interface AnimalRow {
+  rank: number;
+  previousRank: number | null;
+  total: number;
+  cattleId: string;
+  publicId: string;
+  farmPublicId: string;
+  farmId: string;
+  score: number;
+  litresPerDay: number | null;
+  name: string | null;
+  tagNumber: string;
+  farmName: string;
+  district: string | null;
+}
+interface FarmRow {
+  rank: number;
+  previousRank: number | null;
+  total: number;
+  farmPublicId: string;
+  farmId: string;
+  score: number;
+  farmName: string;
+  district: string | null;
+}
+
+const change = (r: { rank: number; previousRank: number | null }) =>
+  r.previousRank === null ? null : r.previousRank - r.rank;
 
 /**
- * Scoreboard / national leaderboard (PRD §18 / API §14, RAKHAL-206, V1.5).
+ * Scoreboard (PRD §18, ADR-009). Reads the season rows `AqrRatingService` keeps.
  *
- * Opt-in is per farm (`ScoreboardParticipation`); the leaderboard is a deliberate
- * **cross-tenant** read restricted to farms that have opted in — a farm's herd is
- * only ever visible after the Owner accepts the data-visibility terms. Own cattle
- * are flagged `is_own`. `market_value` and AQR trend are not modelled yet → null.
+ * Own-farm views are open to every plan. The leaderboard is a deliberate **cross-tenant** read: it only contains farms
+ * whose owner joined (`ScoreboardParticipation`), and shows other farms' animals by name, Rakhal ID, farm, district and
+ * score only, never their internal ids, tags, litres or anything about money.
  */
 @Injectable()
 export class ScoreboardService {
@@ -30,6 +62,7 @@ export class ScoreboardService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly ratings: AqrRatingService,
     logger: LoggerService,
   ) {
     this.log = logger.setContext(ScoreboardService.name);
@@ -39,6 +72,15 @@ export class ScoreboardService {
     if (!dto.accept_data_visibility_terms) {
       throw new BadRequestException(
         'You must accept the data-visibility terms to join the leaderboard',
+      );
+    }
+    const farm = await this.prisma.farm.findUniqueOrThrow({
+      where: { id: farmId },
+      select: { district: true },
+    });
+    if (!farm.district) {
+      throw new BadRequestException(
+        'Set the farm district before joining the leaderboard',
       );
     }
     const now = new Date();
@@ -57,251 +99,270 @@ export class ScoreboardService {
     return { leaderboard_joined: false };
   }
 
-  async highlights(farmId: string) {
-    const farm = await this.prisma.farm.findUniqueOrThrow({
-      where: { id: farmId },
-      select: {
-        district: true,
-        scoreboardParticipation: { select: { id: true } },
-      },
-    });
-
-    const herdWhere = {
-      farmId,
-      ...ACTIVE_HERD,
-      aqrScore: { not: null },
-    };
-
-    const [topTier, bestCow, avgAgg] = await Promise.all([
-      this.prisma.cattle.count({
-        where: { ...herdWhere, aqrScore: { gte: TOP_TIER_AQR } },
+  /** The farm's own score this season, part by part, its streak and its standing. */
+  async summary(farmId: string) {
+    const now = new Date();
+    const month = seasonOf(now);
+    await this.ratings.ensureFresh(farmId, now);
+    const [farm, row, previous, seasons] = await Promise.all([
+      this.prisma.farm.findUniqueOrThrow({
+        where: { id: farmId },
+        select: {
+          name: true,
+          publicId: true,
+          district: true,
+          division: true,
+          scoreboardParticipation: { select: { id: true } },
+        },
       }),
-      this.prisma.cattle.findFirst({
-        where: herdWhere,
-        orderBy: { aqrScore: 'desc' },
-        select: { id: true, name: true, tagNumber: true, aqrScore: true },
+      this.prisma.farmRatingMonth.findUniqueOrThrow({
+        where: { farmId_month: { farmId, month } },
       }),
-      this.prisma.cattle.aggregate({
-        where: herdWhere,
-        _avg: { aqrScore: true },
+      this.prisma.farmRatingMonth.findUnique({
+        where: { farmId_month: { farmId, month: previousSeason(month) } },
+        select: { score: true },
+      }),
+      this.prisma.farmRatingMonth.findMany({
+        where: { farmId, month: { lt: month } },
+        orderBy: { month: 'desc' },
+        take: 12,
+        select: { month: true },
       }),
     ]);
-
     return {
-      top_tier_cows_count: topTier,
-      best_performing_cow: bestCow
-        ? {
-            id: bestCow.id,
-            name: bestCow.name ?? bestCow.tagNumber,
-            aqr_score: round1(bestCow.aqrScore ?? 0),
-          }
-        : null,
-      best_performing_farm_in_district: await this.bestFarmInDistrict(
-        farmId,
-        farm.district,
-      ),
-      avg_herd_aqr: avgAgg._avg.aqrScore ? round1(avgAgg._avg.aqrScore) : null,
-      // No AQR history snapshots yet (RD-012) — trend deferred.
-      aqr_change_pct: null,
-      change_period: 'vs_last_month',
-      leaderboard_joined: Boolean(farm.scoreboardParticipation),
+      month,
+      days_left: seasonDaysLeft(now),
+      past_months: seasons.map((s) => s.month),
+      farm_name: farm.name,
+      farm_public_id: farm.publicId,
+      district: farm.district,
+      division: farm.division,
+      leaderboard_joined: farm.scoreboardParticipation !== null,
+      score: row.score,
+      previous_score: previous?.score ?? null,
+      parts: [
+        { key: 'milk', points: row.milkPoints, max: FARM_RULES.milkMax },
+        { key: 'health', points: row.healthPoints, max: FARM_RULES.healthMax },
+        {
+          key: 'breeding',
+          points: row.breedingPoints,
+          max: FARM_RULES.breedingMax,
+        },
+        {
+          key: 'records',
+          points: row.recordPoints,
+          max: FARM_RULES.recordsMax,
+        },
+      ],
+      litres_per_cow:
+        row.litresPerCow === null
+          ? null
+          : Math.round(row.litresPerCow * 10) / 10,
+      full_litres: FARM_RULES.fullLitres,
+      logged_days: row.loggedDays,
+      window_days: FARM_RULES.windowDays,
+      min_logged_days: FARM_RULES.minLoggedDays,
+      streak_days: row.streakDays,
+      animals: row.animals,
+      herd_size: row.herdSize as HerdSize,
+    };
+  }
+
+  /** The farm's own animals, best first. */
+  async animals(farmId: string, query: FarmBoardQueryDto) {
+    await this.ratings.ensureFresh(farmId);
+    const month = query.month ?? seasonOf(new Date());
+    const rows = await this.animalRows(
+      Prisma.sql`r."farmId" = ${farmId}`,
+      month,
+      query,
+    );
+    return {
+      month,
+      category: query.category,
+      entries: rows.map((r) => this.animalEntry(r, farmId)),
+      meta: this.meta(query, rows),
+    };
+  }
+
+  async badges(farmId: string) {
+    await this.ratings.ensureFresh(farmId);
+    const rows = await this.prisma.ratingBadge.findMany({
+      where: { farmId },
+      orderBy: [{ earnedAt: 'desc' }, { id: 'asc' }],
+      take: 100,
+      select: {
+        code: true,
+        subjectKey: true,
+        earnedAt: true,
+        cattle: { select: { id: true, name: true, tagNumber: true } },
+      },
+    });
+    return {
+      entries: rows.map((b) => ({
+        code: b.code,
+        key: b.subjectKey,
+        earned_at: b.earnedAt,
+        cattle_id: b.cattle?.id ?? null,
+        name: b.cattle ? (b.cattle.name ?? b.cattle.tagNumber) : null,
+      })),
     };
   }
 
   async leaderboard(farmId: string, query: LeaderboardQueryDto) {
-    const scopedFarmIds = await this.scopedFarmIds(farmId, query.scope);
-    return query.view === 'top_firms'
-      ? this.topFirms(farmId, scopedFarmIds, query)
-      : this.starCows(farmId, scopedFarmIds, query);
-  }
-
-  // ---- views --------------------------------------------------------------
-
-  private async starCows(
-    farmId: string,
-    scopedFarmIds: string[],
-    query: LeaderboardQueryDto,
-  ) {
-    const where = {
-      farmId: { in: scopedFarmIds },
-      ...ACTIVE_HERD,
-      aqrScore: { not: null },
-    };
-    const offset = (query.page - 1) * query.per_page;
-
-    const [total, rows] = await Promise.all([
-      this.prisma.cattle.count({ where }),
-      this.prisma.cattle.findMany({
-        where,
-        orderBy: [{ aqrScore: 'desc' }, { id: 'asc' }],
-        skip: offset,
-        take: query.per_page,
-        select: {
-          id: true,
-          name: true,
-          tagNumber: true,
-          aqrScore: true,
-          farmId: true,
-          breed: { select: { name: true } },
-          farm: { select: { name: true, district: true } },
-        },
-      }),
+    await this.ratings.ensureFresh(farmId);
+    const month = query.month ?? seasonOf(new Date());
+    const scope = await this.scopeSql(farmId, query.scope);
+    const common = { scope: query.scope, view: query.view, month };
+    if (query.view === 'top_firms') {
+      const size =
+        query.herd_size ??
+        (
+          await this.prisma.farmRatingMonth.findUnique({
+            where: { farmId_month: { farmId, month } },
+            select: { herdSize: true },
+          })
+        )?.herdSize ??
+        '1-10';
+      const [rows, own] = await Promise.all([
+        this.farmRows(scope, month, size, query),
+        this.farmRows(scope, month, size, query, farmId),
+      ]);
+      return {
+        ...common,
+        herd_size: size as HerdSize,
+        entries: rows.map((r) => this.farmEntry(r, farmId)),
+        own: own.map((r) => this.farmEntry(r, farmId)),
+        meta: this.meta(query, rows),
+      };
+    }
+    // Animals compete only from farms that keep enough records to be ranked themselves.
+    const where = Prisma.sql`${scope} AND EXISTS (
+      SELECT 1 FROM "FarmRatingMonth" fr
+      WHERE fr."farmId" = r."farmId" AND fr."month" = r."month" AND fr."score" IS NOT NULL)`;
+    const [rows, own] = await Promise.all([
+      this.animalRows(where, month, query),
+      this.animalRows(where, month, query, farmId),
     ]);
-
-    const milkByCow = await this.recentDailyMilk(rows.map((r) => r.id));
-
-    const entries = rows.map((r, i) => ({
-      rank: offset + i + 1,
-      rank_trend: 'stable',
-      cattle_id: r.id,
-      name: r.name ?? r.tagNumber,
-      tag: r.tagNumber,
-      breed: r.breed?.name ?? null,
-      farm_name: r.farm.name,
-      district: r.farm.district,
-      aqr_score: round1(r.aqrScore ?? 0),
-      milk_production_l_day: milkByCow.get(r.id) ?? 0,
-      market_value: null,
-      is_own: r.farmId === farmId,
-    }));
-
     return {
-      scope: query.scope,
-      view: 'star_cows' as const,
-      own_farm_id: farmId,
-      entries,
-      meta: { page: query.page, per_page: query.per_page, total },
+      ...common,
+      category: query.category,
+      entries: rows.map((r) => this.animalEntry(r, farmId)),
+      own: own.map((r) => this.animalEntry(r, farmId)),
+      meta: this.meta(query, rows),
     };
   }
 
-  private async topFirms(
-    farmId: string,
-    scopedFarmIds: string[],
-    query: LeaderboardQueryDto,
-  ) {
-    const grouped = await this.prisma.cattle.groupBy({
-      by: ['farmId'],
-      where: {
-        farmId: { in: scopedFarmIds },
-        herdStatus: 'ACTIVE',
-        deletedAt: null,
-        aqrScore: { not: null },
-      },
-      _avg: { aqrScore: true },
-      _count: { _all: true },
-    });
+  // ---- queries ------------------------------------------------------------
 
-    const ranked = grouped
-      .map((g) => ({
-        farmId: g.farmId,
-        avg_aqr: round1(g._avg.aqrScore ?? 0),
-        cattle_count: g._count._all,
-      }))
-      .sort((a, b) => b.avg_aqr - a.avg_aqr);
-
-    const farms = await this.prisma.farm.findMany({
-      where: { id: { in: ranked.map((r) => r.farmId) } },
-      select: { id: true, name: true, district: true },
-    });
-    const farmById = new Map(farms.map((f) => [f.id, f]));
-
-    const offset = (query.page - 1) * query.per_page;
-    const entries = ranked
-      .slice(offset, offset + query.per_page)
-      .map((r, i) => ({
-        rank: offset + i + 1,
-        rank_trend: 'stable',
-        farm_id: r.farmId,
-        farm_name: farmById.get(r.farmId)?.name ?? null,
-        district: farmById.get(r.farmId)?.district ?? null,
-        avg_aqr: r.avg_aqr,
-        cattle_count: r.cattle_count,
-        is_own: r.farmId === farmId,
-      }));
-
-    return {
-      scope: query.scope,
-      view: 'top_firms' as const,
-      own_farm_id: farmId,
-      entries,
-      meta: {
-        page: query.page,
-        per_page: query.per_page,
-        total: ranked.length,
-      },
-    };
-  }
-
-  // ---- helpers ------------------------------------------------------------
-
-  /** Opted-in farm ids, narrowed to the requested geographic scope. */
-  private async scopedFarmIds(
-    farmId: string,
-    scope: LeaderboardQueryDto['scope'],
-  ): Promise<string[]> {
-    const participations = await this.prisma.scoreboardParticipation.findMany({
-      select: {
-        farmId: true,
-        farm: { select: { district: true, division: true } },
-      },
-    });
-    if (scope === 'national') return participations.map((p) => p.farmId);
-
-    const me = await this.prisma.farm.findUnique({
+  /** Joined farms, narrowed to the viewer's own district or division. */
+  private async scopeSql(farmId: string, scope: ScoreboardScope) {
+    const joined = Prisma.sql`f."deletedAt" IS NULL AND EXISTS (
+      SELECT 1 FROM "ScoreboardParticipation" p WHERE p."farmId" = f."id")`;
+    if (scope === 'national') return joined;
+    const me = await this.prisma.farm.findUniqueOrThrow({
       where: { id: farmId },
       select: { district: true, division: true },
     });
-    return participations
-      .filter((p) =>
-        scope === 'district'
-          ? me?.district && p.farm.district === me.district
-          : me?.division && p.farm.division === me.division,
-      )
-      .map((p) => p.farmId);
+    const place = scope === 'district' ? me.district : me.division;
+    // `= NULL` matches nothing: a farm without a district sees an empty list, not everyone.
+    return scope === 'district'
+      ? Prisma.sql`${joined} AND f."district" = ${place}`
+      : Prisma.sql`${joined} AND f."division" = ${place}`;
   }
 
-  /** Best opted-in farm in the given district by average herd AQR (privacy: opt-in only). */
-  private async bestFarmInDistrict(farmId: string, district: string | null) {
-    if (!district) return null;
-    const participants = await this.prisma.scoreboardParticipation.findMany({
-      where: { farm: { district } },
-      select: { farmId: true, farm: { select: { name: true } } },
-    });
-    if (participants.length === 0) return null;
-
-    const grouped = await this.prisma.cattle.groupBy({
-      by: ['farmId'],
-      where: {
-        farmId: { in: participants.map((p) => p.farmId) },
-        herdStatus: 'ACTIVE',
-        deletedAt: null,
-        aqrScore: { not: null },
-      },
-      _avg: { aqrScore: true },
-    });
-    if (grouped.length === 0) return null;
-
-    const best = grouped.reduce((a, b) =>
-      (b._avg.aqrScore ?? 0) > (a._avg.aqrScore ?? 0) ? b : a,
-    );
-    const name =
-      participants.find((p) => p.farmId === best.farmId)?.farm.name ?? null;
-    return { name, avg_aqr: round1(best._avg.aqrScore ?? 0) };
+  /** A page of ranked animals, or the best three of `ownFarmId` with their rank in the same list. */
+  private animalRows(
+    where: Prisma.Sql,
+    month: string,
+    q: FarmBoardQueryDto,
+    ownFarmId?: string,
+  ) {
+    const ranked = (m: string) => Prisma.sql`
+      SELECT r."cattleId", r."farmId", r."score", r."litresPerDay",
+             (ROW_NUMBER() OVER (ORDER BY ${ANIMAL_PLACE_ORDER}))::int AS rank, COUNT(*) OVER ()::int AS total
+      FROM "AnimalRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
+      WHERE r."month" = ${m} AND r."category" = ${q.category} AND r."score" IS NOT NULL AND ${where}`;
+    return this.prisma.$queryRaw<AnimalRow[]>`
+      WITH cur AS (${ranked(month)}), prev AS (${ranked(previousSeason(month))})
+      SELECT cur.*, prev.rank AS "previousRank", c."name", c."tagNumber", c."publicId",
+        f."publicId" AS "farmPublicId", f."name" AS "farmName", f."district"
+      FROM cur
+      LEFT JOIN prev ON prev."cattleId" = cur."cattleId"
+      JOIN "Cattle" c ON c."id" = cur."cattleId"
+      JOIN "Farm" f ON f."id" = cur."farmId"
+      ${ownFarmId ? Prisma.sql`WHERE cur."farmId" = ${ownFarmId}` : Prisma.empty}
+      ORDER BY cur.rank
+      ${this.window(q, ownFarmId)}`;
   }
 
-  /** Average daily litres over the last 7 days, per cattle id. */
-  private async recentDailyMilk(
-    cattleIds: string[],
-  ): Promise<Map<string, number>> {
-    if (cattleIds.length === 0) return new Map();
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const grouped = await this.prisma.milkLogEntry.groupBy({
-      by: ['cattleId'],
-      where: { cattleId: { in: cattleIds }, logDate: { gte: since } },
-      _sum: { yieldL: true },
-    });
-    return new Map(
-      grouped.map((g) => [g.cattleId, round1((g._sum.yieldL ?? 0) / 7)]),
-    );
+  private farmRows(
+    where: Prisma.Sql,
+    month: string,
+    herdSize: string,
+    q: FarmBoardQueryDto,
+    ownFarmId?: string,
+  ) {
+    const ranked = (m: string) => Prisma.sql`
+      SELECT r."farmId", r."score", f."publicId" AS "farmPublicId", f."name" AS "farmName", f."district",
+             (ROW_NUMBER() OVER (ORDER BY ${FARM_PLACE_ORDER}))::int AS rank, COUNT(*) OVER ()::int AS total
+      FROM "FarmRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
+      WHERE r."month" = ${m} AND r."herdSize" = ${herdSize} AND r."score" IS NOT NULL AND ${where}`;
+    return this.prisma.$queryRaw<FarmRow[]>`
+      WITH cur AS (${ranked(month)}), prev AS (${ranked(previousSeason(month))})
+      SELECT cur.*, prev.rank AS "previousRank"
+      FROM cur LEFT JOIN prev ON prev."farmId" = cur."farmId"
+      ${ownFarmId ? Prisma.sql`WHERE cur."farmId" = ${ownFarmId}` : Prisma.empty}
+      ORDER BY cur.rank
+      ${this.window(q, ownFarmId)}`;
+  }
+
+  private window(q: FarmBoardQueryDto, ownFarmId?: string) {
+    return ownFarmId
+      ? Prisma.sql`LIMIT 3`
+      : Prisma.sql`LIMIT ${q.per_page} OFFSET ${(q.page - 1) * q.per_page}`;
+  }
+
+  // ---- shapes -------------------------------------------------------------
+
+  private animalEntry(r: AnimalRow, viewer: string) {
+    const own = r.farmId === viewer;
+    return {
+      rank: r.rank,
+      /** Places gained since last month; null = not ranked then. */
+      rank_change: change(r),
+      /** The tag stands in for a missing name on the own farm only; null for others. */
+      public_id: r.publicId,
+      farm_public_id: r.farmPublicId,
+      name: r.name ?? (own ? r.tagNumber : null),
+      farm_name: r.farmName,
+      district: r.district,
+      score: r.score,
+      is_own: own,
+      cattle_id: own ? r.cattleId : null,
+      tag: own ? r.tagNumber : null,
+      litres_per_day: own ? r.litresPerDay : null,
+    };
+  }
+
+  private farmEntry(r: FarmRow, viewer: string) {
+    return {
+      rank: r.rank,
+      rank_change: change(r),
+      farm_public_id: r.farmPublicId,
+      farm_name: r.farmName,
+      district: r.district,
+      score: r.score,
+      is_own: r.farmId === viewer,
+    };
+  }
+
+  private meta(q: FarmBoardQueryDto, rows: { total: number }[]) {
+    return {
+      page: q.page,
+      per_page: q.per_page,
+      total: rows[0]?.total ?? 0,
+      has_more: (rows[0]?.total ?? 0) > q.page * q.per_page,
+    };
   }
 }

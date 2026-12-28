@@ -269,6 +269,21 @@ describe('MilkScreen', () => {
     });
   });
 
+  it('queues nothing when there is no milk to save or submit', async () => {
+    const h = syncHarness({
+      handler: serverHandler({ milkLog: { ...demoMilkLog, entries: [] } }),
+    });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('milk-submit-btn'));
+    });
+
+    await waitFor(() => expect(screen.getByText('Enter litres before saving')).toBeTruthy());
+    expect(h.writes().filter((w) => w.url.includes('/milk/'))).toHaveLength(0);
+  });
+
   it('filters by shed and search query via filter sheet and search input', async () => {
     const h = syncHarness({
       handler: serverHandler(),
@@ -323,6 +338,18 @@ describe('MilkScreen', () => {
     });
 
     await waitFor(() => expect(screen.getByTestId('milk-date-picker-sheet')).toBeTruthy());
+  });
+
+  it('shows the decimal litres on the save button', async () => {
+    const h = syncHarness({ handler: serverHandler() });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('milk-stepper-c2-input'), '3.4');
+    });
+
+    expect(screen.getAllByText(/3\.4/).length).toBeGreaterThan(0);
   });
 
   it('updates yield from numeric input field and reactively updates totals', async () => {
@@ -618,6 +645,35 @@ describe('MilkScreen', () => {
     // 4. Verify cow 1 still has 2.0L and cow 2 has 3.0L (neither cow reverts to old data)
     expect(screen.getByTestId('milk-stepper-c1-input').props.value).toBe('2.0');
     expect(screen.getByTestId('milk-stepper-c2-input').props.value).toBe('3.0');
+  });
+
+  it('keeps a typed yield in its own session: other sessions stay empty and are not saved', async () => {
+    const h = syncHarness({
+      handler: serverHandler({
+        milkLog: { ...demoMilkLog, sessionConfig: ['MORNING', 'EVENING'], entries: [] },
+      }),
+    });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c1')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('session-chip-morning'));
+    });
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('milk-stepper-c1-input'), '10');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('session-chip-evening'));
+    });
+
+    expect(screen.getByTestId('milk-stepper-c1-input').props.value).toBe('');
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('milk-submit-btn'));
+    });
+
+    const saves = (await h.sync().list()).filter((r) => r.endpoint === 'milk.saveLog');
+    expect(saves.map((r) => (r.body as { session: string }).session)).toEqual(['MORNING']);
   });
 
   it('preserves night collection yields across cows without reverting to stale cache', async () => {

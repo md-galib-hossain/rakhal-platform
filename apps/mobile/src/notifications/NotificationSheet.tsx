@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -22,6 +22,7 @@ import {
 import { NotificationPreferencesView } from './NotificationPreferencesView.tsx';
 import type { AnimalScope } from './notification-types.ts';
 import { UpcomingTab } from './UpcomingTab.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export type NotificationTabKey = 'inbox' | 'upcoming' | 'new';
 
@@ -379,7 +380,7 @@ export const NotificationSheet = memo(function NotificationSheet({
           />
         </View>
 
-        <ScrollView
+        <KeyboardScrollView
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.md }}
@@ -562,7 +563,7 @@ export const NotificationSheet = memo(function NotificationSheet({
               </PressableSurface>
             )}
           </View>
-        </ScrollView>
+        </KeyboardScrollView>
 
         {/* Action Buttons */}
         <View
@@ -644,7 +645,7 @@ export const NotificationSheet = memo(function NotificationSheet({
           />
         </View>
 
-        <ScrollView
+        <KeyboardScrollView
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ gap: 4, paddingBottom: tokens.spacing.sm }}
@@ -693,7 +694,7 @@ export const NotificationSheet = memo(function NotificationSheet({
               </PressableSurface>
             );
           })}
-        </ScrollView>
+        </KeyboardScrollView>
 
         <View style={{ paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
           <Button

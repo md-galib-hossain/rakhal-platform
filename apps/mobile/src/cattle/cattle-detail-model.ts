@@ -5,7 +5,7 @@
  * `/pedigree`, `/finance`, `/events`, and `/upcoming-events`, or offline from the cached row.
  * Defensive parsing: every field is checked and invalid values fall back to null/defaults.
  */
-import type { CattleListItem } from './cattle-model.ts';
+import type { CattleListItem, CattlePhoto } from './cattle-model.ts';
 import { ageInMonths } from './cattle-model.ts';
 
 // ---- Overview Types ----
@@ -385,6 +385,7 @@ export type ReproTimelineNode =
 // ---- Unified Detail Interface ----
 export interface CattleDetail {
   id: string;
+  photo?: CattlePhoto | null;
   tagNumber: string;
   name: string | null;
   breedName: string | null;
@@ -1211,6 +1212,7 @@ export function userInitials(name: string): string {
 export function fromCacheItem(item: CattleListItem, now: number): CattleDetail {
   return {
     id: item.id,
+    photo: item.photo ?? null,
     tagNumber: item.tagNumber,
     name: item.name,
     breedName: item.breedName,

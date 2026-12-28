@@ -58,6 +58,11 @@ test('queued writes get a plain title with the numbers the screen needs', () => 
     date: '2026-11-15',
   });
   assert.equal(describeRow({ endpoint: 'health.createCase', body: {} }).key, 'sync.item.sickness');
+  assert.deepEqual(describeRow({ endpoint: 'health.createCase', body: { payload: { animalLabel: 'C-101 · Lali', condition: 'FEVER' } } }), {
+    key: 'sync.item.sicknessNamed',
+    params: { animal: 'C-101 · Lali' },
+    paramKeys: { condition: 'health.condition.fever' },
+  });
   assert.equal(describeRow({ endpoint: 'task.complete', body: null }).key, 'sync.item.taskComplete');
   assert.equal(describeRow({ endpoint: 'something.else', body: 'x' }).key, 'sync.item.generic');
   assert.equal(describeRow({ endpoint: 'milk.saveLog', body: null }).key, 'sync.item.milkSave', 'a damaged body never throws');

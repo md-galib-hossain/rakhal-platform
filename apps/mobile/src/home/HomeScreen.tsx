@@ -384,7 +384,7 @@ export function HomeScreen() {
         id: 'MILK_TODAY',
         testID: 'home-pulse-milk',
         labelKey: 'home.quick.milkToday',
-        valueText: t('home.pulse.milkLitres', { litres: format.numberSafe(milkPulse.totalLitres) }),
+        valueText: t('home.pulse.milkLitres', { litres: format.numberSafe(milkPulse.totalLitres, { fractionDigits: 1 }) }),
         tint: 'stateMilkingTint',
         iconColor: 'stateMilkingText',
         icon: (color) => <DropletsIcon size={18} color={color} />,
@@ -785,7 +785,7 @@ export function HomeScreen() {
         <PressableSurface
           accessibilityRole="button"
           accessibilityLabel={`${t('home.milkSummary.title')}, ${t('home.pulse.milkLitres', {
-            litres: format.numberSafe(milkSeries.total7d),
+            litres: format.numberSafe(milkSeries.total7d, { fractionDigits: 1 }),
           })}`}
           pressedStyle="overlay"
           onPress={() => router.push('/(tabs)/milk')}
@@ -817,7 +817,7 @@ export function HomeScreen() {
                 style={{ fontVariant: ['tabular-nums'] }}
                 testID="home-milk-7d-total"
               >
-                {t('home.pulse.milkLitres', { litres: format.numberSafe(milkSeries.total7d) })}
+                {t('home.pulse.milkLitres', { litres: format.numberSafe(milkSeries.total7d, { fractionDigits: 1 }) })}
               </Text>
               {milkSeries.deltaPct !== null && milkSeries.deltaPct !== 0 ? (
                 <View

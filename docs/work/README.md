@@ -17,7 +17,7 @@ node scripts/work.mjs prune                      # done claims older than 30 day
 | A decision and why                                 | `docs/decisions/ADR-*.md`                    | Append dated notes. Never rewrite a shipped ADR. |
 | Plan progress                                      | the row in `docs/mobile/M4-mobile-plan-*.md` | Update in the PR that finishes the work package. |
 | Task status, owner of a task, notes, handover note | `docs/work/claims/<id>.md`                   | One file per task.                               |
-| A trap you hit and how to avoid it                 | `docs/work/LESSONS.md`                       | Append-only: date, who, what happened, the fix.  |
+| A trap you hit and how to avoid it                 | `docs/work/LESSONS.md`                       | Append-only: date, who, what happened, the fix. Add its line to `LESSONS-INDEX.md`. |
 | What exists now                                    | `docs/mobile/HANDOVER.md` "What is built"    | Add a row when a WP merges.                      |
 | Owner decisions (D1..D10)                          | the plan; only the owner decides             | Claims record `blocked_by`; never guess one.     |
 
@@ -40,7 +40,7 @@ Lists may be `[a, b]` or `- item` lines. Unknown fields are errors.
 
 ## Lifecycle
 
-1. **Claim, first commit of the branch.** `list`, pick an `open` claim, `claim <id> --agent --harness --branch`, branch from `origin/main` in a worktree, commit the claim file alone. Two agents taking the same claim edit the same file: the second push or merge conflicts, which is the lock. Never edit someone else's claim except to take over (below).
+1. **Claim, first commit of the branch.** `list`, pick an `open` claim, `claim <id> --agent --harness --branch`, branch from `origin/develop` in a worktree, commit the claim file alone. Two agents taking the same claim edit the same file: the second push or merge conflicts, which is the lock. Never edit someone else's claim except to take over (below).
 2. **Work.** Stay inside `paths`. Need more? Add globs to your claim in the same PR (CI then re-checks overlap). Append notes to the claim body as you go.
 3. **PR opens:** `status <id> review`. The PR template has a claim field.
 4. **Last commit before merge:** `status <id> done`, update the plan row and the HANDOVER table, add LESSONS entries. Do not merge; the owner does.

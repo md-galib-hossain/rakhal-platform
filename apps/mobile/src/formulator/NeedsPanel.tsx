@@ -5,12 +5,11 @@
  * mobile yet (listed in the PR as follow-ups).
  */
 import { useMemo, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { AnimatedNumber } from '../components/motion/AnimatedNumber.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { AnimalPickerModal } from '../events/AnimalPickerModal.tsx';
@@ -22,6 +21,7 @@ import { NUTRIENT_LABEL, UNIT_LABEL, decimalsOf } from './FitGrid.tsx';
 import { NUTRIENT_ORDER, NUTRIENT_UNIT } from './formula-math.ts';
 import { ANIMAL_LIMITS, validAnimal } from './formulator-model.ts';
 import { useRequirement, type RequirementTarget } from './useRequirement.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 type Mode = 'average' | 'cow';
 
@@ -29,8 +29,6 @@ export function NeedsPanel() {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = shouldStack(fontScale);
 
   const [mode, setMode] = useState<Mode>('average');
   const [weight, setWeight] = useState<number | null>(550);
@@ -48,7 +46,7 @@ export function NeedsPanel() {
   const invalid = mode === 'average' && target === null;
 
   return (
-    <ScrollView
+    <KeyboardScrollView
       contentContainerStyle={{ padding: tokens.spacing.md, gap: tokens.spacing.md }}
       keyboardShouldPersistTaps="handled"
       testID="formulator-needs"
@@ -71,8 +69,8 @@ export function NeedsPanel() {
       />
 
       {mode === 'average' ? (
-        <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm }}>
-          <View style={{ flex: 1 }}>
+        <View style={{ gap: tokens.spacing.sm }}>
+          <View>
             <DecimalField
               label={t('formulator.builder.target.weight')}
               value={weight}
@@ -83,7 +81,7 @@ export function NeedsPanel() {
               testID="formulator-needs-weight"
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <View>
             <DecimalField
               label={t('formulator.builder.target.milk')}
               value={milk}
@@ -202,6 +200,6 @@ export function NeedsPanel() {
           setCowOpen(false);
         }}
       />
-    </ScrollView>
+    </KeyboardScrollView>
   );
 }

@@ -11,7 +11,6 @@ import type {
 } from "./schemas";
 import type {
   FarmSettings,
-  ModuleSettings,
   PermissionCatalogueResult,
   RoleListResult,
   RoleOption,
@@ -22,8 +21,6 @@ import type {
   Supplier,
   SupplierListResult,
   TeamListResult,
-  UpdateMilkSessionsInput,
-  UpdateMilkSessionsResponse,
 } from "./types";
 
 /** Team & Roles (`settings/team`, `settings/roles`) — RAKHAL-030/031, no bespoke cookie logic
@@ -112,15 +109,6 @@ export const settingsApi = {
   },
   deleteServiceProvider(id: string): Promise<{ id: string; deleted_at: string }> {
     return apiFetch(`/settings/service-providers/${id}`, { method: "DELETE" });
-  },
-  getModules(): Promise<ModuleSettings> {
-    return apiFetch<ModuleSettings>("/settings/modules");
-  },
-  updateMilkSessions(input: UpdateMilkSessionsInput): Promise<UpdateMilkSessionsResponse> {
-    return apiFetch<UpdateMilkSessionsResponse>("/settings/modules/milk-sessions", {
-      method: "PATCH",
-      body: input,
-    });
   },
 };
 

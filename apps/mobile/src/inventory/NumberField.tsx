@@ -18,9 +18,11 @@ export interface NumberFieldProps {
   error?: string;
   optional?: boolean;
   testID?: string;
+  /** A weight or litre amount: show the 0.1 buttons. */
+  stepper?: boolean;
 }
 
-export function NumberField({ label, value, onChange, decimals = 2, unit, hint, error, optional, testID }: NumberFieldProps) {
+export function NumberField({ label, value, onChange, decimals = 2, unit, hint, error, optional, testID, stepper }: NumberFieldProps) {
   const { digits } = useLocale();
   const [draft, setDraft] = useState(() => toInputString(value, decimals, digits));
 
@@ -46,6 +48,7 @@ export function NumberField({ label, value, onChange, decimals = 2, unit, hint, 
       error={error}
       optional={optional}
       testID={testID}
+      stepper={stepper ? { decimals } : undefined}
     />
   );
 }

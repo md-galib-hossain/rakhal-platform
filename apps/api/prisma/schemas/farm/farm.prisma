@@ -19,6 +19,9 @@ model Farm {
   cattleIdPrefix String?
   /// Auto-generated PREFIX-YEAR-SERIAL (e.g. "GVD-2026-001"), assigned once at create (RAKHAL-021).
   farmCode       String? @unique
+  /// Rakhal ID shown to people, also on other farms' screens (e.g. "F-7K4M2"): random, permanent, made by the database.
+  /// Not an access key: anything looked up by it needs its own permission check.
+  publicId       String  @unique @default(dbgenerated("rakhal_public_id('F'::text)"))
 
   freePlanActivatedAt DateTime?
 
@@ -107,6 +110,9 @@ model Farm {
   requirementOverrides      CattleRequirementOverride[]
   reports                   Report[]                    @relation("FarmToReport")
   notificationSchedules     NotificationSchedule[]
+  animalRatingMonths        AnimalRatingMonth[]
+  farmRatingMonths          FarmRatingMonth[]
+  ratingBadges              RatingBadge[]
 
   @@index([ownerId])
   @@index([slug])

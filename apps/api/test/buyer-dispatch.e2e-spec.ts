@@ -405,6 +405,55 @@ describe('Buyer dispatch → tank decrement + Sale/Receivable linkage (e2e)', ()
       })
       .expect(400);
   });
+
+  it('lists delivery state on milk sales, filters by it, and cancels the delivery with the invoice', async () => {
+    const sent = await request(server())
+      .post(api('/milk/dispatch'))
+      .set(...auth(owner))
+      .send({
+        buyerId,
+        dispatchedAt: new Date().toISOString(),
+        volumeDispatchedL: 3,
+      })
+      .expect(201);
+    const { id, saleId } = sent.body.data as { id: string; saleId: string };
+
+    const find = async (deliveryStatus: string) => {
+      const res = await request(server())
+        .get(api('/sales'))
+        .query({
+          customerId: buyerId,
+          lineType: 'MILK',
+          deliveryStatus,
+          limit: 100,
+        })
+        .set(...auth(owner))
+        .expect(200);
+      const items = res.body.data as {
+        id: string;
+        delivery: { id: string; status: string; volumeDispatchedL: number };
+      }[];
+      return items.find((s) => s.id === saleId);
+    };
+
+    expect((await find('PENDING'))?.delivery).toMatchObject({
+      id,
+      status: 'PENDING',
+      volumeDispatchedL: 3,
+    });
+    expect(await find('DELIVERED')).toBeUndefined();
+
+    await request(server())
+      .post(api(`/sales/${saleId}/cancel`))
+      .set(...auth(owner))
+      .send({})
+      .expect((r) => expect([200, 201]).toContain(r.status));
+
+    const row = await prisma.milkDispatch.findUniqueOrThrow({ where: { id } });
+    expect(row.cancelledAt).not.toBeNull();
+    expect(await find('PENDING')).toBeUndefined();
+    expect((await find('CANCELLED'))?.delivery.status).toBe('CANCELLED');
+  });
 });
 
 function round2(n: number): number {

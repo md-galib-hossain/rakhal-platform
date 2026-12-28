@@ -102,7 +102,8 @@ const SUPPLIERS = [
   { id: 's2', name: 'AgroTech BD', phone: null, totalPurchases: '0', payable: '0', lastPurchaseAt: null, status: 'ACTIVE' },
 ];
 
-const SUMMARY = { kpis: { totalPurchases: 30500, paidAmount: 20500, payable: 10000, purchaseOrders: { current: 2, previous: 1, changePct: 100 } } };
+const metric = (current: number) => ({ current, previous: 1, changePct: 100 });
+const SUMMARY = { kpis: { totalPurchases: metric(30500), paidAmount: metric(20500), payable: metric(10000), purchaseOrders: metric(2) } };
 
 function listReply(list: unknown[]) {
   return {
@@ -197,7 +198,9 @@ describe('PurchasingScreen', () => {
     expect(within(screen.getByTestId('purchasing-purchase-p1')).getByText('Karim Feeds · 1 Dec, 2026')).toBeTruthy();
     expect(within(screen.getByTestId('purchasing-purchase-p2')).getByText(/No supplier/)).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('purchasing-kpis-orders-value').props.children).toBe('2'));
-    expect(screen.getByTestId('purchasing-kpis-total')).toBeTruthy();
+    expect(screen.getByTestId('purchasing-kpis-total').props.accessibilityLabel).toContain('৳30,500');
+    expect(screen.getByTestId('purchasing-kpis-paid').props.accessibilityLabel).toContain('৳20,500');
+    expect(screen.getByTestId('purchasing-kpis-payable').props.accessibilityLabel).toContain('৳10,000');
     const list = urls.find((u) => /\/purchasing\/purchases\?/.test(u))!;
     expect(list).toMatch(/sortOrder=desc/);
     expect(decodeURIComponent(list)).toMatch(/from=\d{4}-\d{2}-01T00:00:00\.000Z/);

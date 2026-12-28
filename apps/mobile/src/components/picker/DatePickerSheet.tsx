@@ -353,7 +353,12 @@ export function DatePickerSheet({
       : datePreview;
 
   return (
-    <SheetModal visible={visible} onRequestClose={onClose} testID={testID ?? 'date-picker-sheet'}>
+    <SheetModal
+      visible={visible}
+      onRequestClose={onClose}
+      testID={testID ?? 'date-picker-sheet'}
+      scrollable={false}
+    >
       {/* Header with Title & Close (✕) Button */}
       <View
         style={{
@@ -363,7 +368,10 @@ export function DatePickerSheet({
           marginBottom: tokens.spacing.xs,
         }}
       >
-        <SheetTitle>{sheetTitle}</SheetTitle>
+        {/* A long title wraps; without the shrinking box it pushes the close button off the sheet at 200% font. */}
+        <View style={{ flex: 1 }}>
+          <SheetTitle>{sheetTitle}</SheetTitle>
+        </View>
         <IconButton
           icon="close"
           accessibilityLabel={t('picker.close')}
@@ -389,153 +397,156 @@ export function DatePickerSheet({
         </View>
       ) : null}
 
-      {/* Calendar Grid */}
-      <DateRangePicker
-        mode={mode}
-        value={selectedSingle}
-        range={selectedRange}
-        onChangeSingle={setSelectedSingle}
-        onChangeRange={setSelectedRange}
-        minDate={minDate}
-        maxDate={maxDate}
-        days={days}
-        statusLabels={statusLabels}
-        onMonthChange={onMonthChange}
-        testID="sheet-calendar-grid"
-      />
+      {/* Only the calendar and time scroll: the header above and the actions below stay on screen. */}
+      <ScrollView testID="picker-body" nestedScrollEnabled bounces={false} style={{ flexShrink: 1 }}>
+        {/* Calendar Grid */}
+        <DateRangePicker
+          mode={mode}
+          value={selectedSingle}
+          range={selectedRange}
+          onChangeSingle={setSelectedSingle}
+          onChangeRange={setSelectedRange}
+          minDate={minDate}
+          maxDate={maxDate}
+          days={days}
+          statusLabels={statusLabels}
+          onMonthChange={onMonthChange}
+          testID="sheet-calendar-grid"
+        />
 
-      {/* Scrollable Wheel Time Selector (single mode + showTime) */}
-      {showTime && mode === 'single' ? (
-        <View
-          testID="picker-time-section"
-          style={{
-            marginTop: tokens.spacing.sm,
-            padding: tokens.spacing.sm,
-            borderRadius: tokens.radius.md,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-            gap: tokens.spacing.xs,
-          }}
-        >
-          <Text role="caption" color="mutedForeground" style={{ fontWeight: '600' }}>
-            {t('picker.time')}
-          </Text>
+        {/* Scrollable Wheel Time Selector (single mode + showTime) */}
+        {showTime && mode === 'single' ? (
           <View
+            testID="picker-time-section"
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: tokens.spacing.sm,
+              marginTop: tokens.spacing.sm,
+              padding: tokens.spacing.sm,
+              borderRadius: tokens.radius.md,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.card,
+              gap: tokens.spacing.xs,
             }}
           >
-            {/* Hour Wheel (01..12) */}
-            <WheelColumn
-              items={WHEEL_HOURS}
-              selectedValue={hour12}
-              formatValue={(h) => applyDigits(String(h).padStart(2, '0'), digits)}
-              onSelect={(nextH12) => {
-                const next24 = isPM
-                  ? nextH12 === 12
-                    ? 12
-                    : nextH12 + 12
-                  : nextH12 === 12
-                    ? 0
-                    : nextH12;
-                setSelectedHour(next24);
-              }}
-              scrollRef={hourScrollRef}
-              reduceMotion={reduceMotion}
-              testID="picker-hour-wheel"
-              itemTestIDPrefix="picker-hour-item"
-              accessibilityLabel={t('picker.hour')}
-            />
-
-            <Text role="body" style={{ fontWeight: '700', color: colors.mutedForeground }}>
-              :
+            <Text role="caption" color="mutedForeground" style={{ fontWeight: '600' }}>
+              {t('picker.time')}
             </Text>
-
-            {/* Minute Wheel (00..59) */}
-            <WheelColumn
-              items={WHEEL_MINUTES}
-              selectedValue={selectedMinute}
-              formatValue={(m) => applyDigits(String(m).padStart(2, '0'), digits)}
-              onSelect={setSelectedMinute}
-              scrollRef={minuteScrollRef}
-              reduceMotion={reduceMotion}
-              testID="picker-minute-wheel"
-              itemTestIDPrefix="picker-minute-item"
-              accessibilityLabel={t('picker.minute')}
-            />
-
-            {/* AM / PM toggle pills */}
-            <View style={{ flexDirection: 'column', gap: 6, marginLeft: tokens.spacing.xs }}>
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={t('picker.am')}
-                accessibilityState={{ selected: !isPM }}
-                pressedStyle="overlay"
-                testID="picker-am"
-                onPress={() => {
-                  if (isPM) setSelectedHour((h) => h - 12);
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: tokens.spacing.sm,
+              }}
+            >
+              {/* Hour Wheel (01..12) */}
+              <WheelColumn
+                items={WHEEL_HOURS}
+                selectedValue={hour12}
+                formatValue={(h) => applyDigits(String(h).padStart(2, '0'), digits)}
+                onSelect={(nextH12) => {
+                  const next24 = isPM
+                    ? nextH12 === 12
+                      ? 12
+                      : nextH12 + 12
+                    : nextH12 === 12
+                      ? 0
+                      : nextH12;
+                  setSelectedHour(next24);
                 }}
-                style={{
-                  minHeight: 44,
-                  minWidth: 54,
-                  paddingHorizontal: 12,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: !isPM ? colors.primary : colors.border,
-                  backgroundColor: !isPM ? colors.primary : colors.background,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
-                  role="caption"
+                scrollRef={hourScrollRef}
+                reduceMotion={reduceMotion}
+                testID="picker-hour-wheel"
+                itemTestIDPrefix="picker-hour-item"
+                accessibilityLabel={t('picker.hour')}
+              />
+
+              <Text role="body" style={{ fontWeight: '700', color: colors.mutedForeground }}>
+                :
+              </Text>
+
+              {/* Minute Wheel (00..59) */}
+              <WheelColumn
+                items={WHEEL_MINUTES}
+                selectedValue={selectedMinute}
+                formatValue={(m) => applyDigits(String(m).padStart(2, '0'), digits)}
+                onSelect={setSelectedMinute}
+                scrollRef={minuteScrollRef}
+                reduceMotion={reduceMotion}
+                testID="picker-minute-wheel"
+                itemTestIDPrefix="picker-minute-item"
+                accessibilityLabel={t('picker.minute')}
+              />
+
+              {/* AM / PM toggle pills */}
+              <View style={{ flexDirection: 'column', gap: 6, marginLeft: tokens.spacing.xs }}>
+                <PressableSurface
+                  accessibilityRole="button"
+                  accessibilityLabel={t('picker.am')}
+                  accessibilityState={{ selected: !isPM }}
+                  pressedStyle="overlay"
+                  testID="picker-am"
+                  onPress={() => {
+                    if (isPM) setSelectedHour((h) => h - 12);
+                  }}
                   style={{
-                    fontWeight: '700',
-                    color: !isPM ? colors.primaryForeground : colors.foreground,
+                    minHeight: 44,
+                    minWidth: 54,
+                    paddingHorizontal: 12,
+                    borderRadius: tokens.radius.sm,
+                    borderWidth: 1,
+                    borderColor: !isPM ? colors.primary : colors.border,
+                    backgroundColor: !isPM ? colors.primary : colors.background,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
-                  {t('picker.am')}
-                </Text>
-              </PressableSurface>
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={t('picker.pm')}
-                accessibilityState={{ selected: isPM }}
-                pressedStyle="overlay"
-                testID="picker-pm"
-                onPress={() => {
-                  if (!isPM) setSelectedHour((h) => h + 12);
-                }}
-                style={{
-                  minHeight: 44,
-                  minWidth: 54,
-                  paddingHorizontal: 12,
-                  borderRadius: tokens.radius.sm,
-                  borderWidth: 1,
-                  borderColor: isPM ? colors.primary : colors.border,
-                  backgroundColor: isPM ? colors.primary : colors.background,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text
-                  role="caption"
+                  <Text
+                    role="caption"
+                    style={{
+                      fontWeight: '700',
+                      color: !isPM ? colors.primaryForeground : colors.foreground,
+                    }}
+                  >
+                    {t('picker.am')}
+                  </Text>
+                </PressableSurface>
+                <PressableSurface
+                  accessibilityRole="button"
+                  accessibilityLabel={t('picker.pm')}
+                  accessibilityState={{ selected: isPM }}
+                  pressedStyle="overlay"
+                  testID="picker-pm"
+                  onPress={() => {
+                    if (!isPM) setSelectedHour((h) => h + 12);
+                  }}
                   style={{
-                    fontWeight: '700',
-                    color: isPM ? colors.primaryForeground : colors.foreground,
+                    minHeight: 44,
+                    minWidth: 54,
+                    paddingHorizontal: 12,
+                    borderRadius: tokens.radius.sm,
+                    borderWidth: 1,
+                    borderColor: isPM ? colors.primary : colors.border,
+                    backgroundColor: isPM ? colors.primary : colors.background,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
-                  {t('picker.pm')}
-                </Text>
-              </PressableSurface>
+                  <Text
+                    role="caption"
+                    style={{
+                      fontWeight: '700',
+                      color: isPM ? colors.primaryForeground : colors.foreground,
+                    }}
+                  >
+                    {t('picker.pm')}
+                  </Text>
+                </PressableSurface>
+              </View>
             </View>
           </View>
-        </View>
-      ) : null}
+        ) : null}
+      </ScrollView>
 
       {/* Action Footer */}
       <View

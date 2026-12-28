@@ -4,12 +4,14 @@ import { AuthModule } from '../auth/auth.module';
 import { TenantAccessModule } from '../tenant-access/tenant-access.module';
 import { PermissionModule } from '../permission/permission.module';
 import { SubscriptionModule } from '../subscription/subscription.module';
+import { RatingModule } from '../rating/rating.module';
+import { ScoreboardProfileService } from './application/services/scoreboard-profile.service';
 import { ScoreboardService } from './application/services/scoreboard.service';
 import { ScoreboardController } from './presentation/controllers/scoreboard.controller';
 
 /**
- * Scoreboard / national leaderboard (PRD §18 / API §14, V1.5). Reads Cattle/AQR +
- * Farm directly via Prisma (the aggregator pattern — no cross-module coupling).
+ * Scoreboard / national leaderboard (PRD §18 / API §14, V1.5). Ranks the season
+ * rows kept by `RatingModule` (ADR-009).
  */
 @Module({
   imports: [
@@ -18,8 +20,9 @@ import { ScoreboardController } from './presentation/controllers/scoreboard.cont
     TenantAccessModule,
     PermissionModule,
     SubscriptionModule,
+    RatingModule,
   ],
   controllers: [ScoreboardController],
-  providers: [ScoreboardService],
+  providers: [ScoreboardService, ScoreboardProfileService],
 })
 export class ScoreboardModule {}

@@ -9,9 +9,10 @@
  * - Zero shadows (ADR-007 compliant).
  */
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View, type TextInputInstance } from 'react-native';
+import { View, type TextInputInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardRoom } from '../components/internal/KeyboardRoom.tsx';
 import { ApiError, NetworkError } from '@rakhal/api-client';
 import type { Locale } from '@rakhal/domain';
 import { EyeIcon } from '../assets/icons/EyeIcon.tsx';
@@ -24,6 +25,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const LOCALES: readonly Locale[] = ['bn', 'en'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -113,11 +115,10 @@ export function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardRoom
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
+      <KeyboardScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
@@ -233,7 +234,7 @@ export function RegisterScreen() {
             testID="register-back-to-login"
           />
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardScrollView>
+    </KeyboardRoom>
   );
 }

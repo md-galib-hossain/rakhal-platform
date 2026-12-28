@@ -1,3 +1,4 @@
+import { guardBulkWrites } from './bulk-write-guard';
 import { installLegacyReproShim } from './legacy-repro-shim';
 import {
   INestApplication,
@@ -86,6 +87,7 @@ export async function createTestApp(
   );
 
   await app.init();
+  guardBulkWrites(app.get(PrismaService));
   return { app, prefix: `/${apiPrefix}` };
 }
 
@@ -115,11 +117,15 @@ export async function loginAs(
   const farms = await request(server)
     .get(`${ctx.prefix}/farms`)
     .set('Authorization', `Bearer ${bootToken}`);
-  const farmList = (farms.body as { data?: Array<{ id: string }> }).data;
+  const farmList = (
+    farms.body as { data?: Array<{ id: string; name: string }> }
+  ).data;
   if (!farmList?.length) {
     throw new Error(`No farms for ${email} — did you run \`pnpm seed\`?`);
   }
-  const farmId = farmList[0].id;
+  // By name: a dev DB keeps old "E2E ..." farms on the Free plan, and the first one listed may be one of those.
+  const farmId = (farmList.find((f) => f.name === 'Demo Farm') ?? farmList[0])
+    .id;
 
   const login = await request(server)
     .post(`${ctx.prefix}/auth/login`)

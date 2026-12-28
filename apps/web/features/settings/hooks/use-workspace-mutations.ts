@@ -9,7 +9,6 @@ import type {
   SupplierFormInput,
   UpdateFarmInput,
 } from "../schemas";
-import type { UpdateMilkSessionsInput } from "../types";
 
 export function useUpdateFarm() {
   const queryClient = useQueryClient();
@@ -91,16 +90,5 @@ export function useDeleteServiceProvider() {
   return useMutation({
     mutationFn: (id: string) => settingsApi.deleteServiceProvider(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.settings.serviceProviders() }),
-  });
-}
-
-export function useUpdateMilkSessions() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: UpdateMilkSessionsInput) => settingsApi.updateMilkSessions(input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["milk", "log"] });
-      queryClient.invalidateQueries({ queryKey: ["settings"] });
-    },
   });
 }

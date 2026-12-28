@@ -18,6 +18,7 @@ import { todayIso } from '../cattle/cattle-detail-model.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { SelectRow } from '../inventory/InventoryPickers.tsx';
 import { NumberField } from '../inventory/NumberField.tsx';
+import { isWeightOrLitre } from '../components/forms/Stepped.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -273,6 +274,7 @@ export function RecordPurchaseSheet({ visible, initialSupplier = null, onClose, 
                   unit={line.unit || undefined}
                   error={le.qty ? t(le.qty) : undefined}
                   testID={`purchasing-line-${index}-qty`}
+                  stepper={isWeightOrLitre(line.unit)}
                 />
                 <TakaField
                   label={`${line.unit ? t('purchasing.record.pricePer', { unit: line.unit }) : t('purchasing.record.unitCost')} *`}

@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -10,6 +11,13 @@ import { SaleLineType, SaleStatus } from '@prisma/client';
 import { CursorPaginationQueryDto } from 'src/common/pagination';
 import { trimString, toBoolean } from 'src/common/dto';
 import { ReceivableStatus } from 'src/modules/finance-v2/receivables/domain/receivable-status';
+import type { DispatchStatus } from 'src/modules/buyer/domain/dispatch-status';
+
+const DELIVERY_STATUSES: DispatchStatus[] = [
+  'PENDING',
+  'DELIVERED',
+  'CANCELLED',
+];
 
 /**
  * `GET /sales` v2 (RAKHAL-368, MILESTONE 22 — `BUSINESS_IA_PRD.md` §5.9,
@@ -47,6 +55,14 @@ export class ListSalesQueryDto extends CursorPaginationQueryDto {
   @IsOptional()
   @IsEnum(SaleLineType)
   lineType?: SaleLineType;
+
+  /**
+   * Only milk sales whose delivery is in this state. A cancelled or refunded sale counts as CANCELLED, whatever its
+   * delivery row says (sales voided before delivery cancellation was cascaded still have a live one).
+   */
+  @IsOptional()
+  @IsIn(DELIVERY_STATUSES)
+  deliveryStatus?: DispatchStatus;
 
   /** Free-text search over `saleNumber` and each line's `description`. */
   @IsOptional()

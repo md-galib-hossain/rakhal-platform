@@ -40,3 +40,49 @@ export const mobileOnlyColorsDark: Record<MobileOnlyColorName, string> = {
 };
 
 export const mobileOnlyColors = { light: mobileOnlyColorsLight as Record<MobileOnlyColorName, string>, dark: mobileOnlyColorsDark } as const;
+
+/**
+ * Artwork colours of the Scoreboard stage (T-20261228-galib-03): the podium, medals, garlands, animal portraits and
+ * badges. One set for both themes, like a picture: the stage is always a dark green pasture. Not for normal UI. Text pairs
+ * are asserted in test/scoreboard-model.test.ts.
+ */
+export const boardArt = {
+  stageTop: '#033326',
+  stage: '#055640',
+  stageGlow: '#0c7d59',
+  stageRaised: '#0a4736',
+  hillBack: '#0a6a4b',
+  hillFront: '#139163',
+  onStage: '#ffffff',
+  onStageMuted: '#c3e2d5',
+  gold: '#ffd257',
+  goldDeep: '#b97a06',
+  ink: '#2a1a00',
+  up: '#8ff0bd',
+  down: '#ffb9b0',
+  metals: {
+    1: { light: '#fff0b3', mid: '#f7bd2b', deep: '#b97a06', banner: '#8d1f33', petal: '#ff9416', petalAlt: '#ffc83d' },
+    2: { light: '#ffffff', mid: '#c6d0da', deep: '#7b8996', banner: '#1f4b8a', petal: '#f7fafc', petalAlt: '#cfdae4' },
+    3: { light: '#ffd9b8', mid: '#dd935a', deep: '#93501f', banner: '#7a3b16', petal: '#d9541e', petalAlt: '#f2894a' },
+  },
+  coats: [
+    { base: '#a5512b', patch: '#8a3f1f', blaze: '#a5512b' },
+    { base: '#fbfaf7', patch: '#2b2b30', blaze: '#fbfaf7' },
+    { base: '#d9a066', patch: '#c48648', blaze: '#fbefdc' },
+    { base: '#b9bcc2', patch: '#8f939b', blaze: '#dfe1e5' },
+  ],
+  muzzle: '#f3b9a7',
+  nostril: '#8b4a3c',
+  horn: '#efe0bd',
+  eye: '#1c1512',
+  shine: '#ffffff',
+  earTag: '#ffd21f',
+  leaf: '#3fae5a',
+  sky: '#d8f1e4',
+  barn: '#c23b2e',
+  barnDark: '#8a241b',
+  roof: '#5b2a22',
+  emblems: { milk: '#2f7fd6', growth: '#7a4fd0', health: '#d6336c', calf: '#0f8f7c', fire: '#e2570f', cup: '#8d1f33' },
+  locked: '#8b959e',
+  lockedLight: '#c3cad0',
+} as const;

@@ -10,6 +10,8 @@ import {
   buildListQuery,
   parsePage,
   parsePurchaseRow,
+  parseDueExpenseRow,
+  parseDuePurchaseRow,
   parseExpenseRow,
   parseSummary,
   parseSupplierRow,
@@ -98,12 +100,30 @@ function usePagedList<T>(path: string, parse: (raw: unknown) => T | null, search
   return { status, items, hasMore: page.hasMore, loadingMore, refreshing, moreFailed, reload, refresh, loadMore };
 }
 
+/**
+ * For a filter the server does not have, so rows are dropped on the phone: keep fetching pages until there is enough to
+ * fill the screen or nothing is left, and do not call the list empty while pages remain.
+ */
+export function useFillFiltered<T>(list: PagedList<T>, active: boolean): PagedList<T> {
+  const short = active && list.status === 'ready' && list.items.length < 10 && list.hasMore;
+  const { loadMore, moreFailed, loadingMore } = list;
+  useEffect(() => {
+    if (short && !moreFailed && !loadingMore) loadMore();
+  }, [short, moreFailed, loadingMore, loadMore]);
+  if (!short || list.items.length > 0) return list;
+  return { ...list, status: moreFailed ? 'error' : 'loading' };
+}
+
 export function usePurchases(search: string, filters: ListFilters, enabled: boolean): PagedList<PurchaseRow> {
-  return usePagedList('/purchasing/purchases', parsePurchaseRow, search, filters, enabled);
+  const due = filters.payment === 'DUE';
+  const list = usePagedList('/purchasing/purchases', due ? parseDuePurchaseRow : parsePurchaseRow, search, filters, enabled);
+  return useFillFiltered(list, due && enabled);
 }
 
 export function useExpenses(search: string, filters: ListFilters, enabled: boolean): PagedList<ExpenseRow> {
-  return usePagedList('/purchasing/expenses', parseExpenseRow, search, filters, enabled);
+  const due = filters.payment === 'DUE';
+  const list = usePagedList('/purchasing/expenses', due ? parseDueExpenseRow : parseExpenseRow, search, filters, enabled);
+  return useFillFiltered(list, due && enabled);
 }
 
 /** The four KPI tiles. Figures stay on screen (last trusted values) while a new period loads. */
