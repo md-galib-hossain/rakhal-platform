@@ -1,3 +1,4 @@
+import { AqrRatingService } from '../src/modules/rating/application/aqr-rating.service';
 import request from 'supertest';
 import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
 
@@ -78,6 +79,24 @@ describe('Milk log → submit → tank collection is atomic (e2e)', () => {
     // i.e. the last element here.
     return tanks[tanks.length - 1];
   }
+
+  it('re-rates the cows right away, so the herd list shows the new AQR', async () => {
+    const refresh = jest.spyOn(
+      ctx.app.get(AqrRatingService),
+      'refreshAnimals',
+    );
+    await request(server())
+      .post(api('/milk/log'))
+      .set(...auth(owner))
+      .send({
+        date: testDate,
+        session: 'MORNING',
+        entries: [{ cattleId, yieldL: 3.4 }],
+      })
+      .expect(201);
+    expect(refresh).toHaveBeenCalledWith(expect.any(String), [cattleId]);
+    refresh.mockRestore();
+  }, 30_000);
 
   it('rolls back the whole submit when the tank rejects the volume (over capacity), then succeeds once capacity is restored', async () => {
     const session = 'MORNING';

@@ -43,7 +43,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
-import { useKeyboardOpen, useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
+import { KeyboardRoom, useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
 import { CalendarIcon } from './CalendarIcon.tsx';
 import { FilterIcon } from './FilterIcon.tsx';
 import { MilkAnalyticsView } from './MilkAnalyticsView.tsx';
@@ -133,7 +133,6 @@ export function MilkScreenContent() {
   }, [setSearch]);
 
   // Track latest activeTab and modal visibility in refs for PanResponder
-  const keyboardOpen = useKeyboardOpen();
   const listRef = useRef<SectionList<MilkCowRow, { key: string; data: MilkCowRow[] }>>(null);
   useScrollToFocused(listRef);
   const activeTabRef = useRef(activeTab);
@@ -214,7 +213,7 @@ export function MilkScreenContent() {
   // Button label with current session total embedded
   const buttonLabel =
     currentSessionTotal > 0
-      ? t('milk.saveCollectionWithTotal', { total: format.numberSafe(currentSessionTotal) })
+      ? t('milk.saveCollectionWithTotal', { total: format.numberSafe(currentSessionTotal, { fractionDigits: 1 }) })
       : t('milk.saveCollection');
 
   const handleOpenTankPicker = (cattleId: string, targetSession: MilkSession) => {
@@ -391,7 +390,7 @@ export function MilkScreenContent() {
                   color="primary"
                   style={{ fontWeight: '800', fontSize: 16 }}
                 >
-                  {format.numberSafe(liveTotals.totalL)} L
+                  {format.numberSafe(liveTotals.totalL, { fractionDigits: 1 })} L
                 </Text>
               </View>
             </View>
@@ -740,7 +739,8 @@ export function MilkScreenContent() {
           />
         </View>
       ) : (
-        <View style={{ flex: 1 }}>
+        // The save button stays on screen while typing: the room below it grows by what the keyboard covers.
+        <KeyboardRoom>
           {/* Cow Milking Cards SectionList with Sticky Section Controls */}
           <SectionList
             ref={listRef}
@@ -754,7 +754,7 @@ export function MilkScreenContent() {
             contentContainerStyle={{
               gap: tokens.spacing.sm,
               paddingTop: tokens.spacing.xs,
-              paddingBottom: keyboardOpen ? tokens.spacing.xs : 90, // Clearance for the docked footer, hidden while typing
+              paddingBottom: tokens.spacing.xs,
             }}
             ListEmptyComponent={
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
@@ -769,11 +769,6 @@ export function MilkScreenContent() {
 
           <View
             style={{
-              display: keyboardOpen ? 'none' : 'flex',
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
               backgroundColor: colors.card,
               paddingHorizontal: tokens.spacing.md,
               paddingTop: tokens.spacing.sm,
@@ -800,7 +795,7 @@ export function MilkScreenContent() {
               />
             </View>
           </View>
-        </View>
+        </KeyboardRoom>
       )}
 
       {/* Date Picker Bottom Sheet (With calendar dots & jump to today) */}

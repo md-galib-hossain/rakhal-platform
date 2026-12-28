@@ -648,7 +648,7 @@ export function OverviewTab({
                 {t('cattle.workspace.overview.weight')}
               </Text>
               <Text role="h2" style={{ fontWeight: '700', marginTop: 2 }}>
-                {lastWeightVal != null ? `${format.numberSafe(lastWeightVal)} ${t('cattle.unit.kg')}` : '—'}
+                {lastWeightVal != null ? `${format.numberSafe(lastWeightVal, { fractionDigits: 1 })} ${t('cattle.unit.kg')}` : '—'}
               </Text>
             </View>
 
@@ -672,7 +672,7 @@ export function OverviewTab({
                   ? '—'
                   : weightData.delta30 === 0
                     ? `${format.numberSafe(0)} ${t('cattle.unit.kg')}`
-                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30))} ${t('cattle.unit.kg')}`}
+                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30), { fractionDigits: 1 })} ${t('cattle.unit.kg')}`}
               </Text>
             </View>
 
