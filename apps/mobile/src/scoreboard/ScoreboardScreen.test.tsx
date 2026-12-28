@@ -68,20 +68,21 @@ const noScore = { ...aqr, score: null, missing: { code: 'few_milk_records', para
 interface Options {
   board?: (url: string) => Reply;
   sum?: object;
+  sumReply?: Reply;
   breakdown?: Reply;
   permissions?: string[];
   mount?: MountOptions;
   tree?: React.ReactElement;
 }
 
-async function open({ board, sum = summary, breakdown = ok(aqr), permissions = ['*'], mount: options, tree }: Options = {}) {
+async function open({ board, sum = summary, sumReply, breakdown = ok(aqr), permissions = ['*'], mount: options, tree }: Options = {}) {
   const calls: { method: string; url: string; body: unknown }[] = [];
   const handler: Handler = (url, body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
     if (url.endsWith('/auth/me')) return ok({ permissions });
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
     calls.push({ method, url, body });
-    if (url.includes('/scoreboard/summary')) return ok(sum);
+    if (url.includes('/scoreboard/summary')) return sumReply ?? ok(sum);
     if (url.includes('/scoreboard/badges')) return ok({ entries: [{ code: 'STREAK_7', key: 'x', earned_at: '2026-12-20', cattle_id: null, name: null }] });
     if (url.includes('/aqr')) return breakdown;
     if (url.includes('/scoreboard/animals') || url.includes('/scoreboard/leaderboard'))
@@ -168,6 +169,34 @@ describe('ScoreboardScreen', () => {
     expect(screen.getByLabelText('Place 1, Cow 1, Rahim Dairy, Pabna, 89 of 100, Up 2').props.accessibilityRole).toBeUndefined();
     expect(screen.queryByTestId('board-join-banner')).toBeNull();
     expect(screen.getByTestId('board-leave')).toBeTruthy();
+  });
+
+  it('shows one message and one retry when nothing can load, and the retry reloads both', async () => {
+    const calls = await open({ sumReply: 'network', board: () => 'network' });
+    await waitFor(() => expect(screen.getByTestId('board-error')).toBeTruthy());
+    expect(screen.queryByTestId('board-summary-error')).toBeNull();
+    expect(screen.getAllByText('Try again')).toHaveLength(1);
+
+    const count = (path: string) => calls.filter((c) => c.url.includes(path)).length;
+    const before = [count('/scoreboard/summary'), count('/scoreboard/animals')];
+    await fireEvent.press(screen.getByText('Try again'));
+    await waitFor(() => expect(count('/scoreboard/summary')).toBeGreaterThan(before[0]!));
+    expect(count('/scoreboard/animals')).toBeGreaterThan(before[1]!);
+  });
+
+  it('keeps a retry for the header when only the farm score fails', async () => {
+    await open({ sumReply: fail(500, 'INTERNAL') });
+    await waitFor(() => expect(screen.getByTestId('board-summary-error')).toBeTruthy());
+    expect(screen.getByTestId('board-row-1-0')).toBeTruthy();
+    expect(screen.queryByTestId('board-error')).toBeNull();
+  });
+
+  it('hides Leave under a failed list', async () => {
+    await open({ sum: { ...summary, leaderboard_joined: true }, board: (url) => (url.includes('leaderboard') ? 'network' : ok({ entries: [], meta: {} })) });
+    await waitFor(() => expect(screen.getByTestId('board-empty')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-view-farms'));
+    await waitFor(() => expect(screen.getByTestId('board-error')).toBeTruthy());
+    expect(screen.queryByTestId('board-leave')).toBeNull();
   });
 
   it('is closed without the permission', async () => {

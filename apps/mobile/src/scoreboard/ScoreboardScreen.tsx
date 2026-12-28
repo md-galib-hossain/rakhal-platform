@@ -115,6 +115,14 @@ function Scoreboard() {
   const shownRanks = new Set(list.items.filter((e) => e.own).map((e) => e.rank));
   const pinnedOwn = others && showItems ? own.filter((e) => !shownRanks.has(e.rank)).slice(0, 1) : [];
 
+  // One screen, one failure message: the list's error stands for the header's too, and either retry reloads both.
+  const headerError = list.status === 'ready' ? summaryError : null;
+  const { reload: reloadList } = list;
+  const retry = useCallback(() => {
+    reloadList();
+    reloadSummary();
+  }, [reloadList, reloadSummary]);
+
   const openEntry = useCallback((entry: BoardEntry) => {
     if (entry.cattleId) setAqrAnimal({ id: entry.cattleId, name: entry.title });
   }, []);
@@ -227,7 +235,7 @@ function Scoreboard() {
         }
       />
     ) : list.status === 'error' ? (
-      <ErrorState kind={list.error instanceof NetworkError ? 'network' : 'generic'} onRetry={list.reload} testID="board-error" />
+      <ErrorState kind={list.error instanceof NetworkError ? 'network' : 'generic'} onRetry={retry} testID="board-error" />
     ) : list.items.length === 0 ? (
       <EmptyState
         testID="board-empty"
@@ -253,7 +261,7 @@ function Scoreboard() {
           <Button label={t('common.retry')} variant="secondary" size="md" fullWidth={false} onPress={list.loadMore} testID="board-more-retry" />
         </View>
       ) : null}
-      {others && summary?.joined && canJoin && !list.hasMore ? (
+      {others && list.status === 'ready' && summary?.joined && canJoin && !list.hasMore ? (
         <View style={{ alignItems: 'center' }}>
           <Button label={t('board.leave')} variant="ghost" size="md" fullWidth={false} onPress={() => setLeaveOpen(true)} testID="board-leave" />
         </View>
@@ -276,9 +284,9 @@ function Scoreboard() {
           <View style={{ paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.xs }}>
             {summary ? (
               <FarmHeader summary={summary} badges={badges} onOpen={() => setFarmOpen(true)} />
-            ) : summaryError ? (
-              <ErrorState kind={summaryError} onRetry={reloadSummary} testID="board-summary-error" />
-            ) : (
+            ) : headerError ? (
+              <ErrorState kind={headerError} onRetry={reloadSummary} testID="board-summary-error" />
+            ) : summaryError ? null : (
               <SkeletonList rows={2} />
             )}
           </View>

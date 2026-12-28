@@ -15,6 +15,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Unmeasured is a dash, never 0: T-20261221-galib-01. Litres need fraction digits: T-20261224-galib-07
 - Unsaved input is keyed by everything the field is keyed by: T-20261226-galib-03
 - One create sheet, several entry points: T-20261219-galib-03
+- One network message and one retry per screen: T-20261228-galib-01
 
 ## Bangla text and large font (mobile)
 - Last word missing in a badge, chip or tag: T-20261217-galib-03, T-20261224-galib-16, T4-FIX
