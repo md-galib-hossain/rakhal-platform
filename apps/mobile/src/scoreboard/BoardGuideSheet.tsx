@@ -58,7 +58,7 @@ export function BoardGuideSheet({ visible, onClose }: { visible: boolean; onClos
       <Section title={t('board.guide.places')} testID="guide-places">
         <Text>{t('board.guide.placesBody')}</Text>
         <Text>{t('board.guide.placesLists')}</Text>
-        <Text>{t('board.guide.placesFarm', { needed: n(GUIDE.minLoggedDays), window: n(GUIDE.windowDays) })}</Text>
+        <Text>{t('board.guide.placesFarm', { needed: n(GUIDE.minLoggedDays), window: n(GUIDE.windowDays), days: n(GUIDE.onTimeDays) })}</Text>
       </Section>
 
       <Section title={t('board.guide.ties')} testID="guide-ties">

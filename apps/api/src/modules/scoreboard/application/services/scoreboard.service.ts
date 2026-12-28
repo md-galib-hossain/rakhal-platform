@@ -154,7 +154,10 @@ export class ScoreboardService {
           max: FARM_RULES.recordsMax,
         },
       ],
-      litres_per_cow: row.litresPerCow,
+      litres_per_cow:
+        row.litresPerCow === null
+          ? null
+          : Math.round(row.litresPerCow * 10) / 10,
       full_litres: FARM_RULES.fullLitres,
       logged_days: row.loggedDays,
       window_days: FARM_RULES.windowDays,

@@ -327,7 +327,6 @@ export const BADGE_KEYS: Record<BadgeCode, MessageKey> = {
   SEASON_TOP3: 'board.badge.seasonTop3',
 };
 
-/** How a badge is earned (server rules: apps/api badge.service.ts). */
 /** Numbers the guide shows without asking the server. A test compares them with the server's rule book. */
 export const GUIDE = {
   parts: {
@@ -341,6 +340,7 @@ export const GUIDE = {
   onTimeDays: 3,
 } as const;
 
+/** How a badge is earned (server rules: apps/api badge.service.ts). */
 export const BADGE_HOW_KEYS: Record<BadgeCode, MessageKey> = {
   TOP_MILKER: 'board.badgeHow.topMilker',
   MOST_IMPROVED: 'board.badgeHow.mostImproved',

@@ -97,7 +97,7 @@ export class BadgeService {
     if (best && best.gain >= MIN_IMPROVEMENT)
       rows.push(this.row(farmId, 'MOST_IMPROVED', month, best.cattleId));
 
-    // The same places the board shows, so exactly three farms per herd size can win.
+    // The same places the board shows, so equal scores do not hand out extra badges.
     const [own] = await this.prisma.$queryRaw<
       { place: number; total: number }[]
     >`

@@ -80,3 +80,22 @@ Not joined, left, deleted and unknown all answer the same 404. The join text nam
 **Before release:** farms that joined under the older text did not agree to IDs, past months and badges. Confirm that none
 is on the board in production, or ask them to accept again. The migration fills existing rows one by one inside a table
 lock (12,000 animals took seconds locally): run it at a quiet hour.
+
+## Equal scores (2026-12-28, T-20261228-galib-06)
+
+Points have ceilings and steps, so equal scores are common (129 of 134 heifers in the dev data). Owner decision: a place
+holds one animal or farm. The score itself does not change; equal scores are ordered by, one after the other:
+
+1. Merit without the ceiling: litres against what is usual (cows), weight against what is usual (heifers, calves), litres
+   per milking cow (farms).
+2. Records: days of milk logged (at most the 30-day window), the more recent weighing, or days logged on time (farms).
+3. The month's draw: `md5(month:id)`. Fixed all month, different the next month, so it does not favour the same one.
+
+`AnimalRatingMonth.tieMerit` and `tieRecords` hold 1 and 2; farms already had both. The order is written once, in
+`place-order.ts`, and used by the lists, profiles, past months and the Top 3 badge: use it with `ROW_NUMBER()`, never
+`RANK()`. Tie values are not part of any response. Months finished before the migration have none and go to the draw. The
+migration makes every farm rate again on its next visit.
+
+Scores of a finished month are final; places in it are counted among the farms on the board today, so a farm joining or
+leaving still moves them. The Scoreboard guide (info button) says this in plain words; its numbers are tested against
+`aqr-rules.ts`.

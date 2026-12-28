@@ -293,6 +293,13 @@ describe('farm rating', () => {
     expect(rateFarm({ ...base, milkDays: logs(30) }).litresPerCow).toBe(10);
   });
 
+  it('keeps litres per cow fine enough to break a tie', () => {
+    const milkDays = logs(30).map((d) => ({ ...d, litres: d.litres + 0.1 }));
+    const { litresPerCow } = rateFarm({ ...base, milkDays });
+    expect(litresPerCow).toBeGreaterThan(10);
+    expect(litresPerCow).toBeLessThan(10.05);
+  });
+
   it('late back-filled days count for nothing', () => {
     const r = rateFarm({ ...base, milkDays: logs(30, 100, false) });
     expect(r).toMatchObject({ score: null, loggedDays: 0, streakDays: 0 });

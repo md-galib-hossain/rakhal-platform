@@ -225,13 +225,23 @@ Pixel 8 AVD, Expo Go SDK 58, Metro 8086 and an API built from the branch on 5016
 
 NOT run on a device: TalkBack swipe order and TalkBack on the edit form, a recipe with a pinned lot or an archived feed (tests only), cow and group targets in edit, a worker login, the archive wording on animal groups, health plans and protocols, iOS.
 
+## One place each and the guide (T-20261228-galib-06), checked on the device 2026-12-28
+
+Pixel 8 emulator, Expo Go, API from this branch on a throwaway copy of the dev database.
+
+- English, light, 1x: info button, the whole guide, All animals > Heifers: three heifers with 100 points hold places 1, 2 and 3; many with 72.8 are numbered on without a gap.
+- Bangla, dark: board with ties at 1x, header and guide at 200% font.
+- The info button is a new control: its label and the guide are in Jest (en light 1x, bn dark 2x). TalkBack was not run.
+- Not checked on a device: the guide in Bangla at 1x, the tie line in the AQR and farm score sheets, iOS.
+- Expo Go shares the sign-in between Metro ports, also with another `slug`. An API on a database copy renews the token there, and the app on the real database then asks to sign in again: use an account made for the test.
+
 ## Scoreboard stage and podium (T-20261228-galib-03), checked on the device 2026-12-28
 
 Pixel 8 emulator, Expo Go, API from this branch on a throwaway copy of the dev database (extra cows and renamed rival farms).
 
 - English, light, 1x: own cows, heifers, calves, All animals, Farms, badge sheet, AQR sheet from the pinned own place.
 - Bangla, dark, 1x: All animals, Farms, badge sheet, filter sheet. Bangla, dark, 200% font: rows instead of the podium.
-- Ties (three first places) give three gold medals; a long name lengthens its banner only.
+- Ties (three first places) gave three gold medals; replaced the same day by one place each (ADR-009 "Equal scores"). A long name lengthens its banner only.
 - Screen-reader labels, roles and selected state read from the `uiautomator` dump. The podium reads second, first, third (left to right); each label starts with its place.
 - Not checked: TalkBack speech, iOS, a small phone, reduced motion and the past-month title on a device (Jest covers the title).
 
