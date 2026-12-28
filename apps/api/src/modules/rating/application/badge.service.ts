@@ -20,6 +20,15 @@ export const BADGE_CODES = [
 ] as const;
 export type BadgeCode = (typeof BADGE_CODES)[number];
 
+/** The badges one animal can earn; the others belong to the farm. */
+export const ANIMAL_BADGE_CODES = [
+  'TOP_MILKER',
+  'MOST_IMPROVED',
+  'HEALTHY_90',
+  'HEALTHY_CALVING',
+] as const satisfies readonly BadgeCode[];
+export type AnimalBadgeCode = (typeof ANIMAL_BADGE_CODES)[number];
+
 const STREAKS: [number, BadgeCode][] = [
   [7, 'STREAK_7'],
   [30, 'STREAK_30'],

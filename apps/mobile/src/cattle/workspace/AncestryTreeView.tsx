@@ -14,6 +14,8 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
+import type { AnimalBadgeCode } from '../../badges/badge-model.ts';
+import { BadgeStrip } from '../../badges/BadgeStrip.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import type { MessageKey } from '../../i18n/messages.ts';
@@ -58,6 +60,7 @@ interface InternalNode {
   relationType: 'mother' | 'father' | 'self' | 'daughter' | 'son' | 'sibling' | 'other';
   gender?: string | null;
   farmName?: string | null;
+  badgeCodes?: AnimalBadgeCode[];
   x: number;
   y: number;
   highlight?: boolean;
@@ -109,6 +112,7 @@ export function AncestryTreeView({
       relationType: 'mother',
       gender: 'FEMALE',
       farmName: pedigree.dam?.farm_name,
+      badgeCodes: pedigree.dam?.badgeCodes,
       x: motherX,
       y: yParents,
     });
@@ -122,6 +126,7 @@ export function AncestryTreeView({
       relationType: 'father',
       gender: 'MALE',
       farmName: pedigree.sire?.farm_name,
+      badgeCodes: pedigree.sire?.badgeCodes,
       x: fatherX,
       y: yParents,
     });
@@ -143,6 +148,7 @@ export function AncestryTreeView({
       relationType: 'self',
       gender: pedigree.self.gender ?? 'FEMALE',
       farmName: pedigree.self.farm_name,
+      badgeCodes: pedigree.self.badgeCodes,
       x: selfX,
       y: ySelf,
       highlight: true,
@@ -163,6 +169,7 @@ export function AncestryTreeView({
         relationType: 'sibling',
         gender: s.gender,
         farmName: s.farm_name,
+        badgeCodes: s.badgeCodes,
         x: sx,
         y: ySelf,
       });
@@ -215,6 +222,7 @@ export function AncestryTreeView({
           relationType: isDaughter ? 'daughter' : 'son',
           gender: child.gender,
           farmName: child.farm_name,
+        badgeCodes: child.badgeCodes,
           x: cx,
           y: yOffspring,
         });
@@ -573,6 +581,23 @@ function NodeCard({ node, colors, t, onPress }: NodeCardProps) {
         justifyContent: 'space-between',
       }}
     >
+      {/* On the top edge, left of the parent line: the card and the tree keep their sizes. */}
+      <BadgeStrip
+        codes={node.badgeCodes}
+        size={16}
+        testID={`node-badges-${node.key}`}
+        style={{
+          position: 'absolute',
+          top: -10,
+          left: 8,
+          paddingHorizontal: 2,
+          borderRadius: radius.md,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.card,
+        }}
+      />
+
       {/* 1. Card Top: Avatar, Name & Tag, Relation Badge */}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>

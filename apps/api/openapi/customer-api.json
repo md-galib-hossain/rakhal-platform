@@ -24260,6 +24260,27 @@
         },
         "type": "object"
       },
+      "UpdateCattleBadgesDto": {
+        "properties": {
+          "hiddenCodes": {
+            "items": {
+              "enum": [
+                "TOP_MILKER",
+                "MOST_IMPROVED",
+                "HEALTHY_90",
+                "HEALTHY_CALVING"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "hiddenCodes"
+        ],
+        "type": "object"
+      },
       "UpdateCattleDto": {
         "properties": {
           "bcs": {
@@ -29123,6 +29144,70 @@
                 }
               }
             },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Cattle"
+        ]
+      }
+    },
+    "/api/v1/cattle/{id}/badges": {
+      "get": {
+        "operationId": "CattleController_badges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Cattle"
+        ]
+      },
+      "put": {
+        "operationId": "CattleController_setBadges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCattleBadgesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": ""
           }
         },

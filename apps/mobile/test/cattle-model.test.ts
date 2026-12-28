@@ -350,3 +350,12 @@ test('toCattleItem keeps the photo thumbnail keyed by asset id, and ignores an i
   assert.equal(toCattleItem({ id: 'c1', profile_photo: null })?.photo, null);
   assert.equal(toCattleItem({ id: 'c1', profile_photo: { asset_id: 'a1' } })?.photo, null);
 });
+
+test('badge codes survive the list row, the profile and the offline fallback; unknown codes are left out', () => {
+  const row = { id: 'c1', badge_codes: ['TOP_MILKER', 'SOMETHING_NEW'] };
+  const item = toCattleItem(row)!;
+  assert.deepEqual(item.badgeCodes, ['TOP_MILKER']);
+  assert.deepEqual(fromCacheItem(item, Date.now()).badgeCodes, ['TOP_MILKER']);
+  assert.deepEqual(parseProfile(row, Date.now())!.badgeCodes, ['TOP_MILKER']);
+  assert.deepEqual(toCattleItem({ id: 'c2' })!.badgeCodes, []);
+});

@@ -3641,6 +3641,13 @@ export const en = {
   'district.mymensingh': 'Mymensingh',
   'district.netrokona': 'Netrokona',
   'district.sherpur': 'Sherpur',
+  'cattle.badges.hint': 'What was earned and which ones show',
+  'cattle.badges.shown': 'Shown',
+  'cattle.badges.hidden': 'Hidden',
+  'cattle.badges.show': 'Show {name}',
+  'cattle.badges.earnedOn': 'Earned {date}',
+  'cattle.badges.saveFailed': 'Could not save. Try again.',
+  'cattle.badges.offline': 'You are offline. Choosing badges needs the internet.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -7265,6 +7272,13 @@ export const bn: Record<MessageKey, string> = {
   'district.mymensingh': 'ময়মনসিংহ',
   'district.netrokona': 'নেত্রকোনা',
   'district.sherpur': 'শেরপুর',
+  'cattle.badges.hint': 'কী পেয়েছে ও কোনগুলো দেখাবে',
+  'cattle.badges.shown': 'দেখানো হচ্ছে',
+  'cattle.badges.hidden': 'লুকানো আছে',
+  'cattle.badges.show': '{name} দেখান',
+  'cattle.badges.earnedOn': 'পেয়েছে {date}',
+  'cattle.badges.saveFailed': 'সেভ করা যায়নি। আবার চেষ্টা করুন।',
+  'cattle.badges.offline': 'আপনি অফলাইনে আছেন। ব্যাজ বাছাই করতে ইন্টারনেট লাগবে।',
 };
 
 export const messages: Record<Locale, Record<MessageKey, string>> = { en, bn };
