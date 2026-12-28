@@ -2,6 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import {
+  ANIMAL_PLACE_ORDER,
+  FARM_PLACE_ORDER,
+} from 'src/modules/rating/application/place-order';
+import {
   previousSeason,
   seasonOf,
 } from 'src/modules/rating/application/season';
@@ -38,11 +42,11 @@ export class ScoreboardProfileService {
       this.prisma.$queryRaw<SeasonRow[]>`
         SELECT "month", "score", rank, total FROM (
           SELECT r."farmId", r."month", r."score",
-                 (RANK() OVER w)::int AS rank, COUNT(*) OVER (PARTITION BY r."month", r."herdSize")::int AS total
+                 (ROW_NUMBER() OVER w)::int AS rank, COUNT(*) OVER (PARTITION BY r."month", r."herdSize")::int AS total
           FROM "FarmRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
           WHERE r."month" IN (${Prisma.join(months)}) AND r."score" IS NOT NULL AND ${JOINED}
             AND r."herdSize" IN (SELECT "herdSize" FROM "FarmRatingMonth" WHERE "farmId" = ${farm.id})
-          WINDOW w AS (PARTITION BY r."month", r."herdSize" ORDER BY r."score" DESC)
+          WINDOW w AS (PARTITION BY r."month", r."herdSize" ORDER BY ${FARM_PLACE_ORDER})
         ) ranked WHERE "farmId" = ${farm.id} ORDER BY "month" DESC`,
       this.badges({ farmId: farm.id }),
       this.prisma.$queryRaw<
@@ -57,7 +61,7 @@ export class ScoreboardProfileService {
         FROM "AnimalRatingMonth" r JOIN "Cattle" c ON c."id" = r."cattleId"
         WHERE r."farmId" = ${farm.id} AND c."deletedAt" IS NULL AND r."month" = ${month}
           AND r."score" IS NOT NULL AND ${FARM_RANKED}
-        ORDER BY r."score" DESC, r."cattleId" LIMIT ${TOP_ANIMALS}`,
+        ORDER BY ${ANIMAL_PLACE_ORDER} LIMIT ${TOP_ANIMALS}`,
     ]);
     if (seasons.length === 0) throw new NotFoundException('Farm not found');
     return {
@@ -95,11 +99,11 @@ export class ScoreboardProfileService {
       this.prisma.$queryRaw<(SeasonRow & { category: string })[]>`
         SELECT "month", "category", "score", rank, total FROM (
           SELECT r."cattleId", r."month", r."category", r."score",
-                 (RANK() OVER w)::int AS rank, COUNT(*) OVER (PARTITION BY r."month", r."category")::int AS total
+                 (ROW_NUMBER() OVER w)::int AS rank, COUNT(*) OVER (PARTITION BY r."month", r."category")::int AS total
           FROM "AnimalRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
           WHERE r."month" IN (${Prisma.join(months)}) AND r."score" IS NOT NULL AND ${JOINED} AND ${FARM_RANKED}
             AND r."category" IN (SELECT "category" FROM "AnimalRatingMonth" WHERE "cattleId" = ${animal.id})
-          WINDOW w AS (PARTITION BY r."month", r."category" ORDER BY r."score" DESC)
+          WINDOW w AS (PARTITION BY r."month", r."category" ORDER BY ${ANIMAL_PLACE_ORDER})
         ) ranked WHERE "cattleId" = ${animal.id} ORDER BY "month" DESC`,
       this.badges({ cattleId: animal.id }),
     ]);

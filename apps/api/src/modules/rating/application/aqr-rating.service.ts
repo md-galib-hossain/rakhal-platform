@@ -189,13 +189,17 @@ export class AqrRatingService {
       score: null,
       missing: { code: 'not_in_herd', params: {} },
       parts: [],
+      tie: null,
     };
     return {
       cattle_id: cattle.id,
       name: cattle.name ?? cattle.tagNumber,
       tag: cattle.tagNumber,
       public_id: cattle.publicId,
-      ...rating,
+      category: rating.category,
+      score: rating.score,
+      missing: rating.missing,
+      parts: rating.parts,
       previous_month: previous?.score != null ? previous : null,
       badges: badges.map((b) => ({
         code: b.code,
@@ -248,20 +252,28 @@ export class AqrRatingService {
           // Whole farm: clear all, the insert below puts the rated ones back in the same transaction.
           ...(wholeFarm ? {} : { cattleId: { in: ids } }),
         },
-        data: { score: null, litresPerDay: null },
+        data: {
+          score: null,
+          litresPerDay: null,
+          tieMerit: null,
+          tieRecords: null,
+        },
       }),
       this.prisma.$executeRaw`
-        INSERT INTO "AnimalRatingMonth" ("cattleId", "month", "farmId", "category", "score", "litresPerDay", "ratedOn")
-        SELECT v.id, ${month}, ${farmId}, v.category, v.score, v.litres, ${ratedOn}::date
+        INSERT INTO "AnimalRatingMonth" ("cattleId", "month", "farmId", "category", "score", "litresPerDay", "tieMerit", "tieRecords", "ratedOn")
+        SELECT v.id, ${month}, ${farmId}, v.category, v.score, v.litres, v.merit, v.records, ${ratedOn}::date
         FROM unnest(
           ${rated.map((a) => a.id)}::text[],
           ${rated.map((a) => a.rating.category)}::text[],
           ${rated.map((a) => a.rating.score)}::float8[],
-          ${rated.map((a) => litresOf(a))}::float8[]
-        ) AS v(id, category, score, litres)
+          ${rated.map((a) => litresOf(a))}::float8[],
+          ${rated.map((a) => a.rating.tie?.merit ?? null)}::float8[],
+          ${rated.map((a) => a.rating.tie?.records ?? null)}::int[]
+        ) AS v(id, category, score, litres, merit, records)
         ON CONFLICT ("cattleId", "month") DO UPDATE SET
           "farmId" = EXCLUDED."farmId", "category" = EXCLUDED."category", "score" = EXCLUDED."score",
-          "litresPerDay" = EXCLUDED."litresPerDay", "ratedOn" = EXCLUDED."ratedOn"`,
+          "litresPerDay" = EXCLUDED."litresPerDay", "tieMerit" = EXCLUDED."tieMerit", "tieRecords" = EXCLUDED."tieRecords",
+          "ratedOn" = EXCLUDED."ratedOn"`,
     ]);
   }
 }

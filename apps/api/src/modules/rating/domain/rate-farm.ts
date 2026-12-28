@@ -90,7 +90,9 @@ export function rateFarm(f: FarmFacts): FarmRating {
     health,
     breeding,
     records,
-    litresPerCow: litresPerCow === null ? null : r1(litresPerCow),
+    // Finer than the one decimal people see: it also decides between equal scores.
+    litresPerCow:
+      litresPerCow === null ? null : Math.round(litresPerCow * 1000) / 1000,
     loggedDays,
     streakDays: milkStreak(f.milkDays, f.today),
     herdSize: herdSizeOf(f.animals),

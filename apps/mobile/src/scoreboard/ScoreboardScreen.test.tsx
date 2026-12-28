@@ -125,6 +125,26 @@ describe('ScoreboardScreen', () => {
     expect(screen.queryByText('Log milk 7 days in a row')).toBeNull();
   });
 
+  it.each([
+    ['en', 'light', 1, 'How the scoreboard works', 'When scores are the same'],
+    ['bn', 'dark', 2, 'স্কোরবোর্ড কীভাবে চলে', 'স্কোর সমান হলে'],
+  ] as const)('explains scores, places, ties and badges from the info button (%s, %s, %s)', async (locale, scheme, fontScale, title, ties) => {
+    await open({ mount: { locale, scheme, fontScale } });
+    const button = await waitFor(() => screen.getByTestId('board-guide-button'));
+    expect(button.props.accessibilityLabel).toBe(title);
+    await fireEvent.press(button);
+    await waitFor(() => expect(screen.getByTestId('board-guide')).toBeTruthy());
+    expect(screen.getByText(ties)).toBeTruthy();
+    expect(within(screen.getByTestId('guide-badges')).getAllByTestId(/^guide-badge-/)).toHaveLength(8);
+    for (const part of ['score', 'places', 'months', 'privacy']) expect(screen.getByTestId(`guide-${part}`)).toBeTruthy();
+  });
+
+  it('opens the guide even when the board could not load', async () => {
+    await open({ board: () => fail(500, 'INTERNAL') });
+    await fireEvent.press(await waitFor(() => screen.getByTestId('board-guide-button')));
+    await waitFor(() => expect(screen.getByText('Each place has only one animal or farm.', { exact: false })).toBeTruthy());
+  });
+
   it('puts three on the podium and the rest in rows; rows only at large text', async () => {
     const board = () => ok({ entries: [1, 2, 3, 4].map((r) => animal(r)), own: [], meta: { page: 1, has_more: false } });
     await open({ board });
