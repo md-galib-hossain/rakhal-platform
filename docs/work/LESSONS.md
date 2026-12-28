@@ -468,3 +468,12 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-28, Claude Code session (T-20261228-galib-02, web settings)
 
 - **A query the app shell already cached makes the server render and the first client render differ** (React #418, seen on the billing plan card). The server has no data, the client does. Render the loading state until mounted.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-03, Scoreboard stage)
+
+- **An `Svg` with `height="100%"` behind growing content keeps its first height.** The header grew when the summary arrived and the backdrop stopped halfway. Put the fill on a plain absolute `View` and give the `Svg` a fixed height.
+- **A podium aligned to the bottom lets the longest name win.** With `alignItems: 'flex-end'` a long name lifted third place above second. Align to the top with a fixed offset per place.
+- **Check that Expo Go is in front before a scripted tap.** When the app had not loaded, taps opened the launcher's Google app. Wait for a known testID in the `uiautomator` dump first.
+- **The API unit tests also find almost nothing in a worktree under `.claude/`.** `pnpm exec jest` in `apps/api` ran 1 suite of 164 and said "passed". Use `--testMatch "**/src/**/*.spec.ts" "**/test/architecture.spec.ts"` and look at the suite count.
+- **A generated ID must not go through `t()`.** `useBoardText` turns digits into Bangla ones, and nobody can type such an ID back. Join it to the translated text.
+- **Checking a column default on a database with a helper trigger proves nothing.** Turn the trigger off before the e2e run.

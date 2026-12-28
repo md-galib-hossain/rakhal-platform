@@ -13,10 +13,11 @@ import { Text } from '../components/primitives/Text.tsx';
 import { HealthSheetFrame } from '../health/HealthSheetFrame.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
+import type { MessageKey } from '../i18n/messages.ts';
 import { useBoardText } from './useBoardText.ts';
 import { spacing } from '../theme/tokens.ts';
 import { BigScore, PartCard, RulesCard } from './ScoreParts.tsx';
-import { BADGE_KEYS, PART_KEYS, changeText, lineText, missingText, parseAqr, ruleTexts, signed, type AqrBreakdown } from './scoreboard-model.ts';
+import { BADGE_KEYS, PART_KEYS, changeText, lineText, missingText, parseAqr, ruleTexts, signed, type AqrBreakdown, type BadgeCode } from './scoreboard-model.ts';
 
 export interface AqrSheetProps {
   /** Null = closed. */
@@ -65,6 +66,7 @@ export function AqrSheet({ animal, onClose, onOpenAnimal }: AqrSheetProps) {
     <HealthSheetFrame
       visible={animal !== null}
       title={plain('aqr.title', { name: last?.name ?? '' })}
+      subtitle={data ? [data.publicId, data.tag === data.name ? null : data.tag].filter(Boolean).join(' · ') || undefined : undefined}
       onClose={onClose}
       testID="aqr-sheet"
       noCancel
@@ -85,8 +87,8 @@ export function AqrSheet({ animal, onClose, onOpenAnimal }: AqrSheetProps) {
           />
           {data.badges.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }} testID="aqr-badges">
-              {data.badges.map((b) => {
-                const label = BADGE_KEYS[b.code];
+              {data.badges.filter((b, i, all) => all.findIndex((o) => o.code === b.code) === i).map((b) => {
+                const label = BADGE_KEYS[b.code as BadgeCode] as MessageKey | undefined;
                 return label ? <StatusBadge key={`${b.code}-${b.key}`} tone="success" label={t(label)} /> : null;
               })}
             </View>

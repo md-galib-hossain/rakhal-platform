@@ -46,6 +46,8 @@ export interface Badge {
 }
 export interface AqrBreakdown {
   name: string;
+  tag: string | null;
+  publicId: string | null;
   category: Category | null;
   score: number | null;
   missing: { code: string; params: Rec } | null;
@@ -80,6 +82,8 @@ export function parseAqr(data: unknown): AqrBreakdown {
   const missingCode = str(missing.code);
   return {
     name: str(d.name) ?? '',
+    tag: str(d.tag),
+    publicId: str(d.public_id),
     category: CATEGORIES.find((c) => c === d.category) ?? null,
     score: num(d.score),
     missing: missingCode ? { code: missingCode, params: rec(missing.params) } : null,
@@ -264,6 +268,7 @@ export interface Summary {
   daysLeft: number;
   pastMonths: string[];
   farmName: string;
+  farmPublicId: string | null;
   district: string | null;
   division: string | null;
   joined: boolean;
@@ -286,6 +291,7 @@ export function parseSummary(data: unknown): Summary {
     daysLeft: num(d.days_left) ?? 0,
     pastMonths: arr(d.past_months).filter((m): m is string => typeof m === 'string'),
     farmName: str(d.farm_name) ?? '',
+    farmPublicId: str(d.farm_public_id),
     district: str(d.district),
     division: str(d.division),
     joined: d.leaderboard_joined === true,
@@ -307,7 +313,10 @@ export function parseSummary(data: unknown): Summary {
 
 export const parseBadges = (data: unknown): Badge[] => arr(rec(data).entries).map(parseBadge);
 
-export const BADGE_KEYS: Record<string, MessageKey> = {
+export const BADGE_CODES = ['STREAK_7', 'STREAK_30', 'STREAK_100', 'HEALTHY_90', 'HEALTHY_CALVING', 'TOP_MILKER', 'MOST_IMPROVED', 'SEASON_TOP3'] as const;
+export type BadgeCode = (typeof BADGE_CODES)[number];
+
+export const BADGE_KEYS: Record<BadgeCode, MessageKey> = {
   TOP_MILKER: 'board.badge.topMilker',
   MOST_IMPROVED: 'board.badge.mostImproved',
   HEALTHY_90: 'board.badge.healthy90',
@@ -318,14 +327,50 @@ export const BADGE_KEYS: Record<string, MessageKey> = {
   SEASON_TOP3: 'board.badge.seasonTop3',
 };
 
+/** How a badge is earned (server rules: apps/api badge.service.ts). */
+export const BADGE_HOW_KEYS: Record<BadgeCode, MessageKey> = {
+  TOP_MILKER: 'board.badgeHow.topMilker',
+  MOST_IMPROVED: 'board.badgeHow.mostImproved',
+  HEALTHY_90: 'board.badgeHow.healthy90',
+  HEALTHY_CALVING: 'board.badgeHow.healthyCalving',
+  STREAK_7: 'board.badgeHow.streak7',
+  STREAK_30: 'board.badgeHow.streak30',
+  STREAK_100: 'board.badgeHow.streak100',
+  SEASON_TOP3: 'board.badgeHow.seasonTop3',
+};
+
+/** Every badge there is, each with the times it was earned (newest first), earned ones first. */
+export function badgeShelf(badges: readonly Badge[]): { code: BadgeCode; earned: Badge[] }[] {
+  const shelf = BADGE_CODES.map((code) => ({ code, earned: badges.filter((b) => b.code === code) }));
+  return [...shelf.filter((b) => b.earned.length > 0), ...shelf.filter((b) => b.earned.length === 0)];
+}
+
+const STREAK_GOALS = [7, 30, 100] as const;
+
+/** The next streak badge, or null once all are earned. */
+export function nextStreakGoal(days: number): { goal: number; left: number } | null {
+  const goal = STREAK_GOALS.find((g) => days < g);
+  return goal === undefined ? null : { goal, left: goal - days };
+}
+
+/** A steady pick from the drawn coats, so the same animal always looks the same. */
+export function coatIndex(seed: string, count: number): number {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return h % count;
+}
+
 export interface BoardEntry {
-  /** Stable list key: other farms' ids are never sent. */
+  /** Stable list key: other farms' internal ids are never sent. */
   id: string;
   rank: number;
   /** Places gained since last month; null = not on the list then. */
   change: number | null;
-  /** The animal, or the farm on the farms list. */
+  /** The animal (its Rakhal ID when another farm gave it no name), or the farm on the farms list. */
   title: string;
+  /** Rakhal ID of the animal, or of the farm on the farms list. Printed as it is, never in Bangla digits. */
+  publicId: string | null;
+  isFarm: boolean;
   /** "Farm, district" of another farm's animal, or a farm's district. */
   farmName: string | null;
   district: string | null;
@@ -335,6 +380,9 @@ export interface BoardEntry {
   tag: string | null;
   litres: number | null;
 }
+
+/** Something to show on a tap: the own animal's score or a profile. */
+export const canOpen = (entry: BoardEntry): boolean => entry.cattleId !== null || entry.publicId !== null;
 
 const PAGE_SIZE = 50;
 
@@ -366,12 +414,16 @@ function parseEntry(v: unknown, id: string): BoardEntry {
   const e = rec(v);
   const farm = str(e.farm_name);
   const name = str(e.name);
+  const animalId = str(e.public_id);
+  const isFarm = !('cattle_id' in e);
   return {
     id,
+    publicId: isFarm ? str(e.farm_public_id) : animalId,
+    isFarm,
     rank: num(e.rank) ?? 0,
     change: num(e.rank_change),
-    title: name ?? farm ?? '—',
-    farmName: name ? farm : null,
+    title: name ?? animalId ?? farm ?? '—',
+    farmName: name || animalId ? farm : null,
     district: str(e.district),
     score: num(e.score) ?? 0,
     own: e.is_own === true,
@@ -406,4 +458,75 @@ export function monthLabel(month: string, locale: Locale, digits: DigitSystem): 
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   const name = m ? MONTHS_LONG[locale][Number(m[2]) - 1] : undefined;
   return m && name ? applyDigits(`${name} ${m[1]}`, digits) : month;
+}
+
+// ---- profile behind a Rakhal ID ---------------------------------------------
+
+export interface ProfileTarget {
+  kind: 'farm' | 'animal';
+  publicId: string;
+  /** Shown while loading. */
+  title: string;
+}
+export interface Season {
+  month: string;
+  score: number;
+  rank: number;
+  total: number;
+}
+export interface Profile {
+  publicId: string;
+  /** Null = an animal without a name. */
+  name: string | null;
+  district: string | null;
+  /** Animals only. */
+  category: Category | null;
+  farm: { publicId: string; name: string } | null;
+  month: string;
+  /** Null = on the board before, not this month. */
+  score: number | null;
+  rank: number | null;
+  total: number | null;
+  history: Season[];
+  badges: BadgeCode[];
+  /** Farms only, best first. */
+  animals: { publicId: string; name: string | null; category: Category | null; score: number }[];
+}
+
+export const profilePath = (p: Pick<ProfileTarget, 'kind' | 'publicId'>): string =>
+  `/scoreboard/${p.kind === 'farm' ? 'farms' : 'animals'}/${encodeURIComponent(p.publicId)}`;
+
+const parseCategory = (v: unknown): Category | null => CATEGORIES.find((c) => c === v) ?? null;
+
+export function parseProfile(data: unknown): Profile {
+  const d = rec(data);
+  const farm = rec(d.farm);
+  const farmId = str(farm.public_id);
+  return {
+    publicId: str(d.public_id) ?? '',
+    name: str(d.name),
+    district: str(d.district) ?? str(farm.district),
+    category: parseCategory(d.category),
+    farm: farmId ? { publicId: farmId, name: str(farm.name) ?? farmId } : null,
+    month: str(d.month) ?? '',
+    score: num(d.score),
+    rank: num(d.rank),
+    total: num(d.total),
+    history: arr(d.history).map((v) => {
+      const s = rec(v);
+      return { month: str(s.month) ?? '', score: num(s.score) ?? 0, rank: num(s.rank) ?? 0, total: num(s.total) ?? 0 };
+    }),
+    badges: BADGE_CODES.filter((code) => arr(d.badges).includes(code)),
+    animals: arr(d.top_animals)
+      .map(rec)
+      .flatMap((a) => {
+        const publicId = str(a.public_id);
+        return publicId ? [{ publicId, name: str(a.name), category: parseCategory(a.category), score: num(a.score) ?? 0 }] : [];
+      }),
+  };
+}
+
+/** Gold, silver and bronze go by place, so a shared first place gives two golds. */
+export function metalOf(rank: number): 1 | 2 | 3 | null {
+  return rank === 1 || rank === 2 || rank === 3 ? rank : null;
 }

@@ -23,7 +23,9 @@ test("overlays: dialog (create role)", async ({ page }) => {
   await page.getByRole("button", { name: bn.settings.roles.create }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await settle(page);
-  // The dialog only: the page behind belongs to Settings, and this spec guards the Dialog primitive.
+  // The dialog only: the page behind belongs to Settings, and this spec guards the Dialog primitive. The page content
+  // is hidden too, or it shows through at the dialog's rounded corners.
+  await page.addStyleTag({ content: "main { visibility: hidden !important; }" });
   await expect(page.getByRole("dialog")).toHaveScreenshot("create-role-dialog.png");
 });
 
