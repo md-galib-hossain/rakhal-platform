@@ -102,6 +102,7 @@ export function buildPullSpecs(now: number): PullSpec[] {
         const id = str(row.id);
         if (!id || row.deletedAt) return null;
         const nextEvRaw = record(row.next_event) ?? record(row.nextEvent);
+        const photo = record(row.profile_photo);
         const labelParams = nextEvRaw ? record(nextEvRaw.labelParams) : null;
         const nextEvent = nextEvRaw
           ? {
@@ -146,6 +147,8 @@ export function buildPullSpecs(now: number): PullSpec[] {
                 ? (row.groupIds as unknown[]).map(str).filter((g): g is string => g !== null)
                 : [],
             nextEvent,
+            // Signed URLs expire; the asset id keys the image cache so a seen photo still shows offline.
+            profile_photo: photo ? { asset_id: str(photo.asset_id), thumb_url: str(photo.thumb_url) } : null,
             updatedAt: row.updatedAt ?? null,
           },
         };

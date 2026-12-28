@@ -8,7 +8,8 @@
  * - a 401 on an authenticated call triggers exactly one refresh (single-flight across concurrent calls) and one retry;
  * - a 401 from the refresh itself means the session is gone (revoked, expired, or reuse detected): the store is cleared and
  *   `onSessionExpired` fires. A network failure during refresh does NOT end the session (the phone may simply be offline);
- * - requests never carry a `farmId` in the body: the farm is part of the token, switched with `switchFarm`.
+ * - requests never carry a `farmId` in the body: the farm is part of the token, switched with `switchFarm`;
+ * - a `FormData` body (file upload) is sent as is, without `Content-Type`, so `fetch` writes the multipart boundary.
  */
 import {
   ApiError,
@@ -77,7 +78,10 @@ export interface ApiClientOptions {
 }
 
 export interface RequestOptions {
+  /** JSON by default; a `FormData` instance is sent as multipart. */
   body?: unknown;
+  /** Overrides the timeout for this request (uploads already get a longer one). */
+  timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   /**
    * Extra request headers, e.g. `Idempotency-Key` for a write that may be retried (ADR-006). They are added first, so
@@ -105,6 +109,12 @@ type AuthPayload = {
 };
 
 const DEFAULT_TIMEOUT_MS = 20_000;
+/** A photo of a few MB on a weak rural connection takes far longer than a JSON call. */
+const UPLOAD_TIMEOUT_MS = 90_000;
+
+function isFormData(body: unknown): body is FormData {
+  return typeof FormData !== "undefined" && body instanceof FormData;
+}
 
 export class ApiClient {
   private readonly baseUrl: string;
@@ -328,11 +338,13 @@ export class ApiClient {
       "X-Client": "mobile",
     };
     if (this.deviceName) headers["X-Device-Name"] = this.deviceName;
-    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    const form = isFormData(options.body) ? options.body : null;
+    if (options.body !== undefined && !form) headers["Content-Type"] = "application/json";
     if (wantsAuth && this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timeoutMs = options.timeoutMs ?? (form ? Math.max(this.timeoutMs, UPLOAD_TIMEOUT_MS) : this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onCallerAbort = () => controller.abort();
     options.signal?.addEventListener("abort", onCallerAbort);
 
@@ -341,7 +353,7 @@ export class ApiClient {
       response = await this.fetchImpl(this.buildUrl(path, options.query), {
         method,
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
         signal: controller.signal,
       });
     } catch (error) {

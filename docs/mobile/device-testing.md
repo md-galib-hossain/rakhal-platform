@@ -251,3 +251,11 @@ Pixel 8 AVD, Expo Go SDK 58, Metro 8083 and an API built from the branch on 5017
 - TalkBack on (English, 1x): labels and roles of the Scoreboard screen read from the `uiautomator` dump.
 
 NOT run on a device: TalkBack swipe order and TalkBack on the sheets, a Free plan farm, a worker login, a past month, rankings with other farms in them, heifers and calves, offline, a physical device, iOS.
+
+## Animal photo (T-20261228-galib-06), NOT yet run on a device
+- Add Animal: photo from the camera and from the gallery; save; the photo shows in the list and on the animal.
+- Animal screen: tap the avatar, change, then remove. Deny the camera permission once and read the message.
+- Stop the API, try a change (message), and reopen the list: a photo seen before still shows from the image cache.
+- TalkBack on the avatar button and the chooser; both themes; Bangla at font scale 2.
+- A large camera photo uploads (server limit 8 MB, `MEDIA_MAX_UPLOAD_BYTES`).
+- The permission strings in `app.json` need a new native build; Expo Go shows its own.

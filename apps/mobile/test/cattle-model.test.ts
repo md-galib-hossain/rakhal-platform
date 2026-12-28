@@ -343,3 +343,10 @@ test('matchesCattleFilters filters by production, lactation, reproduction, healt
   assert.equal(countActiveFilters({}), 0);
   assert.equal(countActiveFilters({ productionStatus: 'MILKING', animalGroupId: 'g1' }), 2);
 });
+
+test('toCattleItem keeps the photo thumbnail keyed by asset id, and ignores an incomplete one', () => {
+  const photo = { asset_id: 'a1', thumb_url: 'https://files.test/t', full_url: null };
+  assert.deepEqual(toCattleItem({ id: 'c1', profile_photo: photo })?.photo, { assetId: 'a1', url: 'https://files.test/t' });
+  assert.equal(toCattleItem({ id: 'c1', profile_photo: null })?.photo, null);
+  assert.equal(toCattleItem({ id: 'c1', profile_photo: { asset_id: 'a1' } })?.photo, null);
+});

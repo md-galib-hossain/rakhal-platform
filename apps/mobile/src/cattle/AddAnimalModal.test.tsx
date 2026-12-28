@@ -61,6 +61,7 @@ describe('AddAnimalModal', () => {
 
     // Pick photo
     await fireEvent.press(screen.getByTestId('add-animal-photo-box'));
+    await fireEvent.press(screen.getByTestId('photo-source-gallery'));
     await waitFor(() => expect(screen.getByTestId('add-animal-photo-preview')).toBeTruthy());
     expect(screen.getByTestId('add-animal-photo-remove')).toBeTruthy();
 

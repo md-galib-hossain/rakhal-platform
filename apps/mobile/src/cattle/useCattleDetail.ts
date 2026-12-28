@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
-import { toCattleItem } from './cattle-model.ts';
+import { toCattleItem, toPhoto } from './cattle-model.ts';
 import {
   fromCacheItem,
   parseCattleFeedProgram,
@@ -166,6 +166,8 @@ export function useCattleDetail(id: string): UseCattleDetailResult {
 
           let detail: CattleDetail = {
             ...parsed,
+            // Only `/cattle/:id` carries the photo; keep the cached one if that call failed.
+            photo: rawDetail ? toPhoto(rawDetail.profile_photo) : (cached.current?.photo ?? null),
             lactationStage: liveLactation ?? parsed.lactationStage,
             reproductiveStatus: liveRepro ?? parsed.reproductiveStatus,
             overview,

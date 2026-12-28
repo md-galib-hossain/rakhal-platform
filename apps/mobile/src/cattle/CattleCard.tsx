@@ -7,6 +7,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { AnimalAvatar } from './AnimalAvatar.tsx';
 import { avatarTint } from './avatar-tint.ts';
 import {
   ageInMonths,
@@ -278,20 +279,14 @@ export const CattleCard = memo(function CattleCard({
 
           {/* Left: Circular Avatar with Status Dot */}
           <View style={{ position: 'relative' }}>
-            <View
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: tokens.radius.full,
-                backgroundColor: tint.bg,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text role="title" style={{ color: tint.text, fontWeight: '800', fontSize: 20 }}>
-                {initial}
-              </Text>
-            </View>
+            <AnimalAvatar
+              photo={item.photo}
+              initial={initial}
+              tint={tint}
+              size={48}
+              borderRadius={tokens.radius.full}
+              testID={`${cardTestID}-avatar`}
+            />
             {/* Status Dot */}
             <View
               style={{

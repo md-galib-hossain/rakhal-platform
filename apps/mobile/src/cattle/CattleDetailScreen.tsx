@@ -33,6 +33,9 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius } from '../theme/tokens.ts';
+import { photoErrorKey, removeCattlePhoto, uploadCattlePhoto } from './animal-photo.ts';
+import { PhotoSourceSheet } from './PhotoSourceSheet.tsx';
+import type { MessageKey } from '../i18n/messages.ts';
 import { ArrowLeftIcon, BellIcon, MoreVerticalIcon, PencilIcon, Trash2Icon, WifiOffIcon } from './CattleIcons.tsx';
 import { OfflineDetailsSheet } from './OfflineDetailsSheet.tsx';
 import { useNotificationContext } from '../notifications/NotificationContext.tsx';
@@ -78,8 +81,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const insets = useSafeAreaInsets();
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
-  const { permissions } = useAuth();
-  const { versions: syncVersions } = useSync();
+  const { permissions, client } = useAuth();
+  const { versions: syncVersions, invalidate } = useSync();
   const canSeeMoney = can(permissions, 'finance.read');
 
   const { state, lastSyncedAt, financeLoading, attempt, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
@@ -97,6 +100,27 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineSheetOpen, setOfflineSheetOpen] = useState(false);
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoBusyRef = useRef(false);
+
+  // Online-only (ADR-006): sent now or reported, never queued.
+  const changePhoto = async (action: () => Promise<void>, done: MessageKey, failed: MessageKey) => {
+    if (photoBusyRef.current) return;
+    photoBusyRef.current = true;
+    setPhotoBusy(true);
+    try {
+      await action();
+      toast?.show({ message: t(done) });
+      invalidate(['cattle'], { pull: true });
+      reload();
+    } catch (error) {
+      toast?.show({ message: t(photoErrorKey(error, failed)), tone: 'error' });
+    } finally {
+      photoBusyRef.current = false;
+      setPhotoBusy(false);
+    }
+  };
 
   // The param stays on the route and Back remounts this screen, so clear it once used or the form reopens.
   useEffect(() => {
@@ -365,6 +389,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
         {/* 1. Workspace Header */}
         <WorkspaceHeader
           detail={detail}
+          onPhotoPress={can(permissions, 'cattle.update') ? () => setPhotoSheetOpen(true) : undefined}
+          photoBusy={photoBusy}
           onRemindMe={() => {
             notifications?.openNotifications('inbox', {
               animal: {
@@ -464,6 +490,19 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
       </View>
 
       {/* Modals */}
+      <PhotoSourceSheet
+        visible={photoSheetOpen}
+        onClose={() => setPhotoSheetOpen(false)}
+        onPicked={(uri) =>
+          void changePhoto(() => uploadCattlePhoto(client, detail.id, uri), 'cattle.photo.saved', 'cattle.photo.uploadFailed')
+        }
+        onRemove={
+          detail.photo
+            ? () => void changePhoto(() => removeCattlePhoto(client, detail.id), 'cattle.photo.removed', 'cattle.photo.removeFailed')
+            : undefined
+        }
+      />
+
       <RecordEventModal
         visible={recordEventOpen}
         onClose={() => {

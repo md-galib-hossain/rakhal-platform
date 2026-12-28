@@ -36,7 +36,12 @@ export function fakeApi(handler: Handler, stored: StoredSession | null = null, a
     headers: Record<string, string>;
   }[] = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
-    const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
+    // A FormData upload is recorded as is; everything else is JSON.
+    const body = !init.body
+      ? undefined
+      : typeof init.body === 'string'
+        ? (JSON.parse(init.body) as Record<string, unknown>)
+        : (init.body as unknown as Record<string, unknown>);
     requests.push({ url, method: String(init.method), body, headers: (init.headers ?? {}) as Record<string, string> });
     const reply = handler(url, body, String(init.method));
     if (reply === 'network') throw new TypeError('Network request failed');
