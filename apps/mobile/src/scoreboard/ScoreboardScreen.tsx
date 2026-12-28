@@ -125,7 +125,7 @@ function Scoreboard() {
   const podium = showItems && !stacked ? list.items.slice(0, PODIUM) : [];
 
   // One screen, one failure message: the list's error stands for the header's too, and either retry reloads both.
-  const headerError = list.status === 'ready' ? summaryError : null;
+  const headerError = list.status === 'ready' && !summary ? summaryError : null;
   const { reload: reloadList } = list;
   const retry = useCallback(() => {
     reloadList();
@@ -245,7 +245,7 @@ function Scoreboard() {
       />
     ) : list.status === 'error' ? (
       <ErrorState kind={list.error instanceof NetworkError ? 'network' : 'generic'} onRetry={retry} testID="board-error" />
-    ) : list.items.length === 0 ? (
+    ) : list.items.length === 0 && !headerError ? (
       <EmptyState
         testID="board-empty"
         title={t(others ? 'board.empty.others' : 'board.empty.mine')}
@@ -263,9 +263,7 @@ function Scoreboard() {
 
   const footer = (
     <View style={{ flexGrow: 1, gap: tokens.spacing.sm, paddingTop: showItems ? 0 : tokens.spacing.sm }}>
-      {!summary && headerError ? (
-        <ErrorState kind={headerError} onRetry={reloadSummary} testID="board-summary-error" />
-      ) : null}
+      {headerError ? <ErrorState kind={headerError} onRetry={retry} testID="board-summary-error" /> : null}
       {state}
       {showItems && list.loadingMore ? <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} /> : null}
       {showItems && list.moreFailed ? (
