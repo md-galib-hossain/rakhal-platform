@@ -47616,10 +47616,72 @@
         ]
       }
     },
+    "/api/v1/scoreboard/animals/{publicId}": {
+      "get": {
+        "operationId": "ScoreboardController_animalProfile",
+        "parameters": [
+          {
+            "description": "Rakhal ID of an animal",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "A-7K4M2X",
+              "pattern": "^A-[0-9A-Z]{6}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
     "/api/v1/scoreboard/badges": {
       "get": {
         "operationId": "ScoreboardController_badges",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/farms/{publicId}": {
+      "get": {
+        "operationId": "ScoreboardController_farmProfile",
+        "parameters": [
+          {
+            "description": "Rakhal ID of a farm",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "F-7K4M2",
+              "pattern": "^F-[0-9A-Z]{5}$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

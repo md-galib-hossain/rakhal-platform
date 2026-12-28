@@ -21,6 +21,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Last word missing in a badge, chip or tag: T-20261217-galib-03, T-20261224-galib-16, T4-FIX
 - Last word missing in a header, label or button: T-20261218-claude-06, T-20261222-galib-06, T-20261224-galib-13, T-20261226-galib-01 (settings)
 - Label growth broke a content-sized button: T-20261222-galib-09
+- SVG backdrop does not grow, podium order by content height, taps landing outside Expo Go: T-20261228-galib-03
 - Stack at large font instead of squeezing: T-20261217-galib-02, T-20261218-claude-11, T-20261222-galib-14, T-20261226-galib-04
 - Title and button in one row: T-20261222-galib-10, T-20261222-galib-11. One-line figures: T-20261218-claude-09
 - Text moved off a picture needs the theme colour: T-20261222-galib-15. Hard-coded units: T-20261216-galib-11
@@ -84,6 +85,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - API lint rewrites files: T-20261208-galib-09. `expo install` reformats `app.json`: 2026-11-16
 
 ## Claims, CI and deploy
+- API unit tests in a worktree run 1 suite only: T-20261228-galib-03
 - Claim check needs `--base origin/develop`: T-20261206-galib-01, T-20261215-galib-01, T-20261222-galib-11
 - Claim file must exist first; run from the worktree root: T-20261208-galib-02, T-20261222-galib-11, T-20261222-galib-13
 - Docs-only PRs and the `no-claim` label: closing claim T2 (2026-12-18). Files CI reads: T-20261215-galib-01

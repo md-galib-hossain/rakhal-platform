@@ -5,6 +5,8 @@ model Cattle {
 
   name      String?
   tagNumber String
+  /// Rakhal ID shown to people (e.g. "A-7K4M2X"). Same rules as `Farm.publicId`; the tag is only unique in its farm.
+  publicId  String  @unique @default(dbgenerated("rakhal_public_id('A'::text)"))
   image     String?
 
   breedId     String?

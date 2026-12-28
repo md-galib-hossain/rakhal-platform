@@ -19,7 +19,7 @@ export function FarmScoreSheet({ summary, visible, onClose }: { summary: Summary
   const format = useFormat();
   const n = (value: number) => points(value, format);
   return (
-    <HealthSheetFrame visible={visible} title={t('board.farmScore')} subtitle={summary.farmName} onClose={onClose} testID="farm-score-sheet">
+    <HealthSheetFrame visible={visible} title={t('board.farmScore')} subtitle={[summary.farmName, summary.farmPublicId].filter(Boolean).join(' · ')} onClose={onClose} testID="farm-score-sheet">
       <BigScore
         score={summary.score}
         note={

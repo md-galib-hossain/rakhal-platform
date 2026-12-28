@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { bindFormatters } from '../src/i18n/formatters.ts';
 import { translate } from '../src/i18n/translate.ts';
 import type { MessageKey } from '../src/i18n/messages.ts';
+import { contrastRatio } from '../scripts/lib/contrast.ts';
+import { boardArt as art } from '../src/theme/mobile-only.ts';
 import { DISTRICTS, districtByName } from '../src/scoreboard/districts.ts';
 import {
   boardPath,
@@ -17,9 +19,16 @@ import {
   monthLabel,
   parseAqr,
   parseBoard,
+  profilePath,
   ruleTexts,
   signed,
+  BADGE_HOW_KEYS,
   BADGE_KEYS,
+  badgeShelf,
+  canOpen,
+  coatIndex,
+  metalOf,
+  nextStreakGoal,
   type BoardFilter,
 } from '../src/scoreboard/scoreboard-model.ts';
 
@@ -41,7 +50,7 @@ test('every line code, missing reason and badge the API can send has its own tex
     assert.notEqual(missingText({ code, params: {} }, en, f), missingOther, code);
   const badges = [...api('application/badge.service.ts').matchAll(/'([A-Z]+(?:_[A-Z0-9]+)+)'/g)].map((m) => m[1]!);
   assert.ok(badges.length >= 8);
-  for (const code of badges) assert.ok(BADGE_KEYS[code], code);
+  for (const code of badges) assert.ok((BADGE_KEYS as Record<string, MessageKey>)[code] && (BADGE_HOW_KEYS as Record<string, MessageKey>)[code], code);
 });
 
 test('lines read as sentences, with a fallback for a code this version does not know', () => {
@@ -101,7 +110,14 @@ test('queries match the API and pages continue by number', () => {
   });
   assert.equal(page.nextCursor, '2');
   assert.deepEqual([page.items[0]!.title, page.items[0]!.farmName, page.items[0]!.cattleId], ['Lali', 'Rahim Dairy', null]);
+  assert.equal(canOpen(page.items[0]!), false);
   assert.equal(page.own[0]!.rank, 9);
+  const ids = parseBoard({ entries: [{ rank: 1, name: null, farm_name: 'Jamuna Dairy', public_id: 'A-7K4M2X', cattle_id: null, score: 1 }, { rank: 1, farm_name: 'Jamuna Dairy', farm_public_id: 'F-7K4M2', score: 1 }] }).items;
+  assert.deepEqual(ids.map((e) => [e.title, e.farmName, e.publicId, e.isFarm, canOpen(e)]), [
+    ['A-7K4M2X', 'Jamuna Dairy', 'A-7K4M2X', false, true],
+    ['Jamuna Dairy', null, 'F-7K4M2', true, true],
+  ]);
+  assert.equal(profilePath({ kind: 'farm', publicId: 'F-7K4M2' }), '/scoreboard/farms/F-7K4M2');
   assert.deepEqual([null, 0, 3, -2].map((c) => changeLabel(c, en, f)), ['New', 'Same place', 'Up 3', 'Down 2']);
 });
 
@@ -112,4 +128,39 @@ test('months and districts', () => {
   assert.equal(new Set(DISTRICTS.map((d) => d.division)).size, 8);
   assert.equal(districtByName(' gazipur ')?.division, 'Dhaka');
   assert.equal(districtByName(null), undefined);
+});
+
+test('text on the stage, the banners and the gold keeps 4.5:1', () => {
+  const pairs: [string, string, string][] = [
+    ...[art.stage, art.stageTop, art.stageRaised].flatMap((bg): [string, string, string][] => [
+      ['white on stage', art.onStage, bg],
+      ['muted on stage', art.onStageMuted, bg],
+      ['gold on stage', art.gold, bg],
+    ]),
+    ...Object.values(art.metals).flatMap((m): [string, string, string][] => [
+      ['white on banner', art.onStage, m.banner],
+      ['gold on banner', art.gold, m.banner],
+      ['number on bell', art.ink, m.mid],
+    ]),
+    ['ink on gold', art.ink, art.gold],
+  ];
+  for (const [name, fg, bg] of pairs) assert.ok(contrastRatio(fg, bg) >= 4.5, `${name} ${fg} on ${bg}: ${contrastRatio(fg, bg)}`);
+});
+
+test('badge shelf shows every badge, earned ones first; streak goals follow the days', () => {
+  const won = { code: 'TOP_MILKER', key: '2026-11', earnedAt: null, cattleId: 'c1', name: 'Rani' };
+  const shelf = badgeShelf([won, { ...won, key: '2026-10' }, { ...won, code: 'UNKNOWN' }]);
+  assert.equal(shelf.length, 8);
+  assert.equal(shelf[0]?.code, 'TOP_MILKER');
+  assert.equal(shelf[0]?.earned.length, 2);
+  assert.ok(shelf.slice(1).every((b) => b.earned.length === 0));
+  assert.deepEqual(nextStreakGoal(0), { goal: 7, left: 7 });
+  assert.deepEqual(nextStreakGoal(7), { goal: 30, left: 23 });
+  assert.equal(nextStreakGoal(100), null);
+});
+
+test('medals go by place, and an animal keeps its drawn coat', () => {
+  assert.deepEqual([1, 2, 3, 4, 0].map(metalOf), [1, 2, 3, null, null]);
+  assert.equal(coatIndex('রানী', 4), coatIndex('রানী', 4));
+  for (const name of ['', 'Rani', 'লালী']) assert.ok(coatIndex(name, 4) >= 0 && coatIndex(name, 4) < 4);
 });

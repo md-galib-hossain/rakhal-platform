@@ -225,6 +225,23 @@ Pixel 8 AVD, Expo Go SDK 58, Metro 8086 and an API built from the branch on 5016
 
 NOT run on a device: TalkBack swipe order and TalkBack on the edit form, a recipe with a pinned lot or an archived feed (tests only), cow and group targets in edit, a worker login, the archive wording on animal groups, health plans and protocols, iOS.
 
+## Scoreboard stage and podium (T-20261228-galib-03), checked on the device 2026-12-28
+
+Pixel 8 emulator, Expo Go, API from this branch on a throwaway copy of the dev database (extra cows and renamed rival farms).
+
+- English, light, 1x: own cows, heifers, calves, All animals, Farms, badge sheet, AQR sheet from the pinned own place.
+- Bangla, dark, 1x: All animals, Farms, badge sheet, filter sheet. Bangla, dark, 200% font: rows instead of the podium.
+- Ties (three first places) give three gold medals; a long name lengthens its banner only.
+- Screen-reader labels, roles and selected state read from the `uiautomator` dump. The podium reads second, first, third (left to right); each label starts with its place.
+- Not checked: TalkBack speech, iOS, a small phone, reduced motion and the past-month title on a device (Jest covers the title).
+
+### Rakhal IDs and profiles (same task)
+
+- English, light, 1x: IDs on podium and rows (four farms named "Jamuna Dairy"), animal profile, her farm with Back, own farm score sheet with ID, join text, joining.
+- Bangla, dark: farm profile at 1x and 200% font, farm rows at 200%. IDs keep Latin digits.
+- Not checked on a device: a farm that left (Jest covers it), TalkBack speech, iOS.
+- After a Metro restart Expo Go can close while the first bundle builds: start the app a second time.
+
 ## AQR explanation and Scoreboard (T-20261227-galib-11), checked on the device 2026-12-27
 
 Pixel 8 AVD, Expo Go SDK 58, Metro 8083 and an API built from the branch on 5017, demo owner on Demo Farm, three own demo cows (deleted afterwards).
