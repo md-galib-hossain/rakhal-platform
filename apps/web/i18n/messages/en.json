@@ -7135,15 +7135,14 @@
   "settings": {
     "title": "Settings",
     "tabs": {
-      "workspace": "Farm Workspace",
-      "team": "Team, Roles & Permissions",
-      "modules": "Module Settings",
-      "billing": "Billing & Subscription",
+      "workspace": "General",
+      "sheds": "Sheds",
+      "team": "Team & roles",
+      "followUps": "Follow-up reminders",
+      "appearance": "Appearance",
       "notifications": "Notifications",
-      "followUps": "Follow-up reminders"
+      "billing": "Billing & subscription"
     },
-    "comingSoon": "Coming soon",
-    "comingSoonDescription": "This settings tab isn't built yet — check back soon.",
     "notifications": {
       "loadError": "Could not load notification preferences.",
       "saveError": "Could not save. Try again.",
@@ -7276,11 +7275,7 @@
       "addItem": "Add"
     },
     "team": {
-      "memberHeader": "Member",
-      "roleHeader": "Role",
-      "statusHeader": "Status",
       "lastActiveHeader": "Last active",
-      "actionsHeader": "",
       "statusValues": {
         "active": "Active",
         "pending": "Pending",
@@ -7317,7 +7312,11 @@
       "removedToast": "Member removed.",
       "roleChangedToast": "Role updated.",
       "loadError": "Could not load your team.",
-      "empty": "No team members yet."
+      "empty": "No team members yet.",
+      "title": "Members",
+      "intro": "People with access to this farm, including pending invites.",
+      "actionsFor": "Actions for {name}",
+      "genericError": "Something went wrong. Please try again."
     },
     "workspace": {
       "cancel": "Cancel",
@@ -7337,19 +7336,19 @@
         "saving": "Saving…",
         "savedToast": "Farm profile updated.",
         "loadError": "Could not load farm settings.",
-        "genericError": "Something went wrong. Please try again."
+        "genericError": "Something went wrong. Please try again.",
+        "intro": "Your farm's name, location and local time.",
+        "detailsTitle": "Farm details",
+        "locationTitle": "Location",
+        "regionalTitle": "Date and time",
+        "farmIdHint": "Cannot be changed."
       },
       "sheds": {
         "title": "Sheds",
         "add": "Add shed",
         "empty": "No sheds yet.",
-        "nameHeader": "Name",
-        "purposeHeader": "Purpose",
         "capacityHeader": "Capacity",
         "occupancyHeader": "Occupancy",
-        "actionsHeader": "",
-        "edit": "Edit",
-        "deactivate": "Deactivate",
         "addTitle": "Add shed",
         "editTitle": "Edit shed",
         "dialogDescription": "Sheds group cattle by housing and purpose.",
@@ -7373,55 +7372,10 @@
           "CALF": "Calf",
           "QUARANTINE": "Quarantine",
           "GENERAL": "General"
-        }
-      }
-    },
-    "modules": {
-      "suppliers": {
-        "title": "Suppliers",
-        "add": "Add supplier",
-        "empty": "No suppliers yet.",
-        "nameHeader": "Name",
-        "contactHeader": "Contact",
-        "categoryHeader": "Category",
-        "paymentTermsHeader": "Payment terms",
-        "actionsHeader": "",
-        "edit": "Edit",
-        "deactivate": "Deactivate",
-        "cancel": "Cancel",
-        "confirm": "Confirm",
-        "addTitle": "Add supplier",
-        "editTitle": "Edit supplier",
-        "dialogDescription": "Suppliers you buy feed, medicine, or equipment from.",
-        "nameLabel": "Name",
-        "contactLabel": "Contact person (optional)",
-        "phoneLabel": "Phone (optional)",
-        "categoryLabel": "Category (optional)",
-        "paymentTermsLabel": "Payment terms (optional)",
-        "notesLabel": "Notes (optional)",
-        "save": "Save",
-        "saving": "Saving…",
-        "createdToast": "Supplier added.",
-        "updatedToast": "Supplier updated.",
-        "deactivatedToast": "Supplier deactivated.",
-        "deactivateConfirmTitle": "Deactivate {name}?",
-        "deactivateConfirmBody": "This supplier will be hidden from new records but existing history is kept.",
-        "loadError": "Could not load suppliers.",
-        "genericError": "Something went wrong. Please try again."
-      },
-      "milkSessions": {
-        "title": "Milking Sessions",
-        "description": "Choose which milking sessions are active for your farm. At least one session must remain active.",
-        "morning": "Morning",
-        "noon": "Noon",
-        "evening": "Evening",
-        "night": "Night",
-        "minOneHint": "At least one milking session must stay active.",
-        "save": "Save changes",
-        "saving": "Saving…",
-        "savedToast": "Milking sessions updated.",
-        "saveError": "Could not update milking sessions.",
-        "loadError": "Could not load milking session settings."
+        },
+        "intro": "Where your animals are housed, and how full each shed is.",
+        "editNamed": "Edit {name}",
+        "deactivateNamed": "Deactivate {name}"
       }
     },
     "roles": {
@@ -7479,6 +7433,30 @@
         "BREEDING_TO_PREG_CHECK": "Pregnancy check reminder",
         "PREG_POSITIVE_TO_DRY_OFF": "Dry-off reminder",
         "PREG_POSITIVE_TO_CALVING_WATCH": "Calving watch reminder"
+      }
+    },
+    "description": "Manage your farm, your team and how Rakhal looks.",
+    "nav": {
+      "groups": {
+        "farm": "Farm",
+        "preferences": "Preferences",
+        "billing": "Billing"
+      }
+    },
+    "common": {
+      "unsavedChanges": "You have unsaved changes.",
+      "noChanges": "No changes to save.",
+      "discard": "Discard",
+      "readOnly": "You can view these settings but not change them."
+    },
+    "appearance": {
+      "themeTitle": "Theme",
+      "themeDescription": "Saved on this device. System follows your device setting.",
+      "languageTitle": "Language",
+      "languageDescription": "Used on screen and in the messages we send you.",
+      "languages": {
+        "bn": "বাংলা",
+        "en": "English"
       }
     }
   },

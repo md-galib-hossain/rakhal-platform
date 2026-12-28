@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus, Users } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ApiError } from "@/lib/api/errors";
@@ -26,8 +26,8 @@ import {
 } from "@rakhal/ui/ui/dropdown-menu";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
-import { Skeleton } from "@rakhal/ui/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rakhal/ui/ui/table";
+import { Avatar, AvatarFallback } from "@rakhal/ui/ui/avatar";
+import { DateText } from "@/components/shared/date-text";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { useRoles, useTeam } from "../hooks/use-team";
@@ -41,7 +41,9 @@ import {
 } from "../hooks/use-team-mutations";
 import { inviteTeamMemberSchema, type InviteTeamMemberInput } from "../schemas";
 import type { TeamRow } from "../types";
+import { SettingsCard, SettingsSection, SettingsSkeleton } from "./settings-ui";
 
+/** Settings → Team & roles: members and pending invites, then the roles. */
 export function TeamSettingsView() {
   const t = useTranslations("settings.team");
   const team = useTeam();
@@ -55,90 +57,78 @@ export function TeamSettingsView() {
   const removeMember = useRemoveMember();
   const changeRole = useChangeMemberRole();
 
-  if (team.isLoading) {
-    return (
-      <div className="flex flex-col gap-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-12 w-full" />
-        ))}
-      </div>
-    );
-  }
-
-  if (team.isError) {
-    return <ErrorState description={t("loadError")} onRetry={() => team.refetch()} />;
-  }
-
   const rows = team.data?.members ?? [];
   const roleOptions = roles.data?.roles.filter((r) => r.name !== "Owner") ?? [];
+  const onError = (err: unknown) => toast.error(err instanceof ApiError ? err.message : t("genericError"));
+
+  const inviteButton = (
+    <Can I="team.invite">
+      <Button onClick={() => setInviteOpen(true)} size="sm">
+        <Plus aria-hidden />
+        {t("inviteMember")}
+      </Button>
+    </Can>
+  );
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-end">
-        <Can I="team.invite">
-          <Button onClick={() => setInviteOpen(true)} className="gap-1.5">
-            <Plus className="size-4" aria-hidden />
-            {t("inviteMember")}
-          </Button>
-        </Can>
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState title={t("empty")} />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("memberHeader")}</TableHead>
-              <TableHead>{t("roleHeader")}</TableHead>
-              <TableHead>{t("statusHeader")}</TableHead>
-              <TableHead>{t("lastActiveHeader")}</TableHead>
-              <TableHead>{t("actionsHeader")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-medium text-foreground">{row.name ?? row.email ?? "—"}</span>
-                    {row.email ? <span className="text-xs text-muted-foreground">{row.email}</span> : null}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <span className="text-sm">{row.is_owner ? t("owner") : row.role}</span>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={row.status === "active" ? "secondary" : "outline"}>
-                    {t(`statusValues.${row.status}`)}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {row.last_active_at ? new Date(row.last_active_at).toLocaleDateString() : t("never")}
-                </TableCell>
-                <TableCell>
-                  {row.is_owner ? null : (
-                    <RowActions
-                      row={row}
-                      roleOptions={roleOptions}
-                      onResend={() => row.invite_id && resend.mutate(row.invite_id, { onSuccess: () => toast.success(t("resentToast")) })}
-                      onRevoke={() => setRevokeTarget(row)}
-                      onRemove={() => setRemoveTarget(row)}
-                      onChangeRole={(role) =>
-                        row.member_id &&
-                        changeRole.mutate(
-                          { memberId: row.member_id, role },
-                          { onSuccess: () => toast.success(t("roleChangedToast")) },
-                        )
-                      }
-                    />
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+    <>
+      <SettingsSection title={t("title")} description={t("intro")} action={team.isSuccess ? inviteButton : null}>
+        {team.isLoading ? (
+          <SettingsSkeleton />
+        ) : team.isError ? (
+          <ErrorState description={t("loadError")} onRetry={() => void team.refetch()} />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={Users} title={t("empty")} className="rounded-xl border border-dashed border-border py-12" />
+        ) : (
+          <SettingsCard>
+            <ul className="divide-y divide-border">
+              {rows.map((row) => {
+                const name = row.name ?? row.email ?? "—";
+                return (
+                  <li key={row.id} className="flex items-start gap-3 px-4 py-3.5 sm:px-5 @lg:items-center">
+                    <Avatar aria-hidden>
+                      <AvatarFallback>{Array.from(name)[0]?.toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex min-w-0 flex-1 flex-col gap-2 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium text-foreground">{name}</span>
+                        {row.name && row.email ? <span className="truncate text-sm text-muted-foreground">{row.email}</span> : null}
+                        <span className="text-xs text-muted-foreground">
+                          {t("lastActiveHeader")}: {row.last_active_at ? <DateText date={row.last_active_at} /> : t("never")}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <Badge variant="outline">{row.is_owner ? t("owner") : row.role}</Badge>
+                        <Badge variant={row.status === "active" ? "success" : "warning"}>{t(`statusValues.${row.status}`)}</Badge>
+                      </div>
+                    </div>
+                    <div className="flex w-10 shrink-0 justify-end pointer-coarse:w-11">
+                      {row.is_owner ? null : (
+                        <RowActions
+                          row={row}
+                          roleOptions={roleOptions}
+                          onResend={() =>
+                            row.invite_id && resend.mutate(row.invite_id, { onSuccess: () => toast.success(t("resentToast")), onError })
+                          }
+                          onRevoke={() => setRevokeTarget(row)}
+                          onRemove={() => setRemoveTarget(row)}
+                          onChangeRole={(role) =>
+                            row.member_id &&
+                            changeRole.mutate(
+                              { memberId: row.member_id, role },
+                              { onSuccess: () => toast.success(t("roleChangedToast")), onError },
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </SettingsCard>
+        )}
+      </SettingsSection>
 
       <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} roleOptions={roleOptions} />
 
@@ -155,6 +145,7 @@ export function TeamSettingsView() {
               toast.success(t("removedToast"));
               setRemoveTarget(null);
             },
+            onError,
           });
         }}
       />
@@ -172,12 +163,13 @@ export function TeamSettingsView() {
               toast.success(t("revokedToast"));
               setRevokeTarget(null);
             },
+            onError,
           });
         }}
       />
 
       <RolesSection />
-    </div>
+    </>
   );
 }
 
@@ -203,7 +195,7 @@ function RowActions({
     <Can I="team.invite">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-8">
+          <Button variant="ghost" size="icon" aria-label={t("actionsFor", { name: row.name ?? row.email ?? "" })}>
             <MoreHorizontal className="size-4" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -294,7 +286,7 @@ function InviteDialog({
             name="role"
             render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t("role")}>
                   <SelectValue placeholder={t("role")} />
                 </SelectTrigger>
                 <SelectContent>

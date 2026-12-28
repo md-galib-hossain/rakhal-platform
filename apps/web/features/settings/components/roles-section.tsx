@@ -26,7 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rakhal/ui/ui/select";
-import { Skeleton } from "@rakhal/ui/ui/skeleton";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { useRoles } from "../hooks/use-team";
@@ -38,6 +37,7 @@ import {
 import { createRoleFormSchema, type CreateRoleFormInput } from "../schemas";
 import type { PermissionCatalogueEntry, RoleOption } from "../types";
 import { matrixToKeys, PermissionMatrixEditor } from "./permission-matrix-editor";
+import { SettingsCard, SettingsSection, SettingsSkeleton } from "./settings-ui";
 
 /**
  * Roles & Permissions (RFE-101).
@@ -60,33 +60,30 @@ export function RolesSection() {
 
   const catalogue = roles.data?.catalogue ?? [];
 
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <p className="text-lg font-medium text-foreground">{t("title")}</p>
-          <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
-        </div>
-        <Can I="settings.roles-manage">
-          <Button size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5">
-            <Plus className="size-4" aria-hidden />
-            {t("create")}
-          </Button>
-        </Can>
-      </div>
+  const createButton = (
+    <Can I="settings.roles-manage">
+      <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
+        <Plus aria-hidden />
+        {t("create")}
+      </Button>
+    </Can>
+  );
 
+  return (
+    <SettingsSection title={t("title")} description={t("subtitle")} action={createButton}>
       {roles.isLoading ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-14 w-full rounded-xl" />
-          <Skeleton className="h-14 w-full rounded-xl" />
-          <Skeleton className="h-14 w-full rounded-xl" />
-        </div>
+        <SettingsSkeleton />
       ) : roles.isError ? (
         <ErrorState onRetry={() => void roles.refetch()} />
       ) : (roles.data?.roles.length ?? 0) === 0 ? (
-        <EmptyState icon={ShieldCheck} title={t("empty")} description={t("emptyDescription")} />
+        <EmptyState
+          icon={ShieldCheck}
+          title={t("empty")}
+          description={t("emptyDescription")}
+          className="rounded-xl border border-dashed border-border py-12"
+        />
       ) : (
-        <div className="flex flex-col divide-y divide-border rounded-xl border border-border">
+        <SettingsCard>
           {roles.data!.roles.map((role) => (
             <RoleRow
               key={role.id}
@@ -95,7 +92,7 @@ export function RolesSection() {
               onEdit={() => setEditing(role)}
             />
           ))}
-        </div>
+        </SettingsCard>
       )}
 
       {/* Keyed so each open starts from a clean form and grid rather than an effect reset. */}
@@ -118,7 +115,7 @@ export function RolesSection() {
         onOpenChange={(open) => !open && setViewing(null)}
         catalogue={catalogue}
       />
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -148,7 +145,7 @@ function RoleRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-foreground">{role.name}</span>
