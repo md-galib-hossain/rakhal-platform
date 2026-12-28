@@ -23,7 +23,8 @@ test("overlays: dialog (create role)", async ({ page }) => {
   await page.getByRole("button", { name: bn.settings.roles.create }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await settle(page);
-  await expect(page).toHaveScreenshot("create-role-dialog.png");
+  // The dialog only: the page behind belongs to Settings, and this spec guards the Dialog primitive.
+  await expect(page.getByRole("dialog")).toHaveScreenshot("create-role-dialog.png");
 });
 
 test("overlays: command + popover (mother picker in add-animal sheet)", async ({ page }) => {
