@@ -217,6 +217,13 @@ describe("BillingSettingsView", () => {
     expect(replace).toHaveBeenCalledWith("/settings?tab=billing");
   });
 
+  it("reports a failed bKash return even while the current plan is active", async () => {
+    search = "status=failed";
+    renderView();
+    expect(await screen.findByRole("heading", { name: en.billing.return.gatewayFailed })).toBeInTheDocument();
+    expect(screen.queryByText("Payment confirmed")).not.toBeInTheDocument();
+  });
+
   it("shows a non-owner the plans without any way to buy", async () => {
     permissions = ["subscription.read"];
     search = "status=success";

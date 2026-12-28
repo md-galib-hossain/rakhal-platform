@@ -12,11 +12,14 @@ import { USABLE_STATUSES } from "./plan-utils";
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 30_000;
 
-/** `gatewayStatus` is cosmetic only, never trusted for real state: the subscription itself is polled. */
+/** A `failed` return is final: an already active plan must not turn it into "Payment confirmed". Any other
+ * value is never trusted as success: the subscription itself is polled. */
 export function ReturnStatusPanel({ gatewayStatus, onBack }: { gatewayStatus: string; onBack: () => void }) {
   const t = useTranslations("billing");
   const queryClient = useQueryClient();
-  const [outcome, setOutcome] = useState<"polling" | "success" | "failed">("polling");
+  const [outcome, setOutcome] = useState<"polling" | "success" | "failed">(
+    gatewayStatus === "failed" ? "failed" : "polling",
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -24,6 +27,7 @@ export function ReturnStatusPanel({ gatewayStatus, onBack }: { gatewayStatus: st
   }, []);
 
   useEffect(() => {
+    if (gatewayStatus === "failed") return;
     let cancelled = false;
     const startedAt = Date.now();
 
@@ -54,7 +58,7 @@ export function ReturnStatusPanel({ gatewayStatus, onBack }: { gatewayStatus: st
     return () => {
       cancelled = true;
     };
-  }, [queryClient]);
+  }, [gatewayStatus, queryClient]);
 
   const title =
     outcome === "polling"
