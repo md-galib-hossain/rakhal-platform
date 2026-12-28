@@ -224,3 +224,13 @@ Pixel 8 AVD, Expo Go SDK 58, Metro 8086 and an API built from the branch on 5016
 - TalkBack on (English, 1x): labels and roles of Edit, Archive, Finalize, the filter button and the filter sheet read from the dump; focus lands on "Filter plans. Heading".
 
 NOT run on a device: TalkBack swipe order and TalkBack on the edit form, a recipe with a pinned lot or an archived feed (tests only), cow and group targets in edit, a worker login, the archive wording on animal groups, health plans and protocols, iOS.
+
+## AQR explanation and Scoreboard (T-20261227-galib-11), checked on the device 2026-12-27
+
+Pixel 8 AVD, Expo Go SDK 58, Metro 8083 and an API built from the branch on 5017, demo owner on Demo Farm, three own demo cows (deleted afterwards).
+
+- English, light, 1x: More > Scoreboard, own cows, a row opens the AQR sheet, farm score sheet, Farms view, join with a district (search with the keyboard open), district filter, All animals, leave. AQR on an animal card and on the animal page opens the same sheet.
+- Bangla, dark, 200% font: Scoreboard and AQR sheet. Bangla, dark, 1x: Scoreboard, both sheets, animal page.
+- TalkBack on (English, 1x): labels and roles of the Scoreboard screen read from the `uiautomator` dump.
+
+NOT run on a device: TalkBack swipe order and TalkBack on the sheets, a Free plan farm, a worker login, a past month, rankings with other farms in them, heifers and calves, offline, a physical device, iOS.

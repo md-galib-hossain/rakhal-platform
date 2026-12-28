@@ -38,6 +38,8 @@ import { OfflineDetailsSheet } from './OfflineDetailsSheet.tsx';
 import { useNotificationContext } from '../notifications/NotificationContext.tsx';
 import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
+import { AqrRow } from '../scoreboard/AqrRow.tsx';
+import { AqrSheet } from '../scoreboard/AqrSheet.tsx';
 import { useCattleDetail } from './useCattleDetail.ts';
 import { isReproRecordKey } from '../reproduction/reproduction-model.ts';
 import { WorkspaceHeader } from './workspace/WorkspaceHeader.tsx';
@@ -91,6 +93,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [aqrOpen, setAqrOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineSheetOpen, setOfflineSheetOpen] = useState(false);
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
@@ -379,6 +382,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
 
         {/* 2. Top 4-Stat Metric Row */}
         <WorkspaceStats detail={detail} />
+        <AqrRow score={detail.aqrScore} onPress={() => setAqrOpen(true)} />
 
         {/* 3. Section Switcher Tabs */}
         <SectionSwitcher
@@ -475,6 +479,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
           reload();
         }}
       />
+
+      <AqrSheet animal={aqrOpen ? { id: detail.id, name: detail.name || detail.tagNumber } : null} onClose={() => setAqrOpen(false)} />
 
       <LogMilkModal
         visible={logMilkOpen}

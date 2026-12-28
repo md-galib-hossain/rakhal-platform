@@ -1,0 +1,203 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import Scoreboard from '../../app/(tabs)/scoreboard.tsx';
+import { ToastProvider } from '../components/feedback/Toast.tsx';
+import { fail, ok, sessionReply, type Handler, type Reply } from '../test-utils/auth-harness.tsx';
+import { mount, restoreMount, type MountOptions } from '../test-utils/mount.tsx';
+import { syncHarness } from '../test-utils/sync-harness.tsx';
+import { AqrSheet } from './AqrSheet.tsx';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }));
+
+afterEach(restoreMount);
+
+const summary = {
+  month: '2026-12',
+  days_left: 4,
+  past_months: ['2026-11'],
+  farm_name: 'Green Valley',
+  district: null,
+  division: null,
+  leaderboard_joined: false,
+  score: 71.5,
+  previous_score: 70,
+  parts: [{ key: 'milk', points: 30, max: 40 }],
+  litres_per_cow: 9,
+  full_litres: 12,
+  logged_days: 25,
+  window_days: 30,
+  min_logged_days: 20,
+  streak_days: 9,
+  animals: 3,
+  herd_size: '11-50',
+};
+const animal = (rank: number, over: object = {}) => ({
+  rank,
+  rank_change: rank === 1 ? 2 : null,
+  name: `Cow ${rank}`,
+  farm_name: 'Green Valley',
+  district: null,
+  score: 90 - rank,
+  is_own: true,
+  cattle_id: `c${rank}`,
+  tag: `T-${rank}`,
+  litres_per_day: 14,
+  ...over,
+});
+const aqr = {
+  cattle_id: 'c1',
+  name: 'Cow 1',
+  category: 'COW',
+  score: 63,
+  missing: null,
+  parts: [
+    { key: 'milk', max: 55, points: 43, lines: [{ code: 'milk_yield', points: 33, params: { litres: 14, expected: 12 } }] },
+    { key: 'health', max: 25, points: 0, lines: [{ code: 'sick_active', points: -25, params: { condition: 'MASTITIS', severity: 'HIGH', repeat: 0 } }] },
+    { key: 'breeding', max: 20, points: null, lines: [] },
+  ],
+  previous_month: { month: '2026-11', score: 60 },
+  badges: [{ code: 'TOP_MILKER', key: '2026-11' }],
+  rules: { part_max: { COW: { milk: 55, health: 25, breeding: 20 } } },
+};
+const noScore = { ...aqr, score: null, missing: { code: 'few_milk_records', params: { logged: 2, needed: 7 } }, parts: [], previous_month: null, badges: [] };
+
+interface Options {
+  board?: (url: string) => Reply;
+  sum?: object;
+  breakdown?: Reply;
+  permissions?: string[];
+  mount?: MountOptions;
+  tree?: React.ReactElement;
+}
+
+async function open({ board, sum = summary, breakdown = ok(aqr), permissions = ['*'], mount: options, tree }: Options = {}) {
+  const calls: { method: string; url: string; body: unknown }[] = [];
+  const handler: Handler = (url, body, method) => {
+    if (url.endsWith('/auth/refresh')) return sessionReply(1);
+    if (url.endsWith('/auth/me')) return ok({ permissions });
+    if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+    calls.push({ method, url, body });
+    if (url.includes('/scoreboard/summary')) return ok(sum);
+    if (url.includes('/scoreboard/badges')) return ok({ entries: [{ code: 'STREAK_7', key: 'x', earned_at: '2026-12-20', cattle_id: null, name: null }] });
+    if (url.includes('/aqr')) return breakdown;
+    if (url.includes('/scoreboard/animals') || url.includes('/scoreboard/leaderboard'))
+      return board?.(url) ?? ok({ entries: [animal(1), animal(2)], own: [], meta: { page: 1, has_more: false } });
+    return ok({});
+  };
+  const h = syncHarness({ handler });
+  await mount(<h.Tree>
+      <ToastProvider>{tree ?? <Scoreboard />}</ToastProvider>
+    </h.Tree>, options);
+  return calls;
+}
+
+describe('ScoreboardScreen', () => {
+  it('shows the farm score, streak and badges, and explains an own animal on tap', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
+    expect(screen.getByLabelText('Farm score, 71.5 of 100, +1.5 since last month')).toBeTruthy();
+    expect(screen.getByText('9 days')).toBeTruthy();
+    expect(screen.getByText('7 days of records')).toBeTruthy();
+    expect(screen.getByText('December 2026, days left: 4')).toBeTruthy();
+    expect(screen.getByLabelText('Place 1, Cow 1, T-1, 14 L a day, 89 of 100, Up 2')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('board-row-1-0'));
+    await waitFor(() => expect(screen.getByText('14 L a day. 12 L is usual at this stage.')).toBeTruthy());
+    expect(screen.getByLabelText('Mastitis (High), under treatment, −25')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('aqr-open-animal'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/cattle/[id]', params: { id: 'c1' } });
+  });
+
+  it('explains the farm score', async () => {
+    await open();
+    await waitFor(() => expect(screen.getByTestId('board-farm-score')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-farm-score'));
+    await waitFor(() => expect(screen.getByText(/12 litres earns full points. Now: 9/)).toBeTruthy());
+  });
+
+  it('offers the plans when other farms are locked, without asking to join', async () => {
+    await open({ board: (url) => (url.includes('leaderboard') ? fail(403, 'FORBIDDEN') : ok({ entries: [], meta: {} })) });
+    await waitFor(() => expect(screen.getByTestId('board-empty')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-view-farms'));
+    await waitFor(() => expect(screen.getByTestId('board-locked')).toBeTruthy());
+    expect(screen.queryByTestId('board-join-banner')).toBeNull();
+    await fireEvent.press(screen.getByText('See plans'));
+    expect(router.push).toHaveBeenCalledWith('/subscription');
+  });
+
+  it('joins only after a district is chosen, and saves the district first', async () => {
+    const calls = await open();
+    await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-view-animals'));
+    await waitFor(() => expect(screen.getByTestId('board-join')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-join'));
+    expect(screen.getByText(/They never see money, litres, tag numbers/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('join-agree'));
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+
+    await fireEvent.press(screen.getByTestId('join-district'));
+    await fireEvent.changeText(screen.getByTestId('join-district-search'), 'gazi');
+    await fireEvent.press(screen.getByTestId('join-district-Gazipur'));
+    await fireEvent.press(screen.getByTestId('join-agree'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    const writes = calls.filter((c) => c.method !== 'GET');
+    expect(writes.map((c) => [c.method, c.body])).toEqual([
+      ['PATCH', { district: 'Gazipur', division: 'Dhaka' }],
+      ['POST', { accept_data_visibility_terms: true }],
+    ]);
+  });
+
+  it('pins the own place that is further down and never opens another farm’s animal', async () => {
+    await open({
+      sum: { ...summary, leaderboard_joined: true, district: 'Gazipur' },
+      board: () =>
+        ok({
+          entries: [animal(1, { is_own: false, cattle_id: null, tag: null, litres_per_day: null, farm_name: 'Rahim Dairy', district: 'Pabna' })],
+          own: [animal(60)],
+          meta: { page: 1, has_more: false },
+        }),
+    });
+    await waitFor(() => expect(screen.getByTestId('board-row-1-0')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('board-view-animals'));
+    await waitFor(() => expect(screen.getByText('Your best place')).toBeTruthy());
+    expect(screen.getByTestId('board-row-own-0')).toBeTruthy();
+    expect(screen.getByLabelText('Place 1, Cow 1, Rahim Dairy, Pabna, 89 of 100, Up 2').props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByTestId('board-join-banner')).toBeNull();
+    expect(screen.getByTestId('board-leave')).toBeTruthy();
+  });
+
+  it('is closed without the permission', async () => {
+    const calls = await open({ permissions: ['cattle.read'] });
+    expect(calls.some((c) => c.url.includes('/scoreboard'))).toBe(false);
+  });
+});
+
+describe('AqrSheet', () => {
+  const sheet = <AqrSheet animal={{ id: 'c1', name: 'Cow 1' }} onClose={() => {}} />;
+
+  it('shows parts, a dash for a part without records, last month and the rules', async () => {
+    await open({ tree: sheet });
+    await waitFor(() => expect(screen.getByText('+3 since last month')).toBeTruthy());
+    expect(screen.getByText('— of 20')).toBeTruthy();
+    expect(screen.getByText('Top milker')).toBeTruthy();
+    expect(screen.getByText('How points are counted')).toBeTruthy();
+  });
+
+  it.each([
+    ['en', 'light', 1, 'Log her milk on 7 days to get a score. 2 done so far.'],
+    ['bn', 'dark', 2, /স্কোর পেতে/],
+  ] as const)('says what is missing instead of a zero (%s, %s, %s)', async (locale, scheme, fontScale, text) => {
+    await open({ tree: sheet, breakdown: ok(noScore), mount: { locale, scheme, fontScale } });
+    await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('offers a retry when it cannot load', async () => {
+    await open({ tree: sheet, breakdown: fail(500, 'INTERNAL') });
+    await waitFor(() => expect(screen.getByTestId('aqr-error')).toBeTruthy());
+  });
+});

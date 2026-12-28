@@ -40,6 +40,8 @@ export interface CattleCardProps {
   item: CattleListItem;
   onSelect: (item: CattleListItem) => void;
   onOpenUpcomingEvents?: (item: CattleListItem) => void;
+  /** Tap on the AQR box: explains the score. Without it the box is part of the card. */
+  onOpenAqr?: (item: CattleListItem) => void;
   disabled?: boolean;
   testID?: string;
   isSelectionMode?: boolean;
@@ -52,6 +54,7 @@ export const CattleCard = memo(function CattleCard({
   item,
   onSelect,
   onOpenUpcomingEvents,
+  onOpenAqr,
   disabled = false,
   testID,
   isSelectionMode = false,
@@ -358,8 +361,15 @@ export const CattleCard = memo(function CattleCard({
             </View>
           </View>
 
-          {/* Right: Prominent AQR Score Box */}
-          <View
+          {/* Right: Prominent AQR Score Box. Screen readers get the same sheet from the animal's page. */}
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={t('aqr.open')}
+            pressedStyle="overlay"
+            disabled={disabled || isSelectionMode || !onOpenAqr}
+            hitSlop={tokens.spacing.xs}
+            onPress={() => onOpenAqr?.(item)}
+            testID={`${cardTestID}-aqr`}
             style={{
               backgroundColor: colors.successTint,
               borderWidth: 1,
@@ -369,6 +379,8 @@ export const CattleCard = memo(function CattleCard({
               paddingVertical: 5,
               alignItems: 'center',
               minWidth: 64,
+              minHeight: tokens.touchTarget.min,
+              justifyContent: 'center',
               flexShrink: 0,
             }}
           >
@@ -389,7 +401,7 @@ export const CattleCard = memo(function CattleCard({
                 </Text>
               ) : null}
             </View>
-          </View>
+          </PressableSurface>
         </View>
 
         {/* Glanceable Horizontal Metadata Strip: Age · Weight · Shed */}

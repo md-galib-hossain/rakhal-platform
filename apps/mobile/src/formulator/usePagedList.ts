@@ -17,6 +17,8 @@ export interface PagedList<T> {
   loadingMore: boolean;
   refreshing: boolean;
   moreFailed: boolean;
+  /** Why the first load failed (status `error`), for screens that treat some answers differently (403). */
+  error: unknown;
   /** First load again (skeleton). */
   reload: () => void;
   /** Pull-to-refresh: keeps the rows while the request runs. */
@@ -41,6 +43,7 @@ export function usePagedList<T>({ path, buildQuery, parse, enabled = true }: Pag
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
 
   const seq = useRef(0);
@@ -58,10 +61,13 @@ export function usePagedList<T>({ path, buildQuery, parse, enabled = true }: Pag
         setPage({ nextCursor: parsed.nextCursor, hasMore: parsed.hasMore });
         setMoreFailed(false);
         setStatus('ready');
-      } catch {
+      } catch (cause) {
         if (run !== seq.current) return;
         if (cursor !== null) setMoreFailed(true);
-        else setStatus(countRef.current > 0 ? 'ready' : 'error');
+        else {
+          setError(cause);
+          setStatus(countRef.current > 0 ? 'ready' : 'error');
+        }
       } finally {
         if (run === seq.current) {
           setLoadingMore(false);
@@ -94,5 +100,5 @@ export function usePagedList<T>({ path, buildQuery, parse, enabled = true }: Pag
     void fetchPage(page.nextCursor);
   }, [fetchPage, page, loadingMore]);
 
-  return { status, items, hasMore: page.hasMore, loadingMore, refreshing, moreFailed, reload, refresh, loadMore };
+  return { status, items, hasMore: page.hasMore, loadingMore, refreshing, moreFailed, error, reload, refresh, loadMore };
 }
