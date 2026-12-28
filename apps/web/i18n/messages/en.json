@@ -7454,11 +7454,6 @@
     }
   },
   "billing": {
-    "stepper": {
-      "plan": "Plan",
-      "details": "Details",
-      "confirm": "Confirm"
-    },
     "header": {
       "title": "Billing & Subscription",
       "description": "Manage your subscription, view invoices, and update payment methods."
@@ -7467,9 +7462,6 @@
       "title": "Current Plan",
       "perMonth": "/month",
       "validUntil": "Valid until",
-      "manage": "Manage Subscription",
-      "upgrade": "Upgrade Plan",
-      "choosePlan": "Choose a Plan",
       "none": "No active plan",
       "noneDescription": "Choose a plan to unlock the full farm workspace.",
       "error": "Could not load your subscription.",
@@ -7483,12 +7475,13 @@
       "description": "Payments are made securely through bKash at checkout."
     },
     "invoices": {
-      "title": "Invoice History",
+      "title": "Billing History",
       "columns": {
         "date": "Date",
         "amount": "Amount",
         "status": "Status",
-        "action": "Action"
+        "action": "Action",
+        "plan": "Plan"
       },
       "download": "Download",
       "empty": "No invoices yet",
@@ -7507,26 +7500,18 @@
       "REFUNDED": "Refunded"
     },
     "planPicker": {
-      "title": "Upgrade Plan",
-      "manageTitle": "Manage Subscription",
-      "description": "Choose a plan — you'll pay securely with bKash.",
       "monthly": "Monthly",
       "yearly": "Yearly",
       "perMonth": "/month",
       "perYear": "/year",
       "currentBadge": "Current",
-      "unlimited": "Unlimited",
       "unlimitedCattle": "Unlimited cattle",
       "unlimitedMembers": "Unlimited team members",
       "maxCattle": "Up to {n} cattle",
       "maxMembers": "Up to {n} team members",
-      "billedMonthly": "Billed monthly",
-      "billedYearly": "Billed yearly",
       "featureCount": "{n} features included",
       "coupon": "Coupon code (optional)",
       "consent": "I agree to Rakhal's Terms of Service and Privacy Policy.",
-      "cancel": "Cancel",
-      "continue": "Continue",
       "submit": "Continue to bKash",
       "submitFree": "Activate Plan",
       "redirecting": "Redirecting to bKash…",
@@ -7540,10 +7525,17 @@
         "keepCurrent": "You'll keep {plan} until",
         "switchThen": "{plan} starts automatically then.",
         "noChargeToday": "No charge today.",
-        "back": "Back",
         "confirm": "Schedule switch",
         "scheduledToast": "Switch to {plan} scheduled."
-      }
+      },
+      "periodLabel": "Billing period",
+      "recommendedBadge": "Recommended",
+      "currentButton": "Current plan",
+      "upgradeTo": "Upgrade to {plan}",
+      "switchTo": "Switch to {plan}",
+      "choose": "Choose {plan}",
+      "renew": "Pay for this plan",
+      "renewEarly": "Renew or change period"
     },
     "return": {
       "polling": "Confirming your payment…",
@@ -7565,11 +7557,10 @@
       "farmNameRequired": "Enter your farm's name",
       "addressLabel": "Address",
       "addressPlaceholder": "Farm address",
-      "editableNote": "You can update this again anytime by reopening Upgrade Plan.",
-      "back": "Back"
+      "editableNote": "You can update this again anytime by choosing a plan here.",
+      "addressError": "Enter the farm address"
     },
     "coupon": {
-      "title": "Apply a coupon",
       "placeholder": "Coupon code",
       "apply": "Apply",
       "applying": "Applying…",
@@ -7577,8 +7568,11 @@
       "subtotal": "Subtotal",
       "discount": "Discount",
       "tax": "Tax",
-      "total": "Total",
-      "back": "Back"
+      "total": "Total"
+    },
+    "checkout": {
+      "title": "Checkout",
+      "back": "Back to plans"
     }
   },
   "reports": {
