@@ -42,6 +42,7 @@ export function FarmScoreSheet({ summary, visible, onClose }: { summary: Summary
         </PartCard>
       ))}
       <Text color="mutedForeground">{t('board.farmRules.size')}</Text>
+      <Text color="mutedForeground">{t('board.farmRules.tie')}</Text>
     </HealthSheetFrame>
   );
 }

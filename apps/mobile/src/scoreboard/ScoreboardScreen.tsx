@@ -15,7 +15,6 @@ import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { shouldStack } from '../components/internal/layout-rules.ts';
-import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { usePagedList } from '../formulator/usePagedList.ts';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -28,12 +27,14 @@ import { AqrSheet } from './AqrSheet.tsx';
 import { BadgeSheet } from './BadgeSheet.tsx';
 import type { PortraitKind } from './BoardArt.tsx';
 import { BoardFilterSheet } from './BoardFilterSheet.tsx';
+import { BoardGuideSheet } from './BoardGuideSheet.tsx';
+import { InfoIcon } from './BoardIcons.tsx';
 import { BoardRow, OwnPlaceBar } from './BoardRow.tsx';
 import { FarmScoreSheet } from './FarmScoreSheet.tsx';
 import { JoinSheet } from './JoinSheet.tsx';
 import { ProfileSheet } from './ProfileSheet.tsx';
 import { Podium } from './Podium.tsx';
-import { HeaderBackdrop, StageEdge, StageSwitch, StageTabs, StageTiles } from './Stage.tsx';
+import { HeaderBackdrop, HeaderButton, StageEdge, StageSwitch, StageTabs, StageTiles } from './Stage.tsx';
 import {
   CATEGORIES,
   CATEGORY_KEYS,
@@ -80,6 +81,7 @@ function Scoreboard() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [farmOpen, setFarmOpen] = useState(false);
   const [badgesOpen, setBadgesOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const stacked = shouldStack(useWindowDimensions().fontScale);
   const [joinOpen, setJoinOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -174,26 +176,18 @@ function Scoreboard() {
               </Text>
             ) : null}
           </View>
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={filterCount > 0 ? `${t('board.filter.title')}, ${format.numberSafe(filterCount)}` : t('board.filter.title')}
-            pressedStyle="overlay"
+          <HeaderButton label={t('board.guide.open')} onPress={() => setGuideOpen(true)} testID="board-guide-button">
+            <InfoIcon size={20} color={art.onStage} />
+          </HeaderButton>
+          <HeaderButton
+            label={filterCount > 0 ? `${t('board.filter.title')}, ${format.numberSafe(filterCount)}` : t('board.filter.title')}
+            on={filterCount > 0}
             disabled={!summary}
             onPress={() => setFilterOpen(true)}
             testID="board-filter-button"
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.full,
-              borderWidth: 1,
-              borderColor: filterCount > 0 ? art.gold : art.hillFront,
-              backgroundColor: filterCount > 0 ? art.gold : art.stageRaised,
-            }}
           >
             <FilterIcon size={18} color={filterCount > 0 ? art.ink : art.onStage} />
-          </PressableSurface>
+          </HeaderButton>
         </View>
         {summary ? <StageTiles summary={summary} badges={badges} onScore={() => setFarmOpen(true)} onBadges={() => setBadgesOpen(true)} /> : null}
       </View>
@@ -370,6 +364,7 @@ function Scoreboard() {
         onConfirm={() => void leave()}
         onCancel={() => setLeaveOpen(false)}
       />
+      <BoardGuideSheet visible={guideOpen} onClose={() => setGuideOpen(false)} />
       <ProfileSheet target={profile} onClose={() => setProfile(null)} />
       <AqrSheet
         animal={aqrAnimal}

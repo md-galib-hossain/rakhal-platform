@@ -221,6 +221,55 @@ describe('rateAnimal: young stock and bulls', () => {
   });
 });
 
+describe('what breaks a tie', () => {
+  it('milk above the ceiling still separates two cows with equal points', () => {
+    const milk = cow().milk!;
+    const a = rateAnimal(cow({ milk: { ...milk, litres: 30 * 60 } }), NOW);
+    const b = rateAnimal(cow({ milk: { ...milk, litres: 30 * 50 } }), NOW);
+    expect(a.score).toBe(b.score);
+    expect(a.tie!.merit).toBeGreaterThan(b.tie!.merit);
+    expect(a.tie!.records).toBe(30);
+  });
+
+  it('a dry cow is not given more record days than a milking cow can have', () => {
+    const r = rateAnimal(
+      cow({
+        lactation: { startDate: ago(400), ended: true, number: 3 },
+        milk: {
+          days: 300,
+          litres: 300 * 15,
+          dropDays: 0,
+          firstDay: dayAgo(400),
+          lastDay: dayAgo(60),
+        },
+      }),
+      NOW,
+    );
+    expect(r.tie!.records).toBe(30);
+  });
+
+  it('young stock: the later weighing counts as better records', () => {
+    const at = (d: number) =>
+      rateAnimal(
+        cow({
+          category: 'HEIFER',
+          dateOfBirth: ago(400),
+          lactation: null,
+          milk: null,
+          lastCalvingDate: null,
+          weight: { kg: 500, date: dayAgo(d) },
+        }),
+        NOW,
+      );
+    expect(at(1).tie!.records - at(4).tie!.records).toBe(3);
+    expect(at(1).tie!.merit).toBeGreaterThan(1);
+  });
+
+  it('no score, no tie data', () => {
+    expect(rateAnimal(cow({ milk: null }), NOW).tie).toBeNull();
+  });
+});
+
 describe('farm rating', () => {
   const logs = (n: number, litres = 100, onTime = true) =>
     Array.from({ length: n }, (_, i) => ({

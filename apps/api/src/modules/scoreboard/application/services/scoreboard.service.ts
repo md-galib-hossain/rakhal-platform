@@ -4,6 +4,10 @@ import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { AqrRatingService } from 'src/modules/rating/application/aqr-rating.service';
 import {
+  ANIMAL_PLACE_ORDER,
+  FARM_PLACE_ORDER,
+} from 'src/modules/rating/application/place-order';
+import {
   previousSeason,
   seasonDaysLeft,
   seasonOf,
@@ -273,7 +277,7 @@ export class ScoreboardService {
   ) {
     const ranked = (m: string) => Prisma.sql`
       SELECT r."cattleId", r."farmId", r."score", r."litresPerDay",
-             RANK() OVER (ORDER BY r."score" DESC)::int AS rank, COUNT(*) OVER ()::int AS total
+             (ROW_NUMBER() OVER (ORDER BY ${ANIMAL_PLACE_ORDER}))::int AS rank, COUNT(*) OVER ()::int AS total
       FROM "AnimalRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
       WHERE r."month" = ${m} AND r."category" = ${q.category} AND r."score" IS NOT NULL AND ${where}`;
     return this.prisma.$queryRaw<AnimalRow[]>`
@@ -285,7 +289,7 @@ export class ScoreboardService {
       JOIN "Cattle" c ON c."id" = cur."cattleId"
       JOIN "Farm" f ON f."id" = cur."farmId"
       ${ownFarmId ? Prisma.sql`WHERE cur."farmId" = ${ownFarmId}` : Prisma.empty}
-      ORDER BY cur.rank, cur."cattleId"
+      ORDER BY cur.rank
       ${this.window(q, ownFarmId)}`;
   }
 
@@ -298,7 +302,7 @@ export class ScoreboardService {
   ) {
     const ranked = (m: string) => Prisma.sql`
       SELECT r."farmId", r."score", f."publicId" AS "farmPublicId", f."name" AS "farmName", f."district",
-             RANK() OVER (ORDER BY r."score" DESC)::int AS rank, COUNT(*) OVER ()::int AS total
+             (ROW_NUMBER() OVER (ORDER BY ${FARM_PLACE_ORDER}))::int AS rank, COUNT(*) OVER ()::int AS total
       FROM "FarmRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
       WHERE r."month" = ${m} AND r."herdSize" = ${herdSize} AND r."score" IS NOT NULL AND ${where}`;
     return this.prisma.$queryRaw<FarmRow[]>`
@@ -306,7 +310,7 @@ export class ScoreboardService {
       SELECT cur.*, prev.rank AS "previousRank"
       FROM cur LEFT JOIN prev ON prev."farmId" = cur."farmId"
       ${ownFarmId ? Prisma.sql`WHERE cur."farmId" = ${ownFarmId}` : Prisma.empty}
-      ORDER BY cur.rank, cur."farmId"
+      ORDER BY cur.rank
       ${this.window(q, ownFarmId)}`;
   }
 

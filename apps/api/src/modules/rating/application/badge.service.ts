@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import type { FarmRating } from '../domain/rate-farm';
 import type { RatedAnimal } from './aqr-rating.service';
+import { FARM_PLACE_ORDER } from './place-order';
 import { previousSeason } from './season';
 
 const DAY_MS = 86_400_000;
@@ -96,27 +97,19 @@ export class BadgeService {
     if (best && best.gain >= MIN_IMPROVEMENT)
       rows.push(this.row(farmId, 'MOST_IMPROVED', month, best.cattleId));
 
-    const own = await this.prisma.farmRatingMonth.findUnique({
-      where: { farmId_month: { farmId, month } },
-      select: { score: true, herdSize: true },
-    });
-    if (own?.score != null) {
-      const rivals: Prisma.FarmRatingMonthWhereInput = {
-        month,
-        herdSize: own.herdSize,
-        score: { not: null },
-        farm: { deletedAt: null, scoreboardParticipation: { isNot: null } },
-      };
-      const [joined, total, better] = await Promise.all([
-        this.prisma.scoreboardParticipation.count({ where: { farmId } }),
-        this.prisma.farmRatingMonth.count({ where: rivals }),
-        this.prisma.farmRatingMonth.count({
-          where: { ...rivals, score: { gt: own.score } },
-        }),
-      ]);
-      if (joined && total >= MIN_RIVALS.farms && better < 3)
-        rows.push(this.row(farmId, 'SEASON_TOP3', month));
-    }
+    // The same places the board shows, so exactly three farms per herd size can win.
+    const [own] = await this.prisma.$queryRaw<
+      { place: number; total: number }[]
+    >`
+      SELECT place, total FROM (
+        SELECT r."farmId", (ROW_NUMBER() OVER (ORDER BY ${FARM_PLACE_ORDER}))::int AS place, COUNT(*) OVER ()::int AS total
+        FROM "FarmRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
+        WHERE r."month" = ${month} AND r."score" IS NOT NULL AND f."deletedAt" IS NULL
+          AND r."herdSize" = (SELECT "herdSize" FROM "FarmRatingMonth" WHERE "farmId" = ${farmId} AND "month" = ${month})
+          AND EXISTS (SELECT 1 FROM "ScoreboardParticipation" p WHERE p."farmId" = r."farmId")
+      ) ranked WHERE "farmId" = ${farmId}`;
+    if (own && own.total >= MIN_RIVALS.farms && own.place <= 3)
+      rows.push(this.row(farmId, 'SEASON_TOP3', month));
     await this.save(rows);
   }
 
