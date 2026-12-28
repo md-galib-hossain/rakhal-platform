@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Smartphone } from "lucide-react";
+import { SettingsCard } from "@/features/settings/components/settings-ui";
 
 /**
  * Figma "Payment Method" row (node `1039:51296`) — the mock shows a stored "Visa - 4242" card, but
@@ -13,9 +14,8 @@ import { Smartphone } from "lucide-react";
 export function PaymentMethodCard() {
   const t = useTranslations("billing");
   return (
-    <section className="flex flex-col gap-4">
-      <h3 className="text-lg font-semibold text-foreground">{t("paymentMethod.title")}</h3>
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-muted/40 p-4">
+    <SettingsCard title={t("paymentMethod.title")}>
+      <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Smartphone className="size-5" aria-hidden />
         </span>
@@ -24,6 +24,6 @@ export function PaymentMethodCard() {
           <p className="text-xs text-muted-foreground">{t("paymentMethod.description")}</p>
         </div>
       </div>
-    </section>
+    </SettingsCard>
   );
 }

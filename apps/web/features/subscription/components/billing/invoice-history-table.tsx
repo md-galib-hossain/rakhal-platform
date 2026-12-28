@@ -7,6 +7,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { DateText } from "@/components/shared/date-text";
+import { SettingsCard } from "@/features/settings/components/settings-ui";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rakhal/ui/ui/table";
 import { useInvoices } from "../../hooks/use-billing";
@@ -35,9 +36,8 @@ export function InvoiceHistoryTable() {
   const { items, isLoading, isError, refetch, page, totalPages, goToPage } = useInvoices();
 
   return (
-    <section className="flex flex-col gap-4">
-      <h3 className="text-lg font-semibold text-foreground">{t("invoices.title")}</h3>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <SettingsCard title={t("invoices.title")}>
+      <div>
         {isError ? (
           <ErrorState description={t("invoices.error")} onRetry={() => void refetch()} />
         ) : isLoading ? (
@@ -47,10 +47,11 @@ export function InvoiceHistoryTable() {
             ))}
           </div>
         ) : items.length === 0 ? (
-          <EmptyState title={t("invoices.empty")} description={t("invoices.emptyDescription")} />
+          <EmptyState title={t("invoices.empty")} description={t("invoices.emptyDescription")} className="py-10" />
         ) : (
           <>
-            <Table>
+            {/* Tighter cells so all four columns fit a phone. */}
+            <Table className="[&_td]:px-3 [&_th]:px-3 @md:[&_td]:px-4 @md:[&_th]:px-4">
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("invoices.columns.date")}</TableHead>
@@ -76,7 +77,7 @@ export function InvoiceHistoryTable() {
                         <Button asChild variant="outline" size="sm" className="gap-1.5">
                           <a href={`/api/billing/invoices/${inv.id}/receipt`} download>
                             <Download className="size-4" aria-hidden />
-                            {t("invoices.download")}
+                            <span className="sr-only @md:not-sr-only">{t("invoices.download")}</span>
                           </a>
                         </Button>
                       ) : (
@@ -101,6 +102,6 @@ export function InvoiceHistoryTable() {
           </>
         )}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

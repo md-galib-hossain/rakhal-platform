@@ -50,6 +50,9 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Never edit activity log rows on a shared farm; throwaway farm cleanup: T-20261227-galib-02
 - Unset id in a bulk delete removes every row: 2026-12-24 (e2e cleanup guard; full e2e run)
 
+## Web
+- Server and first client render differ when the shell already cached a query (React #418): T-20261228-galib-02
+
 ## Tests
 - Jest finds nothing in a worktree: 2026-11-16 (mobile), T-20261222-galib-13 and T-20261224-galib-01 (API)
 - React Native Testing Library `act`, unmount, await every press: inventory series, T-20261208-galib-05, T-20261222-galib-11

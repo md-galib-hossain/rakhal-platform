@@ -4,6 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Can } from "@/lib/auth/permissions";
+import { SettingsSection } from "@/features/settings/components/settings-ui";
 import { useSubscription } from "../../hooks/use-subscription";
 import { CurrentPlanCard } from "./current-plan-card";
 import { InvoiceHistoryTable } from "./invoice-history-table";
@@ -24,12 +25,7 @@ export function BillingSettingsView() {
   const [sheet, setSheet] = useState<{ open: boolean; mode: "upgrade" | "manage" }>({ open: false, mode: "upgrade" });
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-semibold text-foreground">{t("header.title")}</h2>
-        <p className="text-sm text-muted-foreground">{t("header.description")}</p>
-      </div>
-
+    <SettingsSection title={t("header.title")} description={t("header.description")}>
       <CurrentPlanCard
         onManage={() => setSheet({ open: true, mode: "manage" })}
         onUpgrade={() => setSheet({ open: true, mode: "upgrade" })}
@@ -49,6 +45,6 @@ export function BillingSettingsView() {
           currentPlanId={sub?.plan_id ?? null}
         />
       </Can>
-    </div>
+    </SettingsSection>
   );
 }
