@@ -293,6 +293,20 @@ describe('ScoreboardScreen', () => {
     expect(screen.queryByTestId('board-error')).toBeNull();
   });
 
+  it('shows only the error when the farm score fails and the list is empty', async () => {
+    const calls = await open({ sumReply: 'network', board: () => ok({ entries: [], own: [], meta: { page: 1, has_more: false } }) });
+    await fireEvent.press(screen.getByTestId('board-view-farms'));
+    await waitFor(() => expect(screen.getByTestId('board-summary-error')).toBeTruthy());
+    expect(screen.queryByTestId('board-empty')).toBeNull();
+    expect(screen.queryByTestId('board-error')).toBeNull();
+
+    const count = (path: string) => calls.filter((c) => c.url.includes(path)).length;
+    const before = [count('/scoreboard/summary'), count('top_firms')];
+    await fireEvent.press(screen.getByText('Try again'));
+    await waitFor(() => expect(count('/scoreboard/summary')).toBeGreaterThan(before[0]!));
+    expect(count('top_firms')).toBeGreaterThan(before[1]!);
+  });
+
   it('hides Leave under a failed list', async () => {
     await open({ sum: { ...summary, leaderboard_joined: true }, board: (url) => (url.includes('leaderboard') ? 'network' : ok({ entries: [], meta: {} })) });
     await waitFor(() => expect(screen.getByTestId('board-empty')).toBeTruthy());
