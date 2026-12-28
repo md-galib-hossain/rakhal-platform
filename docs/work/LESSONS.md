@@ -460,3 +460,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **`gen:openapi` can reorder enum values you never touched.** The order comes from TypeScript's union order, which moves when source files change. It is the same on every run of the same source, so commit it.
 - **`MilkLogEntry.logDate` is not always midnight.** Older rows carry a time of day, so grouping by the raw column counted one day several times ("53 of 30 days logged"). Group by `date_trunc('day', "logDate")` and use an exclusive upper bound. Synthetic midnight rows in a test hide this; the e2e spec now writes evening rows at 08:00.
 - **The e2e helper `loginAs` now picks Demo Farm when the user belongs to it** (see T-20261227-galib-09 for the old trap).
+
+## 2026-12-28, Claude Code session (T-20261228-galib-01, one network message per screen)
+
+- **Two loaders on one screen give two error blocks.** The Scoreboard header and list each drew `ErrorState`, so with the API down the owner saw two "Try again" buttons. Draw one for the screen and let its retry reload both. Component tests that fail one request at a time do not catch it: fail all of them.
