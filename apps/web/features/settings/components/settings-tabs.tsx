@@ -27,13 +27,7 @@ const TABS: Record<SettingsTabKey, { icon: React.ComponentType<{ className?: str
   billing: { icon: CreditCard, view: BillingSettingsView },
 };
 
-const GROUPS = [
-  { key: "farm", tabs: ["workspace", "sheds", "team", "followUps"] },
-  { key: "preferences", tabs: ["appearance", "notifications"] },
-  { key: "billing", tabs: ["billing"] },
-] as const satisfies readonly { key: string; tabs: readonly SettingsTabKey[] }[];
-
-/** Grouped settings navigation + the chosen section. A rail on wide screens, a scrolling row of pills below `lg`.
+/** A centred, horizontal section nav with the chosen section below it. The nav scrolls sideways when it does not fit.
  * An unknown `?tab=` (such as the removed `modules`) falls back to General. */
 export function SettingsTabs() {
   const t = useTranslations("settings");
@@ -49,42 +43,36 @@ export function SettingsTabs() {
   }, [tab]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
-      <nav aria-label={t("title")} className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-        <div className="-mx-1 flex gap-1 overflow-x-auto px-1 py-1 lg:mx-0 lg:flex-col lg:gap-5 lg:overflow-visible lg:p-0">
-          {GROUPS.map((group) => (
-            <div key={group.key} role="group" aria-labelledby={`settings-group-${group.key}`} className="flex gap-1 lg:flex-col">
-              <p id={`settings-group-${group.key}`} className="hidden px-3 pb-1 text-xs font-semibold text-muted-foreground lg:block">
-                {t(`nav.groups.${group.key}`)}
-              </p>
-              {group.tabs.map((key) => {
-                const Icon = TABS[key].icon;
-                const active = tab === key;
-                return (
-                  <button
-                    key={key}
-                    ref={active ? activeRef : undefined}
-                    type="button"
-                    onClick={() => void setTab(key)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:min-h-10 lg:w-full lg:whitespace-normal",
-                      active
-                        ? "bg-primary/10 font-semibold text-foreground"
-                        : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <Icon className={cn("size-4 shrink-0", active && "text-primary")} aria-hidden />
-                    {t(`tabs.${key}`)}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+    <div className="flex min-w-0 flex-col gap-8">
+      <nav aria-label={t("title")} className="min-w-0 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* `w-max` + `mx-auto`: centred when it fits, and still scrollable from the first tab when it does not. */}
+        <div className="mx-auto flex w-max gap-1">
+          {SETTINGS_TABS.map((key) => {
+            const Icon = TABS[key].icon;
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                ref={active ? activeRef : undefined}
+                type="button"
+                onClick={() => void setTab(key)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  active
+                    ? "border-primary font-semibold text-foreground"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className={cn("size-4 shrink-0", active && "text-primary")} aria-hidden />
+                {t(`tabs.${key}`)}
+              </button>
+            );
+          })}
         </div>
       </nav>
 
-      <div className="flex min-w-0 max-w-3xl flex-col gap-10">
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-10">
         <View />
       </div>
     </div>

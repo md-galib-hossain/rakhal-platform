@@ -7436,13 +7436,6 @@
       }
     },
     "description": "Manage your farm, your team and how Rakhal looks.",
-    "nav": {
-      "groups": {
-        "farm": "Farm",
-        "preferences": "Preferences",
-        "billing": "Billing"
-      }
-    },
     "common": {
       "unsavedChanges": "You have unsaved changes.",
       "noChanges": "No changes to save.",
