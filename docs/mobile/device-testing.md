@@ -262,7 +262,8 @@ Pixel 8 AVD, Expo Go SDK 58, Metro 8083 and an API built from the branch on 5017
 
 NOT run on a device: TalkBack swipe order and TalkBack on the sheets, a Free plan farm, a worker login, a past month, rankings with other farms in them, heifers and calves, offline, a physical device, iOS.
 
-## Animal photo (T-20261228-galib-06), NOT yet run on a device
+## Animal photo (T-20261228-galib-08)
+Run 2026-12-28 on the Pixel 8 emulator (Expo Go): add with a gallery photo, thumbnails, change (36 MP image), remove, camera permission denied. NOT run: camera capture, offline, Bangla, dark theme, font scale 2, TalkBack. Checklist:
 - Add Animal: photo from the camera and from the gallery; save; the photo shows in the list and on the animal.
 - Animal screen: tap the avatar, change, then remove. Deny the camera permission once and read the message.
 - Stop the API, try a change (message), and reopen the list: a photo seen before still shows from the image cache.

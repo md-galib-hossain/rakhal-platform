@@ -65,7 +65,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - A label test must be able to fail: T-20261218-claude-12
 
 ## API and data shapes
-- File upload from mobile: `expo/fetch` FormData takes `File`, not `{uri,name,type}`; the photo is not in `/profile`: T-20261228-galib-06
+- File upload from mobile: `expo/fetch` FormData takes `File`, not `{uri,name,type}`; the photo is not in `/profile`: T-20261228-galib-08
 - Unknown query params return 400: T-20261206-galib-01, T-20261221-galib-01
 - Feed grid read and confirm: T3 (feed grid), T-20261218-claude-13. Feed items, stock, paging: T-20261219-galib-01, -02, -03
 - Prisma `Decimal` arrives as a string: T-20261222-galib-13, T4-S2
