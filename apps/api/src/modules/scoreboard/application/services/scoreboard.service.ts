@@ -318,7 +318,8 @@ export class ScoreboardService {
       rank: r.rank,
       /** Places gained since last month; null = not ranked then. */
       rank_change: change(r),
-      name: r.name ?? r.tagNumber,
+      /** The tag stands in for a missing name on the own farm only; null for others. */
+      name: r.name ?? (own ? r.tagNumber : null),
       farm_name: r.farmName,
       district: r.district,
       score: r.score,

@@ -334,6 +334,17 @@ describe('AQR rating + scoreboard (e2e)', () => {
     });
     expect(both.own[0]).toMatchObject({ name: 'Rani', rank: 2 });
 
+    // An animal without a name must not show its tag to other farms.
+    const lali = { farmId: rival.farmId, name: 'Lali' };
+    const { count } = await prisma.cattle.updateMany({
+      where: lali,
+      data: { name: null },
+    });
+    expect(count).toBe(1);
+    const unnamed = (await get(url).expect(200)).body.data;
+    expect(unnamed.entries[0]).toMatchObject({ is_own: false, name: null });
+    expect(JSON.stringify(unnamed)).not.toContain('E2E-AQR-Lali');
+
     const farms = (await get(`${url}&view=top_firms`).expect(200)).body.data;
     expect(farms).toMatchObject({ herd_size: '1-10', meta: { total: 2 } });
     expect(farms.own[0].rank).toBe(2);
