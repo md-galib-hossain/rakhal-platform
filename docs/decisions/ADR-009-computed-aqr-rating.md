@@ -51,7 +51,7 @@ so past winners, rank changes and "vs last month" need no snapshot job. Badges (
 
 **Who sees what:** the score and its explanation: everyone who can see the animal. Own-farm ranking, badges and streak:
 every plan. Comparing with other farms: Pro, after the owner's consent and with a district set. Other farms see farm name,
-district, animal name and score; never ids, tags, litres or money.
+district, animal name and score; never internal ids, tags, litres or money (Rakhal IDs and profiles: see the note below).
 
 ## Consequences
 
@@ -63,3 +63,20 @@ district, animal name and score; never ids, tags, litres or money.
   `EXPECTED_WEIGHT_CURVE` are starting estimates, not taken from a published standard. A dairy vet should check them.
 - One list for all breeds: local breeds rank below Friesian crosses. Per-breed lists need clean breed names first (farms
   type them freely).
+
+## Rakhal IDs and profiles (2026-12-28, T-20261228-galib-03)
+
+Farms and animals share names ("Jamuna Dairy"), so each gets a short permanent **Rakhal ID**: `F-7K4M2`, `A-7K4M2X`
+(`Farm.publicId`, `Cattle.publicId`). Owner decision: random, so it shows neither how many farms Rakhal has nor how big a
+herd is; no 0/O, 1/I and no vowels. The database makes it (column default `rakhal_public_id`), so every way of creating a
+row gets one. It is a label, not a key: a lookup by it always checks what the viewer may see. `Farm.farmCode` stays for the
+admin panel.
+
+`GET /scoreboard/farms/:publicId` and `/scoreboard/animals/:publicId` (same guards and plan as the leaderboard) show, by
+owner decision, only: ID, name, district, animal type, score, place, the last 6 months of those, which badges, and a farm's
+five best animals. Not shown: breed, age, litres, herd size, tags, badge dates and counts (they would reveal calvings).
+Not joined, left, deleted and unknown all answer the same 404. The join text names IDs, past months and badges.
+
+**Before release:** farms that joined under the older text did not agree to IDs, past months and badges. Confirm that none
+is on the board in production, or ask them to accept again. The migration fills existing rows one by one inside a table
+lock (12,000 animals took seconds locally): run it at a quiet hour.

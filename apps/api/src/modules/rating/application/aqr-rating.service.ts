@@ -154,7 +154,13 @@ export class AqrRatingService {
   async breakdown(farmId: string, cattleId: string) {
     const cattle = await this.prisma.cattle.findFirst({
       where: { id: cattleId, farmId, deletedAt: null },
-      select: { id: true, name: true, tagNumber: true, herdStatus: true },
+      select: {
+        id: true,
+        publicId: true,
+        name: true,
+        tagNumber: true,
+        herdStatus: true,
+      },
     });
     if (!cattle) throw new NotFoundException('Cattle not found');
     const now = new Date();
@@ -188,6 +194,7 @@ export class AqrRatingService {
       cattle_id: cattle.id,
       name: cattle.name ?? cattle.tagNumber,
       tag: cattle.tagNumber,
+      public_id: cattle.publicId,
       ...rating,
       previous_month: previous?.score != null ? previous : null,
       badges: badges.map((b) => ({

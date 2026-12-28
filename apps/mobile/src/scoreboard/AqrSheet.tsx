@@ -66,6 +66,7 @@ export function AqrSheet({ animal, onClose, onOpenAnimal }: AqrSheetProps) {
     <HealthSheetFrame
       visible={animal !== null}
       title={plain('aqr.title', { name: last?.name ?? '' })}
+      subtitle={data ? [data.publicId, data.tag === data.name ? null : data.tag].filter(Boolean).join(' · ') || undefined : undefined}
       onClose={onClose}
       testID="aqr-sheet"
       noCancel

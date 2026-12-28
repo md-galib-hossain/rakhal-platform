@@ -21,6 +21,8 @@ interface AnimalRow {
   previousRank: number | null;
   total: number;
   cattleId: string;
+  publicId: string;
+  farmPublicId: string;
   farmId: string;
   score: number;
   litresPerDay: number | null;
@@ -33,6 +35,7 @@ interface FarmRow {
   rank: number;
   previousRank: number | null;
   total: number;
+  farmPublicId: string;
   farmId: string;
   score: number;
   farmName: string;
@@ -46,8 +49,8 @@ const change = (r: { rank: number; previousRank: number | null }) =>
  * Scoreboard (PRD §18, ADR-009). Reads the season rows `AqrRatingService` keeps.
  *
  * Own-farm views are open to every plan. The leaderboard is a deliberate **cross-tenant** read: it only contains farms
- * whose owner joined (`ScoreboardParticipation`), and shows other farms' animals by name, farm, district and score only,
- * never their ids, litres or anything about money.
+ * whose owner joined (`ScoreboardParticipation`), and shows other farms' animals by name, Rakhal ID, farm, district and
+ * score only, never their internal ids, tags, litres or anything about money.
  */
 @Injectable()
 export class ScoreboardService {
@@ -102,6 +105,7 @@ export class ScoreboardService {
         where: { id: farmId },
         select: {
           name: true,
+          publicId: true,
           district: true,
           division: true,
           scoreboardParticipation: { select: { id: true } },
@@ -126,6 +130,7 @@ export class ScoreboardService {
       days_left: seasonDaysLeft(now),
       past_months: seasons.map((s) => s.month),
       farm_name: farm.name,
+      farm_public_id: farm.publicId,
       district: farm.district,
       division: farm.division,
       leaderboard_joined: farm.scoreboardParticipation !== null,
@@ -273,7 +278,8 @@ export class ScoreboardService {
       WHERE r."month" = ${m} AND r."category" = ${q.category} AND r."score" IS NOT NULL AND ${where}`;
     return this.prisma.$queryRaw<AnimalRow[]>`
       WITH cur AS (${ranked(month)}), prev AS (${ranked(previousSeason(month))})
-      SELECT cur.*, prev.rank AS "previousRank", c."name", c."tagNumber", f."name" AS "farmName", f."district"
+      SELECT cur.*, prev.rank AS "previousRank", c."name", c."tagNumber", c."publicId",
+        f."publicId" AS "farmPublicId", f."name" AS "farmName", f."district"
       FROM cur
       LEFT JOIN prev ON prev."cattleId" = cur."cattleId"
       JOIN "Cattle" c ON c."id" = cur."cattleId"
@@ -291,7 +297,7 @@ export class ScoreboardService {
     ownFarmId?: string,
   ) {
     const ranked = (m: string) => Prisma.sql`
-      SELECT r."farmId", r."score", f."name" AS "farmName", f."district",
+      SELECT r."farmId", r."score", f."publicId" AS "farmPublicId", f."name" AS "farmName", f."district",
              RANK() OVER (ORDER BY r."score" DESC)::int AS rank, COUNT(*) OVER ()::int AS total
       FROM "FarmRatingMonth" r JOIN "Farm" f ON f."id" = r."farmId"
       WHERE r."month" = ${m} AND r."herdSize" = ${herdSize} AND r."score" IS NOT NULL AND ${where}`;
@@ -319,6 +325,8 @@ export class ScoreboardService {
       /** Places gained since last month; null = not ranked then. */
       rank_change: change(r),
       /** The tag stands in for a missing name on the own farm only; null for others. */
+      public_id: r.publicId,
+      farm_public_id: r.farmPublicId,
       name: r.name ?? (own ? r.tagNumber : null),
       farm_name: r.farmName,
       district: r.district,
@@ -334,6 +342,7 @@ export class ScoreboardService {
     return {
       rank: r.rank,
       rank_change: change(r),
+      farm_public_id: r.farmPublicId,
       farm_name: r.farmName,
       district: r.district,
       score: r.score,

@@ -19,11 +19,13 @@ import {
   monthLabel,
   parseAqr,
   parseBoard,
+  profilePath,
   ruleTexts,
   signed,
   BADGE_HOW_KEYS,
   BADGE_KEYS,
   badgeShelf,
+  canOpen,
   coatIndex,
   metalOf,
   nextStreakGoal,
@@ -108,7 +110,14 @@ test('queries match the API and pages continue by number', () => {
   });
   assert.equal(page.nextCursor, '2');
   assert.deepEqual([page.items[0]!.title, page.items[0]!.farmName, page.items[0]!.cattleId], ['Lali', 'Rahim Dairy', null]);
+  assert.equal(canOpen(page.items[0]!), false);
   assert.equal(page.own[0]!.rank, 9);
+  const ids = parseBoard({ entries: [{ rank: 1, name: null, farm_name: 'Jamuna Dairy', public_id: 'A-7K4M2X', cattle_id: null, score: 1 }, { rank: 1, farm_name: 'Jamuna Dairy', farm_public_id: 'F-7K4M2', score: 1 }] }).items;
+  assert.deepEqual(ids.map((e) => [e.title, e.farmName, e.publicId, e.isFarm, canOpen(e)]), [
+    ['A-7K4M2X', 'Jamuna Dairy', 'A-7K4M2X', false, true],
+    ['Jamuna Dairy', null, 'F-7K4M2', true, true],
+  ]);
+  assert.equal(profilePath({ kind: 'farm', publicId: 'F-7K4M2' }), '/scoreboard/farms/F-7K4M2');
   assert.deepEqual([null, 0, 3, -2].map((c) => changeLabel(c, en, f)), ['New', 'Same place', 'Up 3', 'Down 2']);
 });
 

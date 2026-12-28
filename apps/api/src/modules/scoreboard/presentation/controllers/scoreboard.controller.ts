@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Param,
   Post,
   Query,
   UseGuards,
@@ -17,12 +18,17 @@ import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/
 import { SubscriptionFeatureGuard } from 'src/modules/subscription/presentation/guards/subscription-feature.guard';
 import { SkipSubscription } from 'src/modules/subscription/presentation/decorators/skip-subscription.decorator';
 import { RequireFeature } from 'src/modules/subscription/presentation/decorators/require-feature.decorator';
+import { ScoreboardProfileService } from '../../application/services/scoreboard-profile.service';
 import { ScoreboardService } from '../../application/services/scoreboard.service';
 import { JoinScoreboardDto } from '../dto/join-scoreboard.dto';
 import {
   FarmBoardQueryDto,
   LeaderboardQueryDto,
 } from '../dto/leaderboard-query.dto';
+import {
+  AnimalPublicIdParamDto,
+  FarmPublicIdParamDto,
+} from '../dto/profile-param.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 /**
@@ -43,7 +49,10 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
   SubscriptionFeatureGuard,
 )
 export class ScoreboardController {
-  constructor(private readonly scoreboard: ScoreboardService) {}
+  constructor(
+    private readonly scoreboard: ScoreboardService,
+    private readonly profiles: ScoreboardProfileService,
+  ) {}
 
   @Get('summary')
   @RequirePermission('scoreboard.read')
@@ -71,6 +80,26 @@ export class ScoreboardController {
     @Query() query: LeaderboardQueryDto,
   ) {
     return this.scoreboard.leaderboard(farmId, query);
+  }
+
+  @Get('farms/:publicId')
+  @RequireFeature('scoreboard.read')
+  @RequirePermission('scoreboard.read')
+  farmProfile(
+    @CurrentFarmId() farmId: string,
+    @Param() { publicId }: FarmPublicIdParamDto,
+  ) {
+    return this.profiles.farm(farmId, publicId);
+  }
+
+  @Get('animals/:publicId')
+  @RequireFeature('scoreboard.read')
+  @RequirePermission('scoreboard.read')
+  animalProfile(
+    @CurrentFarmId() farmId: string,
+    @Param() { publicId }: AnimalPublicIdParamDto,
+  ) {
+    return this.profiles.animal(farmId, publicId);
   }
 
   @Post('join')

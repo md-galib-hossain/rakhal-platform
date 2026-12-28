@@ -5,6 +5,7 @@ import { TenantAccessModule } from '../tenant-access/tenant-access.module';
 import { PermissionModule } from '../permission/permission.module';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { RatingModule } from '../rating/rating.module';
+import { ScoreboardProfileService } from './application/services/scoreboard-profile.service';
 import { ScoreboardService } from './application/services/scoreboard.service';
 import { ScoreboardController } from './presentation/controllers/scoreboard.controller';
 
@@ -22,6 +23,6 @@ import { ScoreboardController } from './presentation/controllers/scoreboard.cont
     RatingModule,
   ],
   controllers: [ScoreboardController],
-  providers: [ScoreboardService],
+  providers: [ScoreboardService, ScoreboardProfileService],
 })
 export class ScoreboardModule {}

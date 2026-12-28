@@ -1,5 +1,5 @@
 /**
- * Scoreboard (T-20261227-galib-11, stage and podium T-20261228-galib-02, ADR-009), a hidden tab reached from More. Own animals are ranked on every plan; the
+ * Scoreboard (T-20261227-galib-11, stage and podium T-20261228-galib-03, ADR-009), a hidden tab reached from More. Own animals are ranked on every plan; the
  * lists with other farms need Pro (the server answers 403) and a farm joins them only by agreeing in the join sheet.
  */
 import { ApiError, NetworkError } from '@rakhal/api-client';
@@ -31,6 +31,7 @@ import { BoardFilterSheet } from './BoardFilterSheet.tsx';
 import { BoardRow, OwnPlaceBar } from './BoardRow.tsx';
 import { FarmScoreSheet } from './FarmScoreSheet.tsx';
 import { JoinSheet } from './JoinSheet.tsx';
+import { ProfileSheet } from './ProfileSheet.tsx';
 import { Podium } from './Podium.tsx';
 import { HeaderBackdrop, StageEdge, StageSwitch, StageTabs, StageTiles } from './Stage.tsx';
 import {
@@ -45,6 +46,7 @@ import {
   type Area,
   type BoardEntry,
   type BoardView,
+  type ProfileTarget,
   type Category,
   type HerdSize,
 } from './scoreboard-model.ts';
@@ -82,6 +84,7 @@ function Scoreboard() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [profile, setProfile] = useState<ProfileTarget | null>(null);
   const [aqrAnimal, setAqrAnimal] = useState<{ id: string; name: string } | null>(null);
 
   // A farm meets its own size first.
@@ -129,9 +132,15 @@ function Scoreboard() {
     reloadSummary();
   }, [reloadList, reloadSummary]);
 
-  const openEntry = useCallback((entry: BoardEntry) => {
-    if (entry.cattleId) setAqrAnimal({ id: entry.cattleId, name: entry.title });
-  }, []);
+  // The own farm and own animals show everything; the rest shows what its owner agreed to share.
+  const openEntry = useCallback(
+    (entry: BoardEntry) => {
+      if (entry.cattleId && canOpenAnimal) setAqrAnimal({ id: entry.cattleId, name: entry.title });
+      else if (entry.isFarm && entry.own) setFarmOpen(true);
+      else if (entry.publicId) setProfile({ kind: entry.isFarm ? 'farm' : 'animal', publicId: entry.publicId, title: entry.title });
+    },
+    [canOpenAnimal],
+  );
 
   async function leave() {
     setLeaving(true);
@@ -275,7 +284,7 @@ function Scoreboard() {
   // Row 0 is the controls block, so it sticks under the header (cell 0).
   type Row = 'controls' | 'podium' | 'banner' | BoardEntry;
   const rows: Row[] = ['controls', 'podium', ...(banner ? (['banner'] as const) : []), ...(showItems ? list.items.slice(podium.length) : [])];
-  const onOpen = canOpenAnimal ? openEntry : undefined;
+  const onOpen = others || canOpenAnimal ? openEntry : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-scoreboard">
@@ -363,6 +372,7 @@ function Scoreboard() {
         onConfirm={() => void leave()}
         onCancel={() => setLeaveOpen(false)}
       />
+      <ProfileSheet target={profile} onClose={() => setProfile(null)} />
       <AqrSheet
         animal={aqrAnimal}
         onClose={() => setAqrAnimal(null)}

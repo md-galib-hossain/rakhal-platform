@@ -8,7 +8,7 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import { boardArt as art } from '../theme/mobile-only.ts';
 import { radius, spacing, touchTarget } from '../theme/tokens.ts';
 import { ChangeArrow, CowbellMedal, Garland, Portrait, YouTag, type PortraitKind } from './BoardArt.tsx';
-import { metalOf, type BoardEntry } from './scoreboard-model.ts';
+import { canOpen, metalOf, type BoardEntry } from './scoreboard-model.ts';
 import { useEntryText } from './useEntryText.ts';
 
 export interface BoardRowProps {
@@ -16,12 +16,12 @@ export interface BoardRowProps {
   kind: PortraitKind;
   /** Hide the "You" badge where every row is the farm's own. */
   markOwn: boolean;
-  /** Only own animals can be explained. */
+  /** An own animal explains her score; other animals and farms open their profile. */
   onOpen?: (entry: BoardEntry) => void;
 }
 
 export const BoardRow = memo(function BoardRow({ entry, kind, markOwn, onOpen }: BoardRowProps) {
-  const { t, rank, score, change, details, label } = useEntryText(entry, markOwn);
+  const { t, rank, score, change, details, label, hint } = useEntryText(entry, markOwn);
   const { colors } = useTheme();
   const stacked = shouldStack(useWindowDimensions().fontScale);
   const own = markOwn && entry.own;
@@ -41,7 +41,7 @@ export const BoardRow = memo(function BoardRow({ entry, kind, markOwn, onOpen }:
     <>
       {metal ? (
         <View style={{ alignItems: 'center' }}>
-          <Garland metal={metal} kind={kind} seed={entry.title} size={76} />
+          <Garland metal={metal} kind={kind} seed={entry.publicId ?? entry.title} size={76} />
           <View style={{ marginTop: -20 }}>
             <CowbellMedal metal={metal} label={rank} size={32} />
           </View>
@@ -52,7 +52,7 @@ export const BoardRow = memo(function BoardRow({ entry, kind, markOwn, onOpen }:
             {rank}
           </Text>
           <View style={{ padding: 2, borderRadius: radius.full, borderWidth: 2, borderColor: own ? colors.primaryEdge : colors.border }}>
-            <Portrait kind={kind} seed={entry.title} size={40} />
+            <Portrait kind={kind} seed={entry.publicId ?? entry.title} size={40} />
           </View>
         </>
       )}
@@ -86,11 +86,11 @@ export const BoardRow = memo(function BoardRow({ entry, kind, markOwn, onOpen }:
     </>
   );
   const testID = `board-row-${entry.id}`;
-  return onOpen !== undefined && entry.cattleId !== null ? (
+  return onOpen !== undefined && canOpen(entry) ? (
     <PressableSurface
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={t('aqr.open')}
+      accessibilityHint={hint}
       pressedStyle="overlay"
       onPress={() => onOpen(entry)}
       testID={testID}
@@ -107,7 +107,7 @@ export const BoardRow = memo(function BoardRow({ entry, kind, markOwn, onOpen }:
 
 /** The farm's best place, always in view under the list. */
 export function OwnPlaceBar({ entry, kind, onOpen }: { entry: BoardEntry; kind: PortraitKind; onOpen?: (entry: BoardEntry) => void }) {
-  const { t, rank, score, label } = useEntryText(entry, true);
+  const { t, rank, score, label, hint } = useEntryText(entry, true);
   const style = {
     minHeight: touchTarget.primary,
     flexDirection: 'row' as const,
@@ -126,7 +126,7 @@ export function OwnPlaceBar({ entry, kind, onOpen }: { entry: BoardEntry; kind: 
       <Text role="h2" style={{ color: art.ink, minWidth: 28, textAlign: 'center' }}>
         {rank}
       </Text>
-      <Portrait kind={kind} seed={entry.title} size={40} />
+      <Portrait kind={kind} seed={entry.publicId ?? entry.title} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text role="caption" style={{ color: art.ink }}>
           {t('board.yourBest')}
@@ -142,8 +142,8 @@ export function OwnPlaceBar({ entry, kind, onOpen }: { entry: BoardEntry; kind: 
   );
   const testID = `board-row-${entry.id}`;
   const spoken = `${t('board.yourBest')}, ${label}`;
-  return onOpen !== undefined && entry.cattleId !== null ? (
-    <PressableSurface accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={t('aqr.open')} pressedStyle="overlay" focusInset onPress={() => onOpen(entry)} testID={testID} style={style}>
+  return onOpen !== undefined && canOpen(entry) ? (
+    <PressableSurface accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={hint} pressedStyle="overlay" focusInset onPress={() => onOpen(entry)} testID={testID} style={style}>
       {body}
     </PressableSurface>
   ) : (

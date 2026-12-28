@@ -13,7 +13,7 @@ import { boardArt as art } from '../theme/mobile-only.ts';
 import { radius, spacing } from '../theme/tokens.ts';
 import { ChangeArrow, CowbellMedal, Crown, Garland, YouTag, type Metal, type PortraitKind } from './BoardArt.tsx';
 import { PodiumBackdrop, StageEdge } from './Stage.tsx';
-import { metalOf, type BoardEntry } from './scoreboard-model.ts';
+import { canOpen, metalOf, type BoardEntry } from './scoreboard-model.ts';
 import { useEntryText } from './useEntryText.ts';
 
 export interface PodiumProps {
@@ -55,7 +55,7 @@ function Place({
   markOwn,
   onOpen,
 }: { entry: BoardEntry; centre: boolean; drop: number; delay: number } & Omit<PodiumProps, 'entries'>) {
-  const { t, rank, score, change, facts, label } = useEntryText(entry, markOwn);
+  const { t, rank, score, change, facts, label, hint } = useEntryText(entry, markOwn);
   const format = useFormat();
   const reduce = useReduceMotion();
   const rise = useRef(new Animated.Value(0)).current;
@@ -80,7 +80,7 @@ function Place({
         <View style={{ marginBottom: centre ? -16 : -13, zIndex: 2 }}>
           <Crown metal={metal} width={centre ? 58 : 40} />
         </View>
-        <Garland metal={metal} kind={kind} seed={entry.title} size={size} />
+        <Garland metal={metal} kind={kind} seed={entry.publicId ?? entry.title} size={size} />
         <View style={{ marginTop: -bell * 0.62 }}>
           <CowbellMedal metal={metal} label={rank} size={bell} />
         </View>
@@ -140,11 +140,11 @@ function Place({
         transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [RISE, 0] }) }],
       }}
     >
-      {onOpen && entry.cattleId !== null ? (
+      {onOpen && canOpen(entry) ? (
         <PressableSurface
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityHint={t('aqr.open')}
+          accessibilityHint={hint}
           pressedStyle="overlay"
           onPress={() => onOpen(entry)}
           testID={testID}

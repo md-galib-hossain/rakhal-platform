@@ -42,7 +42,7 @@ export const mobileOnlyColorsDark: Record<MobileOnlyColorName, string> = {
 export const mobileOnlyColors = { light: mobileOnlyColorsLight as Record<MobileOnlyColorName, string>, dark: mobileOnlyColorsDark } as const;
 
 /**
- * Artwork colours of the Scoreboard stage (T-20261228-galib-02): the podium, medals, garlands, animal portraits and
+ * Artwork colours of the Scoreboard stage (T-20261228-galib-03): the podium, medals, garlands, animal portraits and
  * badges. One set for both themes, like a picture: the stage is always a dark green pasture. Not for normal UI. Text pairs
  * are asserted in test/scoreboard-model.test.ts.
  */

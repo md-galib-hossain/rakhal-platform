@@ -5507,6 +5507,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scoreboard/animals/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScoreboardController_animalProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scoreboard/badges": {
         parameters: {
             query?: never;
@@ -5515,6 +5531,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ScoreboardController_badges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoreboard/farms/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScoreboardController_farmProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -23015,11 +23047,51 @@ export interface operations {
             };
         };
     };
+    ScoreboardController_animalProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of an animal */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ScoreboardController_badges: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ScoreboardController_farmProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of a farm */
+                publicId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
