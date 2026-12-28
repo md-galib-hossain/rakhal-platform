@@ -477,3 +477,9 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **The API unit tests also find almost nothing in a worktree under `.claude/`.** `pnpm exec jest` in `apps/api` ran 1 suite of 164 and said "passed". Use `--testMatch "**/src/**/*.spec.ts" "**/test/architecture.spec.ts"` and look at the suite count.
 - **A generated ID must not go through `t()`.** `useBoardText` turns digits into Bangla ones, and nobody can type such an ID back. Join it to the translated text.
 - **Checking a column default on a database with a helper trigger proves nothing.** Turn the trigger off before the e2e run.
+
+## 2026-12-28, Claude Code session (T-20261228-galib-08, mobile animal photo)
+
+- **React Native's `{ uri, name, type }` file part does not upload on Expo SDK 58.** The global `fetch` is `expo/fetch`, which only takes strings, `Blob`s or objects with `bytes()` and throws `Unsupported FormDataPart implementation` otherwise. Append `new File(uri)` from `expo-file-system`. A Jest fake `fetch` cannot see this.
+- **`GET /cattle/:id/profile` has no `profile_photo`.** The photo comes from `GET /cattle/:id` (full and thumb) and `GET /cattle` (thumb).
+

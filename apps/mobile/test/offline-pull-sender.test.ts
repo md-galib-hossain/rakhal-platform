@@ -59,6 +59,7 @@ test('cattle are pulled page by page by cursor and projected to what the screens
     lactationStage: null,
     groupIds: [],
     nextEvent: null,
+    profile_photo: null,
     updatedAt: null,
   });
 });
@@ -80,6 +81,7 @@ test('cattle projection enriches aqrScore, weight, shed, lactation and nextEvent
       labelParams: { count: 1, title: 'Routine Pregnancy Check' },
     },
     upcoming_event_count: 2,
+    profile_photo: { asset_id: 'a1', thumb_url: 'https://files.test/t', full_url: null, expires_at: '2026-11-15T00:15:00Z' },
   });
   const { api } = createFakeApi(() => page([enrichedCow]));
   assert.equal(await pullEntity(api, db, 'f1', spec('cattle'), NOW), 1);
@@ -113,6 +115,7 @@ test('cattle projection enriches aqrScore, weight, shed, lactation and nextEvent
       labelParams: { count: 1, title: 'Routine Pregnancy Check' },
       upcomingEventCount: 2,
     },
+    profile_photo: { asset_id: 'a1', thumb_url: 'https://files.test/t' },
     updatedAt: null,
   });
 });

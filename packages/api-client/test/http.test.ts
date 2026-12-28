@@ -27,7 +27,7 @@ function setup(handler: Handler, stored: StoredSession | null = { refreshToken: 
       url: String(input),
       method: String(init.method),
       headers: (init.headers ?? {}) as Record<string, string>,
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      body: init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : undefined,
     };
     calls.push(call);
     const result = await handler(call);
@@ -257,4 +257,64 @@ test("request headers (Idempotency-Key) are sent, and can never override auth or
   assert.equal(sent.headers["Idempotency-Key"], "key-1234567890");
   assert.equal(sent.headers.Authorization, "Bearer access-1");
   assert.equal(sent.headers["X-Client"], "mobile");
+});
+
+function photoForm(): FormData {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" }), "cow.jpg");
+  return form;
+}
+
+test("a FormData body is sent as is, with no Content-Type, so fetch can write the multipart boundary", async () => {
+  const { client, calls } = setup((call) => (call.url.endsWith("/auth/refresh") ? auth(1) : ok({ asset_id: "a1" })));
+  const form = photoForm();
+  const { data } = await client.post<{ asset_id: string }>("/cattle/c1/photo", form);
+
+  assert.equal(data.asset_id, "a1");
+  const upload = calls.at(-1);
+  assert.equal(upload?.method, "POST");
+  assert.equal(upload?.body, form);
+  assert.equal(upload?.headers["Content-Type"], undefined);
+  assert.equal(upload?.headers.Authorization, "Bearer access-1");
+});
+
+test("an upload that gets a 401 refreshes once and sends the same FormData again", async () => {
+  let uploads = 0;
+  let refreshes = 0;
+  const { client, calls } = setup((call) => {
+    if (call.url.endsWith("/auth/refresh")) return auth((refreshes += 1));
+    uploads += 1;
+    return uploads === 1 ? fail(401) : ok({ asset_id: "a1" });
+  });
+  const form = photoForm();
+  await client.post("/cattle/c1/photo", form);
+
+  const sent = calls.filter((c) => c.url.endsWith("/photo"));
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1]?.body, form);
+  assert.equal(sent[1]?.headers.Authorization, "Bearer access-2");
+});
+
+test("an upload outlives the normal request timeout", async () => {
+  const fetchImpl = ((input: string, init: RequestInit) => {
+    if (String(input).endsWith("/auth/refresh")) {
+      return Promise.resolve(new Response(JSON.stringify(auth(1).json), { status: 200 }));
+    }
+    return new Promise<Response>((resolve, reject) => {
+      const done = setTimeout(() => resolve(new Response(JSON.stringify(ok({}).json), { status: 200 })), 60);
+      init.signal?.addEventListener("abort", () => {
+        clearTimeout(done);
+        reject(new Error("aborted"));
+      });
+    });
+  }) as unknown as typeof fetch;
+  const client = createApiClient({
+    baseUrl: "https://api.test/api/v1",
+    store: createMemoryTokenStore({ refreshToken: "refresh-0", farmId: "farm-1" }),
+    fetch: fetchImpl,
+    timeoutMs: 20,
+  });
+
+  await assert.rejects(client.post("/cattle", { tagNumber: "1" }), NetworkError);
+  await client.post("/cattle/c1/photo", photoForm());
 });

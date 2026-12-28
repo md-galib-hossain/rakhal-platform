@@ -31,6 +31,14 @@
       "expo-font",
       "expo-sqlite",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Rakhal uses your photos to set an animal's picture.",
+          "cameraPermission": "Rakhal uses the camera to take an animal's picture.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#055640",
