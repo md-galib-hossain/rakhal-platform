@@ -219,6 +219,20 @@ describe('Scoreboard profiles (e2e)', () => {
     expect(own).toMatchObject({ is_own: true, rank: 3 });
   });
 
+  it('leaves out a badge hidden on the animal', async () => {
+    const where = { publicId: id.Lali };
+    await prisma.cattle.update({
+      where,
+      data: { hiddenBadgeCodes: ['TOP_MILKER'] },
+    });
+    try {
+      for (const path of [`/animals/${id.Lali}`, `/farms/${farmId.rival}`])
+        expect((await get(path).expect(200)).body.data.badges).toEqual([]);
+    } finally {
+      await prisma.cattle.update({ where, data: { hiddenBadgeCodes: [] } });
+    }
+  });
+
   it('the boards carry the IDs', async () => {
     const res = await get('/leaderboard?per_page=3').expect(200);
     const lali = res.body.data.entries.find(

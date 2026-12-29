@@ -74,7 +74,7 @@ admin panel.
 
 `GET /scoreboard/farms/:publicId` and `/scoreboard/animals/:publicId` (same guards and plan as the leaderboard) show, by
 owner decision, only: ID, name, district, animal type, score, place, the last 6 months of those, which badges, and a farm's
-five best animals. Not shown: breed, age, litres, herd size, tags, badge dates and counts (they would reveal calvings).
+five best animals. Not shown: breed, age, litres, herd size, tags, badge dates and counts (they would reveal calvings). A badge the farm hides on an animal is left out of that animal's public profile, and of the farm's unless another animal shows it (2026-12-29).
 Not joined, left, deleted and unknown all answer the same 404. The join text names IDs, past months and badges.
 
 **Before release:** farms that joined under the older text did not agree to IDs, past months and badges. Confirm that none
