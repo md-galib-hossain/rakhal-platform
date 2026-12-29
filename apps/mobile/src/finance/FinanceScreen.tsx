@@ -1,20 +1,19 @@
 /**
- * Finance hub (T-20261224-galib-06). Same page format as Sales: KPI tiles that scroll away, then ONE sticky block
- * (title + filter, segment chips Overview | Transactions | Reports | Wallet) over a single FlatList. Reads need
+ * Finance hub (T-20261224-galib-06, layout T-20261229-galib-05). ONE sticky block on top (the section tabs Overview |
+ * Transactions | Reports | Wallet; Transactions adds its range and filter button) over a single FlatList. Reads need
  * `finance.read`; the Wallet needs `finance.accounts`; payable aging also needs `purchasing.read`. The receivable and
  * payable totals open the Sales invoices / Purchasing lists filtered to what is still owed: there is no second due
  * list here. Online only (ADR-006 section 2). ADR-007: no shadows.
  */
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
-import { BarLine, DayHeader, GroupRow, Section } from '../components/display/GroupList.tsx';
+import { BarLine, DayHeader, Section } from '../components/display/GroupList.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
-import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
@@ -26,7 +25,7 @@ import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { InfoLine } from '../purchasing/PurchasingSheetFrame.tsx';
-import { PurchasingKpiRow, type KpiTile } from '../purchasing/PurchasingKpiRow.tsx';
+import { PurchasingKpiRow } from '../purchasing/PurchasingKpiRow.tsx';
 import { AccountSheet, FilterSheet, OpeningBalanceSheet, TransactionSheet } from './FinanceSheets.tsx';
 import {
   ACCOUNT_TYPE_KEY,
@@ -37,11 +36,8 @@ import {
   MFS_PROVIDERS,
   REPORT_KINDS,
   TRANSACTION_PERIODS,
-  cashKey,
-  changeOf,
   ledgerKey,
   periodRange,
-  typeKey,
   usesPeriod,
   visibleFinanceTabs,
   visibleReports,
@@ -50,7 +46,6 @@ import {
   type FinancePeriod,
   type FinanceTab,
   type LedgerLine,
-  type Metric,
   type ProfitLoss,
   type ReportKind,
   type TransactionFilters,
@@ -67,6 +62,9 @@ import {
   useWallet,
   type Wallet,
 } from './useFinance.ts';
+import { Overview, PeriodButton, TransactionCard, openDues } from './FinanceOverview.tsx';
+import { FinanceTabs } from './FinanceTabs.tsx';
+import { useMoney } from './useMoney.ts';
 
 const FOG_HEIGHT = 16;
 
@@ -91,51 +89,7 @@ export function FinanceScreen() {
   );
 }
 
-/** Opens the list that holds what is owed, already filtered. The stamp makes every tap apply the filter again. */
-function openDues(side: 'receivable' | 'payable') {
-  router.push({ pathname: side === 'receivable' ? '/sales' : '/purchasing', params: { dues: String(Date.now()) } });
-}
-
 /* ------------------------------------------------------------------ rows */
-
-function TransactionCard({ row, first, last, onOpen }: { row: TransactionRow; first: boolean; last: boolean; onOpen: (row: TransactionRow) => void }) {
-  const { t } = useLocale();
-  const format = useFormat();
-  const type = t(typeKey(row.type));
-  const who = [row.party, row.reference].filter(Boolean).join(' · ') || row.accounts.join(', ');
-  const amount = format.moneySafe(row.amount);
-  const direction = t(cashKey(row.cash));
-  const reversed = row.reversed ? t('finance.reversed') : null;
-  return (
-    <GroupRow
-      label={[type, who, format.dateSafe(new Date(row.at)), amount, direction, reversed].filter(Boolean).join(', ')}
-      first={first}
-      last={last}
-      onPress={() => onOpen(row)}
-      testID={`finance-txn-${row.id}`}
-    >
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 8 }}>
-          <Text role="label" weight="semibold" color="foreground" style={{ flexGrow: 1, flexShrink: 1 }}>
-            {type}
-          </Text>
-          <Text role="label" color="foreground" style={{ fontWeight: '800' }}>
-            {amount}
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 8, rowGap: 2 }}>
-          <Text role="caption" color="mutedForeground" style={{ flexGrow: 1, flexShrink: 1 }}>
-            {who}
-          </Text>
-          <Text role="caption" color={row.cash > 0.004 ? 'primaryText' : row.cash < -0.004 ? 'destructiveText' : 'mutedForeground'} style={{ flexGrow: 1, flexShrink: 1, textAlign: 'right' }}>
-            {direction}
-          </Text>
-        </View>
-        {reversed ? <StatusBadge tone="neutral" label={reversed} singleLine /> : null}
-      </View>
-    </GroupRow>
-  );
-}
 
 /** Puts a day heading before each run of same-day rows (the server sends newest first). */
 function groupByDay(list: readonly TransactionRow[], dayOf: (at: string) => string): Row[] {
@@ -148,81 +102,6 @@ function groupByDay(list: readonly TransactionRow[], dayOf: (at: string) => stri
   });
 }
 
-/* ------------------------------------------------------------------ overview */
-
-function Overview({
-  summary,
-  recent,
-  onRetry,
-  onSeeAll,
-  onOpen,
-}: {
-  summary: ReturnType<typeof useFinanceSummary>;
-  recent: ReturnType<typeof useRecentTransactions>;
-  onRetry: () => void;
-  onSeeAll: () => void;
-  onOpen: (row: TransactionRow) => void;
-}) {
-  const { fontScale } = useWindowDimensions();
-  const { t } = useLocale();
-  const format = useFormat();
-  const { tokens } = useTheme();
-  // Figures of another period never sit under this period's label: they are dropped if its load failed.
-  const data = summary.failed && !summary.current ? null : summary.data;
-  if (!data && summary.failed) return <ErrorState kind="network" onRetry={onRetry} testID="finance-overview-error" />;
-
-  const tile = (key: string, labelKey: Parameters<typeof t>[0], value: Metric | null, isCost = false): KpiTile => {
-    const change = value ? changeOf(value.changePct, isCost) : null;
-    return {
-      key,
-      label: t(labelKey),
-      value: value ? value.current : null,
-      format: (n) => format.moneySafe(n),
-      note: change ? { text: t(change.key, { pct: format.numberSafe(change.pct) }), tone: change.tone } : undefined,
-    };
-  };
-  const rows = recent.data ?? [];
-  return (
-    <View style={{ gap: tokens.spacing.sm, paddingBottom: tokens.spacing.md }} testID="finance-overview">
-      <View style={{ paddingHorizontal: tokens.spacing.md }}>
-        <PurchasingKpiRow
-          testID="finance-period"
-          tiles={[
-            tile('revenue', 'finance.kpi.revenue', data?.revenue ?? null),
-            tile('expenses', 'finance.kpi.expenses', data?.expenses ?? null, true),
-            tile('profit', 'finance.kpi.netProfit', data?.netProfit ?? null),
-            tile('cash', 'finance.kpi.netCashFlow', data?.netCashFlow ?? null),
-          ]}
-        />
-      </View>
-      <View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: tokens.spacing.md, columnGap: tokens.spacing.sm }}>
-          <Text role="label" color="foreground" style={{ fontWeight: '700', flexGrow: 1 }} accessibilityRole="header">
-            {t('finance.recent.title')}
-          </Text>
-          {/* A content-sized Bangla label loses its last word on Android: give the button a definite width. */}
-          <View style={{ minWidth: 120 * fontScale }}>
-            <Button label={t('finance.recent.all')} variant="ghost" size="md" onPress={onSeeAll} testID="finance-see-all" />
-          </View>
-        </View>
-        {recent.status === 'loading' ? (
-          <View style={{ paddingHorizontal: tokens.spacing.md }}>
-            <SkeletonList rows={3} />
-          </View>
-        ) : recent.status === 'error' ? (
-          <ErrorState kind="network" onRetry={recent.reload} testID="finance-recent-error" />
-        ) : rows.length === 0 ? (
-          <Text role="caption" color="mutedForeground" style={{ paddingHorizontal: tokens.spacing.md }} testID="finance-recent-empty">
-            {t('finance.transactions.emptyMessage')}
-          </Text>
-        ) : (
-          rows.map((row, i) => <TransactionCard key={row.id} row={row} first={i === 0} last={i === rows.length - 1} onOpen={onOpen} />)
-        )}
-      </View>
-    </View>
-  );
-}
-
 /* ------------------------------------------------------------------ reports */
 
 function Padded({ children }: { children: ReactNode }) {
@@ -232,7 +111,7 @@ function Padded({ children }: { children: ReactNode }) {
 
 function ProfitLossView({ data }: { data: ProfitLoss }) {
   const { t } = useLocale();
-  const format = useFormat();
+  const money = useMoney();
   const { tokens } = useTheme();
   const name = (line: LedgerLine) => {
     const key = ledgerKey(line.code);
@@ -243,9 +122,9 @@ function ProfitLossView({ data }: { data: ProfitLoss }) {
     return (
       <Section title={title} testID={testID}>
         {lines.map((line) => (
-          <BarLine key={line.code} label={name(line)} value={format.moneySafe(line.amount)} fraction={max > 0 ? Math.max(0, line.amount) / max : 0} />
+          <BarLine key={line.code} label={name(line)} value={money(line.amount)} fraction={max > 0 ? Math.max(0, line.amount) / max : 0} />
         ))}
-        <InfoLine label={totalLabel} value={format.moneySafe(total)} strong testID={`${testID}-total`} />
+        <InfoLine label={totalLabel} value={money(total)} strong testID={`${testID}-total`} />
       </Section>
     );
   };
@@ -257,7 +136,7 @@ function ProfitLossView({ data }: { data: ProfitLoss }) {
         <Section title={t('finance.kpi.netProfit')} testID="finance-pl-net">
           <InfoLine
             label={t(data.netProfit < 0 ? 'finance.report.loss' : 'finance.report.profit')}
-            value={format.moneySafe(Math.abs(data.netProfit))}
+            value={money(Math.abs(data.netProfit))}
             strong
             tone={data.netProfit < 0 ? 'destructiveText' : 'primaryText'}
             testID="finance-pl-net-value"
@@ -270,13 +149,13 @@ function ProfitLossView({ data }: { data: ProfitLoss }) {
 
 function CashLines({ figures }: { figures: Omit<CashFlowLine, 'id' | 'name'> }) {
   const { t } = useLocale();
-  const format = useFormat();
+  const money = useMoney();
   return (
     <>
-      <InfoLine label={t('finance.cashFlow.opening')} value={format.moneySafe(figures.opening)} />
-      <InfoLine label={t('finance.cash.in')} value={format.moneySafe(figures.inflow)} tone="primaryText" />
-      <InfoLine label={t('finance.cash.out')} value={format.moneySafe(figures.outflow)} tone="destructiveText" />
-      <InfoLine label={t('finance.cashFlow.closing')} value={format.moneySafe(figures.closing)} strong />
+      <InfoLine label={t('finance.cashFlow.opening')} value={money(figures.opening)} />
+      <InfoLine label={t('finance.cash.in')} value={money(figures.inflow)} tone="primaryText" />
+      <InfoLine label={t('finance.cash.out')} value={money(figures.outflow)} tone="destructiveText" />
+      <InfoLine label={t('finance.cashFlow.closing')} value={money(figures.closing)} strong />
     </>
   );
 }
@@ -284,12 +163,13 @@ function CashLines({ figures }: { figures: Omit<CashFlowLine, 'id' | 'name'> }) 
 function AgingView({ data, side, canOpen }: { data: Aging; side: 'receivable' | 'payable'; canOpen: boolean }) {
   const { t } = useLocale();
   const format = useFormat();
+  const money = useMoney();
   const max = Math.max(0, ...data.buckets.map((b) => b.amount));
   const countKey = side === 'receivable' ? 'finance.aging.invoices' : 'finance.aging.bills';
   return (
     <Padded>
       <Section title={t(side === 'receivable' ? 'finance.report.receivable' : 'finance.report.payable')} testID={`finance-aging-${side}`}>
-        <InfoLine label={t('finance.aging.total')} value={format.moneySafe(data.total)} strong testID={`finance-aging-${side}-total`} />
+        <InfoLine label={t('finance.aging.total')} value={money(data.total)} strong testID={`finance-aging-${side}-total`} />
         <Text role="caption" color="mutedForeground">
           {t(countKey, { count: format.numberSafe(data.count) })}
         </Text>
@@ -297,7 +177,7 @@ function AgingView({ data, side, canOpen }: { data: Aging; side: 'receivable' | 
           <BarLine
             key={b.key}
             label={`${t(AGING_KEY[b.key])} · ${t(countKey, { count: format.numberSafe(b.count) })}`}
-            value={format.moneySafe(b.amount)}
+            value={money(b.amount)}
             fraction={max > 0 ? b.amount / max : 0}
           />
         ))}
@@ -313,7 +193,7 @@ function AgingView({ data, side, canOpen }: { data: Aging; side: 'receivable' | 
 
 function WalletView({ wallet, onEdit, onOpening }: { wallet: Wallet; onEdit: () => void; onOpening: () => void }) {
   const { t } = useLocale();
-  const format = useFormat();
+  const money = useMoney();
   const { tokens } = useTheme();
   const { account, balances } = wallet;
   if (!account || !balances) return null;
@@ -323,9 +203,9 @@ function WalletView({ wallet, onEdit, onOpening }: { wallet: Wallet; onEdit: () 
       <View style={{ gap: tokens.spacing.sm }} testID="finance-wallet">
         <PurchasingKpiRow
           testID="finance-wallet-kpis"
-          tiles={[{ key: 'balance', label: account.name, value: balances.byId[account.id] ?? 0, format: (n) => format.moneySafe(n), wide: true }]}
+          tiles={[{ key: 'balance', label: account.name, value: balances.byId[account.id] ?? 0, format: money, wide: true }]}
         />
-        {balances.accountCount > 1 ? <InfoLine label={t('finance.wallet.allAccounts')} value={format.moneySafe(balances.total)} testID="finance-wallet-total" /> : null}
+        {balances.accountCount > 1 ? <InfoLine label={t('finance.wallet.allAccounts')} value={money(balances.total)} testID="finance-wallet-total" /> : null}
         <Section title={t('finance.wallet.details')} testID="finance-wallet-details">
           <InfoLine label={t('finance.wallet.type')} value={t(ACCOUNT_TYPE_KEY[account.type])} />
           {account.bank ? (
@@ -404,9 +284,8 @@ function FinanceContent() {
     }, []),
   );
 
-  const filterable = tab === 'overview' || tab === 'transactions' || (tab === 'reports' && usesPeriod(report));
-  const filterCount =
-    tab === 'transactions' ? (filters.type !== null ? 1 : 0) + (filters.period !== 'all' ? 1 : 0) : filterable && period !== 'month' ? 1 : 0;
+  // Only the transaction list has a filter button; the overview and reports show their period as a control.
+  const filterCount = (filters.type !== null ? 1 : 0) + (filters.period !== 'all' ? 1 : 0);
 
   const shownPeriod = tab === 'transactions' ? filters.period : period;
   const periodLabel = useMemo(() => {
@@ -439,11 +318,7 @@ function FinanceContent() {
     return out;
   }, [tab, report, transactions.status, transactions.items, wallet.account, receivable.data, payable.data, profitLoss.data, profitLoss.current, profitLoss.failed, cashFlow.data, cashFlow.current, cashFlow.failed, format]);
 
-  const tabOptions: FilterChipOption<FinanceTab>[] = FINANCE_TABS.filter((entry) => tabs.includes(entry.key)).map((entry) => ({
-    key: entry.key,
-    label: t(entry.labelKey),
-    testID: `finance-tab-${entry.key}`,
-  }));
+  const tabOptions = FINANCE_TABS.filter((entry) => tabs.includes(entry.key)).map((entry) => ({ key: entry.key, label: t(entry.labelKey) }));
   const reportOptions: FilterChipOption<ReportKind>[] = REPORT_KINDS.filter((entry) => reports.includes(entry.key)).map((entry) => ({
     key: entry.key,
     label: t(entry.labelKey),
@@ -463,12 +338,13 @@ function FinanceContent() {
 
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="finance-sticky-controls">
-      <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('finance.tabs.label')} testID="finance-tabs" />
-          </View>
-          {filterable ? (
+      <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.sm }}>
+        <FinanceTabs options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('finance.tabs.label')} />
+        {tab === 'transactions' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+            <Text role="caption" color="mutedForeground" style={{ flex: 1 }} testID="finance-period-label">
+              {periodLabel}
+            </Text>
             <PressableSurface
               accessibilityRole="button"
               accessibilityLabel={t('purchasing.filter.title')}
@@ -498,8 +374,8 @@ function FinanceContent() {
                 </View>
               ) : null}
             </PressableSurface>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
       </View>
       {/* Soft fog under the sticky controls, as on Purchasing: no shadow (ADR-007). */}
       <View pointerEvents="none" testID="finance-sticky-fog" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
@@ -515,34 +391,6 @@ function FinanceContent() {
       </View>
     </View>
   );
-
-  // KPI tiles (where the money stands now) sit above the sticky controls and scroll away.
-  const position = summary.data;
-  const money = (n: number) => format.moneySafe(n);
-  const due = (side: 'receivable' | 'payable', value: number | null, allowed: boolean): KpiTile => ({
-    key: side,
-    label: t(side === 'receivable' ? 'finance.kpi.receivable' : 'finance.kpi.payable'),
-    value,
-    format: money,
-    tone: side === 'payable' ? 'owed' : 'default',
-    onPress: allowed && value !== null && value > 0 ? () => openDues(side) : undefined,
-    actionLabel: t('finance.dues.open'),
-  });
-  const listHeader =
-    tab === 'overview' ? (
-      <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm, paddingBottom: tokens.spacing.xs, backgroundColor: colors.card }}>
-        <PurchasingKpiRow
-          testID="finance-position"
-          tiles={[
-            { key: 'balance', label: t('finance.kpi.balance'), value: position ? position.balance : null, format: money, wide: true },
-            due('receivable', position ? position.receivable : null, canSales),
-            due('payable', position ? position.payable : null, canPurchasing),
-          ]}
-        />
-      </View>
-    ) : (
-      <View style={{ height: tokens.spacing.xs, backgroundColor: colors.card }} />
-    );
 
   const skeleton = (
     <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }} testID="finance-loading">
@@ -587,12 +435,6 @@ function FinanceContent() {
       </View>
     ) : undefined;
 
-  const periodCaption = (
-    <Text role="caption" color="mutedForeground" style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.xs }} testID="finance-period-label">
-      {periodLabel}
-    </Text>
-  );
-
   const renderContent = (item: Row) => {
     switch (item.kind) {
       case 'controls':
@@ -601,19 +443,23 @@ function FinanceContent() {
         return <>{stateView()}</>;
       case 'overview':
         return (
-          <>
-            {periodCaption}
-            <Overview
-              summary={summary}
-              recent={recent}
-              onRetry={summary.reload}
-              onSeeAll={() => {
-                setFilters(DEFAULT_TRANSACTION_FILTERS);
-                setTab('transactions');
-              }}
-              onOpen={setSelected}
-            />
-          </>
+          <Overview
+            summary={summary}
+            recent={recent}
+            periodLabel={periodLabel}
+            canSales={canSales}
+            canPurchasing={canPurchasing}
+            onPeriodPress={() => setFilterOpen(true)}
+            onRetry={() => {
+              summary.reload();
+              recent.reload();
+            }}
+            onSeeAll={() => {
+              setFilters(DEFAULT_TRANSACTION_FILTERS);
+              setTab('transactions');
+            }}
+            onOpen={setSelected}
+          />
         );
       case 'reportHead':
         return (
@@ -621,7 +467,11 @@ function FinanceContent() {
             <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.xs }}>
               <FilterChips options={reportOptions} selected={report} onSelect={setReport} accessibilityLabel={t('finance.tab.reports')} testID="finance-reports" />
             </View>
-            {usesPeriod(report) ? periodCaption : null}
+            {usesPeriod(report) ? (
+              <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                <PeriodButton label={periodLabel} onPress={() => setFilterOpen(true)} />
+              </View>
+            ) : null}
           </View>
         );
       case 'profitLoss':
@@ -661,8 +511,7 @@ function FinanceContent() {
         data={rows}
         keyExtractor={(row) => row.key}
         renderItem={({ item, index }) => <FirstRowGap index={index}>{renderContent(item)}</FirstRowGap>}
-        ListHeaderComponent={listHeader}
-        stickyHeaderIndices={[1]}
+        stickyHeaderIndices={[0]}
         ListFooterComponent={footer}
         onEndReached={() => {
           if (tab === 'transactions' && transactions.status === 'ready' && transactions.hasMore && !transactions.moreFailed) transactions.loadMore();

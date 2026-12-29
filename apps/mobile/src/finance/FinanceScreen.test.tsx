@@ -55,7 +55,7 @@ interface Sent {
   body: unknown;
 }
 
-function makeHandler(permissions: string[]): { handler: Handler; urls: string[]; sent: Sent[] } {
+function makeHandler(permissions: string[], summary: typeof SUMMARY = SUMMARY): { handler: Handler; urls: string[]; sent: Sent[] } {
   const urls: string[] = [];
   const sent: Sent[] = [];
   const handler: Handler = (url, body, method) => {
@@ -68,7 +68,7 @@ function makeHandler(permissions: string[]): { handler: Handler; urls: string[];
       return ok(ACCOUNT);
     }
     const from = decodeURIComponent(/from=([^&]+)/.exec(url)?.[1] ?? '');
-    if (/\/finance\/summary/.test(url)) return ok(SUMMARY(from));
+    if (/\/finance\/summary/.test(url)) return ok(summary(from));
     if (/\/finance\/transactions/.test(url)) {
       return { status: 200, json: { success: true, data: TXNS, meta: { hasNextPage: false, endCursor: null } } };
     }
@@ -82,8 +82,8 @@ function makeHandler(permissions: string[]): { handler: Handler; urls: string[];
   return { handler, urls, sent };
 }
 
-async function open(permissions: string[] = ['*'], view: { locale?: 'en' | 'bn'; fontScale?: number; scheme?: 'light' | 'dark'; digits?: 'latn' | 'beng' } = {}, ui = <FinanceScreen />) {
-  const { handler, urls, sent } = makeHandler(permissions);
+async function open(permissions: string[] = ['*'], view: { locale?: 'en' | 'bn'; fontScale?: number; scheme?: 'light' | 'dark'; digits?: 'latn' | 'beng' } = {}, ui = <FinanceScreen />, summary = SUMMARY) {
+  const { handler, urls, sent } = makeHandler(permissions, summary);
   const h = syncHarness({ handler });
   await mount(
     <h.Tree>
@@ -113,7 +113,10 @@ describe('FinanceScreen screen-reader labels', () => {
     expect(label('finance-position-payable')).toBe('To pay, ৳700, View unpaid');
     expect(label('finance-period-revenue')).toBe('Revenue, ৳5,000, Up 25%');
     expect(label('finance-period-expenses')).toBe('Expenses, ৳2,000, Up 10%');
-    expect(label('finance-period-profit')).toBe('Net profit, ৳3,000, No earlier figure');
+    // No earlier figure: no comparison text at all.
+    expect(label('finance-period-profit')).toBe('Net profit, ৳3,000');
+    expect(label('finance-period-cash')).toBe('Net cash flow, -৳400, Down 50%');
+    expect(screen.getByTestId('finance-period-button').props.accessibilityLabel).toMatch(/^Period, This month · /);
     await waitFor(() => expect(screen.getByTestId('finance-txn-t1')).toBeTruthy());
     expect(label('finance-txn-t1')).toMatch(/^Sale, Karim Dairy · INV-000001, .*, ৳1,500, No cash moved$/);
     expect(label('finance-txn-t2')).toMatch(/^Expense, Electricity, .*, ৳300, Money out, Reversed$/);
@@ -129,6 +132,22 @@ describe('FinanceScreen screen-reader labels', () => {
 });
 
 describe('FinanceScreen', () => {
+  it('says a loss in words with the minus before the taka, in Bangla too', async () => {
+    const lossSummary: typeof SUMMARY = (from) => ({ ...SUMMARY(from), netProfit: metric(-222, null) });
+    await open(['*'], {}, <FinanceScreen />, lossSummary);
+    await waitFor(() => expect(label('finance-period-profit')).toBe('Net loss, -৳222'));
+  });
+
+  it('the period control changes the period of the figures', async () => {
+    const { urls } = await open();
+    await ready();
+    await press('finance-period-button');
+    await press('finance-filter-period-year');
+    const from = new Date(new Date().getFullYear(), 0, 1).toISOString();
+    await waitFor(() => expect(urls.some((u) => u.includes('/finance/summary') && u.includes(`from=${from}`))).toBe(true));
+    await waitFor(() => expect(label('finance-period-button')).toContain('This year'));
+  });
+
   it('sends the month as local days, not UTC day strings', async () => {
     const { urls } = await open();
     await ready();

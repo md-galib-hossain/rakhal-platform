@@ -147,9 +147,16 @@ export function parseSummary(raw: unknown): FinanceSummary | null {
 
 export type ChangeTone = 'good' | 'bad' | 'quiet';
 
-/** Direction and judgement of a change: for expenses, going down is the good one. */
-export function changeOf(changePct: number | null, isCost: boolean): { key: MessageKey; pct: number; tone: ChangeTone } {
-  if (changePct === null) return { key: 'finance.change.none', pct: 0, tone: 'quiet' };
+/** A negative amount as "-৳222". `money` formats a non-negative one; an amount that rounds to zero gets no sign. */
+export function signedMoney(amount: number, money: (n: number) => string): string {
+  if (!(amount < 0)) return money(amount);
+  const text = money(-amount);
+  return text === money(0) ? text : `-${text}`;
+}
+
+/** Direction and judgement of a change (null without an earlier figure): for expenses, going down is the good one. */
+export function changeOf(changePct: number | null, isCost: boolean): { key: MessageKey; pct: number; tone: ChangeTone } | null {
+  if (changePct === null) return null;
   if (changePct === 0) return { key: 'finance.change.same', pct: 0, tone: 'quiet' };
   const up = changePct > 0;
   return { key: up ? 'finance.change.up' : 'finance.change.down', pct: Math.abs(changePct), tone: up !== isCost ? 'good' : 'bad' };

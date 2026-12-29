@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   accountBody,
   changeOf,
+  signedMoney,
   draftOf,
   parseAccount,
   parseAging,
@@ -61,12 +62,12 @@ test('summary reads numbers for the period and strings for the position', () => 
 });
 
 test('change: a rising cost is bad, a rising income is good, no earlier figure is quiet', () => {
-  assert.equal(changeOf(10, false).tone, 'good');
-  assert.equal(changeOf(10, true).tone, 'bad');
-  assert.equal(changeOf(-10, true).tone, 'good');
+  assert.equal(changeOf(10, false)?.tone, 'good');
+  assert.equal(changeOf(10, true)?.tone, 'bad');
+  assert.equal(changeOf(-10, true)?.tone, 'good');
   assert.deepEqual(changeOf(-12.5, false), { key: 'finance.change.down', pct: 12.5, tone: 'bad' });
-  assert.equal(changeOf(null, false).key, 'finance.change.none');
-  assert.equal(changeOf(0, false).key, 'finance.change.same');
+  assert.equal(changeOf(null, false), null);
+  assert.equal(changeOf(0, false)?.key, 'finance.change.same');
 });
 
 test('transaction rows keep the signed cash and ignore the web href', () => {
@@ -146,3 +147,11 @@ test('dues: no server status, and only rows with money still owed survive', () =
   assert.equal(parseDuePurchaseRow({ id: 'p', status: 'VOIDED', outstanding: '5' }), null);
   assert.equal(parseDueExpenseRow({ id: 'e', outstanding: '0' }), null);
 });
+
+test('a negative amount puts the minus before the taka sign', () => {
+  const money = (n: number) => `৳${Math.round(n)}`;
+  assert.equal(signedMoney(-222, money), '-৳222');
+  assert.equal(signedMoney(222, money), '৳222');
+  assert.equal(signedMoney(-0.2, money), '৳0');
+});
+
