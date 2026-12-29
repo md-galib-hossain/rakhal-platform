@@ -488,7 +488,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A tab screen is already shrunk by Android for the keyboard; `KeyboardRoom` there adds the room a second time.** On the Milk tab it left a half-screen gap and hid the focused input. Keep a footer in normal flow and check with the keyboard open on a device.
 
-## 2026-12-29, Claude Code (T-20261229-galib-01)
+## 2026-12-29, Claude Code (T-20261229-galib-03)
 
 - **A `kick({ pull: true })` that arrived while the engine was only sending was thrown away** (the pass cleared the flag though it never pulled), so fresh server values waited for the 5-minute interval. Clear a request flag only where the request is served.
 - **The toast is at the app root, so no page keyboard handling moves it.** Android draws edge to edge: anything pinned to the bottom must add the keyboard height itself.
