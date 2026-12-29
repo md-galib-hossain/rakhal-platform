@@ -141,6 +141,14 @@ describe('Cattle badges (e2e)', () => {
     await put(`/cattle/${dam}/badges`, { hiddenCodes: [] }).expect(200);
     const again = await get(`/cattle/${dam}`).expect(200);
     expect(again.body.data.badge_codes).toEqual(['TOP_MILKER', 'HEALTHY_90']);
+    // Only a repeated badge carries a count.
+    expect(again.body.data.badge_times).toEqual({ TOP_MILKER: 2 });
+    const family = await get(`/cattle/${calf}/pedigree`).expect(200);
+    expect(family.body.data.dam.badge_times).toEqual({ TOP_MILKER: 2 });
+    const all = await get('/cattle').expect(200);
+    expect(
+      all.body.data.find((c: { id: string }) => c.id === dam).badge_times,
+    ).toEqual({ TOP_MILKER: 2 });
   });
 
   it('rejects codes an animal cannot have, repeats and a missing list', async () => {

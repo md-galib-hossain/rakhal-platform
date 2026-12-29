@@ -34,7 +34,8 @@ import {
 } from 'src/common/farm-time/farm-time';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import {
-  shownBadgeCodes,
+  shownBadges,
+  NO_BADGES,
   withTreeBadges,
 } from 'src/modules/rating/application/shown-badges';
 import { getCursorArgs, toCursorPage } from 'src/common/pagination';
@@ -641,7 +642,7 @@ export class CattleService {
       { limit: 1 },
     );
 
-    const badges = await shownBadgeCodes(
+    const badges = await shownBadges(
       this.prisma,
       farmId,
       rows.map((row) => row.id),
@@ -654,7 +655,7 @@ export class CattleService {
           ...this.composeStatus(row, reproCtx),
           next_event: events?.events[0] ?? null,
           upcoming_event_count: events?.total ?? 0,
-          badge_codes: badges.get(row.id) ?? [],
+          ...(badges.get(row.id) ?? NO_BADGES),
         };
       }),
       query,
@@ -707,11 +708,11 @@ export class CattleService {
       });
     }
 
-    const badges = await shownBadgeCodes(this.prisma, farmId, [id]);
+    const badges = await shownBadges(this.prisma, farmId, [id]);
 
     return this.attachDetailPhoto({
       ...this.composeStatus(cattle, reproCtx, breedingsSinceLastSuccess),
-      badge_codes: badges.get(id) ?? [],
+      ...(badges.get(id) ?? NO_BADGES),
     });
   }
 
@@ -1417,11 +1418,11 @@ export class CattleService {
       orderBy: { conceptionDate: 'desc' },
     });
 
-    const badges = await shownBadgeCodes(this.prisma, farmId, [id]);
+    const badges = await shownBadges(this.prisma, farmId, [id]);
 
     return {
       ...this.composeStatus(cattle),
-      badge_codes: badges.get(id) ?? [],
+      ...(badges.get(id) ?? NO_BADGES),
       age: this.calculateAge(cattle.dateOfBirth),
       childrenCount,
       pregnancyStatus: currentPregnancy

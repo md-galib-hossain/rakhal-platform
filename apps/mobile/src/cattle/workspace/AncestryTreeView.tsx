@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
-import type { AnimalBadgeCode } from '../../badges/badge-model.ts';
+import type { AnimalBadgeCode, BadgeTimes } from '../../badges/badge-model.ts';
 import { BadgeStrip } from '../../badges/BadgeStrip.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
@@ -61,6 +61,7 @@ interface InternalNode {
   gender?: string | null;
   farmName?: string | null;
   badgeCodes?: AnimalBadgeCode[];
+  badgeTimes?: BadgeTimes;
   x: number;
   y: number;
   highlight?: boolean;
@@ -113,6 +114,7 @@ export function AncestryTreeView({
       gender: 'FEMALE',
       farmName: pedigree.dam?.farm_name,
       badgeCodes: pedigree.dam?.badgeCodes,
+      badgeTimes: pedigree.dam?.badgeTimes,
       x: motherX,
       y: yParents,
     });
@@ -127,6 +129,7 @@ export function AncestryTreeView({
       gender: 'MALE',
       farmName: pedigree.sire?.farm_name,
       badgeCodes: pedigree.sire?.badgeCodes,
+      badgeTimes: pedigree.sire?.badgeTimes,
       x: fatherX,
       y: yParents,
     });
@@ -149,6 +152,7 @@ export function AncestryTreeView({
       gender: pedigree.self.gender ?? 'FEMALE',
       farmName: pedigree.self.farm_name,
       badgeCodes: pedigree.self.badgeCodes,
+      badgeTimes: pedigree.self.badgeTimes,
       x: selfX,
       y: ySelf,
       highlight: true,
@@ -170,6 +174,7 @@ export function AncestryTreeView({
         gender: s.gender,
         farmName: s.farm_name,
         badgeCodes: s.badgeCodes,
+        badgeTimes: s.badgeTimes,
         x: sx,
         y: ySelf,
       });
@@ -223,6 +228,7 @@ export function AncestryTreeView({
           gender: child.gender,
           farmName: child.farm_name,
         badgeCodes: child.badgeCodes,
+        badgeTimes: child.badgeTimes,
           x: cx,
           y: yOffspring,
         });
@@ -584,6 +590,7 @@ function NodeCard({ node, colors, t, onPress }: NodeCardProps) {
       {/* On the top edge, left of the parent line: the card and the tree keep their sizes. */}
       <BadgeStrip
         codes={node.badgeCodes}
+        times={node.badgeTimes}
         size={16}
         testID={`node-badges-${node.key}`}
         style={{

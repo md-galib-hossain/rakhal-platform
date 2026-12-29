@@ -150,6 +150,7 @@ export function buildPullSpecs(now: number): PullSpec[] {
             // Signed URLs expire; the asset id keys the image cache so a seen photo still shows offline.
             profile_photo: photo ? { asset_id: str(photo.asset_id), thumb_url: str(photo.thumb_url) } : null,
             badge_codes: Array.isArray(row.badge_codes) ? row.badge_codes.filter((c) => typeof c === 'string') : [],
+            badge_times: record(row.badge_times) ?? {},
             updatedAt: row.updatedAt ?? null,
           },
         };

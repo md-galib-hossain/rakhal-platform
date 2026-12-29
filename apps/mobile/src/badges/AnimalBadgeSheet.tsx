@@ -15,7 +15,7 @@ import { useSync } from '../offline/SyncProvider.tsx';
 import { can } from '../permissions/can.ts';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { BadgeArt } from '../scoreboard/BoardArt.tsx';
-import { BADGE_HOW_KEYS, BADGE_KEYS } from '../scoreboard/scoreboard-model.ts';
+import { BADGE_AGAIN_KEYS, BADGE_HOW_KEYS, BADGE_KEYS } from '../scoreboard/scoreboard-model.ts';
 import { useBoardText } from '../scoreboard/useBoardText.ts';
 import { radius, spacing } from '../theme/tokens.ts';
 import { ANIMAL_BADGE_CODES, parseCattleBadges, type AnimalBadgeCode, type EarnedBadge } from './badge-model.ts';
@@ -167,6 +167,9 @@ function Row({ code, earned, children }: { code: AnimalBadgeCode; earned: boolea
         </Text>
         <Text role="caption" color="mutedForeground">
           {t(BADGE_HOW_KEYS[code])}
+        </Text>
+        <Text role="caption" color="mutedForeground">
+          {t(BADGE_AGAIN_KEYS[code])}
         </Text>
         {children}
       </View>
