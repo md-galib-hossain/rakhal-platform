@@ -9,6 +9,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { BarLine, DayHeader, GroupRow, Section } from '../components/display/GroupList.tsx';
@@ -463,10 +464,10 @@ function FinanceContent() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="finance-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: tokens.spacing.sm, rowGap: tokens.spacing.xs }}>
-          <Text role="title" color="foreground" style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }} accessibilityRole="header">
-            {t('finance.title')}
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('finance.tabs.label')} testID="finance-tabs" />
+          </View>
           {filterable ? (
             <PressableSurface
               accessibilityRole="button"
@@ -497,12 +498,8 @@ function FinanceContent() {
                 </View>
               ) : null}
             </PressableSurface>
-          ) : (
-            // Keeps the title row the same height on every tab.
-            <View style={{ height: tokens.touchTarget.min }} />
-          )}
+          ) : null}
         </View>
-        <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('finance.tabs.label')} testID="finance-tabs" />
       </View>
       {/* Soft fog under the sticky controls, as on Purchasing: no shadow (ADR-007). */}
       <View pointerEvents="none" testID="finance-sticky-fog" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
@@ -656,10 +653,6 @@ function FinanceContent() {
     }
   };
 
-  // The first row under the sticky block starts below its fog, so nothing is washed out at rest.
-  const renderRow = ({ item, index }: { item: Row; index: number }) =>
-    index === 1 ? <View style={{ paddingTop: FOG_HEIGHT }}>{renderContent(item)}</View> : renderContent(item);
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-finance">
       <FlatList<Row>
@@ -667,7 +660,7 @@ function FinanceContent() {
         testID="finance-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderContent(item)}</FirstRowGap>}
         ListHeaderComponent={listHeader}
         stickyHeaderIndices={[1]}
         ListFooterComponent={footer}

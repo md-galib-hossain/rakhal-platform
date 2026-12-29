@@ -149,15 +149,22 @@ export class ScoreboardProfileService {
     };
   }
 
-  /** Which badges, never when, for which animal or how often: that would show calvings and herd size. */
+  /**
+   * Which badges, never when, for which animal or how often: that would show calvings and herd size. A badge the farm
+   * hides on an animal does not count for that animal; the farm's profile still lists it if another animal shows it.
+   */
   private async badges(where: Prisma.RatingBadgeWhereInput) {
     const rows = await this.prisma.ratingBadge.findMany({
       where,
-      distinct: ['code'],
+      // One row per badge and animal: what is hidden differs between animals.
+      distinct: ['code', 'cattleId'],
       orderBy: { code: 'asc' },
-      select: { code: true },
+      select: { code: true, cattle: { select: { hiddenBadgeCodes: true } } },
     });
-    return rows.map((b) => b.code);
+    const shown = rows.filter(
+      (b) => !b.cattle?.hiddenBadgeCodes.includes(b.code),
+    );
+    return [...new Set(shown.map((b) => b.code))];
   }
 }
 

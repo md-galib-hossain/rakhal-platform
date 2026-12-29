@@ -227,7 +227,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   );
 
   const controls = (
-    <View style={{ backgroundColor: colors.card, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xs, gap: tokens.spacing.sm, zIndex: 1 }}>
+    <View style={{ backgroundColor: colors.card, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm, gap: tokens.spacing.sm, zIndex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
         <View style={{ flex: 1 }}>
           <SearchField value={f.search} onChangeText={f.setSearch} placeholder={t('feed.search')} testID="feed-search" />
@@ -322,6 +322,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
           ListHeaderComponent={<View style={{ paddingHorizontal: tokens.spacing.md }}>{kpis}</View>}
           renderSectionHeader={() => <View style={{ paddingHorizontal: tokens.spacing.md, backgroundColor: colors.card }}>{controls}</View>}
           stickySectionHeadersEnabled
+          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           keyboardShouldPersistTaps="handled"
           keyExtractor={(c) => c.cattle_id}
           initialNumToRender={10}

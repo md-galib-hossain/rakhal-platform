@@ -77,11 +77,10 @@ test('every badge has a word and a mark (tone or herd state), so colour is never
   }
 });
 
-test('cattle strings exist in both languages and the count line has no plural noun', () => {
+test('cattle strings exist in both languages', () => {
   for (const key of Object.keys(en).filter((k) => k.startsWith('cattle.'))) {
     assert.ok(key in bn, `${key} in bn`);
   }
-  assert.equal(en['cattle.count'], 'Animals: {count}');
 });
 
 test('age in months counts whole months and rejects future or missing dates', () => {

@@ -190,24 +190,14 @@ function ActivityLog() {
             paddingBottom: tokens.spacing.sm,
           }}
         >
-          {/* The badge wraps under the title at large text instead of squeezing it. */}
           <View
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',
               alignItems: 'center',
-              justifyContent: 'space-between',
               gap: tokens.spacing.xs,
             }}
           >
-            <Text
-              role="title"
-              color="foreground"
-              accessibilityRole="header"
-              style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }}
-            >
-              {t('activity.title')}
-            </Text>
             {chain ? (
               <StatusBadge
                 tone={chain.valid ? 'success' : 'destructive'}
@@ -289,6 +279,7 @@ function ActivityLog() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: tokens.spacing.md,
+          paddingTop: tokens.spacing.sm,
           paddingBottom: tokens.spacing.md,
           gap: tokens.spacing.sm,
           flexGrow: 1,

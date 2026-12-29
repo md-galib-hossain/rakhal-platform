@@ -165,9 +165,6 @@ function Scoreboard() {
       <View style={{ gap: tokens.spacing.md, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text role="h1" accessibilityRole="header" style={{ color: art.onStage }}>
-              {t('nav.scoreboard')}
-            </Text>
             {summary ? (
               <Text role="label" style={{ color: art.onStageMuted }} testID="board-season">
                 {month === null
