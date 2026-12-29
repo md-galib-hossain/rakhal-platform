@@ -958,7 +958,8 @@ function SectionHeader({
           gap: 2,
         }}
       >
-        <Text role="label" color="primaryText">
+        {/* One line: Android drops the last Bangla word of a content-sized label that wraps. */}
+        <Text role="label" color="primaryText" numberOfLines={1}>
           {actionLabel}
         </Text>
         <Glyph name="chevronRight" size={16} color="primaryText" />
