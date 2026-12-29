@@ -864,7 +864,7 @@ export function HomeScreen() {
                     ? t('home.finance.offline')
                     : t('home.finance.title')
               }
-              onPress={() => router.push('/(tabs)/more')}
+              onPress={() => router.push('/finance')}
               hasDivider={false}
             />
           ) : (

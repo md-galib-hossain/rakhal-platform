@@ -161,6 +161,8 @@ describe('HomeScreen', () => {
     expect(screen.getByTestId('home-farm-activity')).toBeTruthy();
 
     await waitFor(() => expect(screen.getByTestId('home-finance-net')).toHaveTextContent(/৳75,000/));
+    await fireEvent.press(screen.getByTestId('home-financial-snapshot'));
+    expect(router.push).toHaveBeenLastCalledWith('/finance');
 
     // Livestock State: 9 tiles
     expect(screen.getByTestId('home-state-sick')).toBeTruthy();

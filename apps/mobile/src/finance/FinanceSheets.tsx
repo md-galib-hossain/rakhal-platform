@@ -31,6 +31,7 @@ import {
   type TransactionPeriod,
   type TransactionRow,
 } from './finance-model.ts';
+import { useMoney } from './useMoney.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 
 /* ------------------------------------------------------------------ filter */
@@ -89,11 +90,12 @@ export function FilterSheet<P extends TransactionPeriod>({ visible, periods, per
 export function TransactionSheet({ row, onClose }: { row: TransactionRow | null; onClose: () => void }) {
   const { t } = useLocale();
   const format = useFormat();
+  const money = useMoney();
   if (!row) return null;
   return (
     <PurchasingSheetFrame visible title={t(typeKey(row.type))} subtitle={row.reference ?? undefined} onClose={onClose} testID="finance-transaction">
       {row.reversed ? <StatusBadge tone="neutral" label={t('finance.reversed')} /> : null}
-      <InfoLine label={t('finance.detail.amount')} value={format.moneySafe(row.amount)} strong testID="finance-transaction-amount" />
+      <InfoLine label={t('finance.detail.amount')} value={money(row.amount)} strong testID="finance-transaction-amount" />
       {cashKey(row.cash) === 'finance.cash.none' ? (
         <Text role="label" color="mutedForeground" testID="finance-transaction-cash">
           {t('finance.cash.none')}
@@ -101,7 +103,7 @@ export function TransactionSheet({ row, onClose }: { row: TransactionRow | null;
       ) : (
         <InfoLine
           label={t(cashKey(row.cash))}
-          value={format.moneySafe(Math.abs(row.cash))}
+          value={money(Math.abs(row.cash))}
           tone={row.cash < 0 ? 'destructiveText' : 'primaryText'}
           testID="finance-transaction-cash"
         />
