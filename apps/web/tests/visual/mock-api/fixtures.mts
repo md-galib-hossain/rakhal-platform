@@ -32,7 +32,10 @@ import type { RoleListResult, TeamListResult } from "../../../features/settings/
 import type { OnboardingStatus } from "../../../features/onboarding/types";
 import type { NotificationListResult } from "../../../features/notifications/types";
 import type { ProfileUser } from "../../../features/profile/types";
-import type { ReportDetail, ReportMonth } from "../../../features/reports/types";
+import type { ReportDetail } from "../../../features/reports/types";
+
+// Declared here, not imported: the visual gate type-checks these fixtures against the base build too.
+type ReportMonth = { month: string; report: ReportDetail | null };
 import type { SubscriptionSummary } from "../../../features/subscription/types";
 import type { CursorMeta } from "../../../types/api";
 

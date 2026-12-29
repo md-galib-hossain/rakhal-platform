@@ -14,6 +14,7 @@ paths:
   - apps/web/i18n/messages/**
   - apps/web/tests/**
   - apps/web/lib/query/keys.ts
+  - docs/migration/baseline/web-routes-92e24e8.txt
   - packages/api-client/**
 started: 2026-12-29
 updated: 2026-12-29
