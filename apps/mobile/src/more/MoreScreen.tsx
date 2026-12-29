@@ -205,10 +205,6 @@ export function MoreScreen() {
       style={{ flex: 1, backgroundColor: colors.card }}
       contentContainerStyle={{ padding: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.xl, gap: tokens.spacing.md }}
     >
-      <Text role="title" accessibilityRole="header" style={{ fontWeight: '700' }}>
-        {t('nav.settings')}
-      </Text>
-
       <SettingsGroup>
         <PressableSurface
           testID="more-change-farm"
