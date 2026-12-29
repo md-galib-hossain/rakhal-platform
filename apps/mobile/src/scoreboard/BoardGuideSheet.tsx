@@ -12,7 +12,7 @@ import type { MessageKey } from '../i18n/messages.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { spacing } from '../theme/tokens.ts';
 import { BadgeArt } from './BoardArt.tsx';
-import { BADGE_CODES, BADGE_HOW_KEYS, BADGE_KEYS, GUIDE, PART_KEYS, FARM_PART_KEYS } from './scoreboard-model.ts';
+import { BADGE_AGAIN_KEYS, BADGE_CODES, BADGE_HOW_KEYS, BADGE_KEYS, GUIDE, PART_KEYS, FARM_PART_KEYS } from './scoreboard-model.ts';
 import { useBoardText } from './useBoardText.ts';
 
 function Section({ title, testID, children }: { title: string; testID: string; children: ReactNode }) {
@@ -92,6 +92,9 @@ export function BoardGuideSheet({ visible, onClose }: { visible: boolean; onClos
                 {t(BADGE_KEYS[code])}
               </Text>
               <Text>{t(BADGE_HOW_KEYS[code])}</Text>
+              <Text role="caption" color="mutedForeground">
+                {t(BADGE_AGAIN_KEYS[code])}
+              </Text>
             </View>
           </View>
         ))}

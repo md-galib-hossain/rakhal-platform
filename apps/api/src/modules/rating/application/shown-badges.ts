@@ -1,12 +1,20 @@
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { ANIMAL_BADGE_CODES } from './badge.service';
 
+export interface ShownBadges {
+  badge_codes: string[];
+  /** How often each shown badge was earned; only those earned more than once. */
+  badge_times: Record<string, number>;
+}
+
+export const NO_BADGES: ShownBadges = { badge_codes: [], badge_times: {} };
+
 /** The earned badges each animal shows, in a fixed order. One read for any number of animals. */
-export async function shownBadgeCodes(
+export async function shownBadges(
   prisma: PrismaService,
   farmId: string,
   cattleIds: readonly string[],
-): Promise<Map<string, string[]>> {
+): Promise<Map<string, ShownBadges>> {
   if (cattleIds.length === 0) return new Map();
   const rows = await prisma.cattle.findMany({
     where: { farmId, id: { in: [...new Set(cattleIds)] } },
@@ -18,17 +26,27 @@ export async function shownBadgeCodes(
   });
   return new Map(
     rows.map((row) => {
-      const earned = new Set((row.ratingBadges ?? []).map((b) => b.code));
+      const times: Record<string, number> = {};
+      for (const { code } of row.ratingBadges ?? [])
+        times[code] = (times[code] ?? 0) + 1;
       const hidden = new Set(row.hiddenBadgeCodes ?? []);
+      const codes = ANIMAL_BADGE_CODES.filter(
+        (c) => times[c] && !hidden.has(c),
+      );
       return [
         row.id,
-        ANIMAL_BADGE_CODES.filter((c) => earned.has(c) && !hidden.has(c)),
+        {
+          badge_codes: codes,
+          badge_times: Object.fromEntries(
+            codes.filter((c) => times[c] > 1).map((c) => [c, times[c]]),
+          ),
+        },
       ];
     }),
   );
 }
 
-/** Adds `badge_codes` to every animal node of a family tree (any depth; nodes may be shared between branches). */
+/** Adds `badge_codes` and `badge_times` to every animal node of a family tree (any depth; nodes may be shared between branches). */
 export async function withTreeBadges<T>(
   prisma: PrismaService,
   farmId: string,
@@ -46,11 +64,12 @@ export async function withTreeBadges<T>(
     Object.values(node).forEach(walk);
   };
   walk(tree);
-  const codes = await shownBadgeCodes(
+  const badges = await shownBadges(
     prisma,
     farmId,
     nodes.map((n) => n.id),
   );
-  for (const node of nodes) node.badge_codes = codes.get(node.id) ?? [];
+  for (const node of nodes)
+    Object.assign(node, badges.get(node.id) ?? NO_BADGES);
   return tree;
 }

@@ -414,7 +414,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
         {/* 2. Top 4-Stat Metric Row */}
         <WorkspaceStats detail={detail} />
         <AqrRow score={detail.aqrScore} onPress={() => setAqrOpen(true)} />
-        <BadgesRow codes={detail.badgeCodes} onPress={() => setBadgesOpen(true)} />
+        <BadgesRow codes={detail.badgeCodes} times={detail.badgeTimes} onPress={() => setBadgesOpen(true)} />
 
         {/* 3. Section Switcher Tabs */}
         <SectionSwitcher

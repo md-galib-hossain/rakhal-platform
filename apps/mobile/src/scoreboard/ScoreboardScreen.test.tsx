@@ -122,7 +122,9 @@ describe('ScoreboardScreen', () => {
     await waitFor(() => expect(screen.getByText('21 more days of milk records to the 30-day badge')).toBeTruthy());
     expect(screen.getAllByText('Not earned yet')).toHaveLength(7);
     expect(screen.getByText('Log milk 30 days in a row')).toBeTruthy();
-    expect(screen.queryByText('Log milk 7 days in a row')).toBeNull();
+    // Every badge says how it is earned and what starts over, earned ones too.
+    expect(screen.getByText('Log milk 7 days in a row')).toBeTruthy();
+    expect(screen.getAllByText('Earned once and kept forever. A missed day starts the count again from 0.')).toHaveLength(3);
   });
 
   it.each([

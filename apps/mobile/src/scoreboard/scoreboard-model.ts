@@ -352,6 +352,18 @@ export const BADGE_HOW_KEYS: Record<BadgeCode, MessageKey> = {
   SEASON_TOP3: 'board.badgeHow.seasonTop3',
 };
 
+/** Whether a badge can be earned again, and what starts over. */
+export const BADGE_AGAIN_KEYS: Record<BadgeCode, MessageKey> = {
+  TOP_MILKER: 'board.badgeAgain.topMilker',
+  MOST_IMPROVED: 'board.badgeAgain.mostImproved',
+  HEALTHY_90: 'board.badgeAgain.healthy90',
+  HEALTHY_CALVING: 'board.badgeAgain.healthyCalving',
+  STREAK_7: 'board.badgeAgain.streak7',
+  STREAK_30: 'board.badgeAgain.streak30',
+  STREAK_100: 'board.badgeAgain.streak100',
+  SEASON_TOP3: 'board.badgeAgain.seasonTop3',
+};
+
 /** Every badge there is, each with the times it was earned (newest first), earned ones first. */
 export function badgeShelf(badges: readonly Badge[]): { code: BadgeCode; earned: Badge[] }[] {
   const shelf = BADGE_CODES.map((code) => ({ code, earned: badges.filter((b) => b.code === code) }));

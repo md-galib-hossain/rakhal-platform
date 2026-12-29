@@ -9,7 +9,7 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import { boardArt as art } from '../theme/mobile-only.ts';
 import { radius, spacing } from '../theme/tokens.ts';
 import { BadgeArt, FlameArt } from './BoardArt.tsx';
-import { BADGE_HOW_KEYS, BADGE_KEYS, badgeShelf, monthLabel, nextStreakGoal, type Badge } from './scoreboard-model.ts';
+import { BADGE_AGAIN_KEYS, BADGE_HOW_KEYS, BADGE_KEYS, badgeShelf, monthLabel, nextStreakGoal, type Badge } from './scoreboard-model.ts';
 import { useBoardText } from './useBoardText.ts';
 
 const MONTH = /^\d{4}-\d{2}$/;
@@ -84,11 +84,14 @@ export function BadgeSheet({ visible, badges, streakDays, onClose }: { visible: 
                   <Text role="caption" weight="semibold" style={{ textAlign: 'center', width: '100%' }}>
                     {t('board.notYet')}
                   </Text>
-                  <Text role="caption" style={{ textAlign: 'center', width: '100%' }}>
-                    {t(BADGE_HOW_KEYS[code])}
-                  </Text>
                 </>
               )}
+              <Text role="caption" style={{ textAlign: 'center', width: '100%' }}>
+                {t(BADGE_HOW_KEYS[code])}
+              </Text>
+              <Text role="caption" color="mutedForeground" style={{ textAlign: 'center', width: '100%' }}>
+                {t(BADGE_AGAIN_KEYS[code])}
+              </Text>
             </View>
           );
         })}

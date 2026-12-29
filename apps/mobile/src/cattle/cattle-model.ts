@@ -5,7 +5,7 @@
  * `CattleListItem`, and decides which ONE status the list badge shows. The server sends enum strings; an unknown
  * value is kept as text (shown humanized) so a new server status never hides an animal or crashes a screen.
  */
-import { toBadgeCodes, type AnimalBadgeCode } from '../badges/badge-model.ts';
+import { toBadgeCodes, toBadgeTimes, type AnimalBadgeCode, type BadgeTimes } from '../badges/badge-model.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import type { HerdState, StatusTone } from '../components/display/status-style.ts';
 
@@ -48,6 +48,7 @@ export interface CattleListItem {
   photo?: CattlePhoto | null;
   /** Earned badges the farm shows. */
   badgeCodes?: AnimalBadgeCode[];
+  badgeTimes?: BadgeTimes;
   nextEvent: CattleNextEvent | null;
   updatedAt: string | null;
 }
@@ -124,6 +125,7 @@ export function toCattleItem(row: Record<string, unknown>): CattleListItem | nul
         : [],
     photo: toPhoto(row.profile_photo),
     badgeCodes: toBadgeCodes(row.badge_codes),
+    badgeTimes: toBadgeTimes(row.badge_times),
     nextEvent,
     updatedAt: text(row.updatedAt),
   };

@@ -61,6 +61,7 @@ test('cattle are pulled page by page by cursor and projected to what the screens
     nextEvent: null,
     profile_photo: null,
     badge_codes: [],
+    badge_times: {},
     updatedAt: null,
   });
 });
@@ -83,6 +84,7 @@ test('cattle projection enriches aqrScore, weight, shed, lactation and nextEvent
     },
     upcoming_event_count: 2,
     badge_codes: ['TOP_MILKER'],
+    badge_times: { TOP_MILKER: 3 },
     profile_photo: { asset_id: 'a1', thumb_url: 'https://files.test/t', full_url: null, expires_at: '2026-11-15T00:15:00Z' },
   });
   const { api } = createFakeApi(() => page([enrichedCow]));
@@ -119,6 +121,7 @@ test('cattle projection enriches aqrScore, weight, shed, lactation and nextEvent
     },
     profile_photo: { asset_id: 'a1', thumb_url: 'https://files.test/t' },
     badge_codes: ['TOP_MILKER'],
+    badge_times: { TOP_MILKER: 3 },
     updatedAt: null,
   });
 });

@@ -119,7 +119,7 @@ export const CattleCard = memo(function CattleCard({
     outputRange: ['0deg', '180deg'],
   });
 
-  const badgeNames = useBadgeNames(item.badgeCodes);
+  const badgeNames = useBadgeNames(item.badgeCodes, item.badgeTimes);
   const cardTestID = testID ?? `cattle-row-${item.id}`;
   const initial = (item.name?.trim() || item.tagNumber || 'C').charAt(0).toUpperCase();
   const tint = avatarTint(item.id, colors);
@@ -356,7 +356,7 @@ export const CattleCard = memo(function CattleCard({
                 </>
               ) : null}
             </View>
-            <BadgeStrip codes={item.badgeCodes} testID={`${cardTestID}-badges`} />
+            <BadgeStrip codes={item.badgeCodes} times={item.badgeTimes} testID={`${cardTestID}-badges`} />
           </View>
 
           {/* Right: Prominent AQR Score Box. Screen readers get the same sheet from the animal's page. */}

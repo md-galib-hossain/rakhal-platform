@@ -20,6 +20,15 @@ export function toBadgeCodes(value: unknown): AnimalBadgeCode[] {
   return Array.isArray(value) ? value.filter(isCode) : [];
 }
 
+/** How often each badge was earned; only repeated ones are listed. */
+export type BadgeTimes = Partial<Record<AnimalBadgeCode, number>>;
+
+/** `badge_times` of a cattle payload or cached row; an older server sends none. */
+export function toBadgeTimes(value: unknown): BadgeTimes {
+  if (!value || typeof value !== 'object') return {};
+  return Object.fromEntries(Object.entries(value).filter(([code, n]) => isCode(code) && typeof n === 'number' && n > 1));
+}
+
 /** `GET`/`PUT /cattle/:id/badges`. Throws on another shape, so it is never shown as "nothing earned". */
 export function parseCattleBadges(data: unknown): EarnedBadge[] {
   const list = (data as { badges?: unknown } | null)?.badges;
