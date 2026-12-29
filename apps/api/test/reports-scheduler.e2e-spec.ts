@@ -32,11 +32,12 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
   let farmB: ThrowawayOwner; // not entitled, then suspended
   let proPlanId: string;
   let weeklyTemplateId: string;
+  let monthlyTemplateId: string;
   const enqueue = jest.fn().mockResolvedValue(undefined);
   const V2 = 98;
   // Far-future "now" values so the temporary template v2 (effectiveFrom 2099) is invisible to the live API.
   const FUTURE_FIRST = new Date('2099-01-05T12:00:00Z');
-  const FUTURE_NEXT = new Date('2099-01-12T12:00:00Z');
+  const FUTURE_NEXT = new Date('2099-02-05T12:00:00Z');
   const NOW = new Date('2026-10-24T10:00:00Z');
 
   const sweepA = (now: Date) =>
@@ -70,7 +71,7 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
 
   const purgeLeftovers = async () => {
     const tv = await prisma.reportTemplateVersion.findMany({
-      where: { type: 'WEEKLY', version: V2 },
+      where: { type: 'MONTHLY', version: V2 },
       select: { id: true },
     });
     for (const t of tv) {
@@ -121,6 +122,13 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
       })
     ).id;
 
+    monthlyTemplateId = (
+      await prisma.reportTemplateVersion.findFirstOrThrow({
+        where: { type: 'MONTHLY', version: 1 },
+        select: { id: true },
+      })
+    ).id;
+
     farmA = await createThrowawayOwner(ctx, prisma, 'RPT10 e2e farm A');
     farmB = await createThrowawayOwner(ctx, prisma, 'RPT10 e2e farm B');
     // Old enough that the fixed test periods are not "before the farm existed".
@@ -156,29 +164,29 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
     it('re-queues a FAILED scheduled report under the cap and leaves an exhausted one FAILED', async () => {
       await sweepA(NOW);
       const rows = await reportsOf(farmA.farmId);
-      const weekly = rows.filter((r) => r.type === 'WEEKLY');
+      const monthly = rows.filter((r) => r.type === 'MONTHLY');
       await prisma.report.update({
-        where: { id: weekly[0].id },
+        where: { id: monthly[0].id },
         data: { status: 'FAILED', manualRetries: 1 },
       });
       await prisma.report.update({
-        where: { id: weekly[1].id },
+        where: { id: monthly[1].id },
         data: { status: 'FAILED', manualRetries: 2 },
       });
       enqueue.mockClear();
       const res = await sweepA(NOW);
       expect(res).toMatchObject({ retriedFailed: 1, failedExhausted: 1 });
-      expect(enqueue).toHaveBeenCalledWith(weekly[0].id);
+      expect(enqueue).toHaveBeenCalledWith(monthly[0].id);
       const after = await prisma.report.findMany({
-        where: { id: { in: [weekly[0].id, weekly[1].id] } },
+        where: { id: { in: [monthly[0].id, monthly[1].id] } },
         select: { id: true, status: true, manualRetries: true },
       });
       const byId = new Map(after.map((r) => [r.id, r]));
-      expect(byId.get(weekly[0].id)).toMatchObject({
+      expect(byId.get(monthly[0].id)).toMatchObject({
         status: 'QUEUED',
         manualRetries: 2,
       });
-      expect(byId.get(weekly[1].id)).toMatchObject({
+      expect(byId.get(monthly[1].id)).toMatchObject({
         status: 'FAILED',
         manualRetries: 2,
       });
@@ -188,20 +196,18 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
       const first = await sweepA(NOW);
       expect(first).toMatchObject({
         farms: 1,
-        created: 4,
+        created: 2,
         alreadyExists: 0,
         errors: 0,
       });
       const second = await sweepA(NOW);
-      expect(second).toMatchObject({ created: 0, alreadyExists: 4 });
+      expect(second).toMatchObject({ created: 0, alreadyExists: 2 });
 
       const rows = await reportsOf(farmA.farmId);
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(2);
       expect(rows.map((r) => `${r.type}:${r.periodStartDate}`).sort()).toEqual([
         'MONTHLY:2026-08-01',
         'MONTHLY:2026-09-01',
-        'WEEKLY:2026-10-05',
-        'WEEKLY:2026-10-12',
       ]);
       for (const r of rows) {
         expect(r).toMatchObject({
@@ -217,26 +223,26 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
           `${farmA.farmId}:${r.type}:${r.periodStartDate}:v1`,
         );
       }
-      expect(enqueue).toHaveBeenCalledTimes(4);
+      expect(enqueue).toHaveBeenCalledTimes(2);
     });
 
     it('two concurrent sweeps still create one report per period', async () => {
       const [a, b] = await Promise.all([sweepA(NOW), sweepA(NOW)]);
-      expect(a.created + b.created).toBe(4);
+      expect(a.created + b.created).toBe(2);
       expect(
         await prisma.report.count({ where: { farmId: farmA.farmId } }),
-      ).toBe(4);
+      ).toBe(2);
     });
 
     it('a template version published between periods applies to the next period only', async () => {
       const v2 = await prisma.reportTemplateVersion.create({
         data: {
-          type: 'WEEKLY',
+          type: 'MONTHLY',
           version: V2,
           effectiveFrom: new Date('2099-01-06T00:00:00Z'),
           definition: (
             await prisma.reportTemplateVersion.findUniqueOrThrow({
-              where: { id: weeklyTemplateId },
+              where: { id: monthlyTemplateId },
               select: { definition: true },
             })
           ).definition as object,
@@ -244,17 +250,17 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
       });
       await sweepA(FUTURE_FIRST); // v1 still the latest effective version
       const before = await prisma.report.findMany({
-        where: { farmId: farmA.farmId, type: 'WEEKLY' },
+        where: { farmId: farmA.farmId, type: 'MONTHLY' },
         select: { periodStartDate: true, templateVersionId: true },
       });
       expect(before).toHaveLength(2);
       expect(
-        before.every((r) => r.templateVersionId === weeklyTemplateId),
+        before.every((r) => r.templateVersionId === monthlyTemplateId),
       ).toBe(true);
 
       await sweepA(FUTURE_NEXT); // v2 is now effective
       const after = await prisma.report.findMany({
-        where: { farmId: farmA.farmId, type: 'WEEKLY' },
+        where: { farmId: farmA.farmId, type: 'MONTHLY' },
         select: {
           periodStartDate: true,
           templateVersionId: true,
@@ -268,7 +274,7 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
       expect(byVersion).toHaveLength(1);
       expect(byVersion[0].scheduledKey).toMatch(new RegExp(`:v${V2}$`));
       expect(
-        after.filter((r) => r.templateVersionId === weeklyTemplateId),
+        after.filter((r) => r.templateVersionId === monthlyTemplateId),
       ).toHaveLength(2);
     });
 
@@ -286,7 +292,7 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
         data: {
           farmId: farmA.farmId,
           cattleId: cow.id,
-          logDate: new Date('2026-10-14T00:00:00Z'),
+          logDate: new Date('2026-09-14T00:00:00Z'),
           session: 'MORNING',
           yieldL: 8,
           disposition: 'SALEABLE',
@@ -294,33 +300,63 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
           createdBy: farmA.userId,
         },
       });
-      // Week 12-18 Oct closes at 2026-10-18T18:00Z (Dhaka); template wait is 6 h.
-      const inside = await sweepA(new Date('2026-10-18T19:00:00Z'));
+      // September closes at 2026-09-30T18:00Z (Dhaka); template wait is 6 h.
+      const inside = await sweepA(new Date('2026-09-30T19:00:00Z'));
       expect(inside.deferred).toBe(1);
       expect(
         await prisma.report.count({
           where: {
             farmId: farmA.farmId,
-            type: 'WEEKLY',
-            periodStartDate: '2026-10-12',
+            type: 'MONTHLY',
+            periodStartDate: '2026-09-01',
           },
         }),
       ).toBe(0);
 
-      const after = await sweepA(new Date('2026-10-19T01:00:00Z'));
+      const after = await sweepA(new Date('2026-10-01T01:00:00Z'));
       expect(after.deferred).toBe(0);
       expect(
         await prisma.report.count({
           where: {
             farmId: farmA.farmId,
-            type: 'WEEKLY',
-            periodStartDate: '2026-10-12',
+            type: 'MONTHLY',
+            periodStartDate: '2026-09-01',
           },
         }),
       ).toBe(1);
 
       await prisma.milkLogEntry.deleteMany({ where: { farmId: farmA.farmId } });
       await prisma.cattle.deleteMany({ where: { farmId: farmA.farmId } });
+    });
+
+    it('a month the user opened suppresses the scheduled report only when it includes finance', async () => {
+      const opened = (periodStartDate: string, includesFinance: boolean) =>
+        prisma.report.create({
+          data: {
+            farmId: farmA.farmId,
+            origin: 'ON_DEMAND',
+            type: 'MONTHLY',
+            templateVersionId: monthlyTemplateId,
+            periodStart: new Date(`${periodStartDate}T00:00:00Z`),
+            periodEnd: new Date(`${periodStartDate}T00:00:00Z`),
+            periodStartDate,
+            periodEndDate: periodStartDate,
+            timezone: 'Asia/Dhaka',
+            scope: { kind: 'ALL_ELIGIBLE' },
+            selectedMetricIds: [],
+            includesFinance,
+            status: 'COMPLETED',
+          },
+        });
+      await opened('2026-09-01', true);
+      await opened('2026-08-01', false);
+      const res = await sweepA(NOW);
+      expect(res).toMatchObject({ created: 1, alreadyExists: 1, errors: 0 });
+      const scheduled = await prisma.report.findMany({
+        where: { farmId: farmA.farmId, origin: 'SCHEDULED' },
+        select: { periodStartDate: true },
+      });
+      expect(scheduled).toEqual([{ periodStartDate: '2026-08-01' }]);
     });
 
     it('skips a farm that is not entitled, and a suspended farm', async () => {
@@ -474,8 +510,8 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
         const target = await prisma.report.findFirstOrThrow({
           where: {
             farmId: farmA.farmId,
-            type: 'WEEKLY',
-            periodStartDate: '2026-10-12',
+            type: 'MONTHLY',
+            periodStartDate: '2026-09-01',
           },
         });
         await prisma.report.update({
@@ -517,8 +553,8 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
           await prisma.report.count({
             where: {
               farmId: farmA.farmId,
-              type: 'WEEKLY',
-              periodStartDate: '2026-10-12',
+              type: 'MONTHLY',
+              periodStartDate: '2026-09-01',
             },
           }),
         ).toBe(1);
@@ -534,8 +570,8 @@ describe('Reports v2 scheduler + retention (e2e)', () => {
         const target = await prisma.report.findFirstOrThrow({
           where: {
             farmId: farmA.farmId,
-            type: 'WEEKLY',
-            periodStartDate: '2026-10-05',
+            type: 'MONTHLY',
+            periodStartDate: '2026-08-01',
           },
         });
         await prisma.report.update({

@@ -14,43 +14,44 @@ const base = (
   now: new Date('2026-10-24T10:00:00Z'),
   farmTimezone: 'Asia/Dhaka',
   farmCreatedAt: OLD_FARM,
-  templates: { WEEKLY: { version: 1 }, MONTHLY: { version: 1 } },
+  templates: { MONTHLY: { version: 1 } },
   ...over,
 });
 
-const starts = (r: ReturnType<typeof decideScheduledRuns>, type: string) =>
-  r.due.filter((d) => d.type === type).map((d) => d.period.startDate);
+const starts = (r: ReturnType<typeof decideScheduledRuns>) =>
+  r.due.map((d) => d.period.startDate);
 
 describe('decideScheduledRuns', () => {
-  it('returns the current closed period and the previous one, per type, newest first', () => {
+  it('returns the current closed month and the previous one, newest first', () => {
     const r = decideScheduledRuns(base({}));
-    expect(starts(r, 'WEEKLY')).toEqual(['2026-10-12', '2026-10-05']);
-    expect(starts(r, 'MONTHLY')).toEqual(['2026-09-01', '2026-08-01']);
-    expect(r.due[0].scheduledKey).toBe(`${FARM}:WEEKLY:2026-10-12:v1`);
+    expect(starts(r)).toEqual(['2026-09-01', '2026-08-01']);
+    expect(r.due.map((d) => d.type)).toEqual(['MONTHLY', 'MONTHLY']);
+    expect(r.due[0].scheduledKey).toBe(`${FARM}:MONTHLY:2026-09-01:v1`);
   });
 
   it('reports the period just outside the window as a missed candidate, not as due', () => {
     const r = decideScheduledRuns(base({}));
     expect(r.missedCandidates).toEqual([
-      { type: 'WEEKLY', periodStartDate: '2026-09-28' },
       { type: 'MONTHLY', periodStartDate: '2026-07-01' },
     ]);
   });
 
-  it('skips a type with no template', () => {
+  it('schedules nothing without a monthly template', () => {
+    expect(decideScheduledRuns(base({ templates: {} })).due).toEqual([]);
+  });
+
+  it('uses the template version in the scheduled key', () => {
     const r = decideScheduledRuns(
       base({ templates: { MONTHLY: { version: 3 } } }),
     );
-    expect(starts(r, 'WEEKLY')).toEqual([]);
     expect(r.due[0].scheduledKey).toBe(`${FARM}:MONTHLY:2026-09-01:v3`);
   });
 
   it('skips periods that ended before the farm existed, with no missed candidate', () => {
     const r = decideScheduledRuns(
-      base({ farmCreatedAt: new Date('2026-10-15T00:00:00Z') }),
+      base({ farmCreatedAt: new Date('2026-09-15T00:00:00Z') }),
     );
-    expect(starts(r, 'WEEKLY')).toEqual(['2026-10-12']);
-    expect(starts(r, 'MONTHLY')).toEqual([]);
+    expect(starts(r)).toEqual(['2026-09-01']);
     expect(r.missedCandidates).toEqual([]);
   });
 
@@ -59,64 +60,25 @@ describe('decideScheduledRuns', () => {
     expect(decideScheduledRuns(base({ farmCreatedAt: now })).due).toEqual([]);
   });
 
-  describe('week boundary (Asia/Dhaka, UTC+6)', () => {
-    it('is due exactly at Monday 00:00 local', () => {
-      const r = decideScheduledRuns(
-        base({ now: new Date('2026-10-18T18:00:00Z') }),
-      );
-      expect(starts(r, 'WEEKLY')[0]).toBe('2026-10-12');
-    });
-    it('is not due one second earlier', () => {
-      const r = decideScheduledRuns(
-        base({ now: new Date('2026-10-18T17:59:59Z') }),
-      );
-      expect(starts(r, 'WEEKLY')[0]).toBe('2026-10-05');
-    });
-    it('uses the farm-local date even when the UTC date is still Sunday', () => {
-      const r = decideScheduledRuns(
-        base({ now: new Date('2026-10-18T20:00:00Z') }),
-      );
-      expect(starts(r, 'WEEKLY')[0]).toBe('2026-10-12');
-    });
-  });
+  describe('farm-local month boundary', () => {
+    const newest = (farmTimezone: string, now: string) =>
+      starts(
+        decideScheduledRuns(base({ farmTimezone, now: new Date(now) })),
+      )[0];
 
-  describe('Pacific/Kiritimati (UTC+14)', () => {
-    const tz = 'Pacific/Kiritimati';
-    it('is already Monday locally while UTC is Sunday', () => {
-      const r = decideScheduledRuns(
-        base({ farmTimezone: tz, now: new Date('2026-10-18T10:30:00Z') }),
-      );
-      expect(starts(r, 'WEEKLY')[0]).toBe('2026-10-12');
+    it('Pacific/Kiritimati (UTC+14) is in the next month while UTC is not', () => {
+      const tz = 'Pacific/Kiritimati';
+      expect(newest(tz, '2026-10-31T10:00:00Z')).toBe('2026-10-01');
+      expect(newest(tz, '2026-10-31T09:59:59Z')).toBe('2026-09-01');
     });
-    it('is not due before local midnight', () => {
-      const r = decideScheduledRuns(
-        base({ farmTimezone: tz, now: new Date('2026-10-18T09:59:59Z') }),
-      );
-      expect(starts(r, 'WEEKLY')[0]).toBe('2026-10-05');
-    });
-  });
 
-  describe('America/New_York DST', () => {
-    const tz = 'America/New_York';
-    it('fall-back week (ends Sun 1 Nov) is due at 05:00Z Monday, not 04:00Z', () => {
-      const on = decideScheduledRuns(
-        base({ farmTimezone: tz, now: new Date('2026-11-02T05:00:00Z') }),
-      );
-      expect(starts(on, 'WEEKLY')[0]).toBe('2026-10-26');
-      const before = decideScheduledRuns(
-        base({ farmTimezone: tz, now: new Date('2026-11-02T04:59:59Z') }),
-      );
-      expect(starts(before, 'WEEKLY')[0]).toBe('2026-10-19');
-    });
-    it('spring-forward week (ends Sun 8 Mar) is due at 04:00Z Monday', () => {
-      const on = decideScheduledRuns(
-        base({ farmTimezone: tz, now: new Date('2026-03-09T04:00:00Z') }),
-      );
-      expect(starts(on, 'WEEKLY')[0]).toBe('2026-03-02');
-      const before = decideScheduledRuns(
-        base({ farmTimezone: tz, now: new Date('2026-03-09T03:59:59Z') }),
-      );
-      expect(starts(before, 'WEEKLY')[0]).toBe('2026-02-23');
+    it('America/New_York is due at its own offset across DST', () => {
+      const tz = 'America/New_York';
+      // 1 Nov 00:00 is still daylight time (04:00Z); 1 Mar 00:00 is standard time (05:00Z).
+      expect(newest(tz, '2026-11-01T04:00:00Z')).toBe('2026-10-01');
+      expect(newest(tz, '2026-11-01T03:59:59Z')).toBe('2026-09-01');
+      expect(newest(tz, '2026-03-01T05:00:00Z')).toBe('2026-02-01');
+      expect(newest(tz, '2026-03-01T04:59:59Z')).toBe('2026-01-01');
     });
   });
 
@@ -125,8 +87,7 @@ describe('decideScheduledRuns', () => {
       const r = decideScheduledRuns(
         base({ now: new Date('2027-01-03T10:00:00Z') }),
       );
-      expect(starts(r, 'MONTHLY')).toEqual(['2026-12-01', '2026-11-01']);
-      expect(starts(r, 'WEEKLY')[0]).toBe('2026-12-21');
+      expect(starts(r)).toEqual(['2026-12-01', '2026-11-01']);
     });
     it('handles February (28 days) and leap February (29 days)', () => {
       const plain = decideScheduledRuns(
@@ -145,21 +106,17 @@ describe('decideScheduledRuns', () => {
       const on = decideScheduledRuns(
         base({ now: new Date('2026-10-31T18:00:00Z') }),
       );
-      expect(starts(on, 'MONTHLY')[0]).toBe('2026-10-01');
+      expect(starts(on)[0]).toBe('2026-10-01');
       const before = decideScheduledRuns(
         base({ now: new Date('2026-10-31T17:59:59Z') }),
       );
-      expect(starts(before, 'MONTHLY')[0]).toBe('2026-09-01');
+      expect(starts(before)[0]).toBe('2026-09-01');
     });
   });
 
   it('honours a custom catch-up window', () => {
     const r = decideScheduledRuns(base({ catchUpPeriods: 3 }));
-    expect(starts(r, 'WEEKLY')).toEqual([
-      '2026-10-12',
-      '2026-10-05',
-      '2026-09-28',
-    ]);
+    expect(starts(r)).toEqual(['2026-09-01', '2026-08-01', '2026-07-01']);
   });
 
   it('throws on an invalid timezone so the sweep can count a farm error', () => {

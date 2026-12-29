@@ -64,7 +64,7 @@ const emptyResult = (): ScheduleSweepResult => ({
 /**
  * Hourly scheduled-report sweep (RPT-10, EPIC_REPORTS section 4). Idempotent: the unique `Report.scheduledKey`
  * is the claim, so repeated or concurrent sweeps (several instances) create one row per
- * farm/type/period/template version. A period that already has a scheduled report under ANY template version
+ * farm/type/period/template version (MONTHLY only). A period that already has a scheduled report under ANY template version
  * is treated as existing: a newer template version affects future periods only.
  * Logs and returns counts only, never farm names or report content.
  */
@@ -152,6 +152,7 @@ export class ReportScheduleService {
       where: {
         farmId: farm.id,
         origin: 'SCHEDULED',
+        type: { in: [...SCHEDULED_TYPES] },
         periodStartDate: {
           in: [
             ...due.map((d) => d.period.startDate),
@@ -264,36 +265,56 @@ export class ReportScheduleService {
     return count > 0;
   }
 
-  /** Returns the new id, or null when the unique scheduledKey already exists. */
+  /**
+   * Returns the new id, or null when the period is already covered: the unique scheduledKey exists, or a
+   * user opened the month themselves and that report includes finance. Holds the same per-farm lock as
+   * the API so the two cannot both insert.
+   */
   private async createRow(
     farmId: string,
     run: DueScheduledRun,
     template: LoadedTemplate,
   ): Promise<string | null> {
     try {
-      const row = await this.prisma.report.create({
-        data: {
-          farmId,
-          origin: 'SCHEDULED',
-          type: run.type,
-          templateVersionId: template.id,
-          periodStart: new Date(run.period.start),
-          periodEnd: new Date(run.period.end),
-          periodStartDate: run.period.startDate,
-          periodEndDate: run.period.endDate,
-          timezone: run.period.timezone,
-          scope: { kind: 'ALL_ELIGIBLE' },
-          selectedMetricIds: template.metricIds,
-          // EPIC_REPORTS section 10: scheduled reports include finance; visible only to finance.read holders.
-          includesFinance: true,
-          status: 'QUEUED',
-          requestedBy: null,
-          scheduledKey: run.scheduledKey,
-          expiresAt: null,
-        },
-        select: { id: true },
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reports:${farmId}`}))`;
+        const opened = await tx.report.count({
+          where: {
+            farmId,
+            origin: 'ON_DEMAND',
+            type: run.type,
+            periodStartDate: run.period.startDate,
+            includesFinance: true,
+            status: { not: 'FAILED' },
+            deletedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+        });
+        if (opened > 0) return null;
+        const row = await tx.report.create({
+          data: {
+            farmId,
+            origin: 'SCHEDULED',
+            type: run.type,
+            templateVersionId: template.id,
+            periodStart: new Date(run.period.start),
+            periodEnd: new Date(run.period.end),
+            periodStartDate: run.period.startDate,
+            periodEndDate: run.period.endDate,
+            timezone: run.period.timezone,
+            scope: { kind: 'ALL_ELIGIBLE' },
+            selectedMetricIds: template.metricIds,
+            // EPIC_REPORTS section 10: scheduled reports include finance; visible only to finance.read holders.
+            includesFinance: true,
+            status: 'QUEUED',
+            requestedBy: null,
+            scheduledKey: run.scheduledKey,
+            expiresAt: null,
+          },
+          select: { id: true },
+        });
+        return row.id;
       });
-      return row.id;
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&

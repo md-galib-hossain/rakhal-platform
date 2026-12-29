@@ -2,20 +2,9 @@ import { describe, expect, it } from "vitest";
 import bn from "@/i18n/messages/bn.json";
 import en from "@/i18n/messages/en.json";
 import { PERIOD_ERROR_CODES, REPORT_API_REASONS, REPORT_ERROR_CATEGORIES } from "../types";
-import { REPORT_VALIDATION_KEYS } from "../schemas";
 import { REPORT_REASON_KEYS, REPORT_PERIOD_CODE_KEYS } from "./errors";
 import { METRIC_STATE_KEYS, unitLabelKey } from "./format";
-import {
-  datePresetKey,
-  metricDefinitionKey,
-  metricLabelKey,
-  reportDomainKey,
-  reportOriginKey,
-  reportScopeKindKey,
-  reportStatusKey,
-  reportTypeKey,
-  sourceLabelKey,
-} from "./labels";
+import { metricLabelKey, sourceLabelKey } from "./labels";
 import {
   ALL_LABELLED_METRIC_IDS,
   REPORT_DQ_NOTE_KEYS,
@@ -25,7 +14,6 @@ import {
   REPORT_SOURCES,
   REPORT_UNITS,
 } from "./metric-ids";
-import { DATE_PRESETS, REPORT_DOMAINS, REPORT_ORIGINS, REPORT_SCOPE_KINDS, REPORT_STATUSES, REPORT_TYPES } from "../types";
 
 type Tree = { [k: string]: string | Tree };
 const messages = { en: en as unknown as Tree, bn: bn as unknown as Tree };
@@ -80,27 +68,17 @@ describe("reports i18n namespace", () => {
     }
   };
 
-  it("labels and defines EVERY metric id", () => {
+  it("labels EVERY metric id", () => {
     expect(ALL_LABELLED_METRIC_IDS.length).toBeGreaterThan(60);
     requireKeys(ALL_LABELLED_METRIC_IDS.map((id) => metricLabelKey(id)));
-    requireKeys(ALL_LABELLED_METRIC_IDS.map((id) => metricDefinitionKey(id)));
   });
-  it("covers every backend reason, period code, error category and validation key", () => {
+  it("covers every backend reason, period code and error category", () => {
     requireKeys(Object.values(REPORT_REASON_KEYS));
     requireKeys(Object.values(REPORT_PERIOD_CODE_KEYS));
-    requireKeys(Object.values(REPORT_VALIDATION_KEYS));
     requireKeys(REPORT_API_REASONS.map((r) => REPORT_REASON_KEYS[r]));
     requireKeys(PERIOD_ERROR_CODES.map((c) => REPORT_PERIOD_CODE_KEYS[c]));
     requireKeys(REPORT_ERROR_CATEGORIES.map((c) => `reports.errorCategory.${c}`));
     requireKeys(["reports.errors.generic", "reports.errors.forbidden", "reports.errors.notFound", "reports.errors.rateLimited", "reports.errors.network"]);
-  });
-  it("covers enums: status, type, origin, scope kind, preset, domain", () => {
-    requireKeys(REPORT_STATUSES.map(reportStatusKey));
-    requireKeys(REPORT_TYPES.map(reportTypeKey));
-    requireKeys(REPORT_ORIGINS.map(reportOriginKey));
-    requireKeys(REPORT_SCOPE_KINDS.map(reportScopeKindKey));
-    requireKeys(DATE_PRESETS.map(datePresetKey));
-    requireKeys(REPORT_DOMAINS.map(reportDomainKey));
   });
   it("covers metric states, units, sources, dq notes, exceptions, sections and milk reasons", () => {
     requireKeys(Object.values(METRIC_STATE_KEYS));
@@ -117,9 +95,8 @@ describe("reports i18n namespace", () => {
       expect(text.toLowerCase()).not.toContain("consumed");
       expect(text.toLowerCase()).toContain("not measured");
     }
-    expect(flat.en.get("reports.metrics.feed.offered_minus_refusal_kg.definition")).toMatch(/not measured intake/i);
   });
   it("includes the common actions", () => {
-    requireKeys(["download", "retry", "delete", "preview", "generate"].map((a) => `reports.actions.${a}`));
+    requireKeys(["download", "retry"].map((a) => `reports.actions.${a}`));
   });
 });

@@ -64,6 +64,16 @@ export type CreateReportResult =
   | { duplicate: false; replayed: boolean; report: ReportSummary }
   | { duplicate: true; existing: ReportSummary };
 
+export interface ReportMonths {
+  /** Newest first. */
+  items: Array<{ month: string; report: ReportSummary | null }>;
+}
+
+export interface CreateMonthlyReportResult {
+  created: boolean;
+  report: ReportSummary;
+}
+
 export interface ReportDownload {
   body: Buffer;
   contentType: string;

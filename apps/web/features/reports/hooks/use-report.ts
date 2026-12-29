@@ -12,7 +12,7 @@ import { isPendingStatus } from "../types";
  * `GET /reports/:id` that follows generation: re-fetches every 2 s while the status is QUEUED/PROCESSING and
  * stops on COMPLETED / FAILED, on a fetch error, or after a 10-minute safety stop (`pollTimedOut`: the UI shows
  * "taking longer than usual" with a manual refresh). Returns the normal react-query result plus `pollTimedOut`
- * and `isPolling`. A terminal row is cached for a minute and not polled again.
+ * and `isPolling`. A completed snapshot is cached for an hour.
  */
 export function useReport(id: string | undefined, options: { enabled?: boolean } = {}) {
   const startRef = useRef<{ id: string; at: number } | null>(null);
@@ -22,7 +22,9 @@ export function useReport(id: string | undefined, options: { enabled?: boolean }
     queryKey: qk.reports.detail(id ?? ""),
     queryFn: () => reportsApi.get(id as string),
     enabled: !!id && options.enabled !== false,
-    staleTime: 15_000,
+    // A finished snapshot of a closed month never changes: keep it, so stepping between months is instant.
+    staleTime: (q) => (q.state.data?.status === "COMPLETED" ? 60 * 60_000 : 15_000),
+    gcTime: 60 * 60_000,
     retry: shouldRetryInfinite,
     refetchInterval: (q) => {
       const start = startRef.current;
