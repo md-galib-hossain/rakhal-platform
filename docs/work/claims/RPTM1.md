@@ -11,8 +11,8 @@ paths:
   - apps/api/openapi/**
   - apps/web/features/reports/**
   - apps/web/app/(app)/reports/**
-  - apps/web/messages/**
-  - apps/web/e2e/**
+  - apps/web/i18n/messages/**
+  - apps/web/tests/**
   - packages/api-client/**
 started: 2026-12-29
 updated: 2026-12-29
