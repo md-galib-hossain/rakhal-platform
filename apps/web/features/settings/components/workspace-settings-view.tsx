@@ -1,7 +1,7 @@
 "use client"; // form + mutation
 
 import { useCallback, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,7 @@ import { Can, useCan } from "@/lib/auth/permissions";
 import { Input } from "@rakhal/ui/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
+import { DISTRICTS, districtByName } from "@/features/farm/districts";
 import { useFarmSettings } from "../hooks/use-workspace";
 import { useUpdateFarm } from "../hooks/use-workspace-mutations";
 import { updateFarmSchema, type UpdateFarmInput } from "../schemas";
@@ -33,8 +34,11 @@ function toFormValues(farm: FarmSettings): UpdateFarmInput {
 export function WorkspaceSettingsView() {
   const t = useTranslations("settings.workspace.farm");
   const tCommon = useTranslations("settings.common");
-  const canEdit = useCan()("settings.update");
+  const mayUpdate = useCan()("settings.update");
   const farm = useFarmSettings();
+  // The server lets only the owner save.
+  const canEdit = mayUpdate && farm.data?.can_edit !== false;
+  const locale = useLocale();
   const updateFarm = useUpdateFarm();
   const form = useForm<UpdateFarmInput>({
     resolver: zodResolver(updateFarmSchema),
@@ -103,7 +107,27 @@ export function WorkspaceSettingsView() {
 
             <SettingsCard title={t("locationTitle")}>
               {textRow("division", t("division"))}
-              {textRow("district", t("district"))}
+              <SettingsRow label={t("district")} htmlFor="workspace-district">
+                {/* Suggestions from the 64 districts; choosing one fills the division. */}
+                <Input
+                  id="workspace-district"
+                  list="workspace-districts"
+                  error={errors.district?.message}
+                  {...form.register("district", {
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                      const known = districtByName(event.target.value);
+                      if (known) form.setValue("division", known.division, { shouldDirty: true });
+                    },
+                  })}
+                />
+                <datalist id="workspace-districts">
+                  {DISTRICTS.map((d) => (
+                    <option key={d.name} value={d.name}>
+                      {locale === "bn" ? d.bn : d.name}
+                    </option>
+                  ))}
+                </datalist>
+              </SettingsRow>
               {textRow("upazila", t("upazila"))}
             </SettingsCard>
 

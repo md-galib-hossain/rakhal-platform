@@ -61,6 +61,7 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
   switch (key) {
     case 'home':
       return <HomeIcon size={size} color={color} focused={isFocused} />;
+    case 'farmProfile': // the farm art of the brand
     case 'cattle':
       return <CattleIcon size={size} color={color} focused={isFocused} />;
     case 'milk':

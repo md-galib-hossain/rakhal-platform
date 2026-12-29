@@ -52,6 +52,7 @@ export class ImageProcessorService {
           fit: 'inside',
           withoutEnlargement: true,
         })
+        .flatten({ background: '#ffffff' }) // JPEG has no alpha: transparent logos would turn black
         .jpeg({ quality: IMAGE_POLICY.full.quality })
         .toBuffer({ resolveWithObject: true }),
       sharp(input, options)
@@ -61,6 +62,7 @@ export class ImageProcessorService {
           height: IMAGE_POLICY.thumb.edge,
           fit: 'cover',
         })
+        .flatten({ background: '#ffffff' })
         .jpeg({ quality: IMAGE_POLICY.thumb.quality })
         .toBuffer({ resolveWithObject: true }),
     ]);

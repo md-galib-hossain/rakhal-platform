@@ -10,6 +10,7 @@ import {
   Receipt,
   Settings,
   ShoppingCart,
+  Store,
   Syringe,
   Trophy,
   Utensils,
@@ -77,5 +78,6 @@ export const navItems: NavItem[] = [
   { labelKey: "reports", href: "/reports", icon: BarChart3, group: "insights" },
   { labelKey: "taskHub", href: "/tasks", icon: ListChecks, group: "workspace" },
   { labelKey: "activityLog", href: "/activity", icon: Activity, group: "system" },
+  { labelKey: "farmProfile", href: "/farm-profile", icon: Store, group: "system", permission: "settings.read" },
   { labelKey: "settings", href: "/settings", icon: Settings, group: "system" },
 ];

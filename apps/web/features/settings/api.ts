@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api/client";
+import { apiUpload, apiFetch } from "@/lib/api/client";
 import type {
   CreateRoleInput,
   InviteTeamMemberInput,
@@ -73,6 +73,12 @@ export const settingsApi = {
   },
   updateFarm(input: UpdateFarmInput): Promise<FarmSettings> {
     return apiFetch<FarmSettings>("/settings/farm", { method: "PATCH", body: input });
+  },
+  setFarmImage(kind: "logo" | "cover", file: File) {
+    return apiUpload(`/settings/farm/${kind}`, file);
+  },
+  removeFarmImage(kind: "logo" | "cover") {
+    return apiFetch(`/settings/farm/${kind}`, { method: "DELETE" });
   },
   listSheds(): Promise<ShedListResult> {
     return apiFetch<ShedListResult>("/settings/sheds");

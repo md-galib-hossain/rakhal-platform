@@ -6,8 +6,14 @@
   Param,
   Patch,
   Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { env } from 'src/core/config/env';
+import { ThrottleUpload } from 'src/common/decorators';
+import { SkipSubscription } from 'src/modules/subscription/presentation/decorators/skip-subscription.decorator';
 import { CurrentFarmId, CurrentUserId } from 'src/common/decorators';
 import { JwtAuthGuard } from 'src/modules/auth/presentation/guards/jwt-auth.guard';
 import { SessionGuard } from 'src/modules/auth/presentation/guards/session.guard';
@@ -29,6 +35,10 @@ import {
   SoftDeleteResponseDto,
 } from '../dto/settings-response.dto';
 
+const IMAGE_UPLOAD = FileInterceptor('file', {
+  limits: { fileSize: env.MEDIA_MAX_UPLOAD_BYTES },
+});
+
 /** Settings (PRD Â§21 / API Â§18). `/api/v1/settings`. Token tenancy + RBAC. */
 @ApiTags('Settings')
 @ApiBearerAuth()
@@ -48,8 +58,50 @@ export class SettingsController {
   @Get('farm')
   @RequirePermission('settings.read')
   @ApiEnvelopeResponse(FarmSettingsResponseDto)
-  getFarm(@CurrentFarmId() farmId: string) {
-    return this.settingsService.getFarm(farmId);
+  getFarm(@CurrentFarmId() farmId: string, @CurrentUserId() userId: string) {
+    return this.settingsService.getFarm(farmId, userId);
+  }
+
+  // Farm profile pictures: multipart field `file`, processed like the animal photo. Owner only (service).
+  @Post('farm/logo')
+  @RequirePermission('settings.update')
+  @ThrottleUpload()
+  @UseInterceptors(IMAGE_UPLOAD)
+  setLogo(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.settingsService.setImage(farmId, userId, 'logo', file);
+  }
+
+  @Post('farm/cover')
+  @RequirePermission('settings.update')
+  @ThrottleUpload()
+  @UseInterceptors(IMAGE_UPLOAD)
+  setCover(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.settingsService.setImage(farmId, userId, 'cover', file);
+  }
+
+  @Delete('farm/logo')
+  @SkipSubscription()
+  @RequirePermission('settings.update')
+  removeLogo(@CurrentFarmId() farmId: string, @CurrentUserId() userId: string) {
+    return this.settingsService.removeImage(farmId, userId, 'logo');
+  }
+
+  @Delete('farm/cover')
+  @SkipSubscription()
+  @RequirePermission('settings.update')
+  removeCover(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+  ) {
+    return this.settingsService.removeImage(farmId, userId, 'cover');
   }
 
   @Patch('farm')

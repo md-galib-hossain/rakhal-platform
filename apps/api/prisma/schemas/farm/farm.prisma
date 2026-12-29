@@ -3,7 +3,11 @@ model Farm {
   name        String
   slug        String     @unique
   description String?
+  /// Object key of the logo, read by report PDFs. Written together with `logoAssetId`.
   logo        String?
+  /// `MediaAsset` ids of the farm profile pictures (plain scalars, as on Cattle).
+  logoAssetId  String?
+  coverAssetId String?
   status      FarmStatus @default(ACTIVE)
 
   division           String?

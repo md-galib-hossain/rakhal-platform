@@ -5699,6 +5699,38 @@ export interface paths {
         patch: operations["SettingsController_updateFarm"];
         trace?: never;
     };
+    "/api/v1/settings/farm/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettingsController_setCover"];
+        delete: operations["SettingsController_removeCover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/farm/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettingsController_setLogo"];
+        delete: operations["SettingsController_removeLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/follow-up-rules": {
         parameters: {
             query?: never;
@@ -8382,16 +8414,30 @@ export interface components {
             days: number;
             reason: string;
         };
+        FarmImageDto: {
+            asset_id: string;
+            /** Format: date-time */
+            expires_at: string;
+            full_url: string | null;
+            height: number | null;
+            thumb_url: string;
+            width: number | null;
+        };
         FarmSettingsResponseDto: {
             address: string | null;
+            can_edit: boolean;
+            cover: components["schemas"]["FarmImageDto"] | null;
             description: string | null;
             district: string | null;
             division: string | null;
             farm_id: string;
             farm_name: string;
             farm_slug: string;
+            logo: components["schemas"]["FarmImageDto"] | null;
             operational_purpose: string | null;
             phone: string | null;
+            /** @description Rakhal ID, e.g. F-7K4M2. */
+            public_id: string;
             status: components["schemas"]["FarmStatus"];
             timezone: string;
             upazila: string | null;
@@ -23415,6 +23461,78 @@ export interface operations {
                         success: true;
                     };
                 };
+            };
+        };
+    };
+    SettingsController_setCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    SettingsController_removeCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SettingsController_setLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    SettingsController_removeLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
