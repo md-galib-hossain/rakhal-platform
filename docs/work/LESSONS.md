@@ -498,6 +498,11 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **The fog under a sticky header is 16 dp of overlay on the list, so the first row needs its own gap.** Put 8 dp (the Animals page gap) on the first row, not inside the sticky block, or the fog moves down with it. FlatList: wrap rows in FirstRowGap. SectionList: SectionSeparatorComponent.
 
+## 2026-12-29, Claude Code (RPTM2)
+
+- **Expo Go shares its session storage between worktrees of the same app.** Loading a worktree bundle can open it under an account someone else signed in with, pointed at your API. Look at the signed-in account before you do anything.
+- **A request timeout must cover the body read, not only `fetch`.** Expo's `fetch` resolves at the response headers, so a stalled download never ended.
+
 ## 2026-12-29, Claude Code (UI25)
 
 - **A `PanResponder` inside an RN `Modal` that claims only on move never fires on empty space.** `Modal` claims every touch at start (`Modal.js`, `_shouldSetResponder`), and views below the responder are not asked on move. Claim with `onStartShouldSetPanResponder` too; deeper pressables still get taps. Jest tests that call the config directly cannot see this.

@@ -98,3 +98,4 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Docs-only PRs and the `no-claim` label: closing claim T2 (2026-12-18). Files CI reads: T-20261215-galib-01
 - Two sessions on shared files: T-20261221-galib-02
 - Deploy, backups, image tag, backfills: T-20261221-galib-06
+- Expo Go shared session across worktrees; download timeout must cover the body: RPTM2

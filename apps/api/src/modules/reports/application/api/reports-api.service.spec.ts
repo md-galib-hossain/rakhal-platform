@@ -105,6 +105,11 @@ function build(opts: { canFinance?: boolean } = {}) {
       count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    farm: {
+      findUniqueOrThrow: jest
+        .fn()
+        .mockResolvedValue({ createdAt: new Date('2026-08-10T00:00:00Z') }),
+    },
     reportTemplateVersion: {
       findFirst: jest.fn().mockResolvedValue({
         id: 'tpl1',
@@ -1066,6 +1071,200 @@ describe('ReportsApiService', () => {
       });
       expect(t.prisma.report.create).not.toHaveBeenCalled();
       expect(t.audit.record.mock.calls[0][0].action).toBe('REPORT_PREVIEWED');
+    });
+  });
+});
+
+describe('monthly reports', () => {
+  beforeAll(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-29T10:00:00Z') });
+  });
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
+  const monthly = (over: Record<string, unknown> = {}) =>
+    summaryRow({
+      type: 'MONTHLY',
+      periodStartDate: '2026-11-01',
+      periodEndDate: '2026-11-30',
+      ...over,
+    });
+
+  it('lists finished months with the newest report of each, in one report query', async () => {
+    const t = build();
+    t.prisma.report.findMany.mockResolvedValue([
+      monthly({ id: 'new' }),
+      monthly({ id: 'old' }),
+    ]);
+    const res = await t.svc.months(MANAGER);
+    expect(res.items.map((i) => [i.month, i.report?.id ?? null])).toEqual([
+      ['2026-11', 'new'],
+      ['2026-10', null],
+      ['2026-09', null],
+      ['2026-08', null],
+    ]);
+    expect(t.prisma.report.findMany).toHaveBeenCalledTimes(1);
+    expect(t.prisma.report.findMany.mock.calls[0][0].where).toMatchObject({
+      farmId: FARM,
+      type: 'MONTHLY',
+      deletedAt: null,
+      includesFinance: false,
+    });
+  });
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])(
+    'finance.read %s: both routes look up includesFinance %s only',
+    async (canFinance, includesFinance) => {
+      const t = build({ canFinance });
+      t.prisma.report.findFirst.mockResolvedValue(monthly({ id: 'have' }));
+      await t.svc.months(MANAGER);
+      await t.svc.createMonthly(MANAGER, '2026-11');
+      for (const [{ where }] of [
+        t.prisma.report.findMany.mock.calls[0],
+        t.prisma.report.findFirst.mock.calls[0],
+      ]) {
+        expect(where).toMatchObject({ type: 'MONTHLY', includesFinance });
+      }
+    },
+  );
+
+  it('prefers the newest non-FAILED report of a month, else the newest FAILED', async () => {
+    const t = build();
+    const month = (m: string, id: string, status: string) =>
+      monthly({ id, status, periodStartDate: `2026-${m}-01` });
+    // Newest first, as the query orders them.
+    t.prisma.report.findMany.mockResolvedValue([
+      month('11', 'failed-newest', 'FAILED'),
+      month('11', 'done', 'COMPLETED'),
+      month('11', 'done-older', 'COMPLETED'),
+      month('10', 'failed-new', 'FAILED'),
+      month('10', 'failed-old', 'FAILED'),
+    ]);
+    const res = await t.svc.months(MANAGER);
+    expect(res.items.slice(0, 2).map((i) => i.report?.id)).toEqual([
+      'done',
+      'failed-new',
+    ]);
+  });
+
+  it('returns an existing report without creating or enqueuing', async () => {
+    const t = build();
+    t.prisma.report.findFirst.mockResolvedValue(monthly({ id: 'have' }));
+    const res = await t.svc.createMonthly(MANAGER, '2026-11');
+    expect(res).toMatchObject({ created: false, report: { id: 'have' } });
+    expect(t.prisma.report.findFirst.mock.calls[0][0].where).toMatchObject({
+      type: 'MONTHLY',
+      periodStartDate: '2026-11-01',
+      status: { not: 'FAILED' },
+    });
+    expect(t.prisma.report.create).not.toHaveBeenCalled();
+    expect(t.queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])(
+    'creates under the farm lock; finance.read %s -> includesFinance %s',
+    async (canFinance, includesFinance) => {
+      const t = build({ canFinance });
+      t.prisma.report.findFirst.mockResolvedValue(null);
+      t.prisma.report.create.mockResolvedValue(monthly({ id: 'made' }));
+      const res = await t.svc.createMonthly(MANAGER, '2026-11');
+      expect(res).toMatchObject({ created: true, report: { id: 'made' } });
+      expect(t.prisma.$executeRaw).toHaveBeenCalled();
+      const { data } = t.prisma.report.create.mock.calls[0][0];
+      expect(data).toMatchObject({
+        type: 'MONTHLY',
+        origin: 'ON_DEMAND',
+        periodStartDate: '2026-11-01',
+        periodEndDate: '2026-11-30',
+        scope: { kind: 'ALL_ELIGIBLE' },
+        includesFinance,
+        requestedBy: MANAGER.userId,
+      });
+      const ids = data.selectedMetricIds as string[];
+      expect(ids.includes('finance.cash_received')).toBe(canFinance);
+      expect(ids.includes('health.treatment_cost')).toBe(canFinance);
+      expect(t.queue.enqueue).toHaveBeenCalledWith('made');
+    },
+  );
+
+  it('refresh reuses only an in-flight report', async () => {
+    const t = build();
+    t.prisma.report.findFirst.mockResolvedValue(
+      monthly({ id: 'busy', status: 'PROCESSING' }),
+    );
+    const res = await t.svc.createMonthly(MANAGER, '2026-11', true);
+    expect(res).toMatchObject({ created: false, report: { id: 'busy' } });
+    expect(t.prisma.report.findFirst.mock.calls[0][0].where).toMatchObject({
+      type: 'MONTHLY',
+      periodStartDate: '2026-11-01',
+      includesFinance: false,
+      status: { in: ['QUEUED', 'PROCESSING'] },
+    });
+    expect(t.prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it('refresh creates a new report when none is in flight, under the cap', async () => {
+    const t = build();
+    t.prisma.report.findFirst.mockResolvedValue(null);
+    t.prisma.report.create.mockResolvedValue(monthly({ id: 'fresh' }));
+    const res = await t.svc.createMonthly(MANAGER, '2026-11', true);
+    expect(res).toMatchObject({ created: true, report: { id: 'fresh' } });
+    expect(t.queue.enqueue).toHaveBeenCalledWith('fresh');
+
+    t.prisma.report.count.mockResolvedValue(3);
+    await expect(
+      t.svc.createMonthly(MANAGER, '2026-11', true),
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('reads the template before taking the farm lock', async () => {
+    const t = build();
+    t.prisma.report.findFirst.mockResolvedValue(monthly({ id: 'have' }));
+    await t.svc.createMonthly(MANAGER, '2026-11');
+    expect(
+      t.prisma.reportTemplateVersion.findFirst.mock.invocationCallOrder[0],
+    ).toBeLessThan(t.prisma.$transaction.mock.invocationCallOrder[0]);
+  });
+
+  it.each(['2026-12', '2027-01', '2026-07', 'soon'])(
+    'rejects month %s',
+    async (month) => {
+      const t = build();
+      await expect(t.svc.createMonthly(MANAGER, month)).rejects.toMatchObject({
+        response: { details: { reason: 'REPORT_INVALID_PERIOD' } },
+      });
+      expect(t.prisma.report.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('applies the in-flight cap', async () => {
+    const t = build();
+    t.prisma.report.findFirst.mockResolvedValue(null);
+    t.prisma.report.count.mockResolvedValue(3);
+    await expect(t.svc.createMonthly(MANAGER, '2026-11')).rejects.toMatchObject(
+      { status: 429 },
+    );
+    expect(t.prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it('marks the row FAILED and answers 503 when the queue is down', async () => {
+    const t = build();
+    t.prisma.report.findFirst.mockResolvedValue(null);
+    t.prisma.report.create.mockResolvedValue(monthly({ id: 'made' }));
+    t.queue.enqueue.mockRejectedValue(new Error('redis'));
+    await expect(t.svc.createMonthly(MANAGER, '2026-11')).rejects.toMatchObject(
+      { status: 503 },
+    );
+    expect(t.prisma.report.updateMany.mock.calls[0][0].data).toMatchObject({
+      status: 'FAILED',
+      errorCategory: 'QUEUE_UNAVAILABLE',
     });
   });
 });

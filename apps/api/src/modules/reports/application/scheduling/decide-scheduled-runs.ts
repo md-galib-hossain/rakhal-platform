@@ -7,8 +7,9 @@ import {
 } from '../../domain/period';
 import { HOUR_MS, SCHEDULE_CATCH_UP_PERIODS } from './scheduling.constants';
 
-export type ScheduledType = 'WEEKLY' | 'MONTHLY';
-export const SCHEDULED_TYPES: readonly ScheduledType[] = ['WEEKLY', 'MONTHLY'];
+/** Weekly reports are no longer scheduled; old ones stay readable. */
+export type ScheduledType = 'MONTHLY';
+export const SCHEDULED_TYPES: readonly ScheduledType[] = ['MONTHLY'];
 
 export interface DecideScheduledRunsInput {
   farmId: string;
@@ -46,7 +47,7 @@ export interface DecideScheduledRunsResult {
 
 /**
  * Pure: which scheduled reports are due for one farm at `now`. No I/O, no clock reads.
- * Due = a closed Mon-Sun week / calendar month whose run instant (00:00 farm-local after it ends) is <= now,
+ * Due = a closed calendar month whose run instant (00:00 farm-local after it ends) is <= now,
  * limited to the catch-up window, and which did not end before the farm was created.
  */
 export function decideScheduledRuns(

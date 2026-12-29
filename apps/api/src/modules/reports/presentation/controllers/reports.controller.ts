@@ -26,6 +26,7 @@ import { ReportsApiService } from '../../application/api/reports-api.service';
 import type { ReportCaller } from '../../application/api/reports-api.types';
 import { Caller } from '../decorators/report-caller.decorator';
 import {
+  CreateMonthlyReportDto,
   CreateReportDto,
   ListReportsQueryDto,
   PreviewReportDto,
@@ -66,6 +67,20 @@ export class ReportsController {
     return this.reports.preview(caller, dto);
   }
 
+  @Post('monthly')
+  @RequirePermission('reports.create')
+  @RequireFeature('reports.generate')
+  @ThrottleExpensive()
+  async createMonthly(
+    @Caller() caller: ReportCaller,
+    @Body() { month, refresh }: CreateMonthlyReportDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.reports.createMonthly(caller, month, refresh);
+    if (!result.created) res.status(200);
+    return result;
+  }
+
   @Post()
   @RequirePermission('reports.create')
   @RequireFeature('reports.generate')
@@ -88,6 +103,13 @@ export class ReportsController {
   @RequirePermission('reports.read')
   list(@Caller() caller: ReportCaller, @Query() query: ListReportsQueryDto) {
     return this.reports.list(caller, query);
+  }
+
+  // Declared before `:id`, which would otherwise swallow it.
+  @Get('months')
+  @RequirePermission('reports.read')
+  months(@Caller() caller: ReportCaller) {
+    return this.reports.months(caller);
   }
 
   @Get(':id')
