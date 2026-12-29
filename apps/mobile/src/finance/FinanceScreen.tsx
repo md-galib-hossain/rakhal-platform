@@ -66,7 +66,7 @@ import { Overview, PeriodButton, TransactionCard, openDues } from './FinanceOver
 import { FinanceTabs } from './FinanceTabs.tsx';
 import { useMoney } from './useMoney.ts';
 
-const FOG_HEIGHT = 16;
+const FOG_HEIGHT = 8; // matches FirstRowGap, so the fog never washes over the first row
 
 type Row =
   | { kind: 'controls'; key: 'controls' }
