@@ -8,7 +8,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions, Vie
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
-import { Heading, Text } from '../components/primitives/Text.tsx';
+import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
@@ -117,10 +117,6 @@ function Subscriptions() {
         contentContainerStyle={{ paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg }}
         refreshControl={<RefreshControl refreshing={plans.refreshing || subscription.refreshing} onRefresh={billing.refresh} />}
       >
-        <Heading role="h2" style={{ textAlign: 'center', paddingHorizontal: spacing.lg }}>
-          {t('billing.choosePlan')}
-        </Heading>
-
         <ScrollView
           ref={carousel}
           testID="plan-carousel"
