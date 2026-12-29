@@ -1457,6 +1457,8 @@ export const en = {
   'notif.tabs.new': 'New',
   'notif.preferences': 'Notification settings',
   'notif.back': 'Back',
+  'notif.sheet.expand': 'Expand to full height',
+  'notif.sheet.collapse': 'Shrink the panel',
   // Inbox Tab
   'notif.inbox.all': 'All',
   'notif.inbox.unread': 'Unread',
@@ -5086,6 +5088,8 @@ export const bn: Record<MessageKey, string> = {
   'notif.tabs.new': 'নতুন',
   'notif.preferences': 'বিজ্ঞপ্তির সেটিংস',
   'notif.back': 'ফিরে যান',
+  'notif.sheet.expand': 'পুরো পর্দায় বড় করুন',
+  'notif.sheet.collapse': 'ছোট করুন',
   // Inbox Tab
   'notif.inbox.all': 'সব',
   'notif.inbox.unread': 'অপঠিত',
