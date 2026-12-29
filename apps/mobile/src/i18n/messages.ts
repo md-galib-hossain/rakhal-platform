@@ -399,7 +399,6 @@ export const en = {
   'common.back': 'Back',
   'cattle.search.label': 'Search animals',
   'cattle.search.placeholder': 'Tag number or name',
-  'cattle.count': 'Animals: {count}',
   'cattle.updated': 'Last updated {time}',
   'cattle.stale': 'This list may be out of date. Last updated {time}.',
   'cattle.offline': 'Offline. Showing the list saved on this phone.',
@@ -1873,7 +1872,6 @@ export const en = {
   'inventory.adjust.saved': 'Stock updated',
   'inventory.adjust.failed': 'Could not adjust the stock. Try again.',
   'inventory.adjust.submit': 'Apply',
-  'inventory.count': 'Items: {count}',
 
   // feed + equipment write flows (T-20261207-galib-05)
   'inventory.feedSubType.greenFodder': 'Green fodder',
@@ -4030,7 +4028,6 @@ export const bn: Record<MessageKey, string> = {
   'common.back': 'ফিরে যান',
   'cattle.search.label': 'গরু খুঁজুন',
   'cattle.search.placeholder': 'ট্যাগ নম্বর বা নাম',
-  'cattle.count': 'গরুর সংখ্যা: {count}',
   'cattle.updated': 'সর্বশেষ আপডেট {time}',
   'cattle.stale': 'এই তালিকা পুরনো হতে পারে। সর্বশেষ আপডেট {time}।',
   'cattle.offline': 'অফলাইন। ফোনে সংরক্ষিত তালিকা দেখানো হচ্ছে।',
@@ -5504,7 +5501,6 @@ export const bn: Record<MessageKey, string> = {
   'inventory.adjust.saved': 'স্টক হালনাগাদ হয়েছে',
   'inventory.adjust.failed': 'স্টক সমন্বয় করা যায়নি। আবার চেষ্টা করুন।',
   'inventory.adjust.submit': 'প্রয়োগ',
-  'inventory.count': 'আইটেম: {count}',
 
   // feed + equipment write flows (T-20261207-galib-05)
   'inventory.feedSubType.greenFodder': 'সবুজ ঘাস',

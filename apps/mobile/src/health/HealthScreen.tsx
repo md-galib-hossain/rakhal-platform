@@ -100,25 +100,8 @@ function HealthContent() {
           paddingBottom: tokens.spacing.sm,
         }}
       >
-        {/* Wraps so the button drops under the title at large font instead of breaking the word. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="title" weight="semibold" accessibilityRole="header" style={{ flexShrink: 0, maxWidth: '100%' }}>
-            {t('health.list.title')}
-          </Text>
-          {canReport ? (
-            <Button
-              label={t('health.report.open')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setReportOpen(true)}
-              testID="health-add"
-            />
-          ) : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
             <SearchField
               value={localSearch}
               onChangeText={(text) => {
@@ -150,6 +133,17 @@ function HealthContent() {
           >
             <FilterIcon size={18} color={priority ? colors.primary : colors.foreground} />
           </PressableSurface>
+          {canReport ? (
+            <Button
+              label={t('health.report.open')}
+              leadingIcon="plus"
+              variant="primary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setReportOpen(true)}
+              testID="health-add"
+            />
+          ) : null}
         </View>
         <FilterChips
           options={STATUS_FILTERS.map((key) => ({ key, label: t(STATUS_FILTER_KEYS[key]), testID: `health-status-${key}` }))}
@@ -205,11 +199,11 @@ function HealthContent() {
         testID="health-list"
         data={[null, ...(showItems ? data.items : [])]}
         keyExtractor={(item) => item?.id ?? 'controls'}
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           item === null ? (
             controls
           ) : (
-            <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
+            <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: index === 1 ? tokens.spacing.sm : 0, paddingBottom: tokens.spacing.sm }}>
               <SickBayCard item={item} onOpen={setOpenCase} />
             </View>
           )

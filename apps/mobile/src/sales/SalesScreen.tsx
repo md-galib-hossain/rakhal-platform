@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -514,7 +515,7 @@ function SalesContent({ duesRequest }: SalesScreenProps) {
         testID="sales-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderRow({ item })}</FirstRowGap>}
         ListHeaderComponent={listHeader}
         stickyHeaderIndices={[1]}
         ListFooterComponent={footer}

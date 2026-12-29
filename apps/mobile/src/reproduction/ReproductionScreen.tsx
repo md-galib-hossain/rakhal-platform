@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -425,9 +426,6 @@ function ReproductionContent() {
         paddingBottom: tokens.spacing.sm,
       }}
     >
-      <Text role="title" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
-        {t('nav.reproduction')}
-      </Text>
       <FilterChips options={views} selected={view} onSelect={setView} accessibilityLabel={t('repro.view.label')} testID="repro-views" />
       {view === 'attention' ? (
         <FilterChips
@@ -556,7 +554,7 @@ function ReproductionContent() {
         testID="repro-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderRow({ item })}</FirstRowGap>}
         ListHeaderComponent={listHeader}
         stickyHeaderIndices={[1]}
         ListFooterComponent={footer}

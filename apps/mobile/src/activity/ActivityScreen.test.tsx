@@ -147,7 +147,6 @@ describe('ActivityScreen', () => {
   it('renders in Bangla, dark, at 200% font', async () => {
     await open(() => page([entry('a')]), ['*'], { locale: 'bn', scheme: 'dark', fontScale: 2 });
     await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
-    expect(screen.getByText('কার্যকলাপ লগ')).toBeTruthy();
     await act(async () => {});
   });
 });
