@@ -62,7 +62,7 @@ describe('AncestryTreeView', () => {
 
     // Header title and hint
     expect(screen.getByText('Ancestry Tree')).toBeTruthy();
-    expect(screen.getByText('(Drag to pan · Scroll to zoom)')).toBeTruthy();
+    expect(screen.getByText('(Drag to pan · Use + and − to zoom)')).toBeTruthy();
 
     // Dam (Rani)
     expect(screen.getByText('Rani')).toBeTruthy();
