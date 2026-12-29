@@ -59,7 +59,13 @@ export function WorkspaceHeader({
   // Subtitle: {age} · {category} · {lactationNumber}
   const parts: string[] = [];
   if (detail.age) {
-    parts.push(t('cattle.age', { years: format.numberSafe(detail.age.years), months: format.numberSafe(detail.age.months) }));
+    const { years, months } = detail.age;
+    // Under a year reads "4 mo", as on the list card, not "0 yr 4 mo".
+    parts.push(
+      years === 0
+        ? t('cattle.card.months', { count: format.numberSafe(months) })
+        : t('cattle.age', { years: format.numberSafe(years), months: format.numberSafe(months) }),
+    );
   }
   const catKey = categoryKey(detail.animalCategory);
   if (catKey) {

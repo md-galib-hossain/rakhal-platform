@@ -164,3 +164,19 @@ describe('WorkspaceStats LAST MILK KPI', () => {
     expect(within(milkCell).getByText('—')).toBeTruthy();
   });
 });
+
+describe('WorkspaceStats age', () => {
+  it('shows months only for an animal under a year', async () => {
+    const h = syncHarness();
+    const detail = makeDetail({ animalCategory: 'CALF', productionStatus: null, age: { years: 0, months: 4 }, dim: null });
+
+    await mount(
+      <h.Tree>
+        <WorkspaceStats detail={detail} />
+      </h.Tree>,
+    );
+
+    const ageCell = screen.getByTestId('stat-cell-age');
+    expect(within(ageCell).getByText('4 mo')).toBeTruthy();
+  });
+});
