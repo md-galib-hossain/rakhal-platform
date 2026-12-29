@@ -875,7 +875,7 @@ export const en = {
   'cattle.workspace.family.pedigree': 'Lineage & Pedigree',
   'cattle.workspace.family.viewAnimal': 'View',
   'cattle.workspace.family.treeView': 'Ancestry Tree',
-  'cattle.workspace.family.panHint': 'Drag to pan · Scroll to zoom',
+  'cattle.workspace.family.panHint': 'Drag to pan · Use + and − to zoom',
   'cattle.workspace.family.selfAndSiblings': '{count} self & siblings',
   'cattle.workspace.family.mother': 'Mother',
   'cattle.workspace.family.father': 'Father',
