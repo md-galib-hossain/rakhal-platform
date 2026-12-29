@@ -13,6 +13,7 @@ paths:
   - apps/mobile/package.json
   - apps/mobile/app.json
   - pnpm-lock.yaml
+  - docs/mobile/device-testing.md
   - apps/mobile/src/navigation/nav-config.ts
   - apps/mobile/src/navigation/TabButton.tsx
   - apps/mobile/test/nav-more-menu.test.ts
