@@ -94,6 +94,19 @@ export class CreateReportDto extends PreviewReportDto {
   forceNew?: boolean;
 }
 
+/** Body of `POST /reports/monthly`. */
+export class CreateMonthlyReportDto {
+  /** `YYYY-MM`. The service checks the format so every bad month answers `REPORT_INVALID_PERIOD`. */
+  @IsString()
+  @Length(1, 16)
+  month!: string;
+
+  /** Make a new report even if the month has a finished one. */
+  @IsOptional()
+  @IsBoolean()
+  refresh?: boolean;
+}
+
 export class ListReportsQueryDto extends CursorPaginationQueryDto {
   @IsOptional()
   @IsIn(REPORT_TYPES)

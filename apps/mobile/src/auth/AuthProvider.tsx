@@ -30,6 +30,7 @@ import {
 import { currentApiBaseUrl } from '../config/runtime-api-url.ts';
 import { asyncStoragePrefs } from '../storage/async-storage-prefs.ts';
 import type { PrefStorage } from '../storage/prefs.ts';
+import { clearReportFiles } from '../reports/report-files.ts';
 import { clearAccess, loadAccess, saveAccess } from './access-store.ts';
 import { secureTokenStore } from './secure-token-store.ts';
 
@@ -179,6 +180,8 @@ export function AuthProvider({
     if (state.status === 'signedOut') {
       setAccess(NO_ACCESS);
       void clearAccess(accessStorage);
+      // Here, not in `signOut`: an expired session ends up signed out without ever passing through it.
+      clearReportFiles();
       return;
     }
     if (state.status !== 'signedIn' || state.farmId === '') {

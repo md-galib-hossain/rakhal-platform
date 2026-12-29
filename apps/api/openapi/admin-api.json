@@ -6860,6 +6860,22 @@
         ],
         "type": "object"
       },
+      "CreateMonthlyReportDto": {
+        "properties": {
+          "month": {
+            "maxLength": 16,
+            "minLength": 1,
+            "type": "string"
+          },
+          "refresh": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
       "CreateNotificationScheduleDto": {
         "properties": {
           "anchor": {

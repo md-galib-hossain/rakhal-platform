@@ -80,17 +80,23 @@ const weatherPayload = {
   humidityPct: 68,
 };
 
-const taskRows = [
-  {
-    id: 't1',
-    name: 'Morning Vaccination',
-    status: 'PENDING',
-    dueAt: '2026-12-02T09:00:00Z',
-    completedAt: null,
-  },
-];
+/** A local day relative to today; `23` keeps a "today" task from being late whenever the test runs. */
+const dueOn = (dayOffset: number) => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 23, 59, 59).toISOString();
+};
 
-function makeServer(permissions: string[] = ['*']): Handler {
+const task = (id: string, name: string, dayOffset: number, status = 'PENDING') => ({
+  id,
+  name,
+  status,
+  dueAt: dueOn(dayOffset),
+  completedAt: null,
+});
+
+const defaultTasks = [task('t1', 'Morning Vaccination', 0)];
+
+function makeServer(permissions: string[] = ['*'], taskRows: unknown[] = defaultTasks): Handler {
   return (url, _body, method) => {
     if (url.endsWith('/auth/refresh')) return sessionReply(1);
     if (url.endsWith('/auth/me')) return ok({ permissions });
@@ -147,7 +153,7 @@ describe('HomeScreen', () => {
 
     // Today's Tasks
     expect(screen.getByTestId('home-todays-tasks')).toBeTruthy();
-    expect(screen.getByTestId('home-top-task-title')).toHaveTextContent('Morning Vaccination');
+    await waitFor(() => expect(screen.getByTestId('task-card-title-t1')).toHaveTextContent('Morning Vaccination'));
 
     // Milk Summary (7-day total + sparkline) & Farm Activity
     expect(screen.getByTestId('home-milk-7d-total')).toHaveTextContent(/87 L/);
@@ -164,7 +170,7 @@ describe('HomeScreen', () => {
     expect(screen.getByTestId('home-state-repeatBreeder')).toBeTruthy();
     expect(screen.getByTestId('home-state-fattening')).toBeTruthy();
 
-    view.unmount();
+    await view.unmount();
   });
 
   it('navigates to /cattle, /milk, and /tasks when tapping tiles and buttons', async () => {
@@ -177,23 +183,25 @@ describe('HomeScreen', () => {
 
     await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
 
-    fireEvent.press(screen.getByTestId('home-hero-total'));
+    await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('home-hero-total'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/cattle', params: { filter: 'ALL' } });
 
-    fireEvent.press(screen.getByTestId('home-category-BULL'));
+    await fireEvent.press(screen.getByTestId('home-category-BULL'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/cattle', params: { filter: 'BULL' } });
 
-    fireEvent.press(screen.getByTestId('home-pulse-milk'));
+    await fireEvent.press(screen.getByTestId('home-pulse-milk'));
     expect(router.push).toHaveBeenCalledWith('/(tabs)/milk');
 
-    fireEvent.press(screen.getByTestId('home-top-task-view-btn'));
+    await fireEvent.press(screen.getByTestId('task-card-t1'));
     expect(router.push).toHaveBeenCalledWith('/tasks');
 
-    fireEvent.press(screen.getByTestId('home-state-inseminated'));
+    await fireEvent.press(screen.getByTestId('home-state-inseminated'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/cattle', params: { filter: 'INSEMINATED' } });
 
     await waitFor(() => expect(screen.getByTestId('home-finance-net')).toHaveTextContent(/৳75,000/));
-    view.unmount();
+    await view.unmount();
   });
 
   it('hides Financial Snapshot row when user lacks finance.read or dashboard.read', async () => {
@@ -207,6 +215,51 @@ describe('HomeScreen', () => {
     await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
     expect(screen.queryByTestId('home-financial-snapshot')).toBeNull();
     expect(screen.getByTestId('home-activity-pending-tasks')).toBeTruthy();
-    view.unmount();
+    await view.unmount();
+  });
+
+  it('shows three task rows, late ones first, and a row for the rest', async () => {
+    const rows = [
+      task('today-a', 'Feed calves', 0),
+      task('future', 'Next week job', 3),
+      task('late-b', 'Hoof check', -1),
+      task('late-a', 'Deworming', -2),
+      task('today-b', 'Clean shed', 0),
+      task('gone', 'Dropped job', -1, 'CANCELLED'),
+    ];
+    const h = syncHarness({ handler: makeServer(['*'], rows) });
+    const view = await mount(
+      <h.Tree>
+        <HomeScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('home-tasks-overdue-count')).toHaveTextContent('2 overdue'));
+    expect(screen.getByTestId('home-tasks-today-count')).toHaveTextContent('2 due today');
+    expect(screen.getByTestId('home-tasks-done-count')).toHaveTextContent('0 of 2 done today');
+    const shown = screen.getAllByTestId(/^task-card-title-/).map((node) => node.props.testID);
+    expect(shown.slice(0, 2)).toEqual(['task-card-title-late-a', 'task-card-title-late-b']);
+    expect(shown).toHaveLength(3);
+    expect(screen.queryByText('Next week job')).toBeNull();
+    expect(screen.queryByText('Dropped job')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('home-tasks-more'));
+    expect(router.push).toHaveBeenCalledWith('/tasks');
+    await view.unmount();
+  });
+
+  it('says all caught up when nothing is late or due today', async () => {
+    const h = syncHarness({ handler: makeServer(['*'], [task('future', 'Next week job', 3)]) });
+    const view = await mount(
+      <h.Tree>
+        <HomeScreen />
+      </h.Tree>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('home-hero-total-count')).toHaveTextContent('3'));
+    expect(screen.getByTestId('home-tasks-caught-up')).toBeTruthy();
+    expect(screen.queryByTestId('home-tasks-summary')).toBeNull();
+    expect(screen.queryByTestId('home-tasks-more')).toBeNull();
+    await view.unmount();
   });
 });

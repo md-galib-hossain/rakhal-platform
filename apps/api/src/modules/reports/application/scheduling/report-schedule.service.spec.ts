@@ -30,6 +30,8 @@ function build(
     drafts?: number;
     wait?: number;
     createError?: Error;
+    /** On-demand MONTHLY reports with finance already made for the period. */
+    opened?: number;
   } = {},
 ) {
   const create = jest
@@ -72,9 +74,15 @@ function build(
         })),
       ),
       create,
+      count: jest.fn().mockResolvedValue(over.opened ?? 0),
     },
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    $transaction: jest.fn(),
     milkLogEntry: { count: jest.fn().mockResolvedValue(over.drafts ?? 0) },
   };
+  prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
+    fn(prisma),
+  );
   const access = {
     resolveEntitlement: jest.fn().mockResolvedValue({
       features: over.features ?? ['reports.scheduled'],
@@ -101,7 +109,7 @@ describe('ReportScheduleService.sweep', () => {
     const res = await t.svc.sweep(NOW);
     expect(res).toMatchObject({
       farms: 1,
-      created: 4,
+      created: 2,
       alreadyExists: 0,
       deferred: 0,
     });
@@ -109,20 +117,20 @@ describe('ReportScheduleService.sweep', () => {
     expect(first).toMatchObject({
       farmId: FARM,
       origin: 'SCHEDULED',
-      type: 'WEEKLY',
-      templateVersionId: 'tv-WEEKLY',
-      periodStartDate: '2026-10-12',
-      periodEndDate: '2026-10-18',
+      type: 'MONTHLY',
+      templateVersionId: 'tv-MONTHLY',
+      periodStartDate: '2026-09-01',
+      periodEndDate: '2026-09-30',
       timezone: 'Asia/Dhaka',
       scope: { kind: 'ALL_ELIGIBLE' },
       selectedMetricIds: ['milk.total_yield', 'milk.cows_with_data'],
       includesFinance: true,
       status: 'QUEUED',
       requestedBy: null,
-      scheduledKey: `${FARM}:WEEKLY:2026-10-12:v1`,
+      scheduledKey: `${FARM}:MONTHLY:2026-09-01:v1`,
       expiresAt: null,
     });
-    expect(t.queue.enqueue).toHaveBeenCalledTimes(4);
+    expect(t.queue.enqueue).toHaveBeenCalledTimes(2);
   });
 
   it('skips farms without reports.scheduled', async () => {
@@ -135,14 +143,12 @@ describe('ReportScheduleService.sweep', () => {
   it('counts an existing period (any template version) as alreadyExists and does not create', async () => {
     const t = build({
       existing: [
-        { type: 'WEEKLY', periodStartDate: '2026-10-12' },
-        { type: 'WEEKLY', periodStartDate: '2026-10-05' },
         { type: 'MONTHLY', periodStartDate: '2026-09-01' },
         { type: 'MONTHLY', periodStartDate: '2026-08-01' },
       ],
     });
     const res = await t.svc.sweep(NOW);
-    expect(res).toMatchObject({ created: 0, alreadyExists: 4 });
+    expect(res).toMatchObject({ created: 0, alreadyExists: 2 });
   });
 
   it('re-queues a FAILED scheduled report under the retry cap and counts it', async () => {
@@ -150,8 +156,8 @@ describe('ReportScheduleService.sweep', () => {
       existing: [
         {
           id: 'rep-f',
-          type: 'WEEKLY',
-          periodStartDate: '2026-10-12',
+          type: 'MONTHLY',
+          periodStartDate: '2026-09-01',
           status: 'FAILED',
           manualRetries: 1,
         },
@@ -168,8 +174,8 @@ describe('ReportScheduleService.sweep', () => {
       existing: [
         {
           id: 'rep-x',
-          type: 'WEEKLY',
-          periodStartDate: '2026-10-12',
+          type: 'MONTHLY',
+          periodStartDate: '2026-09-01',
           status: 'FAILED',
           manualRetries: 2,
         },
@@ -187,21 +193,21 @@ describe('ReportScheduleService.sweep', () => {
       existing: [
         {
           id: 'rep-d',
-          type: 'WEEKLY',
-          periodStartDate: '2026-10-12',
+          type: 'MONTHLY',
+          periodStartDate: '2026-09-01',
           status: 'FAILED',
           manualRetries: 0,
           deletedAt: new Date('2026-10-20'),
         },
         {
-          type: 'WEEKLY',
-          periodStartDate: '2026-10-05',
+          type: 'MONTHLY',
+          periodStartDate: '2026-08-01',
           deletedAt: new Date('2026-10-20'),
         },
       ],
     });
     const res = await t.svc.sweep(NOW);
-    expect(res).toMatchObject({ created: 2, alreadyExists: 2 });
+    expect(res).toMatchObject({ created: 0, alreadyExists: 2 });
     expect(res.retriedFailed).toBe(0);
     expect(t.lifecycle.resetForRetry).not.toHaveBeenCalled();
     const where = t.prisma.report.findMany.mock.calls[0][0].where;
@@ -214,8 +220,8 @@ describe('ReportScheduleService.sweep', () => {
       existing: [
         {
           id: 'rep-r',
-          type: 'WEEKLY',
-          periodStartDate: '2026-10-12',
+          type: 'MONTHLY',
+          periodStartDate: '2026-09-01',
           status: 'FAILED',
           manualRetries: 0,
         },
@@ -233,27 +239,26 @@ describe('ReportScheduleService.sweep', () => {
     });
     const t = build({ createError: err });
     const res = await t.svc.sweep(NOW);
-    expect(res).toMatchObject({ created: 0, alreadyExists: 4, errors: 0 });
+    expect(res).toMatchObject({ created: 0, alreadyExists: 2, errors: 0 });
     expect(t.queue.enqueue).not.toHaveBeenCalled();
   });
 
   it('defers while drafts exist inside the wait window', async () => {
-    // Weekly run instant = Mon 19 Oct 00:00 Dhaka = 18 Oct 18:00Z; monthly = 30 Sep 18:00Z (long past).
+    // September's run instant = 1 Oct 00:00 Dhaka = 30 Sep 18:00Z; August is long past.
     const t = build({ drafts: 3, wait: 6 });
-    const res = await t.svc.sweep(new Date('2026-10-18T19:00:00Z'));
-    expect(res.deferred).toBeGreaterThan(0);
+    const res = await t.svc.sweep(new Date('2026-09-30T19:00:00Z'));
+    expect(res.deferred).toBe(1);
     const created = t.prisma.report.create.mock.calls.map(
       (c) => `${c[0].data.type}:${c[0].data.periodStartDate}`,
     );
-    expect(created).not.toContain('WEEKLY:2026-10-12');
-    expect(created).toContain('WEEKLY:2026-10-05');
+    expect(created).toEqual(['MONTHLY:2026-08-01']);
   });
 
   it('generates after the wait window even with drafts, and never queries drafts then', async () => {
     const t = build({ drafts: 3, wait: 6 });
     const res = await t.svc.sweep(NOW);
     expect(res.deferred).toBe(0);
-    expect(res.created).toBe(4);
+    expect(res.created).toBe(2);
     expect(t.prisma.milkLogEntry.count).not.toHaveBeenCalled();
   });
 
@@ -261,7 +266,7 @@ describe('ReportScheduleService.sweep', () => {
     const t = build();
     t.queue.enqueue.mockRejectedValue(new Error('redis'));
     const res = await t.svc.sweep(NOW);
-    expect(res.created).toBe(4);
+    expect(res.created).toBe(2);
     expect(t.lg.l.warn).toHaveBeenCalled();
   });
 
@@ -275,6 +280,34 @@ describe('ReportScheduleService.sweep', () => {
       .mockResolvedValue([]);
     const res = await t.svc.sweep(NOW);
     expect(res).toMatchObject({ farms: 1, errors: 1, created: 0 });
+  });
+
+  it('schedules no weekly report and ignores old weekly rows', async () => {
+    const t = build();
+    await t.svc.sweep(NOW);
+    const types = t.prisma.report.create.mock.calls.map(
+      (c) => c[0].data.type as string,
+    );
+    expect(types).toEqual(['MONTHLY', 'MONTHLY']);
+    expect(t.prisma.report.findMany.mock.calls[0][0].where.type).toEqual({
+      in: ['MONTHLY'],
+    });
+  });
+
+  it('does not add a second report for a month the user already opened with finance', async () => {
+    const t = build({ opened: 1 });
+    const res = await t.svc.sweep(NOW);
+    expect(res).toMatchObject({ created: 0, alreadyExists: 2 });
+    expect(t.prisma.report.create).not.toHaveBeenCalled();
+    // Only a finance-bearing, usable on-demand report counts.
+    expect(t.prisma.report.count.mock.calls[0][0].where).toMatchObject({
+      origin: 'ON_DEMAND',
+      type: 'MONTHLY',
+      periodStartDate: '2026-09-01',
+      includesFinance: true,
+      status: { not: 'FAILED' },
+      deletedAt: null,
+    });
   });
 
   it('filters by farmIds and by active, non-deleted status', async () => {

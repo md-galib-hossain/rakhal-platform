@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/constants/i18n";
 import { formatDate, formatNumber, formatSignedPct } from "@/lib/format";
-import type { MetricValue, ReportPeriod, ReportSummaryPeriod } from "../types";
+import type { Comparison, MetricValue, ReportPeriod, ReportSummaryPeriod } from "../types";
 
 export const NOT_APPLICABLE_DASH = "—";
 
@@ -71,7 +71,7 @@ export function formatMetricValue(
       if (!Number.isFinite(metric.value)) return t(METRIC_STATE_KEYS.not_calculated);
       const unit = unitOverride ?? metric.unit;
       const num = formatValueNumber(metric.value, locale);
-      if (unit === "BDT") return `৳${num}`;
+      if (unit === "BDT") return metric.value < 0 ? `-৳${formatValueNumber(-metric.value, locale)}` : `৳${num}`;
       if (unit === "BDT/cow-day" || unit === "BDT/L") {
         const key = unitLabelKey(unit);
         return key ? `৳${num} ${t(key)}` : `৳${num}`;
@@ -116,4 +116,19 @@ export function periodLabel(
   if (!start || !end) return `${period.startDate} – ${period.endDate}`;
   if (period.startDate === period.endDate) return formatDate(start, locale);
   return `${formatDate(start, locale)} – ${formatDate(end, locale)}`;
+}
+
+/** Units whose name is already in the metric label ("Low-stock feed items"): print the number only, so no "1 items". */
+const UNITS_SAID_BY_LABEL = new Set(["cows", "items", "cases", "withdrawals"]);
+
+export function formatFigure(metric: MetricValue, locale: Locale, t: Translate): string {
+  const plain = metric.state === "value" && UNITS_SAID_BY_LABEL.has(metric.unit);
+  return formatMetricValue(metric, locale, t, plain ? "count" : undefined);
+}
+
+/** Percent change worth showing. Across zero (a profit turned loss) a percentage misleads, so there is none. */
+export function comparableChange(comparison: Comparison): number | null {
+  const { current, previous, percentChange } = comparison;
+  if (current.state === "value" && previous.state === "value" && current.value * previous.value < 0) return null;
+  return percentChange;
 }

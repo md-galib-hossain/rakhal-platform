@@ -3,8 +3,11 @@
  *
  * Computes live herd counts from SQLite cached `cattle` rows (falling back to the cached `/dashboard/herd-status`
  * snapshot when local cattle is empty), extracts disposed/fattening/repeat-breeder counts from live or cached
- * `/dashboard/herd-status`, and computes Today's Milk Pulse and Today's Tasks Pulse from local SQLite rows.
+ * `/dashboard/herd-status`, and computes Today's Milk Pulse and today's tasks from local SQLite rows.
  */
+
+import { parseCowTasks, taskDueDayDiff, todayIso, type CowTaskItem } from '../cattle/cattle-detail-model.ts';
+import { groupTasks } from '../tasks/tasks-model.ts';
 
 export interface HerdCategoryBreakdown {
   calf: number;
@@ -95,13 +98,6 @@ export interface TodayMilkPulse {
   expectedCowsCount: number;
 }
 
-export interface TodayTasksPulse {
-  totalToday: number;
-  completedToday: number;
-  pendingToday: number;
-  overdueCount: number;
-}
-
 export interface WeatherSnapshot {
   tempC: number | null;
   humidityPct: number | null;
@@ -113,13 +109,6 @@ export interface Milk7DaySeries {
   todayLitres: number;
   avgDaily: number;
   deltaPct: number | null;
-}
-
-export interface TopPendingTask {
-  id: string;
-  name: string;
-  dueAt: string;
-  isOverdue: boolean;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -395,37 +384,65 @@ export function computeTodayMilkPulse(milkLogRows: readonly Record<string, unkno
   };
 }
 
-/** Compute today's task counts and overdue count from SQLite `tasks` rows. */
-export function computeTodayTasksPulse(
+/** Rows shown in the Home "Today's Tasks" section before "+N more". */
+export const HOME_TASK_LIMIT = 3;
+
+export interface HomeTasks {
+  /** Late work (an earlier day, or past its time today), oldest first. */
+  overdue: CowTaskItem[];
+  /** Open work due later today. */
+  dueToday: CowTaskItem[];
+  /** Tasks due today that are done, out of every task due today (cancelled ones are not counted). */
+  doneToday: number;
+  totalToday: number;
+}
+
+export interface HomeTasksOptions {
+  /** Cached `cattle` rows, to name the animal (the task cache only keeps its id). */
+  cattleRows?: readonly Record<string, unknown>[];
+  /** Tasks completed on this device and still waiting in the outbox. */
+  queuedDoneIds?: ReadonlySet<string>;
+}
+
+/**
+ * Today's work from the SQLite `tasks` rows, grouped exactly like the Tasks hub (`groupTasks`). The cache keeps no
+ * `displayStatus`, so it is derived here with the server rule: an open, unblocked task past `dueAt` is overdue.
+ * Future and cancelled tasks are left out.
+ */
+export function computeHomeTasks(
   taskRows: readonly Record<string, unknown>[],
-  todayIso: string,
-): TodayTasksPulse {
+  now: Date,
+  { cattleRows = [], queuedDoneIds }: HomeTasksOptions = {},
+): HomeTasks {
+  const today = todayIso(now);
+  const cattle = new Map(cattleRows.map((row) => [asStr(row.id), row]));
+  const open: CowTaskItem[] = [];
+  let doneToday = 0;
   let totalToday = 0;
-  let completedToday = 0;
-  let overdueCount = 0;
 
-  for (const row of taskRows) {
-    const dueAt = asStr(row.dueAt);
-    if (!dueAt) continue;
-
-    const dueDate = dueAt.slice(0, 10);
-    const status = asStr(row.status)?.toUpperCase();
-    const isCompleted = status === 'COMPLETED' || status === 'DONE' || asStr(row.completedAt) !== null;
-
-    if (dueDate === todayIso) {
-      totalToday += 1;
-      if (isCompleted) completedToday += 1;
-    } else if (dueDate < todayIso && !isCompleted) {
-      overdueCount += 1;
+  for (const task of parseCowTasks(taskRows)) {
+    if (task.status === 'CANCELLED') continue;
+    const dueToday = taskDueDayDiff(task.dueAt, today) === 0;
+    if (dueToday) totalToday += 1;
+    if (task.status === 'COMPLETED' || task.completedAt !== null || queuedDoneIds?.has(task.id)) {
+      if (dueToday) doneToday += 1;
+      continue;
     }
+    const late = task.status !== 'BLOCKED' && Date.parse(task.dueAt) < now.getTime();
+    const cow = task.relatedCattleId ? cattle.get(task.relatedCattleId) : undefined;
+    const tagNumber = asStr(cow?.tagNumber);
+    open.push({
+      ...task,
+      displayStatus: late ? 'overdue' : task.displayStatus,
+      relatedCattle: tagNumber ? { id: task.relatedCattleId!, tagNumber, name: asStr(cow?.name) } : task.relatedCattle,
+    });
   }
 
-  return {
-    totalToday,
-    completedToday,
-    pendingToday: totalToday - completedToday,
-    overdueCount,
-  };
+  open.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  const groups = groupTasks(open, 'all', today);
+  const items = (kind: 'overdue' | 'today') => groups.find((group) => group.kind === kind)?.items ?? [];
+
+  return { overdue: items('overdue'), dueToday: items('today'), doneToday, totalToday };
 }
 
 /** Parse an optional `/dashboard/weather` response; returns null if missing or invalid. */
@@ -541,39 +558,4 @@ export function compute7DayMilkSeries(
 
 function rDateFallback(row: Record<string, unknown>): unknown {
   return row.milkDate ?? null;
-}
-
-/** Return the highest-priority pending task (overdue first, then today/upcoming by dueAt). */
-export function getTopPendingTask(
-  taskRows: readonly Record<string, unknown>[],
-  todayIso: string,
-): TopPendingTask | null {
-  const candidates: TopPendingTask[] = [];
-  for (const row of taskRows) {
-    const id = asStr(row.id);
-    const name = asStr(row.name) ?? asStr(row.reference);
-    const dueAt = asStr(row.dueAt);
-    if (!id || !name || !dueAt) continue;
-
-    const status = asStr(row.status)?.toUpperCase();
-    const isCompleted = status === 'COMPLETED' || status === 'DONE' || status === 'CANCELLED' || asStr(row.completedAt) !== null;
-    if (isCompleted) continue;
-
-    const dueDate = dueAt.slice(0, 10);
-    candidates.push({
-      id,
-      name,
-      dueAt,
-      isOverdue: dueDate < todayIso,
-    });
-  }
-
-  if (candidates.length === 0) return null;
-
-  candidates.sort((a, b) => {
-    if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
-    return a.dueAt.localeCompare(b.dueAt);
-  });
-
-  return candidates[0] ?? null;
 }

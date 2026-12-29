@@ -40,7 +40,6 @@
 ├ ƒ /register
 ├ ƒ /reports
 ├ ƒ /reports/[id]
-├ ƒ /reports/new
 ├ ƒ /reproduction
 ├ ƒ /reset-password
 ├ ƒ /sales

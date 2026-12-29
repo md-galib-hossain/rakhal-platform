@@ -278,3 +278,10 @@ Needs an animal with earned badges (`RatingBadge` rows), ideally one with a pare
 3. Offline: cached list still shows badges; the sheet shows one load error with Retry. An account without `cattle.update` sees no switch.
 4. Family tree: rosettes sit on the card's top edge, left of the connector line, at every zoom level; cards still open on tap.
 5. Light and dark theme, and TalkBack (new labels on the card, the Badges row, the switches and the tree).
+
+## Monthly reports (RPTM2), checked on the device 2026-12-29
+
+Sign in as the demo owner, choose Demo Farm, More, Reports. Checked: en and bn, light and dark, 200% font, month sheet, PDF share sheet.
+"Update report" rebuilds from the current data, so on the shared dev database the figures can change a lot.
+
+Not yet run on a device: first-time Prepare, failed / plan-blocked / no-permission / offline states, per-animal lists, chart tap, the `reports/` cache folder and its sign-out clear, a Bangla farm name in the shared file, the pull-to-refresh spinner, TalkBack.
