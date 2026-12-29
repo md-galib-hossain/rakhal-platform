@@ -121,6 +121,23 @@ describe('WorkspaceStats LAST MILK KPI', () => {
 
     const milkCell = screen.getByTestId('stat-cell-milk');
     expect(within(milkCell).getByText('6.9 L')).toBeTruthy();
+    expect(within(milkCell).getByText('7-day average')).toBeTruthy();
+    // 420 kg has no dated history: no "Not recorded" under a number.
+    expect(within(screen.getByTestId('stat-cell-weight')).queryByText('Not recorded')).toBeNull();
+  });
+
+  it('treats a zero average with no records as not recorded', async () => {
+    const h = syncHarness();
+
+    await mount(
+      <h.Tree>
+        <WorkspaceStats detail={makeDetail({ avgDailyYield7d: 0 })} />
+      </h.Tree>,
+    );
+
+    const milkCell = screen.getByTestId('stat-cell-milk');
+    expect(within(milkCell).getByText('—')).toBeTruthy();
+    expect(within(milkCell).getByText('Not recorded')).toBeTruthy();
   });
 
   it('displays em-dash when neither recent_milk_records nor avgDailyYield7d is present', async () => {
