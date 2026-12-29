@@ -117,7 +117,11 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
     cells.push({
       key: 'age',
       label: t('cattle.workspace.stats.age'),
-      value: detail.age ? t('cattle.age', { years: format.numberSafe(ageYears), months: format.numberSafe(ageMonths) }) : '—',
+      value: !detail.age
+        ? '—'
+        : ageYears === 0
+          ? t('cattle.card.months', { count: format.numberSafe(ageMonths) })
+          : t('cattle.age', { years: format.numberSafe(ageYears), months: format.numberSafe(ageMonths) }),
       hint: detail.dateOfBirth ? format.dateSafe(Date.parse(detail.dateOfBirth)) : t('cattle.workspace.stats.notRecorded'),
     });
 
