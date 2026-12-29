@@ -613,7 +613,7 @@ describe('Reports v2 real worker + PDF path (e2e)', () => {
         data: {
           farmId: tenant.farmId,
           cattleId: cow.id,
-          logDate: new Date('2026-10-14T00:00:00Z'),
+          logDate: new Date('2026-09-14T00:00:00Z'),
           session: 'MORNING',
           yieldL: 8,
           disposition: 'SALEABLE',
@@ -631,13 +631,13 @@ describe('Reports v2 real worker + PDF path (e2e)', () => {
         logger,
       );
       const res = await schedule.sweep(NOW, { farmIds: [tenant.farmId] });
-      expect(res).toMatchObject({ farms: 1, created: 4, errors: 0 });
+      expect(res).toMatchObject({ farms: 1, created: 2, errors: 0 });
 
       const rows = await prisma.report.findMany({
         where: { farmId: tenant.farmId, origin: 'SCHEDULED' },
       });
       ids = rows.map((r) => r.id);
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(2);
       await pollDb(ids, 'COMPLETED', WORKER_TIMEOUT_MS);
 
       const done = await prisma.report.findMany({
@@ -673,19 +673,19 @@ describe('Reports v2 real worker + PDF path (e2e)', () => {
       expectRealPdf(await downloadPdf(tenant.owner, id));
     });
 
-    it('the week holding the milk row has a labelled cow and a weekly layout', async () => {
-      const week = await prisma.report.findFirstOrThrow({
+    it('the month holding the milk row has a labelled cow and a monthly layout', async () => {
+      const month = await prisma.report.findFirstOrThrow({
         where: {
           farmId: tenant.farmId,
-          type: 'WEEKLY',
-          periodStartDate: '2026-10-12',
+          type: 'MONTHLY',
+          periodStartDate: '2026-09-01',
         },
         select: { id: true },
       });
-      const v = await detail(tenant.owner, week.id);
-      expect(v.payload?.reportType).toBe('WEEKLY');
+      const v = await detail(tenant.owner, month.id);
+      expect(v.payload?.reportType).toBe('MONTHLY');
       expect(buildReportLayout(v.payload as ReportSnapshotPayload).kind).toBe(
-        'weekly',
+        'monthly',
       );
       const rows = (v.payload?.sections ?? [])
         .flatMap((s) => s.metrics)
