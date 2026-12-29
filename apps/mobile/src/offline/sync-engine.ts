@@ -9,6 +9,8 @@ import type { SqlDb } from './sql-db.ts';
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'paused';
 
 export interface SyncSnapshot extends OutboxCounts {
+  /** Goes up each time the herd cache is rewritten. */
+  herdVersion?: number;
   state: SyncState;
   /** When the working set was last pulled successfully (device clock). */
   lastSyncedAt: number | null;
@@ -72,6 +74,7 @@ export function createSyncEngine(deps: EngineDeps) {
   let lastError: string | null = null;
   let lastSyncedAt: number | null = null;
   let lastPullAt: number | null = null;
+  let herdVersion = 0;
   let nextRetryAt: number | null = null;
   let counts: OutboxCounts = { waiting: 0, failed: 0, conflict: 0 };
   let timer: unknown = null;
@@ -83,7 +86,7 @@ export function createSyncEngine(deps: EngineDeps) {
   let recovered = false;
 
   const listeners = new Set<() => void>();
-  const build = (): SyncSnapshot => ({ ...counts, state, lastSyncedAt, lastError, nextRetryAt });
+  const build = (): SyncSnapshot => ({ ...counts, state, lastSyncedAt, lastError, nextRetryAt, herdVersion });
   let snapshot = build();
 
   async function publish(): Promise<void> {
@@ -167,6 +170,11 @@ export function createSyncEngine(deps: EngineDeps) {
           pause: (ms) => new Promise<void>((resolve) => timers.set(resolve, ms)),
           cancelled: () => stopped,
         });
+        // The herd list shows these rows now, not when the whole pull ends (or never, if another route fails).
+        if (spec.entity === 'cattle') {
+          herdVersion += 1;
+          await publish();
+        }
       } catch (error) {
         if (error instanceof NetworkError) return 'offline';
         if (stopped) break;
@@ -208,9 +216,10 @@ export function createSyncEngine(deps: EngineDeps) {
       return;
     }
     const due = !skipPullThisPass && (forcePull || lastPullAt === null || now() - lastPullAt >= pullIntervalMs);
-    forcePull = false;
     skipPullThisPass = false;
     if (due) {
+      // Cleared only here: a pull asked for while this pass was only sending must still run.
+      forcePull = false;
       const pulled = await pullAll();
       if (pulled === 'offline') {
         state = 'offline';
