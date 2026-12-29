@@ -1,7 +1,7 @@
 ---
 id: RPTM2
 title: Mobile monthly reports screen
-status: review
+status: done
 agent: nexus
 harness: claude-code
 branch: feat/mobile-reports
@@ -21,6 +21,7 @@ paths:
   - packages/api-client/src/http.ts
   - packages/api-client/test/http.test.ts
   - apps/mobile/src/auth/AuthProvider.tsx
+  - docs/mobile/M4-mobile-plan-2026-11-15.md
 shared:
   - apps/mobile/src/i18n/messages.ts
 started: 2026-12-29
