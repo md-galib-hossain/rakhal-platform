@@ -655,10 +655,11 @@ describe('OverviewTab Milk Production 7-day chart', () => {
   it('renders graceful empty state when all 7 days are zero', async () => {
     const h = syncHarness();
     const detail = makeDetail({
-      avgDailyYield7d: null,
+      // The API sends 0, not null, when nothing was recorded.
+      avgDailyYield7d: 0,
       overview: {
         aqr_score: 85,
-        avg_daily_yield_7d: null,
+        avg_daily_yield_7d: 0,
         last_weight_kg: 420,
         recent_milk_records: [],
         weight_history: [],
@@ -681,5 +682,7 @@ describe('OverviewTab Milk Production 7-day chart', () => {
     expect(within(milkCard).getByTestId('milk-trend-chart')).toBeTruthy();
     expect(within(milkCard).getByTestId('milk-trend-chart-empty')).toBeTruthy();
     expect(within(milkCard).getByText('No milk recorded in the last 7 days')).toBeTruthy();
+    expect(within(milkCard).getAllByText('—')).toHaveLength(2);
+    expect(within(milkCard).queryByText(/\b0(\.0)? L/)).toBeNull();
   });
 });
