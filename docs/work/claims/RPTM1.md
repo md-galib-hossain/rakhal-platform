@@ -1,7 +1,7 @@
 ---
 id: RPTM1
 title: Monthly-only farm reports (API + web rebuild)
-status: active
+status: done
 agent: nexus
 harness: claude-code
 branch: feat/reports-monthly
