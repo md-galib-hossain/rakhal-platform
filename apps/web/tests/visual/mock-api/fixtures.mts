@@ -32,7 +32,7 @@ import type { RoleListResult, TeamListResult } from "../../../features/settings/
 import type { OnboardingStatus } from "../../../features/onboarding/types";
 import type { NotificationListResult } from "../../../features/notifications/types";
 import type { ProfileUser } from "../../../features/profile/types";
-import type { ReportTemplatesResponse } from "../../../features/reports/types";
+import type { ReportDetail, ReportMonth } from "../../../features/reports/types";
 import type { SubscriptionSummary } from "../../../features/subscription/types";
 import type { CursorMeta } from "../../../types/api";
 
@@ -81,7 +81,7 @@ const subscription: SubscriptionSummary = {
   plan_id: id(900),
   plan_name: "Pro",
   expires_at: "2027-01-01T00:00:00.000Z",
-  features: ["reports.generate"], // the report wizard is plan-gated on it
+  features: ["reports.generate"], // preparing a report is plan-gated on it
   limits: { max_cattle: null, max_farm_members: null },
   usage: { cattle: 8, farm_members: 3 },
   pending_plan_id: null,
@@ -498,39 +498,164 @@ const onboardingStatus: OnboardingStatus = {
   steps: { farm: { done: true }, configure: { done: false, sheds: 0 }, cattle: { done: false, count: 0 }, team: { done: false, members: 0 } },
 };
 
-// --- reports (wizard) -------------------------------------------------------------------------------------
+// --- reports (monthly) ------------------------------------------------------------------------------------
 
-const reportTemplates: ReportTemplatesResponse = {
-  onDemand: {
-    id: id(950),
-    alias: "on-demand",
-    version: 1,
-    domains: ["milk", "health"],
+type Metric = NonNullable<ReportDetail["payload"]>["sections"][number]["metrics"][number];
+
+const val = (value: number, unit: string) => ({ state: "value" as const, value, unit });
+const metric = (metricId: Metric["metricId"], value: Metric["value"], previous?: number, extra?: Partial<Metric>): Metric => ({
+  metricId,
+  value,
+  source: null,
+  requiresPermission: null,
+  comparison:
+    previous !== undefined && value.state === "value"
+      ? {
+          current: value,
+          previous: val(previous, value.unit),
+          absoluteChange: value.value - previous,
+          percentChange: previous === 0 ? null : ((value.value - previous) / previous) * 100,
+          previousState: "value",
+        }
+      : null,
+  ...extra,
+});
+const cowRows = (rows: [string, number][], unit = "L") =>
+  rows.map(([label, value], i) => ({ key: `cow-${i}`, label, value: val(value, unit), source: null }));
+
+const reportSummary: ReportDetail = {
+  id: "report-2025-12",
+  type: "MONTHLY",
+  origin: "SCHEDULED",
+  status: "COMPLETED",
+  templateVersion: 1,
+  period: { startDate: "2025-12-01", endDate: "2025-12-31", timezone: "Asia/Dhaka" },
+  scope: { kind: "ALL_ELIGIBLE" },
+  selectedMetricIds: [],
+  includesFinance: true,
+  hasPdf: true,
+  pdfBytes: 48_000,
+  attempts: 1,
+  errorCategory: null,
+  errorMessage: null,
+  createdAt: "2026-01-01T02:00:00.000Z",
+  startedAt: "2026-01-01T02:00:01.000Z",
+  completedAt: "2026-01-01T02:00:05.000Z",
+  expiresAt: null,
+  payload: {
+    schemaVersion: 1,
+    reportType: "MONTHLY",
+    calcVersion: 1,
+    templateVersion: 1,
+    farm: { id: "farm-1", name: "Demo Dairy Farm", timezone: "Asia/Dhaka" },
+    period: { start: "", end: "", startDate: "2025-12-01", endDate: "2025-12-31", timezone: "Asia/Dhaka", label: "" },
+    previousPeriod: { start: "", end: "", startDate: "2025-11-01", endDate: "2025-11-30", timezone: "Asia/Dhaka", label: "" },
+    scope: { kind: "ALL_ELIGIBLE" },
+    generatedAt: "2026-01-01T02:00:05.000Z",
+    includesFinance: true,
     sections: [
       {
         id: "milk",
         domain: "milk",
-        titleKey: "reports.domain.milk",
+        titleKey: "reports.section.milk",
         metrics: [
-          { id: "milk.total_yield", unit: "L", labelKey: "reports.metrics.milk.total_yield.label", definitionKey: "reports.metrics.milk.total_yield.definition", requiresFinance: false },
-          { id: "milk.avg_daily_yield", unit: "L", labelKey: "reports.metrics.milk.avg_daily_yield.label", definitionKey: "reports.metrics.milk.avg_daily_yield.definition", requiresFinance: false },
+          metric("milk.total_yield", val(2946.5, "L"), 2810),
+          metric("milk.avg_daily_yield", val(11.9, "L"), 12.2),
+          metric("milk.cows_with_data", val(8, "cows")),
+          metric("milk.daily_yield", val(2946.5, "L"), undefined, {
+            series: Array.from({ length: 31 }, (_, i) => ({
+              key: `2025-12-${String(i + 1).padStart(2, "0")}`,
+              value:
+                i === 11 || i === 12
+                  ? { state: "missing" as const, reason: "reports.milk.no_rows_for_day" }
+                  : val(88 + ((i * 7) % 15), "L"),
+            })),
+          }),
+          metric("milk.top_cow_avg_yield", val(3, "cows"), undefined, {
+            rows: cowRows([["101 Lali", 18.4], ["104 Shapla", 16.9], ["107 Moyna", 15.2]]),
+          }),
+          metric("milk.bottom_cow_avg_yield", val(3, "cows"), undefined, {
+            rows: cowRows([["112 Kajli", 6.1], ["109 Tuni", 7.3], ["103 Rani", 8.8]]),
+          }),
+          metric("milk.sudden_drop_cows", { state: "not_calculated", reason: "reports.milk.no_complete_data_for_drop_check" }),
         ],
       },
       {
         id: "health",
         domain: "health",
-        titleKey: "reports.domain.health",
+        titleKey: "reports.section.health",
         metrics: [
-          { id: "health.cases_opened", unit: "count", labelKey: "reports.metrics.health.cases_opened.label", definitionKey: "reports.metrics.health.cases_opened.definition", requiresFinance: false },
+          metric("health.cases_opened", val(3, "count"), 5),
+          metric("health.treatments_given", val(9, "count"), 12),
+          metric("health.cases_closed", val(2, "count")),
+          metric("health.cases_open_at_period_end", val(1, "count")),
+          metric("health.cases_mortality", val(0, "count")),
+          metric("health.treatment_cost", { state: "missing", reason: "reports.dq.unknown_costs" }),
+        ],
+      },
+      {
+        id: "reproduction",
+        domain: "reproduction",
+        titleKey: "reports.section.reproduction",
+        metrics: [
+          metric("reproduction.services_total", val(6, "count"), 4),
+          metric("reproduction.outcomes_confirmed", val(2, "count")),
+          metric("reproduction.conception_rate", val(50, "%")),
+          metric("reproduction.calvings", val(1, "count"), 0),
+          metric("reproduction.expected_calvings_30d", val(2, "count")),
+        ],
+      },
+      {
+        id: "finance",
+        domain: "finance",
+        titleKey: "reports.section.finance",
+        metrics: [
+          metric("finance.cash_received", val(184500, "BDT"), 171000),
+          metric("finance.cash_paid", val(196200, "BDT"), 140300),
+          metric("finance.net_cash_flow", val(-11700, "BDT"), 30700),
+          metric("finance.opening_cash_balance", val(96000, "BDT")),
+          metric("finance.closing_cash_balance", val(84300, "BDT")),
+          metric("finance.expenses_total", val(152000, "BDT"), 139000),
+        ],
+      },
+      {
+        id: "feed",
+        domain: "feed",
+        titleKey: "reports.section.feed",
+        metrics: [
+          metric("feed.recorded_actual_kg", val(6120, "kg"), 5900, {
+            rows: cowRows([["Napier grass", 4200], ["Wheat bran", 1280], ["Oil cake", 640]], "kg"),
+          }),
+          metric("feed.refusal_kg", val(210, "kg"), 260),
+          metric("feed.offered_minus_refusal_kg", val(5910, "kg"), undefined, { source: "offeredMinusRefusal" }),
+          metric("feed.cost_per_cow_day", val(268, "BDT/cow-day"), 255),
+          metric("feed.low_stock_items", val(1, "items"), undefined, { rows: cowRows([["Mineral mix", 4]], "kg") }),
         ],
       },
     ],
+    exceptions: [
+      { code: "health.overdue_tasks", domain: "health", messageKey: "reports.exceptions.health.overdue_tasks", cattleIds: ["cow-1"] },
+      { code: "feed.low_stock_items", domain: "feed", messageKey: "reports.exception.feed.low_stock_items" },
+    ],
+    dataQuality: {
+      coverage: { expected: 248, recorded: 232 },
+      notes: ["reports.dq.incomplete_coverage", "reports.dq.unsubmitted_drafts_excluded"],
+      flags: {
+        incompleteCoverage: true,
+        hasUnsubmittedDrafts: true,
+        hasEstimatedValues: false,
+        hasUnknownCosts: true,
+        groupMembershipCurrentOnly: false,
+      },
+    },
   },
-  scheduled: { weekly: { version: 1 }, monthly: { version: 1 } },
-  datePresets: ["today", "this_week", "this_month", "this_year", "custom"],
-  scopeKinds: ["SINGLE_COW", "GROUP", "ALL_ELIGIBLE"],
-  limits: { maxMetrics: 20, maxCustomRangeDays: 366 },
 };
+
+const reportMonths: ReportMonth[] = [
+  { month: "2025-12", report: reportSummary },
+  { month: "2025-11", report: null },
+  { month: "2025-10", report: null },
+];
 
 // --- billing (settings) -----------------------------------------------------------------------------------
 
@@ -606,5 +731,6 @@ export const routes: Record<string, Handler> = {
   "GET /settings/roles": { data: { roles: [], catalogue: [] } satisfies RoleListResult },
   "GET /tasks": page([] as never[]),
   "GET /onboarding/status": { data: onboardingStatus },
-  "GET /reports/templates": { data: reportTemplates },
+  "GET /reports/months": { data: { items: reportMonths } },
+  "GET /reports/report-2025-12": { data: reportSummary },
 };
