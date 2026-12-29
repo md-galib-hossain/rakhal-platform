@@ -234,7 +234,7 @@ export const MilkCowCard = memo(function MilkCowCard({
                   style={{ fontSize: 10, fontWeight: '600' }}
                   testID={`cow-today-total-${row.cattleId}`}
                 >
-                  {t('milk.todayTotalL', { total: format.numberSafe(todayTotal) })}
+                  {t('milk.todayTotalL', { total: format.numberSafe(todayTotal, { fractionDigits: 1 }) })}
                 </Text>
               </View>
 

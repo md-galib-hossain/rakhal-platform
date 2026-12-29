@@ -67,7 +67,7 @@ export function PlanGrid({
       {plans.map((plan) => {
         const isCurrent = plan.id === currentId;
         const inverted = plan.id === highlightId;
-        const muted = inverted ? "text-background/75" : "text-muted-foreground";
+        const muted = inverted ? "text-sidebar-foreground/75" : "text-muted-foreground";
         const upgrade = !!current && plan.monthly_price > current.monthly_price;
         const badge = isCurrent ? t("planPicker.currentBadge") : inverted ? t("planPicker.recommendedBadge") : null;
         // TRIALING and PAST_DUE still have to pay for the plan they are on.
@@ -78,7 +78,7 @@ export function PlanGrid({
             aria-label={plan.name}
             className={cn(
               "flex min-w-0 flex-col gap-4 rounded-xl border p-5",
-              inverted ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground",
+              inverted ? "border-sidebar bg-sidebar text-sidebar-foreground" : "border-border bg-card text-foreground",
               isCurrent && "border-primary",
             )}
           >
@@ -88,7 +88,7 @@ export function PlanGrid({
                 <span
                   className={cn(
                     "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                    inverted ? "bg-background/15" : "bg-success-tint text-primary-text",
+                    inverted ? "bg-sidebar-foreground/15" : "bg-success-tint text-primary-text",
                   )}
                 >
                   {badge}
@@ -119,8 +119,9 @@ export function PlanGrid({
                     onClick={() => onChoose(plan.id)}
                     className={cn(
                       "h-auto min-h-11 w-full whitespace-normal py-2 transition-[background-color,transform] duration-150 motion-safe:active:scale-[0.98]",
-                      inverted && "bg-background text-foreground hover:bg-background/90",
+                      inverted && "bg-sidebar-foreground text-sidebar hover:bg-sidebar-foreground/90",
                       isCurrent && !payCurrent && "border-border bg-muted text-muted-foreground disabled:opacity-100",
+                      inverted && isCurrent && !payCurrent && "border-transparent bg-sidebar-foreground/15 text-sidebar-foreground",
                     )}
                   >
                     {isCurrent
@@ -137,7 +138,11 @@ export function PlanGrid({
                       data-plan={plan.id}
                       type="button"
                       onClick={() => onChoose(plan.id)}
-                      className="self-center rounded-sm text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                      className={cn(
+                        "self-center rounded-sm text-xs font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                        muted,
+                        inverted ? "hover:text-sidebar-foreground" : "hover:text-foreground",
+                      )}
                     >
                       {t("planPicker.renewEarly")}
                     </button>

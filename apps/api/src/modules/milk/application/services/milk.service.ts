@@ -1,3 +1,4 @@
+import { AqrRatingService } from 'src/modules/rating/application/aqr-rating.service';
 import {
   BadRequestException,
   Injectable,
@@ -95,6 +96,7 @@ export class MilkService {
     private readonly animalHoldService: AnimalHoldService,
     logger: LoggerService,
     private readonly clock: FarmClockService,
+    private readonly ratings: AqrRatingService,
     @Optional() private readonly cache?: CacheService,
   ) {
     this.log = logger.setContext(MilkService.name);
@@ -518,6 +520,11 @@ export class MilkService {
     }
 
     if (toSave.length > 0) {
+      // Awaited: the app pulls the herd right after this response. Never throws.
+      await this.ratings.refreshAnimals(
+        farmId,
+        toSave.map((e) => e.cattleId),
+      );
       await this.invalidateDashboardBatch(farmId);
     }
 
@@ -706,6 +713,10 @@ export class MilkService {
       actorId: userId,
     });
 
+    await this.ratings.refreshAnimals(
+      farmId,
+      pending.map((e) => e.cattleId),
+    );
     await this.invalidateDashboardBatch(farmId);
 
     this.log.info('Milk session submitted', {

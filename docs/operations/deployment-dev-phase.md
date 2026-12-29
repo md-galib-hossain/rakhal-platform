@@ -145,11 +145,14 @@ current folder, so run it from `~/rakhal`.
 | Date | Tag (from, to) | Migrations | Notes |
 |---|---|---|---|
 | 2026-12-21 | `sha-c63f927` to `sha-d93e6e8` | `20261219120000_inventory_feed_single_source` (destructive: drops `FeedIngredient`, `FeedIngredientOverride`), `20261221150000_feed_concentration_group_target` (additive) | First deploy of this routine. `SKIP_BACKUP=1` because the R2 backup was not working; local dump `~/pre-release.dump` (1.3 MB) taken first. Backfill `backfill-starter-feed-items.ts` created 95 items across 8 farms. `/health` and `/ready` ok. |
+| 2026-12-28 | `sha-d6b0e9f` to `sha-ac0df0e` | `20261227120000_aqr_computed_rating` (clears every `Cattle.aqrScore`), `20261228120000_rakhal_public_ids` (additive), `20261228130000_rating_tie_break` (additive) | `SKIP_BACKUP=1` after the pre-deploy backup failed (section 8); local dump `~/pre-release-2026-12-28.dump` (1.6 MB) taken first. No data scripts. api, web and admin healthy; `/health`, `/ready` and the farm login page answered 200. `https://admin.rakhal.app` did not resolve from the laptop used to check. Releases between 2026-12-21 and this one were not logged. |
 
 ## 8. Open items
 
-- **R2 backup is not working** (checked 2026-12-21: `backup list` showed no files under `daily/`; cause not found).
-  Until fixed, deploys use `SKIP_BACKUP=1` and there are no nightly backups. Diagnose with `dc ps`,
-  `dc logs --tail 60 backup`, check the `R2_*` keys in `.env.prod` are set, then `dc run --rm --no-deps backup backup-now`.
+- **R2 backup is not working.** Cause found 2026-12-28: `.env.prod` on the server still holds placeholder values
+  (`AGE_PUBLIC_KEY` starts `age1placeholder`, the R2 endpoint is `placeholder.r2.cloudflarestorage.com`), so there are
+  no nightly backups. Set the real `AGE_PUBLIC_KEY` and `R2_*` values ([deployment.md](deployment.md) sections 1.1 and 1.3),
+  then run `dc run --rm --no-deps backup backup-now`. Until it succeeds, deploys use `SKIP_BACKUP=1` after a local dump.
+  Required before real users.
 - Server reboot pending for OS updates.
 - `https://farm.rakhal.app/` answered 307 on 2026-12-21; the redirect target and final status were not recorded.

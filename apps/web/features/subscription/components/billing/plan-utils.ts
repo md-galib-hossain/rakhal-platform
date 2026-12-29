@@ -25,9 +25,9 @@ export function planBullets(plan: PublicPlan, t: ReturnType<typeof useTranslatio
   return [cattle, members, t("planPicker.featureCount", { n: plan.features.length })];
 }
 
-/** The tier above the current plan; the middle plan when there is no current one; nothing at the top tier. */
+/** The one dark card: the tier above the current plan, the top tier once on it, the middle plan when there is none. */
 export function highlightedPlanId(sorted: PublicPlan[], currentId: string | null): string | null {
   const current = sorted.find((p) => p.id === currentId);
   if (!current) return sorted[Math.floor((sorted.length - 1) / 2)]?.id ?? null;
-  return sorted.find((p) => p.monthly_price > current.monthly_price)?.id ?? null;
+  return sorted.find((p) => p.monthly_price > current.monthly_price)?.id ?? current.id;
 }

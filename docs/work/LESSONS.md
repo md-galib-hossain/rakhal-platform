@@ -483,3 +483,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 - **React Native's `{ uri, name, type }` file part does not upload on Expo SDK 58.** The global `fetch` is `expo/fetch`, which only takes strings, `Blob`s or objects with `bytes()` and throws `Unsupported FormDataPart implementation` otherwise. Append `new File(uri)` from `expo-file-system`. A Jest fake `fetch` cannot see this.
 - **`GET /cattle/:id/profile` has no `profile_photo`.** The photo comes from `GET /cattle/:id` (full and thumb) and `GET /cattle` (thumb).
 
+
+## 2026-12-28, Claude Code (T-20261228-galib-09)
+
+- **A tab screen is already shrunk by Android for the keyboard; `KeyboardRoom` there adds the room a second time.** On the Milk tab it left a half-screen gap and hid the focused input. Keep a footer in normal flow and check with the keyboard open on a device.
