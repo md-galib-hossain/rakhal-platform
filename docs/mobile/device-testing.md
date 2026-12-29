@@ -285,3 +285,12 @@ Sign in as the demo owner, choose Demo Farm, More, Reports. Checked: en and bn, 
 "Update report" rebuilds from the current data, so on the shared dev database the figures can change a lot.
 
 Not yet run on a device: first-time Prepare, failed / plan-blocked / no-permission / offline states, per-animal lists, chart tap, the `reports/` cache folder and its sign-out clear, a Bangla farm name in the shared file, the pull-to-refresh spinner, TalkBack.
+
+## Farm profile (T-20261229-galib-14), checked on the device 2026-12-29
+
+Pixel 8 emulator, Expo Go, API and Metro from the branch (5105, 8083), owner account.
+
+- Seen: More > Farm profile, the screen (dark and light), edit sheet with the keyboard open on Upazila, gallery pick with 3:1 crop, cover upload and remove, font scale 2, Bangla.
+- Fixed from this run: the score and badge rows painted over the card's rounded border.
+- Not run: camera capture, the farm (logo) picture, saving the edit sheet, manager and worker accounts, offline, TalkBack.
+- Seen once: an "Uncaught Error: Cannot find native module 'ExpoApplication'" log box from `expo-notifications` on the first open; it did not return after a force-stop.

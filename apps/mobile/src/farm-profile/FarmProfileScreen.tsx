@@ -155,7 +155,7 @@ function FarmProfileContent() {
         {!board ? null : summary.status === 'error' ? (
           <ErrorState onRetry={reload} testID="farm-profile-board-error" />
         ) : summary.data ? (
-          <Card padding="none">
+          <Card padding="none" style={{ overflow: 'hidden' }}>
             <ListRow
               title={t('board.farmScore')}
               subtitle={score === null ? t('farm.profile.noScore', { days: format.numberSafe(summary.data.minLoggedDays) }) : points(score, format)}
