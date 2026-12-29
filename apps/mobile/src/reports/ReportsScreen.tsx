@@ -80,12 +80,14 @@ function ReportsContent() {
   const [month, setMonth] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   /** A report just asked for, shown only until the month list is read again: from then on the server's list decides. */
-  const [made, setMade] = useState<{ month: string; report: ReportSummary; list: unknown } | null>(null);
+  const [made, setMade] = useState<{ month: string; report: ReportSummary; list: unknown; rebuild: boolean } | null>(null);
   const listRef = useRef(months.data);
   listRef.current = months.data;
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState<unknown>(null);
   const [sharing, setSharing] = useState(false);
+  /** The month whose rebuild failed: the screen goes back to the earlier report, so it has to say why. */
+  const [updateFailed, setUpdateFailed] = useState<string | null>(null);
   const busy = useRef(false);
 
   const items = months.data ?? [];
@@ -104,6 +106,10 @@ function ReportsContent() {
     if (summary && isPending(summary.status) && detail && !isPending(detail.status)) refreshMonths();
   }, [summary, detail, refreshMonths]);
 
+  useEffect(() => {
+    if (made?.rebuild && detail?.id === made.report.id && detail.status === 'FAILED') setUpdateFailed(made.month);
+  }, [made, detail]);
+
   // Coming back to the (still mounted) tab asks only for the list; finished reports are not read again.
   const seen = useRef(false);
   const refreshRef = useRef(refreshMonths);
@@ -115,10 +121,14 @@ function ReportsContent() {
     }, []),
   );
 
-  useEffect(() => setMakeError(null), [selected?.month]);
+  useEffect(() => {
+    setMakeError(null);
+    setUpdateFailed(null);
+  }, [selected?.month]);
   useEffect(() => {
     setMonth(null);
     setMade(null);
+    setUpdateFailed(null);
   }, [farmId]);
 
   const label = useCallback(
@@ -131,13 +141,14 @@ function ReportsContent() {
     busy.current = true;
     setMaking(true);
     setMakeError(null);
+    setUpdateFailed(null);
     const target = selected.month;
     try {
       const res = await client.post<{ report?: unknown }>('/reports/monthly', refresh ? { month: target, refresh } : { month: target });
       const next = parseReport(res.data.report);
       if (!next) throw new Error('bad payload');
       // A retried report keeps its id: read it again instead of the kept "failed" answer.
-      setMade({ month: target, report: next, list: listRef.current });
+      setMade({ month: target, report: next, list: listRef.current, rebuild: refresh });
       if (next.id === summary?.id) report.reload();
     } catch (error) {
       setMakeError(error);
@@ -163,6 +174,7 @@ function ReportsContent() {
 
   const reloadAll = () => {
     setMade(null);
+    setUpdateFailed(null);
     // With a list on screen this is a pull to refresh: keep it, and let the spinner follow the read.
     if (months.data === null) months.reload();
     else months.refresh();
@@ -371,6 +383,11 @@ function ReportsContent() {
           ) : null}
         </View>
         {errorLine}
+        {updateFailed === selected.month ? (
+          <Text role="label" color="destructiveText" accessibilityRole="alert" testID="report-update-failed">
+            {t('report.update.failed')}
+          </Text>
+        ) : null}
         <ReportBody
           key={detail.id}
           doc={doc}
