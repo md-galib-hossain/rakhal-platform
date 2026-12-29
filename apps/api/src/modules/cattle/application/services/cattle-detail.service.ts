@@ -25,6 +25,7 @@ import {
   resolveEffectiveMilkRate,
 } from './cattle-finance-aggregation';
 import { previousMonthScores } from 'src/modules/rating/application/aqr-rating.service';
+import { withTreeBadges } from 'src/modules/rating/application/shown-badges';
 
 /**
  * Read-only aggregator for the Cattle detail page tabs (PRD §8.5 / API §4):
@@ -200,7 +201,7 @@ export class CattleDetailService {
       },
     });
 
-    return {
+    return withTreeBadges(this.prisma, farmId, {
       self: {
         ...this.pedigreeNode(self),
         dam: dam ?? null,
@@ -238,7 +239,7 @@ export class CattleDetailService {
         birth_date: o.dateOfBirth,
         farm_name: o.farm?.name ?? null,
       })),
-    };
+    });
   }
 
   // ---- Tab 4: Finance (per-animal P&L) ------------------------------------

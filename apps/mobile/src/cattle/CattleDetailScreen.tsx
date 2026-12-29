@@ -17,6 +17,8 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
+import { AnimalBadgeSheet } from '../badges/AnimalBadgeSheet.tsx';
+import { BadgesRow } from '../badges/BadgesRow.tsx';
 import { canReportSickness } from '../health/health-model.ts';
 import { can } from '../permissions/can.ts';
 import { Button } from '../components/actions/Button.tsx';
@@ -98,6 +100,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [aqrOpen, setAqrOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineSheetOpen, setOfflineSheetOpen] = useState(false);
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
@@ -411,6 +414,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
         {/* 2. Top 4-Stat Metric Row */}
         <WorkspaceStats detail={detail} />
         <AqrRow score={detail.aqrScore} onPress={() => setAqrOpen(true)} />
+        <BadgesRow codes={detail.badgeCodes} onPress={() => setBadgesOpen(true)} />
 
         {/* 3. Section Switcher Tabs */}
         <SectionSwitcher
@@ -522,6 +526,14 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
       />
 
       <AqrSheet animal={aqrOpen ? { id: detail.id, name: detail.name || detail.tagNumber } : null} onClose={() => setAqrOpen(false)} />
+
+      <AnimalBadgeSheet
+        visible={badgesOpen}
+        animal={{ id: detail.id, name: detail.name || detail.tagNumber }}
+        onClose={() => setBadgesOpen(false)}
+        // The version effect above reloads the screen; the pull updates the list on this phone.
+        onChanged={() => invalidate(['cattle'], { pull: true })}
+      />
 
       <LogMilkModal
         visible={logMilkOpen}

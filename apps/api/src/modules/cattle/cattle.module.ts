@@ -27,6 +27,7 @@ import { TaskModule } from '../task/task.module';
 import { AnimalHoldService } from './application/services/animal-hold.service';
 import { AnimalUpcomingEventsService } from './application/services/animal-upcoming-events.service';
 import { BcsService } from './application/services/bcs.service';
+import { CattleBadgeService } from './application/services/cattle-badge.service';
 import { BreedService } from './application/services/breed.service';
 import { CattleService } from './application/services/cattle.service';
 import { CattleDetailService } from './application/services/cattle-detail.service';
@@ -64,6 +65,7 @@ import { ShedController } from './presentation/controllers/shed.controller';
   providers: [
     CattleService,
     BcsService,
+    CattleBadgeService,
     WeightService,
     CattleDetailService,
     CattleImportService,

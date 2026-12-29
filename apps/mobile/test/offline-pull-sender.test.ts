@@ -60,6 +60,7 @@ test('cattle are pulled page by page by cursor and projected to what the screens
     groupIds: [],
     nextEvent: null,
     profile_photo: null,
+    badge_codes: [],
     updatedAt: null,
   });
 });
@@ -81,6 +82,7 @@ test('cattle projection enriches aqrScore, weight, shed, lactation and nextEvent
       labelParams: { count: 1, title: 'Routine Pregnancy Check' },
     },
     upcoming_event_count: 2,
+    badge_codes: ['TOP_MILKER'],
     profile_photo: { asset_id: 'a1', thumb_url: 'https://files.test/t', full_url: null, expires_at: '2026-11-15T00:15:00Z' },
   });
   const { api } = createFakeApi(() => page([enrichedCow]));
@@ -116,6 +118,7 @@ test('cattle projection enriches aqrScore, weight, shed, lactation and nextEvent
       upcomingEventCount: 2,
     },
     profile_photo: { asset_id: 'a1', thumb_url: 'https://files.test/t' },
+    badge_codes: ['TOP_MILKER'],
     updatedAt: null,
   });
 });
