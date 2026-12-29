@@ -38,6 +38,8 @@ interface Setup {
   features?: string[];
   months?: unknown[];
   offline?: boolean;
+  onMake?: () => void;
+  madeId?: string;
 }
 
 function makeHandler(setup: Setup) {
@@ -49,7 +51,8 @@ function makeHandler(setup: Setup) {
     if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Demo Farm', slug: 'demo-farm', role: 'OWNER' }]);
     if (method !== 'GET') {
       sent.push({ url, body });
-      return ok({ created: true, report: summary('r-oct', 'QUEUED') });
+      setup.onMake?.();
+      return ok({ created: true, report: summary(setup.madeId ?? 'r-oct', 'QUEUED') });
     }
     reads.push(url);
     if (setup.offline && url.includes('/reports')) throw new Error('offline');
@@ -57,6 +60,7 @@ function makeHandler(setup: Setup) {
     if (url.endsWith('/subscription')) return ok({ features: setup.features ?? ['reports.generate'] });
     if (url.endsWith('/reports/r-nov')) return ok(REPORT_DETAIL);
     if (url.endsWith('/reports/r-oct')) return ok(summary('r-oct', 'QUEUED'));
+    if (url.endsWith('/reports/r-new')) return ok(summary('r-new', 'FAILED'));
     if (url.endsWith('/reports/r-sep')) return ok(summary('r-sep', 'FAILED'));
     return ok([]);
   };
@@ -93,7 +97,7 @@ describe('ReportsScreen', () => {
     expect(screen.getByTestId('report-attention')).toBeTruthy();
     expect(screen.getByTestId('report-quality')).toBeTruthy();
     await press('report-pdf');
-    expect(shareReportPdf).toHaveBeenCalledWith(expect.anything(), 'r-nov', '2026-11', 'Share the report');
+    expect(shareReportPdf).toHaveBeenCalledWith(expect.anything(), 'r-nov', '2026-11', 'Share the report', expect.any(String));
   });
 
   it('keeps per-animal detail closed until asked', async () => {
@@ -132,6 +136,19 @@ describe('ReportsScreen', () => {
     await waitFor(() => screen.getByTestId('report-update'));
     await press('report-update');
     expect(sent[0]!.body).toEqual({ month: '2026-11', refresh: true });
+  });
+
+  it('goes back to the older finished report and its PDF when an update fails', async () => {
+    // The list keeps naming the finished report; the rebuild (a new id) fails.
+    const { sent, reads } = await open({ madeId: 'r-new' });
+    await waitFor(() => screen.getByTestId('report-update'));
+    await press('report-update');
+    expect(sent).toHaveLength(1);
+    await waitFor(() => expect(reads.filter((url) => url.endsWith('/reports/months'))).toHaveLength(2));
+    await waitFor(() => screen.getByTestId('report-summary'));
+    expect(reads.some((url) => url.endsWith('/reports/r-new'))).toBe(true);
+    expect(screen.queryByTestId('report-failed')).toBeNull();
+    expect(screen.getByTestId('report-pdf')).toBeTruthy();
   });
 
   it('picks a month from the sheet, offers a retry for a failed one', async () => {
@@ -181,5 +198,58 @@ describe('ReportsScreen', () => {
     await waitFor(() => screen.getByTestId('report-summary'));
     expect(screen.getByText('নজর দিতে হবে')).toBeTruthy();
     expect(screen.queryByText('Needs attention')).toBeNull();
+  });
+});
+
+const EXPECTED_LABELS = {
+  en: {
+    'report-older': 'Older month',
+    'report-month': 'Choose month, November 2026 selected',
+    'report-newer': 'Newer month',
+    'report-pdf': 'Download PDF',
+    'report-update': 'Update report',
+    'report-chart': 'Milk each day. Days recorded: 10 of 10. Highest: 6 Nov, 2026, 219 L.',
+    'report-row-finance.net_cash_flow': 'Net cash flow, −৳3,050, October 2026: ৳6,92,130',
+    'report-row-milk.total_yield': 'Milk collected, 4,494.2 L, Change from October 2026 −25.3%',
+    'report-detail-feed.low_stock_items': 'By item: Low-stock feed items',
+  },
+  bn: {
+    'report-older': 'আগের মাস',
+    'report-month': 'মাস বাছাই করুন, এখন নভেম্বর 2026',
+    'report-newer': 'পরের মাস',
+    'report-pdf': 'পিডিএফ ডাউনলোড',
+    'report-update': 'রিপোর্ট হালনাগাদ করুন',
+    'report-chart': 'প্রতিদিনের দুধ। 10 দিনের মধ্যে রেকর্ড আছে 10 দিনের। সর্বোচ্চ: 6 নভেম্বর, 2026, 219 লিটার।',
+    'report-row-finance.net_cash_flow': 'নিট নগদ প্রবাহ, −৳3,050, অক্টোবর 2026: ৳6,92,130',
+    'report-row-milk.total_yield': 'মোট দুধ সংগ্রহ, 4,494.2 লিটার, অক্টোবর 2026 থেকে পরিবর্তন −25.3%',
+    'report-detail-feed.low_stock_items': 'আইটেম অনুযায়ী: কম মজুত খাদ্য',
+  },
+};
+
+describe('ReportsScreen screen-reader labels', () => {
+  // Strings and figures only, so theme and font scale must not change them. A changed label needs a TalkBack run.
+  const CASES: Array<{ locale: 'en' | 'bn'; scheme: 'light' | 'dark'; fontScale: number }> = [
+    { locale: 'en', scheme: 'light', fontScale: 1 },
+    { locale: 'en', scheme: 'dark', fontScale: 2 },
+    { locale: 'bn', scheme: 'light', fontScale: 1 },
+    { locale: 'bn', scheme: 'dark', fontScale: 2 },
+  ];
+  const IDS = [
+    'report-older',
+    'report-month',
+    'report-newer',
+    'report-pdf',
+    'report-update',
+    'report-chart',
+    'report-row-finance.net_cash_flow',
+    'report-row-milk.total_yield',
+    'report-detail-feed.low_stock_items',
+  ];
+
+  it.each(CASES)('reads the same controls and figures in $locale, $scheme, font scale $fontScale', async ({ locale, scheme, fontScale }) => {
+    await open({}, { locale, scheme, fontScale });
+    await waitFor(() => screen.getByTestId('report-summary'));
+    const got = Object.fromEntries(IDS.map((id) => [id, screen.getAllByTestId(id)[0]!.props.accessibilityLabel]));
+    expect(got).toEqual(EXPECTED_LABELS[locale]);
   });
 });

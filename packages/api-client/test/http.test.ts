@@ -337,3 +337,17 @@ test("download returns the bytes and the server's file name, with auth, and keep
   assert.equal(seen[0]?.Authorization, "Bearer a1");
   await assert.rejects(client.download("/missing"), (error) => error instanceof ApiError && error.status === 404);
 });
+
+test("download gives up when the body never arrives, and follows the caller's abort", async () => {
+  const fetchImpl = (async (url: string) => {
+    if (url.endsWith("/auth/refresh")) return new Response(JSON.stringify(auth(1).json), { status: 200 });
+    // Headers arrive, the body never does, and the stream ignores the abort signal.
+    return new Response(new ReadableStream({ start() {} }));
+  }) as unknown as typeof fetch;
+  const client = createApiClient({ baseUrl: "http://x/api/v1", store: createMemoryTokenStore({ refreshToken: "r0", farmId: "farm-1" }), fetch: fetchImpl, timeoutMs: 20 });
+
+  await assert.rejects(client.download("/reports/1/download", { timeoutMs: 30 }), (error) => error instanceof NetworkError && error.message === "Request timed out");
+  const caller = new AbortController();
+  setTimeout(() => caller.abort(), 10);
+  await assert.rejects(client.download("/reports/1/download", { signal: caller.signal }), NetworkError);
+});

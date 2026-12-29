@@ -19,6 +19,7 @@ paths:
   - apps/mobile/test/permissions-nav.test.ts
   - packages/api-client/src/http.ts
   - packages/api-client/test/http.test.ts
+  - apps/mobile/src/auth/AuthProvider.tsx
 shared:
   - apps/mobile/src/i18n/messages.ts
 started: 2026-12-29

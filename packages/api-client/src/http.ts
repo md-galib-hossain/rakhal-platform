@@ -122,6 +122,16 @@ function isFormData(body: unknown): body is FormData {
   return typeof FormData !== "undefined" && body instanceof FormData;
 }
 
+/** `fetch` on a phone does not always fail a body read on abort, so the abort also ends the wait itself. */
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new Error("aborted"));
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly store: TokenStore;
@@ -354,10 +364,22 @@ export class ApiClient {
     if (wantsAuth && this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
 
     const controller = new AbortController();
-    const timeoutMs = options.timeoutMs ?? (form ? Math.max(this.timeoutMs, UPLOAD_TIMEOUT_MS) : this.timeoutMs);
+    // A file in either direction gets the long limit.
+    const long = form !== null || options.binary === true;
+    const timeoutMs = options.timeoutMs ?? (long ? Math.max(this.timeoutMs, UPLOAD_TIMEOUT_MS) : this.timeoutMs);
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onCallerAbort = () => controller.abort();
     options.signal?.addEventListener("abort", onCallerAbort);
+
+    const done = () => {
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onCallerAbort);
+    };
+    const failure = (error: unknown) =>
+      new NetworkError(
+        controller.signal.aborted && !options.signal?.aborted ? "Request timed out" : "Network request failed",
+        error,
+      );
 
     let response: Response;
     try {
@@ -368,21 +390,20 @@ export class ApiClient {
         signal: controller.signal,
       });
     } catch (error) {
-      throw new NetworkError(
-        controller.signal.aborted && !options.signal?.aborted ? "Request timed out" : "Network request failed",
-        error,
-      );
-    } finally {
-      clearTimeout(timer);
-      options.signal?.removeEventListener("abort", onCallerAbort);
+      done();
+      throw failure(error);
     }
+    // For a JSON answer the limit ends with the headers. A file's body is the slow part, so it stays under it.
+    if (!(options.binary && response.ok)) done();
 
     if (options.binary && response.ok) {
       let bytes: ArrayBuffer;
       try {
-        bytes = await response.arrayBuffer();
+        bytes = await abortable(response.arrayBuffer(), controller.signal);
       } catch (error) {
-        throw new NetworkError("Network request failed", error);
+        throw failure(error);
+      } finally {
+        done();
       }
       const filename = /filename="?([^";]+)"?/i.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? null;
       return { data: { bytes, filename } as T };

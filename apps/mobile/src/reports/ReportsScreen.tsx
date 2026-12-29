@@ -79,8 +79,10 @@ function ReportsContent() {
 
   const [month, setMonth] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  /** A report just asked for, shown before the month list knows about it. */
-  const [made, setMade] = useState<{ month: string; report: ReportSummary } | null>(null);
+  /** A report just asked for, shown only until the month list is read again: from then on the server's list decides. */
+  const [made, setMade] = useState<{ month: string; report: ReportSummary; list: unknown } | null>(null);
+  const listRef = useRef(months.data);
+  listRef.current = months.data;
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState<unknown>(null);
   const [sharing, setSharing] = useState(false);
@@ -89,7 +91,7 @@ function ReportsContent() {
   const items = months.data ?? [];
   const index = Math.max(0, items.findIndex((m) => m.month === month));
   const selected = items[index] ?? null;
-  const summary = selected ? (made?.month === selected.month ? made.report : selected.report) : null;
+  const summary = selected ? (made?.month === selected.month && made.list === months.data ? made.report : selected.report) : null;
 
   const focused = useScreenFocused();
   const report = useReport(summary?.id ?? null, focused);
@@ -135,7 +137,7 @@ function ReportsContent() {
       const next = parseReport(res.data.report);
       if (!next) throw new Error('bad payload');
       // A retried report keeps its id: read it again instead of the kept "failed" answer.
-      setMade({ month: target, report: next });
+      setMade({ month: target, report: next, list: listRef.current });
       if (next.id === summary?.id) report.reload();
     } catch (error) {
       setMakeError(error);
@@ -150,7 +152,7 @@ function ReportsContent() {
     if (!detail || !selected || sharing) return;
     setSharing(true);
     try {
-      const result = await shareReportPdf(client, detail.id, selected.month, t('report.pdf.share'));
+      const result = await shareReportPdf(client, detail.id, selected.month, t('report.pdf.share'), detail.document?.farmName ?? '');
       if (result === 'unavailable') toast.show({ message: t('report.pdf.noShare'), tone: 'error' });
     } catch (error) {
       toast.show({ message: t((error as Error).name === 'NetworkError' ? 'report.pdf.offline' : 'report.pdf.failed'), tone: 'error' });
@@ -161,7 +163,9 @@ function ReportsContent() {
 
   const reloadAll = () => {
     setMade(null);
-    months.reload();
+    // With a list on screen this is a pull to refresh: keep it, and let the spinner follow the read.
+    if (months.data === null) months.reload();
+    else months.refresh();
     report.reload();
     if (canCreate) subscription.reload();
   };
