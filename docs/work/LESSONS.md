@@ -507,3 +507,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A `PanResponder` inside an RN `Modal` that claims only on move never fires on empty space.** `Modal` claims every touch at start (`Modal.js`, `_shouldSetResponder`), and views below the responder are not asked on move. Claim with `onStartShouldSetPanResponder` too; deeper pressables still get taps. Jest tests that call the config directly cannot see this.
 - **`hitSlop` cannot make a small control reach 48 dp if its parent is the same size.** Android clips the touch area at the parent's bounds, so give the control a real 48 dp box. Jest does not show this; tap just outside the box on a device.
+
+## 2026-12-29, Claude Code (E2E-FARMS)
+
+- **A test that picks "any farm that is not mine" writes into a real user's farm.** `farm.findFirst({ where: { id: { not: owner.farmId } } })` has no order and the dev database holds real farms. For a foreign-tenant row, use `createThrowawayOwner` and delete it in `finally`.
+- **`deleteThrowawayOwner` swallows errors, so a blocked delete leaves the farm behind in silence.** A restrict foreign key is enough (`Breed` and `FarmSubscription` are seeded with every farm). Count farms before and after a run; delete your spec's own domain rows before calling the helper.
