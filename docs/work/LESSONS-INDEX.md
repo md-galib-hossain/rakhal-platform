@@ -17,6 +17,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Unsaved input is keyed by everything the field is keyed by: T-20261226-galib-03
 - One create sheet, several entry points: T-20261219-galib-03
 - One network message and one retry per screen: T-20261228-galib-01
+- Drag inside a Modal does nothing (claim the touch at start): UI25
 
 ## Bangla text and large font (mobile)
 - Last word missing in a badge, chip or tag: T-20261217-galib-03, T-20261224-galib-16, T4-FIX
@@ -97,3 +98,4 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Docs-only PRs and the `no-claim` label: closing claim T2 (2026-12-18). Files CI reads: T-20261215-galib-01
 - Two sessions on shared files: T-20261221-galib-02
 - Deploy, backups, image tag, backfills: T-20261221-galib-06
+- Expo Go shared session across worktrees; download timeout must cover the body: RPTM2

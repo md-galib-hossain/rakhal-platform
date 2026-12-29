@@ -4,7 +4,7 @@
  * - Greeting row: Assalamualaikum + user name + subtitle + compact Farm pill
  * - Hero Banner (home-banner.png): Weather + Total Cattle + Disposed (zero duplication)
  * - Section 1: Quick Overview (6 non-overlapping tiles: 5 categories + Milk Today)
- * - Section 2: Today's Tasks (soft mint container with top pending task or caught-up state)
+ * - Section 2: Today's Tasks (late and due-today counts, up to 3 task rows, or a caught-up state)
  * - Section 3: 2-Column Side-by-Side Row (Milk Summary 7d sparkline + Farm Activity)
  * - Section 4: Livestock State (9 semantic-tinted state tiles in 3-col / 2-col grid)
  *
@@ -32,7 +32,7 @@ import {
   TasksIcon,
 } from '../assets/icons/index.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { CalendarIcon, DropletsIcon, HeartPulseIcon, ScaleIcon, UsersIcon } from '../cattle/CattleIcons.tsx';
+import { CalendarClockIcon, CalendarIcon, DropletsIcon, HeartPulseIcon, ScaleIcon, UsersIcon } from '../cattle/CattleIcons.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -44,14 +44,15 @@ import type { OutboxRow } from '../offline/outbox.ts';
 import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { TaskCard } from '../tasks/TaskCard.tsx';
 import { colorsLight, type AnyColorName } from '../theme/tokens.ts';
 import homeBanner from '../../assets/images/home-banner.png';
 import {
   compute7DayMilkSeries,
   computeHomeHerdCounts,
   computeTodayMilkPulse,
-  computeTodayTasksPulse,
-  getTopPendingTask,
+  computeHomeTasks,
+  HOME_TASK_LIMIT,
   parseFinancialSnapshot,
   parseHerdStatusSnapshot,
   parseWeatherSnapshot,
@@ -133,6 +134,7 @@ export function HomeScreen() {
   const [cattleRows, setCattleRows] = useState<Record<string, unknown>[]>([]);
   const [milkLogRows, setMilkLogRows] = useState<Record<string, unknown>[]>([]);
   const [taskRows, setTaskRows] = useState<Record<string, unknown>[]>([]);
+  const [queuedDoneIds, setQueuedDoneIds] = useState<ReadonlySet<string>>(new Set<string>());
   const [cachedHerdStatus, setCachedHerdStatus] = useState<HerdStatusSnapshot | null>(null);
   const [liveHerdStatus, setLiveHerdStatus] = useState<HerdStatusSnapshot | null>(null);
   const [financialSnapshot, setFinancialSnapshot] = useState<FinancialSnapshot | null>(null);
@@ -219,6 +221,13 @@ export function HomeScreen() {
     setCattleRows(cattle);
     setMilkLogRows(mergedMilkLogs);
     setTaskRows(tasks);
+    setQueuedDoneIds(
+      new Set(
+        outbox
+          .filter((row) => row.endpoint === 'task.complete' && (row.status === 'pending' || row.status === 'sending'))
+          .map((row) => decodeURIComponent(row.path.split('/')[2] ?? '')),
+      ),
+    );
     setCachedHerdStatus(parseHerdStatusSnapshot(herdSnap));
   }, [syncReady, readCache, readHerdStatusSnapshot, listOutbox, todayIso]);
 
@@ -302,8 +311,12 @@ export function HomeScreen() {
 
   const milkPulse = useMemo(() => computeTodayMilkPulse(milkLogRows), [milkLogRows]);
   const milkSeries = useMemo(() => compute7DayMilkSeries(milkLogRows, todayIso), [milkLogRows, todayIso]);
-  const tasksPulse = useMemo(() => computeTodayTasksPulse(taskRows, todayIso), [taskRows, todayIso]);
-  const topPendingTask = useMemo(() => getTopPendingTask(taskRows, todayIso), [taskRows, todayIso]);
+  const todayTasks = useMemo(
+    () => computeHomeTasks(taskRows, new Date(), { cattleRows, queuedDoneIds }),
+    [taskRows, cattleRows, queuedDoneIds],
+  );
+  const openTaskCount = todayTasks.overdue.length + todayTasks.dueToday.length;
+  const openTasks = useCallback(() => router.push('/tasks'), []);
 
   const navigateCattleFilter = useCallback((filter: string) => {
     router.push({ pathname: '/(tabs)/cattle', params: { filter } });
@@ -628,149 +641,104 @@ export function HomeScreen() {
       </View>
 
       {/* Section 2: Today's Tasks */}
-      <View
-        testID="home-todays-tasks"
-        style={{
-          backgroundColor: colors.stateFreshTint,
-          borderColor: colors.border,
-          borderWidth: 1,
-          borderRadius: tokens.radius.lg,
-          padding: tokens.spacing.md,
-          gap: tokens.spacing.sm,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flex: 1 }}>
-            <TasksIcon size={18} color={colors.stateFreshText} />
-            <Text role="title" style={{ color: colors.stateFreshText }} numberOfLines={1}>
-              {t('home.tasks.title')}
-            </Text>
-            <View
-              testID="home-tasks-pending-badge"
-              style={{
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: tokens.radius.full,
-                paddingHorizontal: tokens.spacing.sm,
-                paddingVertical: 2,
-              }}
-            >
-              <Text role="caption" color="foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                {format.numberSafe(tasksPulse.pendingToday)}
-              </Text>
-            </View>
-          </View>
+      <View testID="home-todays-tasks" style={{ gap: tokens.spacing.sm }}>
+        <SectionHeader
+          title={t('home.tasks.title')}
+          actionLabel={t('home.herd.viewAll')}
+          onAction={openTasks}
+          titleTestID="home-section-tasks"
+          actionTestID="home-tasks-view-all"
+        />
 
+        {openTaskCount > 0 || todayTasks.totalToday > 0 ? (
+          <View
+            testID="home-tasks-summary"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: tokens.spacing.md, rowGap: tokens.spacing.xs }}
+          >
+            {todayTasks.overdue.length > 0 ? (
+              <TaskStat
+                testID="home-tasks-overdue-count"
+                icon={<CalendarClockIcon size={14} color={colors.destructiveText} />}
+                label={t('home.tasks.overdue', { count: format.numberSafe(todayTasks.overdue.length) })}
+                color="destructiveText"
+              />
+            ) : null}
+            {todayTasks.dueToday.length > 0 ? (
+              <TaskStat
+                testID="home-tasks-today-count"
+                icon={<CalendarIcon size={14} color={colors.foreground} />}
+                label={t('home.tasks.dueToday', { count: format.numberSafe(todayTasks.dueToday.length) })}
+                color="foreground"
+              />
+            ) : null}
+            {todayTasks.totalToday > 0 ? (
+              <TaskStat
+                testID="home-tasks-done-count"
+                icon={<CheckCircleIcon size={14} color={colors.primaryText} />}
+                label={t('home.tasks.done', {
+                  done: format.numberSafe(todayTasks.doneToday),
+                  total: format.numberSafe(todayTasks.totalToday),
+                })}
+                color="mutedForeground"
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {openTaskCount === 0 ? (
           <PressableSurface
             accessibilityRole="button"
-            accessibilityLabel={`${t('home.tasks.title')}, ${t('home.herd.viewAll')}`}
+            accessibilityLabel={t('home.tasks.allCaughtUp')}
             pressedStyle="overlay"
-            onPress={() => router.push('/tasks')}
-            testID="home-tasks-view-all"
+            onPress={openTasks}
+            testID="home-tasks-caught-up"
             style={{
               minHeight: tokens.touchTarget.min,
-              paddingHorizontal: tokens.spacing.xs,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 2,
+              gap: tokens.spacing.sm,
+              paddingHorizontal: tokens.spacing.md,
+              paddingVertical: tokens.spacing.sm,
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: tokens.radius.md,
             }}
           >
-            <Text role="label" style={{ color: colors.stateFreshText }}>
-              {t('home.herd.viewAll')}
+            <CheckCircleIcon size={20} color={colors.primaryText} />
+            <Text role="label" color="foreground" style={{ flex: 1 }}>
+              {t('home.tasks.allCaughtUp')}
             </Text>
-            <Glyph name="chevronRight" size={16} color="stateFreshText" />
+            <Glyph name="chevronRight" size={16} color="mutedForeground" />
           </PressableSurface>
-        </View>
-
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderColor: colors.border,
-            borderWidth: 1,
-            borderRadius: tokens.radius.md,
-            padding: tokens.spacing.md,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: tokens.spacing.md,
-          }}
-        >
-          {topPendingTask ? (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, flex: 1 }}>
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: tokens.radius.md,
-                    backgroundColor: topPendingTask.isOverdue ? colors.destructiveTint : colors.successTint,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <CalendarIcon
-                    size={18}
-                    color={topPendingTask.isOverdue ? colors.destructiveText : colors.primaryText}
-                  />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text role="label" color="foreground" numberOfLines={2} testID="home-top-task-title">
-                    {topPendingTask.name}
-                  </Text>
-                  <Text
-                    role="caption"
-                    color={topPendingTask.isOverdue ? 'destructiveText' : 'mutedForeground'}
-                    numberOfLines={1}
-                  >
-                    {topPendingTask.isOverdue ? t('home.tasks.overdue') : t('home.tasks.dueToday')}
-                  </Text>
-                </View>
-              </View>
-
+        ) : (
+          <>
+            {[...todayTasks.overdue, ...todayTasks.dueToday].slice(0, HOME_TASK_LIMIT).map((task) => (
+              <TaskCard key={task.id} task={task} onOpen={openTasks} />
+            ))}
+            {openTaskCount > HOME_TASK_LIMIT ? (
               <PressableSurface
                 accessibilityRole="button"
-                accessibilityLabel={t('home.tasks.view')}
-                pressedStyle={{ fill: 'primaryHover' }}
-                onPress={() => router.push('/tasks')}
-                testID="home-top-task-view-btn"
+                accessibilityLabel={t('home.tasks.more', { count: format.numberSafe(openTaskCount - HOME_TASK_LIMIT) })}
+                pressedStyle="overlay"
+                onPress={openTasks}
+                testID="home-tasks-more"
                 style={{
                   minHeight: tokens.touchTarget.min,
-                  paddingHorizontal: tokens.spacing.md,
-                  borderRadius: tokens.radius.md,
-                  backgroundColor: colors.primary,
+                  flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  gap: 2,
                 }}
               >
-                <Text role="label" color="primaryForeground">
-                  {t('home.tasks.view')}
+                <Text role="label" color="primaryText">
+                  {t('home.tasks.more', { count: format.numberSafe(openTaskCount - HOME_TASK_LIMIT) })}
                 </Text>
+                <Glyph name="chevronRight" size={16} color="primaryText" />
               </PressableSurface>
-            </>
-          ) : (
-            <PressableSurface
-              accessibilityRole="button"
-              accessibilityLabel={t('home.tasks.allCaughtUp')}
-              pressedStyle="overlay"
-              onPress={() => router.push('/tasks')}
-              testID="home-tasks-caught-up"
-              style={{
-                flex: 1,
-                minHeight: tokens.touchTarget.min,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: tokens.spacing.sm,
-              }}
-            >
-              <CheckCircleIcon size={20} color={colors.primaryText} />
-              <Text role="label" color="foreground" style={{ flex: 1 }}>
-                {t('home.tasks.allCaughtUp')}
-              </Text>
-              <Glyph name="chevronRight" size={16} color="mutedForeground" />
-            </PressableSurface>
-          )}
-        </View>
+            ) : null}
+          </>
+        )}
       </View>
 
       {/* Section 3: 2-Column Side-by-Side Row (Milk Summary + Farm Activity) */}
@@ -878,7 +846,7 @@ export function HomeScreen() {
             testID="home-activity-tasks"
             icon={<CheckCircleIcon size={15} color={colors.primaryText} />}
             iconBg={colors.successTint}
-            label={t('home.farmActivity.tasksDone', { count: format.numberSafe(tasksPulse.completedToday) })}
+            label={t('home.farmActivity.tasksDone', { count: format.numberSafe(todayTasks.doneToday) })}
             onPress={() => router.push('/tasks')}
             hasDivider
           />
@@ -896,7 +864,7 @@ export function HomeScreen() {
                     ? t('home.finance.offline')
                     : t('home.finance.title')
               }
-              onPress={() => router.push('/(tabs)/more')}
+              onPress={() => router.push('/finance')}
               hasDivider={false}
             />
           ) : (
@@ -904,7 +872,7 @@ export function HomeScreen() {
               testID="home-activity-pending-tasks"
               icon={<TasksIcon size={15} color={colors.warningText} />}
               iconBg={colors.warningTint}
-              label={t('home.farmActivity.tasksPending', { count: format.numberSafe(tasksPulse.pendingToday) })}
+              label={t('home.farmActivity.tasksPending', { count: format.numberSafe(openTaskCount) })}
               onPress={() => router.push('/tasks')}
               hasDivider={false}
             />
@@ -990,11 +958,24 @@ function SectionHeader({
           gap: 2,
         }}
       >
-        <Text role="label" color="primaryText">
+        {/* One line: Android drops the last Bangla word of a content-sized label that wraps. */}
+        <Text role="label" color="primaryText" numberOfLines={1}>
           {actionLabel}
         </Text>
         <Glyph name="chevronRight" size={16} color="primaryText" />
       </PressableSurface>
+    </View>
+  );
+}
+
+/** One figure of the task summary line: icon and words, so colour is never the only signal. */
+function TaskStat({ testID, icon, label, color }: { testID: string; icon: ReactNode; label: string; color: AnyColorName }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      {icon}
+      <Text role="label" color={color} testID={testID} style={{ fontVariant: ['tabular-nums'] }}>
+        {label}
+      </Text>
     </View>
   );
 }

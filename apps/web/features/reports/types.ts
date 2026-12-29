@@ -22,9 +22,6 @@ export type ReportDomain = (typeof REPORT_DOMAINS)[number];
 export const REPORT_SCOPE_KINDS = ["SINGLE_COW", "GROUP", "ALL_ELIGIBLE"] as const;
 export type ReportScopeKind = (typeof REPORT_SCOPE_KINDS)[number];
 
-export const DATE_PRESETS = ["today", "this_week", "this_month", "this_year", "custom"] as const;
-export type DatePreset = (typeof DATE_PRESETS)[number];
-
 export const REPORT_ERROR_CATEGORIES = [
   "STORAGE_UNAVAILABLE",
   "DB_TIMEOUT",
@@ -72,14 +69,6 @@ export const PERIOD_ERROR_CODES = [
 ] as const;
 export type PeriodErrorCode = (typeof PERIOD_ERROR_CODES)[number];
 
-/** Limits shared with the backend (`MAX_SELECTED_METRICS`, `MAX_CUSTOM_RANGE_DAYS`, `MAX_IDEMPOTENCY_KEY_LENGTH`). */
-export const MAX_SELECTED_METRICS = 60;
-export const MAX_CUSTOM_RANGE_DAYS = 366;
-export const MAX_RAW_METRIC_IDS = 200;
-export const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
-/** Alias the backend accepts for "the current on-demand template" in `templateId`. */
-export const ON_DEMAND_TEMPLATE_ALIAS = "on-demand";
-
 /* ----------------------------------------------------------- period/scope */
 
 /** Resolved period (snapshot / summary). `startDate`/`endDate` are farm-local YYYY-MM-DD, both inclusive. */
@@ -99,22 +88,9 @@ export interface ReportSummaryPeriod {
   timezone: string;
 }
 
-/** Period as *requested*. */
-export interface ReportPeriodInput {
-  preset: DatePreset;
-  customStartDate?: string;
-  customEndDate?: string;
-}
-
 export type ReportScope =
   | { kind: "SINGLE_COW"; cattleId: string }
   | { kind: "GROUP"; groupId: string; membershipAsOf: string }
-  | { kind: "ALL_ELIGIBLE" };
-
-/** Scope as *requested*: ids only, no `membershipAsOf`. */
-export type ReportScopeInput =
-  | { kind: "SINGLE_COW"; cattleId: string }
-  | { kind: "GROUP"; groupId: string }
   | { kind: "ALL_ELIGIBLE" };
 
 /* ----------------------------------------------------------------- metrics */
@@ -216,42 +192,6 @@ export interface ReportSnapshotPayload {
   dataQuality: DataQuality;
 }
 
-/* --------------------------------------------------------------- templates */
-
-export interface TemplateMetric {
-  id: MetricId;
-  unit: string;
-  /** Full i18n path `reports.metrics.<id>.label` (valid under the root translator). */
-  labelKey: string;
-  definitionKey: string;
-  requiresFinance: boolean;
-}
-
-export interface TemplateSection {
-  id: string;
-  domain: ReportDomain;
-  titleKey: string;
-  metrics: TemplateMetric[];
-}
-
-/** `GET /reports/templates`. Finance metrics/sections are already absent for callers without `finance.read`. */
-export interface ReportTemplatesResponse {
-  onDemand: {
-    id: string;
-    alias: typeof ON_DEMAND_TEMPLATE_ALIAS;
-    version: number;
-    domains: ReportDomain[];
-    sections: TemplateSection[];
-  };
-  scheduled: {
-    weekly: { version: number } | null;
-    monthly: { version: number } | null;
-  };
-  datePresets: DatePreset[];
-  scopeKinds: ReportScopeKind[];
-  limits: { maxMetrics: number; maxCustomRangeDays: number };
-}
-
 /* ------------------------------------------------------------ report DTOs */
 
 export interface ReportSummary {
@@ -281,35 +221,18 @@ export interface ReportDetail extends ReportSummary {
   payload: ReportSnapshotPayload | null;
 }
 
-/* ------------------------------------------------------------- requests */
+/* ------------------------------------------------------------- monthly */
 
-export interface PreviewReportRequest {
-  templateId: string;
-  period: ReportPeriodInput;
-  scope: ReportScopeInput;
-  selectedMetricIds: string[];
-  compare?: boolean;
+/** One finished farm-local month (`GET /reports/months`), newest first. */
+export interface ReportMonth {
+  month: string;
+  report: ReportSummary | null;
 }
 
-export interface CreateReportRequest extends PreviewReportRequest {
-  /** Create a new snapshot even if an identical report already exists. */
-  forceNew?: boolean;
-}
-
-/** Raw `POST /reports` body: 201 = new, 200 = replay of the same Idempotency-Key or a duplicate. */
-export type CreateReportResponse =
-  | { duplicate: false; replayed: boolean; report: ReportSummary }
-  | { duplicate: true; existing: ReportSummary };
-
-/** What `useCreateReport` resolves with. `replayed` = same Idempotency-Key answered again (still the same report). */
-export type CreateReportResult =
-  | { kind: "created"; report: ReportSummary; replayed: boolean }
-  | { kind: "duplicate"; existing: ReportSummary };
-
-export interface ReportListFilters {
-  type?: ReportType;
-  origin?: ReportOrigin;
-  status?: ReportStatus;
+/** `POST /reports/monthly`: get or create. */
+export interface MonthlyReportResponse {
+  created: boolean;
+  report: ReportSummary;
 }
 
 export interface ReportDownload {
@@ -331,13 +254,5 @@ export const isNotApplicableMetric = (v: MetricValue): v is Extract<MetricValue,
 export const isTerminalStatus = (status: ReportStatus): boolean => status === "COMPLETED" || status === "FAILED";
 export const isPendingStatus = (status: ReportStatus): boolean => status === "QUEUED" || status === "PROCESSING";
 
-export const isCreateDuplicate = (r: CreateReportResponse): r is Extract<CreateReportResponse, { duplicate: true }> =>
-  r.duplicate === true;
-
 export const isReportApiReason = (v: unknown): v is ReportApiReasonCode =>
   typeof v === "string" && (REPORT_API_REASONS as readonly string[]).includes(v);
-
-/** Single-source helpers for scope narrowing. */
-export const isSingleCowScope = (s: ReportScope): s is Extract<ReportScope, { kind: "SINGLE_COW" }> =>
-  s.kind === "SINGLE_COW";
-export const isGroupScope = (s: ReportScope): s is Extract<ReportScope, { kind: "GROUP" }> => s.kind === "GROUP";

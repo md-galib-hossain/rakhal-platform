@@ -318,3 +318,36 @@ test("an upload outlives the normal request timeout", async () => {
   await assert.rejects(client.post("/cattle", { tagNumber: "1" }), NetworkError);
   await client.post("/cattle/c1/photo", photoForm());
 });
+
+test("download returns the bytes and the server's file name, with auth, and keeps errors as ApiError", async () => {
+  const seen: Record<string, string>[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    if (url.endsWith("/auth/refresh")) {
+      return Response.json({ success: true, data: { accessToken: "a1", refreshToken: "r1", sessionId: "s", farmId: "farm-1", user: { id: "u" } } });
+    }
+    seen.push(init.headers as Record<string, string>);
+    if (url.endsWith("/missing")) return Response.json({ success: false, message: "Not found" }, { status: 404 });
+    return new Response(new Uint8Array([37, 80, 68, 70]), { headers: { "content-disposition": 'attachment; filename="report.pdf"' } });
+  }) as unknown as typeof fetch;
+  const client = createApiClient({ baseUrl: "http://x/api/v1", store: createMemoryTokenStore({ refreshToken: "r0", farmId: "farm-1" }), fetch: fetchImpl });
+
+  const file = await client.download("/reports/1/download");
+  assert.deepEqual([...new Uint8Array(file.bytes)], [37, 80, 68, 70]);
+  assert.equal(file.filename, "report.pdf");
+  assert.equal(seen[0]?.Authorization, "Bearer a1");
+  await assert.rejects(client.download("/missing"), (error) => error instanceof ApiError && error.status === 404);
+});
+
+test("download gives up when the body never arrives, and follows the caller's abort", async () => {
+  const fetchImpl = (async (url: string) => {
+    if (url.endsWith("/auth/refresh")) return new Response(JSON.stringify(auth(1).json), { status: 200 });
+    // Headers arrive, the body never does, and the stream ignores the abort signal.
+    return new Response(new ReadableStream({ start() {} }));
+  }) as unknown as typeof fetch;
+  const client = createApiClient({ baseUrl: "http://x/api/v1", store: createMemoryTokenStore({ refreshToken: "r0", farmId: "farm-1" }), fetch: fetchImpl, timeoutMs: 20 });
+
+  await assert.rejects(client.download("/reports/1/download", { timeoutMs: 30 }), (error) => error instanceof NetworkError && error.message === "Request timed out");
+  const caller = new AbortController();
+  setTimeout(() => caller.abort(), 10);
+  await assert.rejects(client.download("/reports/1/download", { signal: caller.signal }), NetworkError);
+});
