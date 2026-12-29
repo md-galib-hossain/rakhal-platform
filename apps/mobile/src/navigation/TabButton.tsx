@@ -29,6 +29,7 @@ import {
   SettingsIcon,
   TasksIcon,
 } from '../assets/icons/index.ts';
+import { ReportsIcon } from '../reports/ReportIcons.tsx';
 import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -77,6 +78,8 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <PurchasingIcon size={size} color={color} focused={isFocused} />;
     case 'finance':
       return <FinanceIcon size={size} color={color} focused={isFocused} />;
+    case 'reports':
+      return <ReportsIcon size={size} color={color} />;
     case 'sales':
       return <SalesIcon size={size} color={color} focused={isFocused} />;
     case 'reproduction':

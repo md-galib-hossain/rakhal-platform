@@ -93,6 +93,12 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** A binary answer (a PDF). `filename` comes from `Content-Disposition` when the server names the file. */
+export interface ApiFile {
+  bytes: ArrayBuffer;
+  filename: string | null;
+}
+
 export interface ApiResult<T> {
   data: T;
   meta?: ApiMeta;
@@ -221,6 +227,11 @@ export class ApiClient {
     return this.send<T>("GET", path, options ?? {});
   }
 
+  /** GET a file through the same auth, refresh and timeout path. Errors are the usual `ApiError` / `NetworkError`. */
+  async download(path: string, options: Omit<RequestOptions, "body"> = {}): Promise<ApiFile> {
+    return (await this.send<ApiFile>("GET", path, { ...options, binary: true })).data;
+  }
+
   post<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "body">): Promise<ApiResult<T>> {
     return this.send<T>("POST", path, { ...options, body });
   }
@@ -302,7 +313,7 @@ export class ApiClient {
   private async send<T>(
     method: string,
     path: string,
-    options: RequestOptions & { skipRefresh?: boolean },
+    options: RequestOptions & { skipRefresh?: boolean; binary?: boolean },
   ): Promise<ApiResult<T>> {
     const wantsAuth = options.auth !== false;
 
@@ -329,12 +340,12 @@ export class ApiClient {
   private async attempt<T>(
     method: string,
     path: string,
-    options: RequestOptions,
+    options: RequestOptions & { binary?: boolean },
     wantsAuth: boolean,
   ): Promise<ApiResult<T>> {
     const headers: Record<string, string> = {
       ...options.headers,
-      Accept: "application/json",
+      Accept: options.binary ? "*/*" : "application/json",
       "X-Client": "mobile",
     };
     if (this.deviceName) headers["X-Device-Name"] = this.deviceName;
@@ -364,6 +375,17 @@ export class ApiClient {
     } finally {
       clearTimeout(timer);
       options.signal?.removeEventListener("abort", onCallerAbort);
+    }
+
+    if (options.binary && response.ok) {
+      let bytes: ArrayBuffer;
+      try {
+        bytes = await response.arrayBuffer();
+      } catch (error) {
+        throw new NetworkError("Network request failed", error);
+      }
+      const filename = /filename="?([^";]+)"?/i.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? null;
+      return { data: { bytes, filename } as T };
     }
 
     const json: unknown = await response.json().catch(() => null);
