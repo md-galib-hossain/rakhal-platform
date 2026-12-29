@@ -5,6 +5,7 @@
  * `/pedigree`, `/finance`, `/events`, and `/upcoming-events`, or offline from the cached row.
  * Defensive parsing: every field is checked and invalid values fall back to null/defaults.
  */
+import { toBadgeCodes, type AnimalBadgeCode } from '../badges/badge-model.ts';
 import type { CattleListItem, CattlePhoto } from './cattle-model.ts';
 import { ageInMonths } from './cattle-model.ts';
 
@@ -91,6 +92,7 @@ export interface PedigreeNode {
   gender?: string | null;
   farm_name?: string | null;
   is_external?: boolean;
+  badgeCodes?: AnimalBadgeCode[];
 }
 
 export interface PedigreeOffspringItem {
@@ -100,6 +102,7 @@ export interface PedigreeOffspringItem {
   gender: string;
   birth_date: string | null;
   farm_name?: string | null;
+  badgeCodes?: AnimalBadgeCode[];
 }
 
 export interface PedigreeData {
@@ -384,6 +387,8 @@ export type ReproTimelineNode =
 
 // ---- Unified Detail Interface ----
 export interface CattleDetail {
+  /** Earned badges the farm shows. */
+  badgeCodes?: AnimalBadgeCode[];
   id: string;
   photo?: CattlePhoto | null;
   tagNumber: string;
@@ -546,6 +551,7 @@ export function parseProfile(raw: unknown, now: number): CattleDetail | null {
     lactationStage: str(p.lactationStage),
     sourceType: str(p.sourceType),
     hasMilkHold: false,
+    badgeCodes: toBadgeCodes(p.badge_codes),
   };
 }
 
@@ -678,6 +684,7 @@ export function parsePedigreeNode(raw: unknown): PedigreeNode | null {
     gender: str(p.gender),
     farm_name: str(p.farm_name),
     is_external: bool(p.is_external),
+    badgeCodes: toBadgeCodes(p.badge_codes),
   };
 }
 
@@ -698,6 +705,7 @@ export function parsePedigree(raw: unknown): PedigreeData | null {
       gender: str(o?.gender) ?? 'FEMALE',
       birth_date: str(o?.birth_date),
       farm_name: str(o?.farm_name),
+      badgeCodes: toBadgeCodes(o?.badge_codes),
     };
   }).filter((o) => Boolean(o.id));
 
@@ -1213,6 +1221,7 @@ export function fromCacheItem(item: CattleListItem, now: number): CattleDetail {
   return {
     id: item.id,
     photo: item.photo ?? null,
+    badgeCodes: item.badgeCodes ?? [],
     tagNumber: item.tagNumber,
     name: item.name,
     breedName: item.breedName,

@@ -33,6 +33,10 @@ import {
   localDayStart,
 } from 'src/common/farm-time/farm-time';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
+import {
+  shownBadgeCodes,
+  withTreeBadges,
+} from 'src/modules/rating/application/shown-badges';
 import { getCursorArgs, toCursorPage } from 'src/common/pagination';
 import { AqrService } from 'src/modules/activity/application/services/aqr.service';
 import { SubscriptionAccessService } from 'src/modules/subscription/application/services/subscription-access.service';
@@ -637,6 +641,12 @@ export class CattleService {
       { limit: 1 },
     );
 
+    const badges = await shownBadgeCodes(
+      this.prisma,
+      farmId,
+      rows.map((row) => row.id),
+    );
+
     const page = toCursorPage(
       rows.map((row) => {
         const events = upcoming.get(row.id);
@@ -644,6 +654,7 @@ export class CattleService {
           ...this.composeStatus(row, reproCtx),
           next_event: events?.events[0] ?? null,
           upcoming_event_count: events?.total ?? 0,
+          badge_codes: badges.get(row.id) ?? [],
         };
       }),
       query,
@@ -696,9 +707,12 @@ export class CattleService {
       });
     }
 
-    return this.attachDetailPhoto(
-      this.composeStatus(cattle, reproCtx, breedingsSinceLastSuccess),
-    );
+    const badges = await shownBadgeCodes(this.prisma, farmId, [id]);
+
+    return this.attachDetailPhoto({
+      ...this.composeStatus(cattle, reproCtx, breedingsSinceLastSuccess),
+      badge_codes: badges.get(id) ?? [],
+    });
   }
 
   async update(
@@ -1403,8 +1417,11 @@ export class CattleService {
       orderBy: { conceptionDate: 'desc' },
     });
 
+    const badges = await shownBadgeCodes(this.prisma, farmId, [id]);
+
     return {
       ...this.composeStatus(cattle),
+      badge_codes: badges.get(id) ?? [],
       age: this.calculateAge(cattle.dateOfBirth),
       childrenCount,
       pregnancyStatus: currentPregnancy
@@ -1415,7 +1432,11 @@ export class CattleService {
 
   async ancestry(farmId: string, id: string, query: AncestryQueryDto) {
     await this.getCattleOrThrow(farmId, id);
-    return this.buildAncestry(id, query.depth, new Set<string>());
+    return withTreeBadges(
+      this.prisma,
+      farmId,
+      await this.buildAncestry(id, query.depth, new Set<string>()),
+    );
   }
 
   async children(farmId: string, id: string) {

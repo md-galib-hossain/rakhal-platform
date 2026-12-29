@@ -24260,6 +24260,27 @@
         },
         "type": "object"
       },
+      "UpdateCattleBadgesDto": {
+        "properties": {
+          "hiddenCodes": {
+            "items": {
+              "enum": [
+                "TOP_MILKER",
+                "MOST_IMPROVED",
+                "HEALTHY_90",
+                "HEALTHY_CALVING"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "hiddenCodes"
+        ],
+        "type": "object"
+      },
       "UpdateCattleDto": {
         "properties": {
           "bcs": {

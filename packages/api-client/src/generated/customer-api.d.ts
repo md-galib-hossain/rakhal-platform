@@ -1059,6 +1059,22 @@ export interface paths {
         patch: operations["CattleController_archive"];
         trace?: never;
     };
+    "/api/v1/cattle/{id}/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CattleController_badges"];
+        put: operations["CattleController_setBadges"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cattle/{id}/bcs": {
         parameters: {
             query?: never;
@@ -12259,6 +12275,9 @@ export interface components {
             sccPenaltyPer100k?: number;
             sccThreshold?: number;
         };
+        UpdateCattleBadgesDto: {
+            hiddenCodes: ("TOP_MILKER" | "MOST_IMPROVED" | "HEALTHY_90" | "HEALTHY_CALVING")[];
+        };
         UpdateCattleDto: {
             /** @enum {number} */
             bcs?: 1 | 1.25 | 1.5 | 1.75 | 2 | 2.25 | 2.5 | 2.75 | 3 | 3.25 | 3.5 | 3.75 | 4 | 4.25 | 4.5 | 4.75 | 5;
@@ -14421,6 +14440,48 @@ export interface operations {
                 content: {
                     "application/json": Record<string, never>;
                 };
+            };
+        };
+    };
+    CattleController_badges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CattleController_setBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCattleBadgesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

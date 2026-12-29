@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import { BadgeStrip, useBadgeNames } from '../badges/BadgeStrip.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { useReduceMotion } from '../components/internal/useReduceMotion.ts';
@@ -118,6 +119,7 @@ export const CattleCard = memo(function CattleCard({
     outputRange: ['0deg', '180deg'],
   });
 
+  const badgeNames = useBadgeNames(item.badgeCodes);
   const cardTestID = testID ?? `cattle-row-${item.id}`;
   const initial = (item.name?.trim() || item.tagNumber || 'C').charAt(0).toUpperCase();
   const tint = avatarTint(item.id, colors);
@@ -139,7 +141,7 @@ export const CattleCard = memo(function CattleCard({
 
   // Weight formatting
   const weightText = item.lastWeightKg !== null
-    ? t('cattle.card.weightKg', { weight: format.numberSafe(item.lastWeightKg) })
+    ? t('cattle.card.weightKg', { weight: format.numberSafe(item.lastWeightKg, { fractionDigits: 1 }) })
     : '—';
 
   // Shed formatting
@@ -216,7 +218,7 @@ export const CattleCard = memo(function CattleCard({
   const isHealthy = item.healthStatus === 'HEALTHY' || item.healthStatus === null;
   const isMilking = item.productionStatus === 'MILKING';
 
-  const cardA11yLabel = [displayName, item.tagNumber, categoryLabel, item.breedName, hlthLabel, prodLabel].filter(Boolean).join(', ');
+  const cardA11yLabel = [displayName, item.tagNumber, categoryLabel, item.breedName, hlthLabel, prodLabel, badgeNames].filter(Boolean).join(', ');
 
   return (
     <View
@@ -354,6 +356,7 @@ export const CattleCard = memo(function CattleCard({
                 </>
               ) : null}
             </View>
+            <BadgeStrip codes={item.badgeCodes} testID={`${cardTestID}-badges`} />
           </View>
 
           {/* Right: Prominent AQR Score Box. Screen readers get the same sheet from the animal's page. */}

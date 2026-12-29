@@ -270,3 +270,11 @@ Run 2026-12-28 on the Pixel 8 emulator (Expo Go): add with a gallery photo, thum
 - TalkBack on the avatar button and the chooser; both themes; Bangla at font scale 2.
 - A large camera photo uploads (server limit 8 MB, `MEDIA_MAX_UPLOAD_BYTES`).
 - The permission strings in `app.json` need a new native build; Expo Go shows its own.
+
+## Animal badges (T-20261228-galib-10), NOT yet run on a device
+Needs an animal with earned badges (`RatingBadge` rows), ideally one with a parent that also has one.
+1. List card: rosettes under the tag line are readable at 20dp; the card does not grow awkwardly in Bangla or at 200% font.
+2. Animal page: the Badges row opens the sheet. Earned badges show date and switch, the rest a lock. Turn one off: it leaves the card, the page and the tree; turn it on: it returns.
+3. Offline: cached list still shows badges; the sheet shows one load error with Retry. An account without `cattle.update` sees no switch.
+4. Family tree: rosettes sit on the card's top edge, left of the connector line, at every zoom level; cards still open on tap.
+5. Light and dark theme, and TalkBack (new labels on the card, the Badges row, the switches and the tree).
