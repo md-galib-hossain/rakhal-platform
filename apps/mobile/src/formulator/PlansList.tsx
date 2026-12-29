@@ -6,8 +6,9 @@
  * a worker (feed.read only) sees every plan read-only. Online only. ADR-007: no shadows.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -15,7 +16,6 @@ import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -40,8 +40,6 @@ export function PlansList() {
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
   const canCreate = can(permissions, 'feed.create');
-  const { fontScale } = useWindowDimensions();
-  const stackHeader = shouldStack(fontScale);
 
   const [includeArchived, setIncludeArchived] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -77,23 +75,8 @@ export function PlansList() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="plans-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View
-          style={{
-            flexDirection: stackHeader ? 'column' : 'row',
-            alignItems: stackHeader ? 'stretch' : 'center',
-            justifyContent: 'space-between',
-            gap: tokens.spacing.sm,
-          }}
-        >
-          <Text role="title" color="foreground" style={stackHeader ? { fontWeight: '700' } : { flex: 1, fontWeight: '700' }} accessibilityRole="header">
-            {t('formulator.plans.title')}
-          </Text>
-          {canCreate ? (
-            <Button label={t('formulator.plans.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={stackHeader} onPress={() => setEditorOpen(true)} testID="plans-new" />
-          ) : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
             <SearchField
               value={localSearch}
               onChangeText={(text) => {
@@ -147,6 +130,9 @@ export function PlansList() {
               </View>
             ) : null}
           </PressableSurface>
+          {canCreate ? (
+            <Button label={t('formulator.plans.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setEditorOpen(true)} testID="plans-new" />
+          ) : null}
         </View>
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
@@ -262,7 +248,7 @@ export function PlansList() {
         testID="plans-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderRow({ item })}</FirstRowGap>}
         stickyHeaderIndices={[0]}
         ListFooterComponent={footer}
         onEndReached={() => {

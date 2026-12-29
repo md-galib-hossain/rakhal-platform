@@ -10,8 +10,9 @@
  * Online only (the formulator reads live stock and prices). ADR-007: no shadows.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -19,7 +20,6 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -73,8 +73,6 @@ function RecipesList() {
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
   const canCreate = can(permissions, 'feed.create');
-  const { fontScale } = useWindowDimensions();
-  const stackHeader = shouldStack(fontScale);
 
   const [kind, setKind] = useState<KindFilter>('ALL');
   const [localSearch, setLocalSearch] = useState('');
@@ -114,38 +112,30 @@ function RecipesList() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="formulator-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View
-          style={{
-            flexDirection: stackHeader ? 'column' : 'row',
-            alignItems: stackHeader ? 'stretch' : 'center',
-            justifyContent: 'space-between',
-            gap: tokens.spacing.sm,
-          }}
-        >
-          <Text role="title" color="foreground" style={stackHeader ? { fontWeight: '700' } : { flex: 1, fontWeight: '700' }} accessibilityRole="header">
-            {t('formulator.list.title')}
-          </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <SearchField
+              value={localSearch}
+              onChangeText={(text) => {
+                setLocalSearch(text);
+                if (!text.trim()) setSearch('');
+              }}
+              placeholder={t('formulator.search.placeholder')}
+              testID="formulator-search"
+            />
+          </View>
           {canCreate ? (
             <Button
               label={t('formulator.new')}
               leadingIcon="plus"
               variant="primary"
               size="md"
-              fullWidth={stackHeader}
+              fullWidth={false}
               onPress={() => setBuilderOpen(true)}
               testID="formulator-new"
             />
           ) : null}
         </View>
-        <SearchField
-          value={localSearch}
-          onChangeText={(text) => {
-            setLocalSearch(text);
-            if (!text.trim()) setSearch('');
-          }}
-          placeholder={t('formulator.search.placeholder')}
-          testID="formulator-search"
-        />
         <FilterChips options={kindOptions} selected={kind} onSelect={setKind} accessibilityLabel={t('formulator.kinds.label')} testID="formulator-kinds" />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
@@ -260,7 +250,7 @@ function RecipesList() {
         testID="formulator-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderRow({ item })}</FirstRowGap>}
         stickyHeaderIndices={[0]}
         ListFooterComponent={footer}
         onEndReached={() => {

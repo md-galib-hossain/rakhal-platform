@@ -548,77 +548,20 @@ function InventoryContent() {
         zIndex: 10,
       }}
     >
-      {/* Title + Add row per writable category (T-20261207-galib-05: medicine, feed, equipment),
-          only with inventory.create — Animal page's Add Animal feel. */}
-      {canCreate && (category === 'medicine' || category === 'feed' || category === 'equipment') ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            columnGap: tokens.spacing.sm,
-            rowGap: tokens.spacing.xs,
-          }}
-        >
-          <Text
-            role="title"
-            weight="semibold"
-            color="foreground"
-            style={{ flexShrink: 0, maxWidth: '100%' }}
-            testID={`inventory-count-${category}`}
-          >
-            {t('inventory.count', {
-              count: format.numberSafe(
-                category === 'medicine'
-                  ? data.medicine.length
-                  : category === 'feed'
-                    ? data.feed.length
-                    : data.equipment.length,
-              ),
-            })}
-          </Text>
-          <View style={{ maxWidth: '100%' }}>
-          <Button
-            label={t(
-              category === 'medicine'
-                ? 'inventory.form.addTitle'
-                : category === 'feed'
-                  ? 'inventory.form.addFeedTitle'
-                  : 'inventory.form.addEquipmentTitle',
-            )}
-            leadingIcon="plus"
-            variant="primary"
-            size="md"
-            fullWidth={false}
-            onPress={() => {
-              if (category === 'medicine') setFormTarget({ mode: 'create' });
-              else if (category === 'feed') setFeedFormTarget({ mode: 'create' });
-              else setEquipmentFormTarget({ mode: 'create' });
-            }}
-            testID={
-              category === 'medicine'
-                ? 'inventory-add-medicine'
-                : category === 'feed'
-                  ? 'inventory-add-feed'
-                  : 'inventory-add-equipment'
-            }
-          />
-          </View>
-        </View>
-      ) : null}
       <View
         style={{
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: tokens.spacing.xs + 2,
-          justifyContent: cfg.searchable ? 'flex-start' : 'flex-end',
+          justifyContent: 'flex-end',
         }}
       >
         {cfg.searchable ? (
           <View
             style={{
               flex: 1,
+              minWidth: 140,
               flexDirection: 'row',
               alignItems: 'center',
               minHeight: tokens.touchTarget.min,
@@ -719,6 +662,33 @@ function InventoryContent() {
               </View>
             ) : null}
           </PressableSurface>
+        ) : null}
+        {canCreate && (category === 'medicine' || category === 'feed' || category === 'equipment') ? (
+          <Button
+            label={t(
+              category === 'medicine'
+                ? 'inventory.form.addTitle'
+                : category === 'feed'
+                  ? 'inventory.form.addFeedTitle'
+                  : 'inventory.form.addEquipmentTitle',
+            )}
+            leadingIcon="plus"
+            variant="primary"
+            size="md"
+            fullWidth={false}
+            onPress={() => {
+              if (category === 'medicine') setFormTarget({ mode: 'create' });
+              else if (category === 'feed') setFeedFormTarget({ mode: 'create' });
+              else setEquipmentFormTarget({ mode: 'create' });
+            }}
+            testID={
+              category === 'medicine'
+                ? 'inventory-add-medicine'
+                : category === 'feed'
+                  ? 'inventory-add-feed'
+                  : 'inventory-add-equipment'
+            }
+          />
         ) : null}
         {/* Milk tab has no search field (its list DTO rejects one) — the gated Add-tank button
             sits right of the filter button in this row (T-20261207-galib-07). */}
@@ -901,7 +871,7 @@ function InventoryContent() {
                 <View
                   style={{
                     paddingHorizontal: tokens.spacing.md,
-                    marginTop: item.which === 'tanks' ? tokens.spacing.sm : tokens.spacing.xs,
+                    marginTop: item.which === 'tanks' ? 0 : tokens.spacing.xs,
                   }}
                 >
                   <SectionHeading
@@ -972,6 +942,7 @@ function InventoryContent() {
           contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
           ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           stickySectionHeadersEnabled
+          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={
             <>
@@ -1026,6 +997,7 @@ function InventoryContent() {
             leadingItem?.kind === 'stats' ? null : <View style={{ height: tokens.spacing.sm }} />
           }
           stickySectionHeadersEnabled
+          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
         />
       );
@@ -1057,6 +1029,7 @@ function InventoryContent() {
           contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
           ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           stickySectionHeadersEnabled
+          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
           refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
           ListFooterComponent={loadMoreFooter}
           renderItem={({ item }) => {

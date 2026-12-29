@@ -95,11 +95,18 @@ function HealthPlansContent() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="plans-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        {/* Wraps so the button drops under the title at large font instead of breaking the word. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="title" weight="semibold" accessibilityRole="header" style={{ flexShrink: 0, maxWidth: '100%' }}>
-            {t('nav.healthPlans')}
-          </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <SearchField
+              value={localSearch}
+              onChangeText={(text) => {
+                setLocalSearch(text);
+                if (!text.trim()) setSearch('');
+              }}
+              placeholder={t('healthPlans.search')}
+              testID="plans-search"
+            />
+          </View>
           {canCreate ? (
             <Button
               label={t('healthPlans.new')}
@@ -112,15 +119,6 @@ function HealthPlansContent() {
             />
           ) : null}
         </View>
-        <SearchField
-          value={localSearch}
-          onChangeText={(text) => {
-            setLocalSearch(text);
-            if (!text.trim()) setSearch('');
-          }}
-          placeholder={t('healthPlans.search')}
-          testID="plans-search"
-        />
         <FilterChips
           options={PLAN_KINDS.map((key) => ({ key, label: t(KIND_KEYS[key]), testID: `plans-kind-${key}` }))}
           selected={kind}

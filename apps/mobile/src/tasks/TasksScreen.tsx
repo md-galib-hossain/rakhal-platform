@@ -66,14 +66,6 @@ const GROUP_LABEL_KEY: Partial<Record<TaskGroupKind, MessageKey>> = {
   yesterday: 'tasks.group.yesterday',
 };
 
-const TAB_TITLE_KEY: Record<TaskTab, MessageKey> = {
-  all: 'tasks.list.titleOpen',
-  mine: 'tasks.tab.mine',
-  overdue: 'tasks.tab.overdue',
-  blocked: 'tasks.tab.blocked',
-  done: 'tasks.tab.done',
-};
-
 export function TasksScreen() {
   return (
     <PermissionGate permission={TASKS_PERMISSION}>
@@ -145,7 +137,7 @@ function TasksContent() {
 
   const fogId = 'tasksStickyFog';
 
-  // Sticky block (list row 0): title row + New task, search + filter, status chips. Same fill as the page and no
+  // Sticky block (list row 0): search + filter + New task, status chips. Same fill as the page and no
   // border: the fog below it separates it from the rows scrolling underneath (as on Animals and Milk).
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="tasks-sticky-controls">
@@ -157,24 +149,8 @@ function TasksContent() {
           paddingBottom: tokens.spacing.sm,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="title" color="foreground" style={{ flex: 1, fontWeight: '700' }} accessibilityRole="header">
-            {t(TAB_TITLE_KEY[tab])}
-          </Text>
-          {canCreate ? (
-            <Button
-              label={t('tasks.create.open')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setCreateOpen(true)}
-              testID="tasks-add"
-            />
-          ) : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
             <SearchField
               value={localSearch}
               onChangeText={(text) => {
@@ -226,6 +202,17 @@ function TasksContent() {
               </View>
             ) : null}
           </PressableSurface>
+          {canCreate ? (
+            <Button
+              label={t('tasks.create.open')}
+              leadingIcon="plus"
+              variant="primary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setCreateOpen(true)}
+              testID="tasks-add"
+            />
+          ) : null}
         </View>
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('tasks.tabs.label')} testID="tasks-tabs" />
       </View>

@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -368,16 +369,8 @@ function PurchasingContent({ duesRequest }: PurchasingScreenProps) {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="purchasing-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        {/* flexWrap + a title that never shrinks (capped at the row width): when the add button does not fit beside the title
-            (200% font scale) it drops to its own line instead of squeezing the title into a mid-word break. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: tokens.spacing.sm, rowGap: tokens.spacing.xs }}>
-          <Text role="title" color="foreground" style={{ flexGrow: 1, flexShrink: 0, maxWidth: '100%', fontWeight: '700' }} accessibilityRole="header">
-            {t('purchasing.title')}
-          </Text>
-          {canAdd ? <Button label={addLabel} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={onAdd} testID="purchasing-add" /> : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
             <SearchField
               value={localSearch}
               onChangeText={(text) => {
@@ -431,6 +424,7 @@ function PurchasingContent({ duesRequest }: PurchasingScreenProps) {
               ) : null}
             </PressableSurface>
           ) : null}
+          {canAdd ? <Button label={addLabel} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={onAdd} testID="purchasing-add" /> : null}
         </View>
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('purchasing.tabs.label')} testID="purchasing-tabs" />
       </View>
@@ -524,7 +518,7 @@ function PurchasingContent({ duesRequest }: PurchasingScreenProps) {
         testID="purchasing-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderRow({ item })}</FirstRowGap>}
         ListHeaderComponent={listHeader}
         stickyHeaderIndices={[1]}
         ListFooterComponent={footer}

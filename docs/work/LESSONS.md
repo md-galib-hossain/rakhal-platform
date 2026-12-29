@@ -487,3 +487,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-28, Claude Code (T-20261228-galib-09)
 
 - **A tab screen is already shrunk by Android for the keyboard; `KeyboardRoom` there adds the room a second time.** On the Milk tab it left a half-screen gap and hid the focused input. Keep a footer in normal flow and check with the keyboard open on a device.
+
+## 2026-12-29, Claude Code (T-20261229-galib-01)
+
+- **The fog under a sticky header is 16 dp of overlay on the list, so the first row needs its own gap.** Put 8 dp (the Animals page gap) on the first row, not inside the sticky block, or the fog moves down with it. FlatList: wrap rows in FirstRowGap. SectionList: SectionSeparatorComponent.

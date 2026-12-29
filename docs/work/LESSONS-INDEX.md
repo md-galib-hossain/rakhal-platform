@@ -3,6 +3,7 @@
 Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.md) (search for the ID or date). One line per trap; the entry has the cause and the full fix. `LESSONS.md` stays append-only: when you add an entry there, add its line here in the same PR.
 
 ## Screens and sheets (mobile)
+- Fog under a sticky header washes out the first row: T-20261229-galib-01
 - List page order: KPIs, then one sticky block (title and add, search and filter, chips), fog under it, then the list: T-20261216-galib-08, T2 (2026-12-18, second)
 - Sheet with Save or Done: fixed header, scrolling body, pinned footer with Cancel: T-20261216-galib-08, T2 (2026-12-18, first)
 - Reuse the shared control before building one: T-20261216-galib-08

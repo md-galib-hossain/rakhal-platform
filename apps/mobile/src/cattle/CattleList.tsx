@@ -275,27 +275,15 @@ export function CattleList({
           backgroundColor: colors.card,
         }}
       >
-        {/* 1. All Animals Section Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-          {status === 'ready' && displayedItems.length > 0 ? (
-            <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }} testID="cattle-count" accessibilityLiveRegion="polite">
-              {t('cattle.count', { count: format.numberSafe(displayedItems.length) })}
-            </Text>
-          ) : (
-            <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }}>
-              {t('cattle.highlights.allAnimals')}
-            </Text>
-          )}
-        </View>
 
-        {/* 2. Horizontal Category Filter Chips */}
+        {/* 1. Horizontal Category Filter Chips */}
         <CattleCategoryChips
           categoryCounts={categoryCounts}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
         />
 
-        {/* 3. Single Row: Search + Filters + Groups + Add. At large font the buttons wrap instead of squeezing the search box. */}
+        {/* 2. Single Row: Search + Filters + Groups + Add. At large font the buttons wrap instead of squeezing the search box. */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
           {/* Search Input Bar */}
           <View
