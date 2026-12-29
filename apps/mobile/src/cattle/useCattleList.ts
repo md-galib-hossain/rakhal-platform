@@ -5,8 +5,8 @@
  *
  * - `search` is matched by SQLite (`LIKE` over lower-cased tag + name), not by filtering in JS.
  * - A read that is overtaken by a newer one (fast typing) is dropped, so a slow old query can never overwrite a newer result.
- * - The list re-reads when a pull finishes (`snapshot.lastSyncedAt` changes), so a sync that lands while the screen is
- *   open shows up without a manual refresh.
+ * - The list re-reads when the herd is pulled (`snapshot.herdVersion`) and when a whole pull finishes
+ *   (`snapshot.lastSyncedAt`), so a sync that lands while the screen is open shows up without a manual refresh.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSync } from '../offline/SyncProvider.tsx';
@@ -46,6 +46,7 @@ export function useCattleList({ search = '', limit = CATTLE_LIST_LIMIT }: UseCat
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(0);
   const lastSyncedAt = snapshot.lastSyncedAt;
+  const herdVersion = snapshot.herdVersion;
 
   useEffect(() => {
     if (!ready) {
@@ -68,7 +69,7 @@ export function useCattleList({ search = '', limit = CATTLE_LIST_LIMIT }: UseCat
       // A newer effect run (or unmount) makes this read stale.
       latest.current += 1;
     };
-  }, [ready, search, limit, lastSyncedAt, attempt]);
+  }, [ready, search, limit, lastSyncedAt, herdVersion, attempt]);
 
   const reload = useCallback(() => {
     setStatus('loading');

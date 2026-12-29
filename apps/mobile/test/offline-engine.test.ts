@@ -322,3 +322,28 @@ test('stop() cancels the retry timer and ignores later kicks', async () => {
   await s.engine.kick();
   assert.equal(s.fake.calls.length, before);
 });
+
+test('a pull asked for while a write is still being sent runs after it, not at the next interval', async () => {
+  let askDuringSend = () => {};
+  const s = await setup(() => {
+    askDuringSend();
+    return { ok: true };
+  });
+  await s.engine.kick({ pull: true });
+  const before = s.fake.gets().length;
+  // What the app does on a save: the queue goes out alone, and the screen asks for fresh data before it has arrived.
+  askDuringSend = () => void s.engine.kick({ pull: true });
+  await s.put('/a');
+  await s.engine.kick({ drainOnly: true });
+
+  assert.ok(s.fake.gets().slice(before).some((c) => c.path === '/cattle'), 'the herd is read again after the write');
+});
+
+test('the herd version goes up when the herd is read, even if another route then fails', async () => {
+  const s = await setup();
+  await s.engine.kick({ pull: true });
+  const first = s.engine.getSnapshot().herdVersion ?? 0;
+  assert.ok(first > 0);
+  await s.engine.kick({ pull: true });
+  assert.equal(s.engine.getSnapshot().herdVersion, first + 1);
+});

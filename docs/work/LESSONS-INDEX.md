@@ -27,6 +27,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Text moved off a picture needs the theme colour: T-20261222-galib-15. Hard-coded units: T-20261216-galib-11
 
 ## Layout and keyboard (mobile)
+- Dropped pull request after a save, toast behind the keyboard, stale API build: T-20261229-galib-01
 - Focused input and the keyboard: T-20261224-galib-09, T-20261224-galib-15, T-20261226-galib-01, T-20261226-galib-07, T-20261228-galib-09
 - `flex: 1` in shared controls, double list padding, unequal buttons: T-20261216-galib-09, T-20261222-galib-02
 - Focus ring clipped by a scroller: T-20261222-galib-07. Row wrapper must shrink: T-20261226-galib-05
