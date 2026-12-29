@@ -1,7 +1,7 @@
 ---
 id: E2E-FARMS
 title: API e2e specs never write into a farm they did not create
-status: active
+status: review
 agent: claude-e2e-farms
 harness: claude-code
 branch: fix/e2e-own-farms
