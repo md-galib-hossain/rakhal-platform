@@ -1,7 +1,7 @@
 ---
 id: RPTM3
 title: Mobile reports, say when an update failed
-status: review
+status: done
 agent: nexus
 harness: claude-code
 branch: fix/mobile-report-update-error
