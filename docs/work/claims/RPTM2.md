@@ -1,7 +1,7 @@
 ---
 id: RPTM2
 title: Mobile monthly reports screen
-status: active
+status: review
 agent: nexus
 harness: claude-code
 branch: feat/mobile-reports
