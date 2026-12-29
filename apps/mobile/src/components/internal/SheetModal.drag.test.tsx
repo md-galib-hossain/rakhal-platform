@@ -87,7 +87,12 @@ it('toggles the height from the handle, for screen-reader users', async () => {
   expect(surfaceHeight()).toBeCloseTo(BASE);
 });
 
-it('claims vertical drags only, so taps and horizontal swipes pass through', async () => {
+it('takes the touch at the start, or the Modal keeps it and no drag ever reaches the sheet', async () => {
+  await open();
+  expect(responder.onStartShouldSetPanResponder!({} as never, {} as never)).toBe(true);
+});
+
+it('claims vertical moves from its buttons only, so horizontal swipes pass through', async () => {
   await open();
   const claims = (dx: number, dy: number) =>
     responder.onMoveShouldSetPanResponder!({} as never, { dx, dy } as never);

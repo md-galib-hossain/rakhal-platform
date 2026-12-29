@@ -75,7 +75,11 @@ const DragContext = createContext<GestureResponderHandlers | null>(null);
 
 /** A part of an `expandable` sheet (its header) that drags it, like the handle. A plain view in any other sheet. */
 export function SheetDragArea({ children }: { children: ReactNode }) {
-  return <View {...useContext(DragContext)}>{children}</View>;
+  return (
+    <View {...useContext(DragContext)} collapsable={false}>
+      {children}
+    </View>
+  );
 }
 
 export interface SheetTitleProps {
@@ -131,6 +135,7 @@ export function SheetModal({
 
   const [mounted, setMounted] = useState(visible);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [frameHeight, setFrameHeight] = useState(0);
   const [keyboard, setKeyboard] = useState(0);
   const wasShown = useRef(visible);
   const backdrop = useRef(new Animated.Value(0)).current;
@@ -202,7 +207,9 @@ export function SheetModal({
 
   const canDrag = expandable !== undefined && heightFraction !== undefined;
   const baseHeight = limit(heightFraction ?? SHEET_MAX_HEIGHT_FRACTION);
-  const fullHeight = Math.max(room, baseHeight);
+  // Full height comes from the measured frame: on Android the window height already leaves out the system bars, so
+  // taking the status bar off it again would stop the sheet short.
+  const fullHeight = Math.max((frameHeight || windowHeight) - keyboard - insets.top, baseHeight);
 
   const [expanded, setExpanded] = useState(false);
   const height = useRef(new Animated.Value(baseHeight)).current;
@@ -259,6 +266,9 @@ export function SheetModal({
       return sheetDragFrame(full ? max : base, dy, base, max);
     };
     return PanResponder.create({
+      // RN's Modal claims every touch nobody else wants, and a view below the responder is never asked again. So the
+      // drag area claims at touch start; its buttons are deeper and still get their taps.
+      onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: vertical,
       onMoveShouldSetPanResponderCapture: vertical,
       onPanResponderTerminationRequest: () => false,
@@ -308,7 +318,7 @@ export function SheetModal({
       }}
     >
       {canDrag ? (
-        <View {...panHandlers}>
+        <View {...panHandlers} collapsable={false}>
           <Pressable
             testID="sheet-drag-handle"
             accessibilityRole="button"
@@ -365,7 +375,11 @@ export function SheetModal({
       navigationBarTranslucent
       onRequestClose={close}
     >
-      <View testID="sheet-frame" style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: keyboard }}>
+      <View
+        testID="sheet-frame"
+        onLayout={canDrag ? (event) => setFrameHeight(event.nativeEvent.layout.height) : undefined}
+        style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: keyboard }}
+      >
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: scrimColor, opacity: backdrop }]}
