@@ -4,8 +4,7 @@ import {
   compute7DayMilkSeries,
   computeHomeHerdCounts,
   computeTodayMilkPulse,
-  computeTodayTasksPulse,
-  getTopPendingTask,
+  computeHomeTasks,
   parseFinancialSnapshot,
   parseHerdStatusSnapshot,
   parseWeatherSnapshot,
@@ -137,21 +136,60 @@ test('computeTodayMilkPulse sums session yields and counts logged vs expected co
   assert.equal(pulse.expectedCowsCount, 3);
 });
 
-test('computeTodayTasksPulse counts pending, completed, and overdue tasks', () => {
-  const pulse = computeTodayTasksPulse(
+const local = (day: number, hour: number) => new Date(2026, 11, day, hour, 0, 0);
+const task = (id: string, due: Date, extra: Record<string, unknown> = {}) => ({
+  id,
+  name: id,
+  status: 'PENDING',
+  dueAt: due.toISOString(),
+  completedAt: null,
+  ...extra,
+});
+const ids = (items: { id: string }[]) => items.map((item) => item.id);
+
+test('computeHomeTasks keeps only late and due-today work, oldest first', () => {
+  const home = computeHomeTasks(
     [
-      { id: 't1', dueAt: '2026-12-02T09:00:00Z', status: 'PENDING', completedAt: null },
-      { id: 't2', dueAt: '2026-12-02T14:00:00Z', status: 'COMPLETED', completedAt: '2026-12-02T13:00:00Z' },
-      { id: 't3', dueAt: '2026-12-01T10:00:00Z', status: 'PENDING', completedAt: null },
-      { id: 't4', dueAt: '2026-12-03T10:00:00Z', status: 'PENDING', completedAt: null },
+      task('later-today', local(15, 17)),
+      task('future', local(16, 9)),
+      task('old', local(10, 9)),
+      task('past-time-today', local(15, 9)),
+      task('yesterday', local(14, 9)),
+      task('cancelled', local(14, 9), { status: 'CANCELLED' }),
+      task('cancelled-today', local(15, 9), { status: 'CANCELLED' }),
+      task('done-today', local(15, 9), { status: 'COMPLETED', completedAt: local(15, 10).toISOString() }),
+      task('done-old', local(13, 9), { status: 'COMPLETED' }),
     ],
-    '2026-12-02',
+    local(15, 12),
   );
 
-  assert.equal(pulse.totalToday, 2);
-  assert.equal(pulse.completedToday, 1);
-  assert.equal(pulse.pendingToday, 1);
-  assert.equal(pulse.overdueCount, 1);
+  assert.deepEqual(ids(home.overdue), ['old', 'yesterday', 'past-time-today']);
+  assert.deepEqual(ids(home.dueToday), ['later-today']);
+  assert.equal(home.doneToday, 1);
+  assert.equal(home.totalToday, 3);
+  assert.equal(home.overdue[0]!.displayStatus, 'overdue');
+  assert.equal(home.dueToday[0]!.displayStatus, 'pending');
+});
+
+test('computeHomeTasks turns the day at local midnight', () => {
+  const rows = [task('a', local(15, 12))];
+  assert.deepEqual(ids(computeHomeTasks(rows, local(14, 12)).dueToday), []);
+  assert.deepEqual(ids(computeHomeTasks(rows, local(15, 11)).dueToday), ['a']);
+  assert.deepEqual(ids(computeHomeTasks(rows, local(16, 0)).overdue), ['a']);
+});
+
+test('computeHomeTasks keeps a blocked task blocked, names its cow and drops a queued completion', () => {
+  const home = computeHomeTasks(
+    [task('blocked', local(15, 9), { status: 'BLOCKED', relatedCattleId: 'c1' }), task('queued', local(15, 17))],
+    local(15, 12),
+    { cattleRows: [{ id: 'c1', tagNumber: 'BD-001', name: 'Rupa' }], queuedDoneIds: new Set(['queued']) },
+  );
+
+  assert.deepEqual(ids(home.overdue), []);
+  assert.deepEqual(ids(home.dueToday), ['blocked']);
+  assert.equal(home.dueToday[0]!.displayStatus, 'blocked');
+  assert.deepEqual(home.dueToday[0]!.relatedCattle, { id: 'c1', tagNumber: 'BD-001', name: 'Rupa' });
+  assert.equal(home.doneToday, 1);
 });
 
 test('parseFinancialSnapshot parses valid payload and rejects malformed input', () => {
@@ -271,27 +309,4 @@ test('parseWeatherSnapshot parses temperature and humidity and rejects malformed
   assert.deepEqual(parseWeatherSnapshot({ temperature: 31 }), { tempC: 31, humidityPct: null });
   assert.equal(parseWeatherSnapshot({}), null);
   assert.equal(parseWeatherSnapshot(null), null);
-});
-
-test('getTopPendingTask prioritizes overdue tasks then earliest due pending task', () => {
-  const top = getTopPendingTask(
-    [
-      { id: 't1', name: 'Done task', dueAt: '2026-12-01T08:00:00Z', status: 'COMPLETED', completedAt: '2026-12-01T09:00:00Z' },
-      { id: 't2', name: 'Today afternoon', dueAt: '2026-12-02T16:00:00Z', status: 'PENDING', completedAt: null },
-      { id: 't3', name: 'Overdue vaccination', dueAt: '2026-12-01T10:00:00Z', status: 'PENDING', completedAt: null },
-    ],
-    '2026-12-02',
-  );
-
-  assert.deepEqual(top, {
-    id: 't3',
-    name: 'Overdue vaccination',
-    dueAt: '2026-12-01T10:00:00Z',
-    isOverdue: true,
-  });
-
-  assert.equal(
-    getTopPendingTask([{ id: 't1', name: 'Done', dueAt: '2026-12-02T09:00:00Z', status: 'DONE' }], '2026-12-02'),
-    null,
-  );
 });
