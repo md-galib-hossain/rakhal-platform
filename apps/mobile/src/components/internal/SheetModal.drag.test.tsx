@@ -100,3 +100,8 @@ it('claims vertical moves from its buttons only, so horizontal swipes pass throu
   expect(claims(40, 10)).toBe(false);
   expect(claims(2, -20)).toBe(true);
 });
+
+it('gives the handle a 48dp box: Android clips hitSlop at the parent, so it cannot make up the size', async () => {
+  await open();
+  expect(StyleSheet.flatten(screen.getByTestId('sheet-drag-handle').props.style).height).toBeGreaterThanOrEqual(48);
+});

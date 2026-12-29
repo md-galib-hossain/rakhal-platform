@@ -49,7 +49,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
-import { radius, scrimColor, spacing } from '../../theme/tokens.ts';
+import { radius, scrimColor, spacing, touchTarget } from '../../theme/tokens.ts';
 import { Text } from '../primitives/Text.tsx';
 import { useReduceMotion } from './useReduceMotion.ts';
 import {
@@ -324,8 +324,7 @@ export function SheetModal({
             accessibilityRole="button"
             accessibilityLabel={expanded ? expandable.collapseLabel : expandable.expandLabel}
             onPress={() => settle(!expanded)}
-            hitSlop={{ top: spacing.md, bottom: spacing.md }}
-            style={{ height: spacing.lg + spacing.sm, alignItems: 'center', justifyContent: 'center' }}
+            style={{ height: touchTarget.min, alignItems: 'center', justifyContent: 'center' }}
           >
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.inputBorder }} />
           </Pressable>

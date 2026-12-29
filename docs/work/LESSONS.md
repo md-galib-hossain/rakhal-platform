@@ -501,3 +501,4 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-29, Claude Code (UI25)
 
 - **A `PanResponder` inside an RN `Modal` that claims only on move never fires on empty space.** `Modal` claims every touch at start (`Modal.js`, `_shouldSetResponder`), and views below the responder are not asked on move. Claim with `onStartShouldSetPanResponder` too; deeper pressables still get taps. Jest tests that call the config directly cannot see this.
+- **`hitSlop` cannot make a small control reach 48 dp if its parent is the same size.** Android clips the touch area at the parent's bounds, so give the control a real 48 dp box. Jest does not show this; tap just outside the box on a device.
