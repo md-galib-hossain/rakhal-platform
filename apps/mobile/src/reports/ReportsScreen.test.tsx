@@ -149,6 +149,9 @@ describe('ReportsScreen', () => {
     expect(reads.some((url) => url.endsWith('/reports/r-new'))).toBe(true);
     expect(screen.queryByTestId('report-failed')).toBeNull();
     expect(screen.getByTestId('report-pdf')).toBeTruthy();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not update the report. This is the earlier one.');
+    await press('report-older');
+    expect(screen.queryByTestId('report-update-failed')).toBeNull();
   });
 
   it('picks a month from the sheet, offers a retry for a failed one', async () => {
