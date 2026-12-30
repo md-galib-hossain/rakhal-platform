@@ -40,7 +40,8 @@ export function CameraButton({
         style,
       ]}
     >
-      <View style={{ width: DISC, height: DISC, alignItems: 'center', justifyContent: 'center' }}>
+      {/* Dimmed while the other picture uploads; this one's own spinner stays at full strength. */}
+      <View style={{ width: DISC, height: DISC, alignItems: 'center', justifyContent: 'center', opacity: disabled && !loading ? 0.5 : 1 }}>
         <View style={{ position: 'absolute', width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: scrimColor, opacity: 0.55 }} />
         {loading ? <ActivityIndicator size="small" color={colors.sidebarForeground} /> : <Glyph name="camera" size={20} color="sidebarForeground" />}
       </View>

@@ -121,7 +121,7 @@ function FarmProfileContent() {
             <Image source={{ uri: data.coverUrl }} style={{ flex: 1 }} contentFit="cover" accessibilityLabel={t('farm.profile.cover')} testID="farm-cover" />
           ) : null}
           {data.canEdit ? (
-            <CameraButton accessibilityLabel={t('farm.profile.changeCover')} loading={busy === 'cover'} disabled={busy !== null} onPress={() => setPicking('cover')} style={{ top: 0, right: 0 }} testID="farm-change-cover" />
+            <CameraButton accessibilityLabel={t('farm.profile.changeCover')} loading={busy === 'cover'} disabled={busy !== null} onPress={() => setPicking('cover')} style={{ top: spacing.xs, right: spacing.xs }} testID="farm-change-cover" />
           ) : null}
         </View>
 
