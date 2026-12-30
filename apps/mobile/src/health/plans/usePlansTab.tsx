@@ -57,6 +57,12 @@ export function usePlansTab({ active, onChanged }: { active: boolean; onChanged:
     return () => clearTimeout(timer);
   }, [localSearch]);
 
+  // One retry for the page: the list, and the badges and hold line that failed with it.
+  const retry = () => {
+    data.reload();
+    onChanged();
+  };
+
   const saved = (message: string) => {
     setOpen(null);
     toast.show({ message, tone: 'success', bottomOffset: 90 });
@@ -90,9 +96,9 @@ export function usePlansTab({ active, onChanged }: { active: boolean; onChanged:
       </View>
     );
   } else if (data.load === 'offline') {
-    empty = <ErrorState kind="network" message={t('healthPlans.offline')} onRetry={data.reload} testID="plans-offline" />;
+    empty = <ErrorState kind="network" message={t('healthPlans.offline')} onRetry={retry} testID="plans-offline" />;
   } else if (data.load === 'error') {
-    empty = <ErrorState kind="generic" onRetry={data.reload} testID="plans-error" />;
+    empty = <ErrorState kind="generic" onRetry={retry} testID="plans-error" />;
   } else if (data.items.length === 0) {
     empty =
       search !== '' || kind !== 'ALL' ? (

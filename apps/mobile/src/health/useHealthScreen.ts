@@ -8,6 +8,7 @@ import { NetworkError } from '@rakhal/api-client';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSync } from '../offline/SyncProvider.tsx';
 import {
+  appendNew,
   buildSickBayQuery,
   parseSickBayPage,
   type HealthPriority,
@@ -28,24 +29,30 @@ export function useHealthScreen(status: StatusFilter, priority: HealthPriority |
   const [attempt, setAttempt] = useState(0);
 
   const seq = useRef(0);
+  // The cursor already asked for. A ref: the list calls `loadMore` again before the state below has rendered.
+  const asked = useRef<string | null>(null);
   const countRef = useRef(0);
   countRef.current = items.length;
 
   const fetchPage = useCallback(
     async (cursor: string | null) => {
       const run = (seq.current += 1);
+      if (cursor === null) asked.current = null;
       try {
         const res = await client.get<unknown>('/health/sick-bay', { query: buildSickBayQuery(status, priority, search, cursor) });
         if (run !== seq.current) return;
         const parsed = parseSickBayPage(res.data, res.meta);
-        setItems((prev) => (cursor ? [...prev, ...parsed.items] : parsed.items));
+        if (cursor === null) asked.current = null;
+        setItems((prev) => (cursor ? appendNew(prev, parsed.items, (row) => row.id) : parsed.items));
         setPage({ nextCursor: parsed.nextCursor, hasMore: parsed.hasMore });
         setMoreFailed(false);
         setLoad('ready');
       } catch (error) {
         if (run !== seq.current) return;
-        if (cursor !== null) setMoreFailed(true);
-        else setLoad(countRef.current > 0 ? 'ready' : error instanceof NetworkError ? 'offline' : 'error');
+        if (cursor !== null) {
+          asked.current = null;
+          setMoreFailed(true);
+        } else setLoad(countRef.current > 0 ? 'ready' : error instanceof NetworkError ? 'offline' : 'error');
       } finally {
         if (run === seq.current) {
           setLoadingMore(false);
@@ -79,11 +86,12 @@ export function useHealthScreen(status: StatusFilter, priority: HealthPriority |
   }, [snapshot.waiting, refresh]);
 
   const loadMore = useCallback(() => {
-    if (!page.hasMore || !page.nextCursor || loadingMore || refreshing) return;
+    if (!page.hasMore || !page.nextCursor || asked.current === page.nextCursor || refreshing) return;
+    asked.current = page.nextCursor;
     setLoadingMore(true);
     setMoreFailed(false);
     void fetchPage(page.nextCursor);
-  }, [fetchPage, page, loadingMore, refreshing]);
+  }, [fetchPage, page, refreshing]);
 
   return { load, items, hasMore: page.hasMore, loadingMore, moreFailed, refreshing, reload, refresh, loadMore };
 }

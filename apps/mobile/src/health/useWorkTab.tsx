@@ -19,7 +19,7 @@ import { can } from '../permissions/can.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { CourseSheet } from './CourseSheet.tsx';
-import { farmDaysBetween } from './health-model.ts';
+import { appendNew, farmDaysBetween } from './health-model.ts';
 import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { OPEN_STATUSES, bucketOf, isDue, parseLooseStep, parseRounds, type Bucket, type LooseStep, type Round } from './rounds-model.ts';
 import { StepSheet, type StepTarget } from './StepSheet.tsx';
@@ -31,7 +31,7 @@ const FILTERS = ['running', 'finished'] as const;
 type Filter = (typeof FILTERS)[number];
 
 type Item =
-  | { key: string; header: Bucket }
+  | { key: string; header: Bucket | 'finished' }
   | { key: string; round: Round }
   | { key: string; step: LooseStep; state: 'overdue' | 'today' | 'upcoming' };
 
@@ -61,6 +61,8 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
   const [course, setCourse] = useState<string | null>(null);
   const [step, setStep] = useState<StepTarget | null>(null);
   const seq = useRef(0);
+  // The cursor already asked for. A ref: the list calls `loadMore` again before the state below has rendered.
+  const asked = useRef<string | null>(null);
 
   const canRecord = can(permissions, 'healthcare.log-treatment');
   const canManage = can(permissions, 'healthcare.update');
@@ -95,9 +97,11 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
     const run = (seq.current += 1);
     setFailed(null);
     setMoreFailed(false);
+    asked.current = null;
     try {
       const [page, steps] = await Promise.all([fetchRounds(null), fetchLoose()]);
       if (run !== seq.current) return;
+      asked.current = null;
       setRounds(page.rounds);
       setNext(page.next);
       setLoose(steps);
@@ -117,17 +121,21 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
   }, [active, load]);
 
   const loadMore = async () => {
-    if (!next || loadingMore || refreshing) return;
+    if (!next || asked.current === next || refreshing) return;
+    asked.current = next;
     const run = seq.current;
     setLoadingMore(true);
     setMoreFailed(false);
     try {
       const page = await fetchRounds(next);
       if (run !== seq.current) return;
-      setRounds((prev) => [...(prev ?? []), ...page.rounds]);
+      setRounds((prev) => appendNew(prev ?? [], page.rounds, (r) => r.key));
       setNext(page.next);
     } catch {
-      if (run === seq.current) setMoreFailed(true);
+      if (run === seq.current) {
+        asked.current = null;
+        setMoreFailed(true);
+      }
     } finally {
       if (run === seq.current) setLoadingMore(false);
     }
@@ -149,7 +157,7 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
 
   const now = Date.now();
   let items: Item[] = [];
-  if (rounds && filter === 'finished') items = rounds.map((r) => ({ key: r.key, round: r }));
+  if (rounds && filter === 'finished') items = rounds.length ? [{ key: 'h-finished', header: 'finished' }, ...rounds.map((r) => ({ key: r.key, round: r }))] : [];
   else if (rounds) {
     const steps = loose.map((s) => ({ key: s.id, step: s, state: looseState(s, now) }));
     items = BUCKETS.flatMap((bucket) => {
@@ -239,7 +247,7 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
   let empty: ReactNode = null;
   if (rounds === null) {
     empty = failed ? (
-      <ErrorState kind={failed} message={failed === 'network' ? t('health.work.offline') : undefined} onRetry={() => void load()} testID="health-work-error" />
+      <ErrorState kind={failed} message={failed === 'network' ? t('health.work.offline') : undefined} onRetry={changed} testID="health-work-error" />
     ) : (
       <View style={{ paddingHorizontal: tokens.spacing.md }} testID="health-work-loading">
         <SkeletonList rows={4} variant="card" />
@@ -258,7 +266,7 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
         <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
           {'header' in item ? (
             <Text role="label" weight="semibold" color={item.header === 'late' ? 'destructiveText' : 'foreground'} accessibilityRole="header">
-              {t(`health.work.${item.header}`)}
+              {t(item.header === 'finished' ? 'health.work.filter.finished' : `health.work.${item.header}`)}
             </Text>
           ) : 'round' in item ? (
             courseCard(item.round)

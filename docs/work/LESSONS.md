@@ -539,3 +539,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-30, Claude Code (T-20261230-galib-14)
 
 - **A loading skeleton must not replace the block that holds a search box.** A search or filter change refetches; swapping the list for a skeleton rebuilds the box and the keyboard closes. Show the skeleton only for a new category or a retry, or keep it inside the list (`ListEmptyComponent`). A test only catches it when the response is held open: return a promise that never settles from the fake handler.
+
+## 2026-12-31, Claude Code (T-20261231-galib-06)
+
+- **A `loadingMore` state does not stop `onEndReached` asking for the same page twice.** A fast fling calls the handler again before React renders, and a late call still holds the old cursor: the same page arrived 2 to 4 times (duplicate keys, repeated cards). Keep the cursor already asked for in a ref, clear it on failure and on reload, and drop rows already shown when appending. Test by taking the list's `onEndReached` prop and calling it several times in one `act`.
