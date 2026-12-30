@@ -15,8 +15,8 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FilterIcon, SearchIcon, UsersIcon } from './CattleIcons.tsx';
 
-const OPEN_MS = 250;
-const CLOSE_MS = 180; // leaving is quicker than arriving
+const OPEN_MS = 280;
+const CLOSE_MS = 200; // leaving is quicker than arriving
 const ICON_SIZE = 20;
 
 export interface CattleToolbarProps {
@@ -75,7 +75,7 @@ export function CattleToolbar({
     const animation = Animated.timing(progress, {
       toValue: searchOpen ? 1 : 0,
       duration: reduceMotion ? 0 : searchOpen ? OPEN_MS : CLOSE_MS,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {
@@ -125,12 +125,36 @@ export function CattleToolbar({
         onLayout={(e) => setSlotWidth(e.nativeEvent.layout.width)}
         style={{ flex: 1, minWidth: size, alignItems: 'flex-end' }}
       >
+        {/* Always here, under the box: the list re-renders late, so a button swapped in after closing lags behind. */}
+        <Animated.View
+          pointerEvents={searchOpen ? 'none' : 'auto'}
+          accessibilityElementsHidden={searchOpen}
+          importantForAccessibility={searchOpen ? 'no-hide-descendants' : 'auto'}
+          style={{ opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 0, 0] }) }}
+        >
+          {button(
+            t('cattle.search.label'),
+            'cattle-search-open',
+            open,
+            false,
+            <SearchIcon size={ICON_SIZE} color={colors.foreground} />,
+          )}
+        </Animated.View>
         {rendered ? (
           // A full-width box slides out from under the next button and is clipped to the slot: width cannot
           // run on the native driver, position can.
-          <View
+          <Animated.View
             pointerEvents={searchOpen ? 'auto' : 'none'}
-            style={{ width: '100%', height: size, overflow: 'hidden', borderRadius: tokens.radius.md }}
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              left: 0,
+              height: size,
+              overflow: 'hidden',
+              borderRadius: tokens.radius.md,
+              opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+            }}
           >
             <Animated.View
               style={{
@@ -142,7 +166,6 @@ export function CattleToolbar({
                 borderRadius: tokens.radius.md,
                 backgroundColor: colors.card,
                 gap: tokens.spacing.xs,
-                opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
                 transform: [
                   {
                     translateX: progress.interpolate({
@@ -211,16 +234,8 @@ export function CattleToolbar({
                 borderBottomRightRadius: tokens.radius.md,
               }}
             />
-          </View>
-        ) : (
-          button(
-            t('cattle.search.label'),
-            'cattle-search-open',
-            open,
-            false,
-            <SearchIcon size={ICON_SIZE} color={colors.foreground} />,
-          )
-        )}
+          </Animated.View>
+        ) : null}
       </View>
 
       <View>
