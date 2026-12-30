@@ -45,7 +45,7 @@ function renderPicker(props: { caseId?: string; caseIds?: string[]; onApplied?: 
 
 const start = async () => {
   fireEvent.click(screen.getByRole("radio", { name: /Mastitis 5-day/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Start protocol" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start course" }));
 };
 
 describe("ProtocolPicker (single case and several, RFE-139)", () => {
@@ -62,7 +62,7 @@ describe("ProtocolPicker (single case and several, RFE-139)", () => {
     await waitFor(() => expect(onApplied).toHaveBeenCalledWith("Mastitis 5-day"));
     expect(h.mutateAsync).toHaveBeenCalledTimes(1);
     expect(h.mutateAsync.mock.calls[0][0]).toMatchObject({ caseId: "c1", dto: { healthPlanId: "p1" } });
-    expect(h.toastSuccess).toHaveBeenCalledWith("Protocol started.");
+    expect(h.toastSuccess).toHaveBeenCalledWith("Course started.");
   });
 
   it("several cases get the same protocol, one call each", async () => {
@@ -71,7 +71,7 @@ describe("ProtocolPicker (single case and several, RFE-139)", () => {
     await start();
     await waitFor(() => expect(onApplied).toHaveBeenCalled());
     expect(h.mutateAsync.mock.calls.map((c) => c[0].caseId)).toEqual(["c1", "c2", "c3"]);
-    expect(h.toastSuccess).toHaveBeenCalledWith("3 cases started on the protocol.");
+    expect(h.toastSuccess).toHaveBeenCalledWith("Course started on 3 cases.");
   });
 
   it("a failure part-way says how many made it, and still counts as applied", async () => {

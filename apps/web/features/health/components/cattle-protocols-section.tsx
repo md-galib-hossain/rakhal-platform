@@ -26,8 +26,8 @@ const kindOf = (run: CattleProtocolRun): "TREATMENT" | "PREVENTION" | "BREEDING"
   run.healthPlan.category === "TREATMENT" ? "TREATMENT" : run.healthPlan.category === "BREEDING" ? "BREEDING" : "PREVENTION";
 
 /**
- * Every protocol one animal is on, in one place (the cow profile's Health tab). The Protocols tab shows
- * protocol → animals; this is the other direction, animal → protocols, covering both treatment protocols running on a
+ * Every protocol one animal is on, in one place (the cow profile's Health tab). Medicine work shows
+ * course → animals; this is the other direction, animal → protocols, covering both treatment protocols running on a
  * sickness case and preventive / breeding rounds. Each row: protocol + step progress, the next step with its date
  * (overdue is flagged), and — with `healthcare.update` — skip the next step, or take the animal off the protocol
  * (its remaining steps are skipped and kept in history; a sickness case stays open for manual care).

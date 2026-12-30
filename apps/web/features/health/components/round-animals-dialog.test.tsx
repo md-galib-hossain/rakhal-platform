@@ -66,8 +66,8 @@ describe("RoundAnimalsDialog (RFE-148)", () => {
 
   it("says which round the animals will join, and what happens to steps already past", () => {
     renderDialog();
-    expect(screen.getByText("Add animals to this round")).toBeTruthy();
-    expect(screen.getByText("They join this round of FMD vaccine, started Oct 2. Steps that would already be past are due today.")).toBeTruthy();
+    expect(screen.getByText("Add animals to this course")).toBeTruthy();
+    expect(screen.getByText("They join the FMD vaccine course started Oct 2. Steps that would already be past are due today.")).toBeTruthy();
   });
 
   it("will not submit with nobody picked, and says why", async () => {
@@ -98,7 +98,7 @@ describe("RoundAnimalsDialog (RFE-148)", () => {
     fireEvent.click(screen.getByRole("button", { name: "pick-Anna" }));
     fireEvent.click(screen.getByRole("button", { name: "pick-Zoya" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 2 animals" }));
-    expect(await screen.findByText("2 animals added to the round")).toBeTruthy();
+    expect(await screen.findByText("2 animals added to the course")).toBeTruthy();
     expect(h.add).toHaveBeenCalledWith({ roundKey: "app:r1", cattleIds: ["a1", "z1"] });
     expect(screen.queryByText(/skipped/)).toBeNull();
   });
@@ -117,8 +117,8 @@ describe("RoundAnimalsDialog (RFE-148)", () => {
     fireEvent.click(screen.getByRole("button", { name: "pick-Anna" }));
     fireEvent.click(screen.getByRole("button", { name: "pick-Zoya" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 2 animals" }));
-    expect(await screen.findByText("1 animal added to the round")).toBeTruthy();
-    expect(screen.getByText("1 animal was skipped — it is already on this protocol")).toBeTruthy();
+    expect(await screen.findByText("1 animal added to the course")).toBeTruthy();
+    expect(screen.getByText("1 animal was skipped — it is already on this plan")).toBeTruthy();
     expect(screen.getByText("Zoya")).toBeTruthy();
   });
 

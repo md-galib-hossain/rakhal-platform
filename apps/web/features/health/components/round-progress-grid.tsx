@@ -2,13 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowRight, ChevronDown, UserMinus } from "lucide-react";
+import { ArrowRight, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCan } from "@/lib/auth/permissions";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { ApiError } from "@/lib/api/errors";
-import { Chip } from "@rakhal/ui/ui/chip";
 import { AnimalLink } from "@/components/shared/animal-link";
 import { ProtocolRemoveDialog, type RemoveMode } from "./protocol-remove-dialog";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
@@ -21,6 +20,7 @@ import type { ScheduledTaskGroup } from "../task-grouping";
 import type { HealthTask, ProtocolRound, RoundGridCell, RoundGridRow } from "../types";
 import { ProtocolGridCell } from "./protocol-grid-cell";
 import { RecordBatchDialog } from "./record-batch-dialog";
+import { RecordStepDialog, type RecordStepTarget } from "./record-step-dialog";
 import { SkipTaskDialog } from "./skip-task-dialog";
 import { TaskRescheduleDialog } from "./task-reschedule-dialog";
 
@@ -36,7 +36,8 @@ function toGridCell(cell: RoundGridCell): GridCell {
  * `GET /health/rounds/:key/grid`. Same look and actions as the protocol-wide grid (RFE-144/145), but it is scoped to the
  * round, pages by animal ("Show more animals" — no 100-animal ceiling), and the server decides each cell's state on the
  * farm's calendar day (including `inactive`: the animal left the herd or the run stopped).
- *  - Record / Reschedule / Skip on a cell and **Record all** on a column need `healthcare.update`.
+ *  - On a phone the steps are grouped by day; on a wide screen it is the animal x step table.
+ *  - Record / Reschedule / Skip on a cell and **Record all** on a step need `healthcare.update`.
  *  - The dialogs need the full step, which the grid does not carry, so it is read from the protocol's steps on demand.
  */
 export function RoundProgressGrid({
@@ -63,7 +64,7 @@ export function RoundProgressGrid({
   const controlled = dueOnlyProp !== undefined;
   const dueOnly = controlled ? dueOnlyProp : (dueChoice ?? isPhone);
   const cards = layout === "cards" || isPhone;
-  const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set());
+  const [recordStep, setRecordStep] = useState<RecordStepTarget | null>(null);
   const query = useRoundGrid(round.roundKey, dueOnly);
   const loadTasks = useProtocolTaskLoader(round.healthPlan.id);
   const [recording, setRecording] = useState<ScheduledTaskGroup | undefined>(undefined);
@@ -130,6 +131,24 @@ export function RoundProgressGrid({
     if (found.length) setRecording(groupOfTasks(found));
   }
 
+  /** Animals of the whole round with this step due, from the server; counted from the rows when it does not say. */
+  const dueCountOf = (column: (typeof columns)[number]) =>
+    column.dueCount ??
+    rows.filter((row) => {
+      const cell = row.cells[column.key];
+      return cell && isDueState(cell.state);
+    }).length;
+  const animalName = (row: RoundGridRow) => {
+    const label = row.cattle.name ?? row.cattle.tagNumber;
+    return row.healthCaseId && onManageCase ? (
+      <button type="button" className="truncate text-left text-sm font-semibold text-foreground hover:underline" onClick={() => onManageCase(row.healthCaseId!)} title={t("openCase")}>
+        {label}
+      </button>
+    ) : (
+      <AnimalLink id={row.cattle.id} animalName={label} tagNumber={row.cattle.tagNumber} className="truncate text-left text-sm font-semibold text-foreground" />
+    );
+  };
+
   if (query.isLoading) {
     return (
       <div className="flex flex-col gap-3">
@@ -174,128 +193,63 @@ export function RoundProgressGrid({
           }
         />
       ) : cards ? (
-        <>
-        {canAct ? (
-          <div className="flex flex-wrap gap-2">
-            {columns.map((column) => {
-              const dueCount = rows.filter((row) => {
-                const cell = row.cells[column.key];
-                return cell && isDueState(cell.state);
-              }).length;
-              return dueCount > 0 ? (
-                <Button
-                  key={column.key}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 gap-1 px-3 text-xs"
-                  aria-label={t("recordAllLabel", { count: dueCount, step: column.title })}
-                  onClick={() => void recordColumn(column.key)}
-                >
-                  {t("recordAllStep", { count: dueCount, step: column.title })}
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </Button>
-              ) : null;
-            })}
-          </div>
-        ) : null}
-        <ul className="flex flex-col gap-2">
-          {rows.map((row) => {
-            const label = row.cattle.name ?? row.cattle.tagNumber;
-            const isOpen = openRows.has(row.runKey);
-            const cells = columns.flatMap((column) => (row.cells[column.key] ? [row.cells[column.key]] : []));
-            const done = cells.filter((cell) => cell.state === "done").length;
-            const dueToday = row.dueCount - row.overdueCount;
-            // The one step to act on next: first open step in protocol order. Its cell button is the same menu as the grid's.
-            const nextColumn = columns.find((column) => {
-              const state = row.cells[column.key]?.state;
-              return state === "overdue" || state === "today" || state === "upcoming";
+        <div className="flex flex-col gap-3">
+          {columns.map((column) => {
+            const shownRows = rows.filter((row) => {
+              const cell = row.cells[column.key];
+              return cell && (!dueOnly || isDueState(cell.state));
             });
-            const nextCell = nextColumn ? row.cells[nextColumn.key] : undefined;
-            const inactive = cells.some((cell) => cell.state === "inactive");
+            if (shownRows.length === 0) return null;
+            const dueCount = dueCountOf(column);
+            const day = column.dayNumber != null ? t("day", { day: column.dayNumber }) : t("extraStep");
             return (
-              <li key={row.runKey} className="rounded-xl border border-border bg-card">
-                <div className="flex items-center gap-1 p-2 pl-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    {row.healthCaseId && onManageCase ? (
-                      <button type="button" className="min-h-6 truncate text-left text-sm font-semibold text-foreground hover:underline" onClick={() => onManageCase(row.healthCaseId!)} title={t("openCase")}>
-                        {label}
-                      </button>
-                    ) : (
-                      <AnimalLink id={row.cattle.id} animalName={label} tagNumber={row.cattle.tagNumber} className="truncate text-left text-sm font-semibold text-foreground" />
-                    )}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {row.overdueCount > 0 ? <Chip variant="destructive">{t("phone.late", { count: row.overdueCount })}</Chip> : null}
-                      {dueToday > 0 ? <Chip variant="warning">{t("phone.due", { count: dueToday })}</Chip> : null}
-                      <span className="text-xs text-muted-foreground">{t("phone.doneOf", { done, total: cells.length })}</span>
-                    </div>
+              <section key={column.key} aria-label={`${day}: ${column.title}`} className="rounded-xl border border-border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-xs font-semibold text-muted-foreground">{day}</span>
+                    <span className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{column.title}</span>
                   </div>
-                  {canAct ? (
-                    <button
+                  {canAct && dueCount > 0 ? (
+                    <Button
                       type="button"
-                      aria-label={t("removeAria", { animal: label })}
-                      className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => setRemoving(row)}
+                      variant="outline"
+                      size="sm"
+                      className="h-11 gap-1 px-3 text-xs"
+                      aria-label={t("recordAllLabel", { count: dueCount, step: column.title })}
+                      onClick={() => setRecordStep({ columnKey: column.key, title: column.title, count: dueCount })}
                     >
-                      <UserMinus className="size-4" aria-hidden />
-                    </button>
+                      {t("recordAll", { count: dueCount })}
+                      <ArrowRight className="size-3.5" aria-hidden />
+                    </Button>
                   ) : null}
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-label={t(isOpen ? "phone.collapse" : "phone.expand", { animal: label })}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() =>
-                      setOpenRows((prev) => {
-                        const next = new Set(prev);
-                        if (!next.delete(row.runKey)) next.add(row.runKey);
-                        return next;
-                      })
-                    }
-                  >
-                    <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} aria-hidden />
-                  </button>
                 </div>
-                {!isOpen ? (
-                  <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2">
-                    {nextColumn && nextCell ? (
-                      <>
-                        <span className="flex min-w-0 flex-col">
-                          <span className="text-xs text-muted-foreground">{t("phone.next")}</span>
-                          <span className="truncate text-sm font-medium text-foreground">{nextColumn.title}</span>
+                <ul className="flex flex-col divide-y divide-border">
+                  {shownRows.map((row) => {
+                    const label = row.cattle.name ?? row.cattle.tagNumber;
+                    return (
+                      <li key={row.runKey} className="flex items-center gap-2 py-1.5 pl-3 pr-2">
+                        <div className="flex min-w-0 flex-1 flex-col">{animalName(row)}</div>
+                        <span className="w-32 shrink-0">
+                          <ProtocolGridCell cell={toGridCell(row.cells[column.key])} canAct={canAct} actions={actions} animalLabel={label} />
                         </span>
-                        <span className="w-36 shrink-0">
-                          <ProtocolGridCell cell={toGridCell(nextCell)} canAct={canAct} actions={actions} animalLabel={label} />
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">{inactive ? t("cell.inactive") : t("phone.allDone")}</span>
-                    )}
-                  </div>
-                ) : null}
-                {isOpen ? (
-                  <ul className="flex flex-col gap-2 border-t border-border p-3">
-                    {columns.map((column) => {
-                      const cell = row.cells[column.key];
-                      return (
-                        <li key={column.key} className="flex items-center justify-between gap-3">
-                          <span className="flex min-w-0 flex-col">
-                            <span className="truncate text-sm font-medium text-foreground">{column.title}</span>
-                            <span className="text-xs text-muted-foreground">{column.dayNumber != null ? t("day", { day: column.dayNumber }) : t("extraStep")}</span>
-                          </span>
-                          <span className="w-32 shrink-0">
-                            {cell ? <ProtocolGridCell cell={toGridCell(cell)} canAct={canAct} actions={actions} animalLabel={label} /> : <span className="block text-center text-xs text-muted-foreground">—</span>}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-              </li>
+                        {canAct ? (
+                          <button
+                            type="button"
+                            aria-label={t("removeAria", { animal: label })}
+                            className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={() => setRemoving(row)}
+                          >
+                            <UserMinus className="size-4" aria-hidden />
+                          </button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             );
           })}
-        </ul>
-        </>
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border">
           <table className="w-full border-separate border-spacing-0 text-sm">
@@ -305,10 +259,7 @@ export function RoundProgressGrid({
                   {t("animal")}
                 </th>
                 {columns.map((column) => {
-                  const dueCount = rows.filter((row) => {
-                    const cell = row.cells[column.key];
-                    return cell && isDueState(cell.state);
-                  }).length;
+                  const dueCount = dueCountOf(column);
                   return (
                     <th key={column.key} scope="col" className="min-w-[112px] border-b border-border bg-card px-2 py-2 align-top text-left">
                       <div className="flex flex-col gap-1">
@@ -323,7 +274,7 @@ export function RoundProgressGrid({
                             size="sm"
                             className="h-8 gap-1 px-2 text-xs"
                             aria-label={t("recordAllLabel", { count: dueCount, step: column.title })}
-                            onClick={() => void recordColumn(column.key)}
+                            onClick={() => setRecordStep({ columnKey: column.key, title: column.title, count: dueCount })}
                           >
                             {t("recordAll", { count: dueCount })}
                             <ArrowRight className="size-3.5" aria-hidden />
@@ -386,6 +337,7 @@ export function RoundProgressGrid({
         </Button>
       ) : null}
 
+      <RecordStepDialog roundKey={round.roundKey} target={recordStep} onClose={() => setRecordStep(null)} onChoose={(columnKey) => void recordColumn(columnKey)} />
       <RecordBatchDialog group={recording} onOpenChange={(open) => !open && setRecording(undefined)} />
       <TaskRescheduleDialog group={rescheduling} onOpenChange={(open) => !open && setRescheduling(undefined)} />
       <SkipTaskDialog task={skipping} onOpenChange={(open) => !open && setSkipping(null)} />

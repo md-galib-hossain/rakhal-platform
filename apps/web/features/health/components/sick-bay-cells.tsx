@@ -8,7 +8,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
 import { Chip } from "@rakhal/ui/ui/chip";
 import { diagnosisChipVariant } from "../format";
-import { dayOfIllness, nextStepStatus } from "../sick-bay-model";
+import { dayOfIllness, nextStepStatus, type CaseHold } from "../sick-bay-model";
 import type { HealthCaseListItem, HealthCaseStatus, HealthPriority } from "../types";
 import { AppliedProtocolChip } from "./applied-protocol-chip";
 import { ProgressRing } from "./progress-ring";
@@ -26,8 +26,8 @@ const PRIORITY_VARIANT: Record<HealthPriority, "muted" | "info" | "warning" | "d
 export function ConditionCell({ item }: { item: HealthCaseListItem }) {
   const t = useTranslations("health.sickBay");
   return (
-    <div className="flex min-w-0 flex-col items-start gap-1">
-      <Chip variant={diagnosisChipVariant(item.condition ?? item.note)} className="min-w-0 max-w-full">
+    <div className="flex w-full min-w-0 flex-col items-start gap-1">
+      <Chip variant={diagnosisChipVariant(item.condition ?? item.note)} className="min-w-0 max-w-full overflow-hidden">
         <TruncatedText>{item.condition ? t(`conditionValue.${item.condition}`) : (item.note ?? "—")}</TruncatedText>
       </Chip>
       {item.condition && item.note ? (
@@ -37,14 +37,24 @@ export function ConditionCell({ item }: { item: HealthCaseListItem }) {
   );
 }
 
-/** The applied protocol with its progress — or, for a case with none, the one-tap way to start one (an open loop,
- * not a dash). */
+/** What is next on the case, under it the course it belongs to — or, for a case with no course, the one-tap way to
+ * start one. */
+export function WorkCell({ item, onApply }: { item: HealthCaseListItem; onApply: (item: HealthCaseListItem) => void }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      {item.tasks.length > 0 ? <NextStepCell item={item} /> : null}
+      <ProtocolCell item={item} onApply={onApply} />
+    </div>
+  );
+}
+
+/** The course with its progress, or the Start course button. */
 export function ProtocolCell({ item, onApply }: { item: HealthCaseListItem; onApply: (item: HealthCaseListItem) => void }) {
   const t = useTranslations("health.sickBay");
   if (item.healthPlan) {
     return (
-      <div className="flex min-w-0 items-center gap-2">
-        <AppliedProtocolChip name={item.healthPlan.name} current={item.currentStep} total={item.totalSteps} />
+      <div className="flex w-full min-w-0 items-center gap-2">
+        <AppliedProtocolChip className="min-w-0" name={item.healthPlan.name} current={item.currentStep} total={item.totalSteps} />
         {item.totalSteps > 0 ? <ProgressRing value={item.progressPercentage} /> : null}
       </div>
     );
@@ -75,15 +85,24 @@ export function NextStepCell({ item }: { item: HealthCaseListItem }) {
   );
 }
 
-/** Days until the animal's milk / meat are clear. `daysLeft` is `undefined` when the case has no dated withdrawal; if
- * the row still says it is withholding, show that rather than nothing. */
-export function WithdrawalCell({ item, daysLeft }: { item: HealthCaseListItem; daysLeft: number | undefined }) {
+/** How long this case's milk / meat stay held. Without dates, a row that still says it is withholding shows that
+ * rather than a dash. */
+export function HoldCell({ item, hold }: { item: HealthCaseListItem; hold: CaseHold | undefined }) {
   const t = useTranslations("health.sickBay");
-  if (daysLeft != null) {
+  if (hold) {
     return (
-      <Chip variant="warning" subtle>
-        {t("withdrawalLeft", { days: daysLeft })}
-      </Chip>
+      <div className="flex flex-col items-start gap-1">
+        {hold.milk !== null ? (
+          <Chip variant="warning" subtle>
+            {t("milkLeft", { days: hold.milk })}
+          </Chip>
+        ) : null}
+        {hold.meat !== null ? (
+          <Chip variant="warning" subtle>
+            {t("meatLeft", { days: hold.meat })}
+          </Chip>
+        ) : null}
+      </div>
     );
   }
   if (item.isSafetyWithholdingActive) {

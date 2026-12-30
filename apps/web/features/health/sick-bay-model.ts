@@ -3,23 +3,18 @@ import type { SafetyWithdrawalListItem } from "./types";
 
 /** Pure helpers for the reshaped Sick Bay (RFE-134, EPIC_HEALTH_CENTER D11). No React. */
 
-/** Days until the animal's milk and meat are both safe again — the *longer* of the two, since that is when it is fully
- * clear. `null` when the withdrawal carries neither date. Never negative: a withdrawal waiting to be released reads 0. */
-export function withdrawalDaysLeft(w: Pick<SafetyWithdrawalListItem, "milkDaysRemaining" | "meatDaysRemaining">): number | null {
-  const values = [w.milkDaysRemaining, w.meatDaysRemaining].filter((v): v is number => typeof v === "number");
-  return values.length ? Math.max(0, ...values) : null;
-}
+type WithholdingLike = Pick<SafetyWithdrawalListItem, "healthCaseId" | "cattleId" | "milkDaysRemaining" | "meatDaysRemaining">;
 
-type WithdrawalLike = Pick<SafetyWithdrawalListItem, "healthCaseId" | "cattleId" | "milkDaysRemaining" | "meatDaysRemaining">;
+export type CaseHold = { milk: number | null; meat: number | null };
 
-/** Days left per health case (the longest, if a case has several withdrawals) — what a Sick Bay row shows. Cases whose
- * withdrawals carry no dates are left out. */
-export function withdrawalDaysByCase(items: WithdrawalLike[]): Map<string, number> {
-  const byCase = new Map<string, number>();
+/** Days left per case, milk and meat apart (the longest of each) — the Sick animals "Milk hold" cell. */
+export function holdByCase(items: WithholdingLike[]): Map<string, CaseHold> {
+  const longest = (a: number | null, b: number | null) => (b === null ? a : Math.max(a ?? 0, b, 0));
+  const byCase = new Map<string, CaseHold>();
   for (const item of items) {
-    const days = withdrawalDaysLeft(item);
-    if (days == null) continue;
-    byCase.set(item.healthCaseId, Math.max(byCase.get(item.healthCaseId) ?? 0, days));
+    const previous = byCase.get(item.healthCaseId) ?? { milk: null, meat: null };
+    const next = { milk: longest(previous.milk, item.milkDaysRemaining), meat: longest(previous.meat, item.meatDaysRemaining) };
+    if (next.milk !== null || next.meat !== null) byCase.set(item.healthCaseId, next);
   }
   return byCase;
 }

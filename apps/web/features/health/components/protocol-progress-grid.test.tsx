@@ -151,7 +151,7 @@ describe("ProtocolProgressGrid (RFE-144)", () => {
   it("an empty protocol says to apply it", () => {
     h.items = [];
     renderGrid();
-    expect(screen.getByText("No animal is on this protocol")).toBeTruthy();
+    expect(screen.getByText("No animal is on this course")).toBeTruthy();
   });
 
   it("warns when the protocol has more steps than the grid reads", () => {

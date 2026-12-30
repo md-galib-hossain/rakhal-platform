@@ -16,25 +16,13 @@ import { ConfirmDialog } from "@rakhal/ui/shared/confirm-dialog";
 import { AnimalLink } from "@/components/shared/animal-link";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { useDeleteHealthCase, useSafetyWithdrawals } from "../hooks/use-health";
-import { withdrawalDaysByCase } from "../sick-bay-model";
+import { holdByCase } from "../sick-bay-model";
 import { ProtocolPicker } from "./protocol-picker";
 import { SickBayCard } from "./sick-bay-card";
-import { CaseStatusChip, ConditionCell, DayCell, NextStepCell, PriorityChip, ProtocolCell, WithdrawalCell } from "./sick-bay-cells";
+import { CaseStatusChip, ConditionCell, DayCell, HoldCell, PriorityChip, WorkCell } from "./sick-bay-cells";
 import type { HealthCaseListItem, HealthPriority } from "../types";
 
-const COLUMNS = [
-  { key: "animal", wide: false },
-  { key: "condition", wide: false },
-  { key: "status", wide: false },
-  { key: "protocol", wide: true },
-  { key: "nextStep", wide: false },
-  { key: "withdrawal", wide: true },
-  { key: "priority", wide: false },
-  { key: "day", wide: true },
-  { key: "action", wide: false },
-] as const;
-/** Shown only when the table's own container is >= 56rem wide. */
-const WIDE = "hidden @4xl:table-cell";
+const COLUMNS = ["animal", "problem", "status", "nextStep", "hold", "action"] as const;
 /** A coloured left edge on the first cell: the urgent cases are findable at a glance, not by reading chips. */
 const PRIORITY_EDGE: Record<HealthPriority, string> = {
   CRITICAL: "border-l-destructive",
@@ -107,7 +95,7 @@ export function SickBayTable({
   const canDelete = can("healthcare.delete");
   const canUpdate = can("healthcare.update");
   const withdrawals = useSafetyWithdrawals({ activeOnly: true, limit: 100 });
-  const daysByCase = useMemo(() => withdrawalDaysByCase(withdrawals.data?.items ?? []), [withdrawals.data]);
+  const holds = useMemo(() => holdByCase(withdrawals.data?.items ?? []), [withdrawals.data]);
 
   async function confirmDelete() {
     if (!deleteTarget) return;
@@ -133,15 +121,12 @@ export function SickBayTable({
 
   return (
     <>
-      {/* A container query, not a viewport one: with the sidebar open the card is ~650px wide at a 1024px window. Below
-          56rem the lesser columns (Protocol, Withdrawal, Day) fold away - the withdrawal chip moves under Priority - so
-          Animal, Condition, Next step, Priority and the action are all visible without scrolling. */}
-      <div className="@container hidden overflow-x-auto rounded-2xl border border-border md:block">
+      <div className="hidden overflow-x-auto rounded-2xl border border-border md:block">
         <table className="w-full border-collapse text-sm">
           <thead className="bg-muted">
             <tr>
-              {COLUMNS.map(({ key, wide }) => (
-                <th key={key} className={cn("h-12 px-2 text-left text-sm font-medium text-muted-foreground first:pl-3", wide && WIDE)}>
+              {COLUMNS.map((key) => (
+                <th key={key} className="h-12 px-2 text-left text-sm font-medium text-muted-foreground first:pl-3">
                   {key === "action" ? <span className="sr-only">{t(`columns.${key}`)}</span> : t(`columns.${key}`)}
                 </th>
               ))}
@@ -149,8 +134,6 @@ export function SickBayTable({
           </thead>
           <tbody>
             {items.map((item) => {
-              const withdrawalDays = daysByCase.get(item.id);
-              const hasWithdrawal = withdrawalDays != null || item.isSafetyWithholdingActive;
               const canApply = canUpdate && !item.healthPlan;
               return (
                 <tr key={item.id} className="border-t border-border align-middle">
@@ -165,39 +148,31 @@ export function SickBayTable({
                         {item.cattle.image ? <AvatarImage src={item.cattle.image} alt="" /> : null}
                         <AvatarFallback>{(item.cattle.name ?? item.cattle.tagNumber).slice(0, 1)}</AvatarFallback>
                       </Avatar>
-                      <div className="flex min-w-0 max-w-[6.5rem] flex-col @4xl:max-w-[11rem]">
+                      <div className="flex min-w-0 max-w-[7rem] flex-col">
                         <p className="truncate text-sm font-medium text-foreground group-hover:underline">{item.cattle.name ?? item.cattle.tagNumber}</p>
                         <p className="truncate text-xs text-muted-foreground">{[item.cattle.tagNumber, item.shedName].filter(Boolean).join(" · ")}</p>
                       </div>
                     </AnimalLink>
                   </td>
-                  <td className="max-w-[7rem] px-2 py-2 @4xl:max-w-[12rem]">
-                    <ConditionCell item={item} />
-                  </td>
                   <td className="px-2 py-2">
-                    <CaseStatusChip status={item.status} />
-                  </td>
-                  <td className={cn("max-w-[240px] px-2 py-2", WIDE)}>
-                    <ProtocolCell item={item} onApply={setApplyTarget} />
-                  </td>
-                  <td className="max-w-[150px] px-2 py-2 @4xl:max-w-[170px]">
-                    <NextStepCell item={item} />
-                  </td>
-                  <td className={cn("px-2 py-2", WIDE)}>
-                    <WithdrawalCell item={item} daysLeft={withdrawalDays} />
+                    <div className="flex w-32 flex-col items-start gap-1">
+                      <ConditionCell item={item} />
+                      {item.priority === "HIGH" || item.priority === "CRITICAL" ? <PriorityChip priority={item.priority} /> : null}
+                    </div>
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex flex-col items-start gap-1">
-                      <PriorityChip priority={item.priority} />
-                      {hasWithdrawal ? (
-                        <div className="@4xl:hidden">
-                          <WithdrawalCell item={item} daysLeft={withdrawalDays} />
-                        </div>
-                      ) : null}
+                      <CaseStatusChip status={item.status} />
+                      <DayCell startDate={item.startDate} />
                     </div>
                   </td>
-                  <td className={cn("px-2 py-2", WIDE)}>
-                    <DayCell startDate={item.startDate} />
+                  <td className="px-2 py-2">
+                    <div className="w-40">
+                      <WorkCell item={item} onApply={setApplyTarget} />
+                    </div>
+                  </td>
+                  <td className="px-2 py-2">
+                    <HoldCell item={item} hold={holds.get(item.id)} />
                   </td>
                   <td className="py-2 pl-2 pr-3">
                     <div className="flex items-center justify-end gap-1.5">
@@ -225,7 +200,7 @@ export function SickBayTable({
           <SickBayCard
             key={item.id}
             item={item}
-            withdrawalDaysLeft={daysByCase.get(item.id)}
+            hold={holds.get(item.id)}
             onManageCase={onManageCase}
             onApplyProtocol={setApplyTarget}
             onDelete={setDeleteTarget}

@@ -638,17 +638,9 @@ export interface ApplyPlanToAnimalsResult {
   results: ApplyPlanToAnimalsResultRow[];
 }
 
-/** RFE-107 — "3 tabs, not 4": `sickBay` and the Health Plan tab's Active Plans section collapse
- * into `treatments`; `taskHub` is relabeled `schedule` (RFE-109's own deferred rename, landing
- * here); `healthPlan` becomes `protocols` (plan catalog only, Active Plans moved out). The
- * `safetyWithdrawals` tab is retired here — RFE-110 folds its capability into `treatments` as a
- * filter chip rather than a peer tab; until RFE-110 ships, Safety Withdrawals has no dedicated nav
- * entry (a real, ticket-sequenced gap, not an oversight — see RFE-107's IN_FLIGHT writeup).
- * RFE-140 (MILESTONE 29c) adds `insights` (the trend chart + outcomes moved off the top of the page). The keys stay
- * stable so old links keep working: `treatments` is labelled "Sick Bay". RFE-143 removed the `schedule` ("Care steps") tab —
- * its steps are recorded from the protocol sheet; an old `?healthTab=schedule` link is mapped to `protocols`
- * (`parseHealthTab`). */
-export const HEALTH_MANAGEMENT_TABS = ["treatments", "protocols", "insights"] as const;
+/** The three tabs of the Healthcare page: `treatments` = Sick animals, `protocols` = Medicine work, `plans` = Plans. The
+ * first two keys are kept because old links and reminder notifications use them (`parseHealthTab`). */
+export const HEALTH_MANAGEMENT_TABS = ["treatments", "protocols", "plans"] as const;
 export type HealthManagementTab = (typeof HEALTH_MANAGEMENT_TABS)[number];
 
 /** RFE-141 — the Sick Bay tab shows ONE paged list at a time: animals under treatment, animals whose milk/meat is
@@ -807,6 +799,9 @@ export interface RoundFilters {
   kind?: HealthPlanKind;
   search?: string;
   healthPlanId?: string;
+  /** `urgency` = late first, then due today, then by next date. */
+  sort?: "startDate" | "urgency";
+  bucket?: WorkBucket;
 }
 
 /** `inactive` = an open step whose animal left the herd or whose case / enrollment stopped — neither due nor late. */
@@ -829,6 +824,8 @@ export interface RoundGridColumn {
   stepNumber: number | null;
   dayNumber: number | null;
   title: string;
+  /** Animals of the whole round with this step late or due today. */
+  dueCount?: number;
 }
 
 export interface RoundGridRow {
@@ -844,6 +841,35 @@ export interface RoundGridRow {
 }
 
 /** `GET /health/rounds/:roundKey/grid` — `data`; the cursor `meta` pages the `rows` (animals). */
+/** `GET /health/summary` — the numbers on top of the Healthcare page. */
+export interface HealthSummary {
+  sick: { cases: number; animals: number };
+  work: { late: number; today: number; later: number };
+  withholding: { animals: number; milk: number; meat: number };
+}
+
+/** `GET /health/withholding` row — one animal whose milk or meat is still held. */
+export interface WithholdingAnimal {
+  cattle: { id: string; name: string | null; tagNumber: string };
+  milkHeld: boolean;
+  meatHeld: boolean;
+  milkUntil: string | null;
+  meatUntil: string | null;
+  /** Every held date has passed: release each of `withdrawalIds`. */
+  releasable: boolean;
+  withdrawalIds: string[];
+}
+
+/** `POST /health/rounds/:key/record` result. `remaining` counts late / due-today steps still open, failed ones too. */
+export interface RecordRoundStepResult {
+  recorded: number;
+  alreadyDone: number;
+  failed: Array<{ taskId: string; cattleId: string; message: string }>;
+  remaining: number;
+}
+
+export type WorkBucket = "late" | "today" | "later";
+
 export interface RoundGridData {
   round: ProtocolRound;
   columns: RoundGridColumn[];

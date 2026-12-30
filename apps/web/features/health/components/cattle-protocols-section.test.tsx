@@ -71,7 +71,7 @@ describe("CattleProtocolsSection — every protocol on one animal", () => {
 
   it("says so when the animal is on nothing", () => {
     renderSection();
-    expect(screen.getByText("This animal is not on any protocol.")).toBeTruthy();
+    expect(screen.getByText("This animal is not on any course.")).toBeTruthy();
   });
 
   it("lists a preventive round and a treatment protocol, with kind, progress and next step", () => {
@@ -97,9 +97,9 @@ describe("CattleProtocolsSection — every protocol on one animal", () => {
     expect(screen.getByText("HC-9")).toBeTruthy();
   });
 
-  it("links to the Protocols tab for rescheduling and recording", () => {
+  it("links to Medicine work for rescheduling and recording", () => {
     renderSection();
-    expect(screen.getByRole("link", { name: /Open protocols/ }).getAttribute("href")).toBe("/healthcare?healthTab=protocols");
+    expect(screen.getByRole("link", { name: /Open medicine work/ }).getAttribute("href")).toBe("/healthcare?healthTab=protocols");
   });
 
   it("skipping the next step asks first, then skips that step", async () => {
@@ -115,10 +115,10 @@ describe("CattleProtocolsSection — every protocol on one animal", () => {
   it("removing a round-run sends the enrollment id", async () => {
     h.items = [run({})];
     renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Remove from protocol" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from course" }));
     expect(await screen.findByText("Remove from FMD vaccine?")).toBeTruthy();
-    expect(screen.getByText(/The animal leaves the round/)).toBeTruthy();
-    fireEvent.click(lastButton("Stop protocol"));
+    expect(screen.getByText(/The animal leaves the course/)).toBeTruthy();
+    fireEvent.click(lastButton("Stop course"));
     await waitFor(() => expect(h.stop).toHaveBeenCalledWith({ planEnrollmentId: "e1" }));
     expect(h.cancel).not.toHaveBeenCalled();
   });
@@ -126,11 +126,11 @@ describe("CattleProtocolsSection — every protocol on one animal", () => {
   it("cancelling an application applied by mistake reverses it in ONE call, with the reason", async () => {
     h.items = [run({})];
     renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Remove from protocol" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from course" }));
     await screen.findByText("Remove from FMD vaccine?");
-    fireEvent.click(screen.getByRole("radio", { name: /Cancel it - applied by mistake/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Cancel it - started by mistake/ }));
     fireEvent.change(screen.getByLabelText("Reason (optional)"), { target: { value: "wrong cow" } });
-    fireEvent.click(lastButton("Cancel protocol"));
+    fireEvent.click(lastButton("Cancel course"));
     await waitFor(() => expect(h.cancel).toHaveBeenCalledWith({ cattleId: "c1", dto: { planEnrollmentId: "e1", reason: "wrong cow" } }));
     expect(h.stop).not.toHaveBeenCalled();
   });
@@ -138,9 +138,9 @@ describe("CattleProtocolsSection — every protocol on one animal", () => {
   it("a treatment run is removed by case id and the dialog says the case stays open", async () => {
     h.items = [run({ runType: "CASE", id: "k1", healthCaseId: "k1", planEnrollmentId: null, healthPlan: { id: "p2", name: "Mastitis 5-day", category: "TREATMENT" } })];
     renderSection();
-    fireEvent.click(screen.getByRole("button", { name: "Remove from protocol" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove from course" }));
     expect(await screen.findByText(/The sickness case stays open/)).toBeTruthy();
-    fireEvent.click(lastButton("Stop protocol"));
+    fireEvent.click(lastButton("Stop course"));
     await waitFor(() => expect(h.stop).toHaveBeenCalledWith({ healthCaseId: "k1" }));
   });
 
@@ -150,6 +150,6 @@ describe("CattleProtocolsSection — every protocol on one animal", () => {
     renderSection();
     expect(screen.getByText("FMD vaccine")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Skip next step" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remove from protocol" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove from course" })).toBeNull();
   });
 });

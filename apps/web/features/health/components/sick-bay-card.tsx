@@ -6,8 +6,9 @@ import { useCan } from "@/lib/auth/permissions";
 import { Avatar, AvatarFallback, AvatarImage } from "@rakhal/ui/ui/avatar";
 import { Button } from "@rakhal/ui/ui/button";
 import { AnimalLink } from "@/components/shared/animal-link";
+import type { CaseHold } from "../sick-bay-model";
 import type { HealthCaseListItem } from "../types";
-import { CaseStatusChip, ConditionCell, DayCell, NextStepCell, PriorityChip, ProtocolCell, WithdrawalCell } from "./sick-bay-cells";
+import { CaseStatusChip, ConditionCell, DayCell, HoldCell, PriorityChip, WorkCell } from "./sick-bay-cells";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -23,20 +24,20 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
  * what is due, with the case actions at the bottom as full-size touch targets. */
 export function SickBayCard({
   item,
-  withdrawalDaysLeft,
+  hold,
   onManageCase,
   onApplyProtocol,
   onDelete,
 }: {
   item: HealthCaseListItem;
-  withdrawalDaysLeft: number | undefined;
+  hold: CaseHold | undefined;
   onManageCase: (caseId: string) => void;
   onApplyProtocol: (item: HealthCaseListItem) => void;
   onDelete: (item: HealthCaseListItem) => void;
 }) {
   const t = useTranslations("health.sickBay");
   const canDelete = useCan()("healthcare.delete");
-  const showWithdrawal = withdrawalDaysLeft != null || item.isSafetyWithholdingActive;
+  const showHold = hold !== undefined || item.isSafetyWithholdingActive;
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3">
@@ -52,7 +53,7 @@ export function SickBayCard({
           </span>
         </AnimalLink>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <PriorityChip priority={item.priority} />
+          {item.priority === "HIGH" || item.priority === "CRITICAL" ? <PriorityChip priority={item.priority} /> : null}
           <DayCell startDate={item.startDate} />
         </div>
       </div>
@@ -64,15 +65,12 @@ export function SickBayCard({
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t("columns.protocol")}>
-          <ProtocolCell item={item} onApply={onApplyProtocol} />
-        </Field>
         <Field label={t("columns.nextStep")}>
-          <NextStepCell item={item} />
+          <WorkCell item={item} onApply={onApplyProtocol} />
         </Field>
-        {showWithdrawal ? (
-          <Field label={t("columns.withdrawal")}>
-            <WithdrawalCell item={item} daysLeft={withdrawalDaysLeft} />
+        {showHold ? (
+          <Field label={t("columns.hold")}>
+            <HoldCell item={item} hold={hold} />
           </Field>
         ) : null}
       </div>

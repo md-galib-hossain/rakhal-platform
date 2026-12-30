@@ -25,6 +25,9 @@ import type {
   HealthOutcomes,
   HealthPlanFilters,
   HealthPlanListItem,
+  HealthSummary,
+  RecordRoundStepResult,
+  WithholdingAnimal,
   HealthTask,
   HealthUpdate,
   MorbidityTrend,
@@ -141,8 +144,19 @@ export const healthApi = {
   /** RAKHAL-471 — protocol rounds (one application of a protocol on one farm day), newest first. */
   listRounds(filters: RoundFilters = {}, cursor?: string, limit = 100): Promise<CursorPage<ProtocolRound>> {
     return apiFetchPage<ProtocolRound>("/health/rounds", {
-      searchParams: { status: filters.status, kind: filters.kind, search: filters.search, healthPlanId: filters.healthPlanId, cursor, limit },
+      searchParams: { status: filters.status, kind: filters.kind, search: filters.search, healthPlanId: filters.healthPlanId, sort: filters.sort, bucket: filters.bucket, cursor, limit },
     });
+  },
+  summary(): Promise<HealthSummary> {
+    return apiFetch<HealthSummary>("/health/summary");
+  },
+  /** Animals whose milk or meat is held, soonest free first. */
+  withholding(cursor?: string, limit = 20): Promise<CursorPage<WithholdingAnimal>> {
+    return apiFetchPage<WithholdingAnimal>("/health/withholding", { searchParams: { cursor, limit } });
+  },
+  /** Records one step for every animal of the round that has it late or due today (200 per call; safe to repeat). */
+  recordRoundStep(roundKey: string, columnKey: string): Promise<RecordRoundStepResult> {
+    return apiFetch<RecordRoundStepResult>(`/health/rounds/${encodeURIComponent(roundKey)}/record`, { method: "POST", body: { columnKey } });
   },
   /** RAKHAL-472 — the animal x step grid of one round. The envelope's `data` is an object (round + columns + rows) and
    * `meta` pages the rows (animals); `apiFetchPage` is typed for list `data`, so it is narrowed here. */
