@@ -512,3 +512,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A test that picks "any farm that is not mine" writes into a real user's farm.** `farm.findFirst({ where: { id: { not: owner.farmId } } })` has no order and the dev database holds real farms. For a foreign-tenant row, use `createThrowawayOwner` and delete it in `finally`.
 - **`deleteThrowawayOwner` swallows errors, so a blocked delete leaves the farm behind in silence.** A restrict foreign key is enough (`Breed` and `FarmSubscription` are seeded with every farm). Count farms before and after a run; delete your spec's own domain rows before calling the helper.
+
+## 2026-12-30, Claude Code (E2E-TEARDOWN)
+
+- **E2e teardown goes through `purgeTestAccounts` (`apps/api/test/utils/purge.ts`), never `prisma.farm.delete(...).catch()`.** It follows the database's foreign keys and throws when it cannot delete; the swallowed version left about 50 farms and 100 users per full run. A new spec that creates a user or a farm passes the ids to it (or calls `deleteThrowawayOwner`).
+- **Only one e2e run at a time can prove counts.** The dev database is shared by every worktree, so another session's run (on a branch without this fix) adds rows during yours.

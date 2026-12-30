@@ -1,5 +1,6 @@
 import { guardBulkWrites } from './bulk-write-guard';
 import { installLegacyReproShim } from './legacy-repro-shim';
+import { purgeTestAccounts } from './purge';
 import {
   INestApplication,
   RequestMethod,
@@ -36,6 +37,8 @@ export interface TestContext {
   /** Leading-slash API prefix, e.g. `/api/v1`. */
   prefix: string;
 }
+
+export { purgeTestAccounts };
 
 export interface CreateTestAppOptions {
   /**
@@ -195,50 +198,14 @@ export async function createThrowawayOwner(
 }
 
 /**
- * Best-effort teardown for `createThrowawayOwner`. Deletes the default
- * chart-of-accounts rows `FarmService.create` always seeds (which would
- * otherwise block a plain `Farm.delete`), then the farm and the user. Each
- * step swallows its own error so a spec's own domain rows (which it must
- * delete itself, before calling this) don't stop the rest of the cleanup —
- * mirrors the `.catch(() => undefined)` idiom already used ad hoc across
- * specs (`admin-user-session`, `billing`, `otp`, ...).
+ * Teardown for `createThrowawayOwner`: the farm, the user and every row under
+ * them, the spec's own domain rows included. Throws if it cannot.
  */
 export async function deleteThrowawayOwner(
   prisma: PrismaService,
   { userId, farmId }: { userId: string; farmId: string },
 ): Promise<void> {
-  // M28: every farm starts with the starter feed items (+ their nutrition profiles).
-  await prisma.feedItem
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  await prisma.nutritionProfile
-    .updateMany({ where: { farmId }, data: { supersedesId: null } })
-    .catch(() => undefined);
-  await prisma.nutritionProfile
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  await prisma.journalEntry
-    .deleteMany({ where: { journalTransaction: { farmId } } })
-    .catch(() => undefined);
-  await prisma.journalTransaction
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  await prisma.ledgerAccount
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  // Also seeded with every farm (or written by a sweep); each one blocks `Farm.delete`.
-  await prisma.breed.deleteMany({ where: { farmId } }).catch(() => undefined);
-  await prisma.farmSubscription
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  await prisma.farmModuleSettings
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  await prisma.farmMember
-    .deleteMany({ where: { farmId } })
-    .catch(() => undefined);
-  await prisma.farm.delete({ where: { id: farmId } }).catch(() => undefined);
-  await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
+  await purgeTestAccounts(prisma, { userIds: [userId], farmIds: [farmId] });
 }
 
 function extractToken(body: unknown, ctx: string): string {

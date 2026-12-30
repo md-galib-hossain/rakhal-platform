@@ -26,6 +26,7 @@ import {
   loginAs,
   TestContext,
   ThrowawayOwner,
+  purgeTestAccounts,
 } from './utils/e2e';
 
 /**
@@ -373,9 +374,7 @@ describe('Reports v2 real worker + PDF path (e2e)', () => {
         await removeFarmData(f.farmId).catch(() => undefined);
         await deleteThrowawayOwner(prisma, f);
       }
-      for (const id of createdUserIds) {
-        await prisma.user.delete({ where: { id } }).catch(() => undefined);
-      }
+      await purgeTestAccounts(prisma, { userIds: createdUserIds });
     }
     await ctx?.app.close();
     void tenantOnProBackup;

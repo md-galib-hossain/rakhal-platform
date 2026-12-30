@@ -18,6 +18,7 @@ import {
   loginAs,
   TestContext,
   ThrowawayOwner,
+  purgeTestAccounts,
 } from './utils/e2e';
 
 const FARM_A_NAME = 'E2E Reports API Farm A';
@@ -300,9 +301,7 @@ describe('Reports API (e2e)', () => {
     }
     await deleteThrowawayOwner(prisma, tenant);
     await deleteThrowawayOwner(prisma, other);
-    for (const id of createdUserIds) {
-      await prisma.user.delete({ where: { id } }).catch(() => undefined);
-    }
+    await purgeTestAccounts(prisma, { userIds: createdUserIds });
     await ctx.app.close();
   }, 60_000);
 

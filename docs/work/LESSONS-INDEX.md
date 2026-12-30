@@ -102,3 +102,4 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 
 ## API e2e data
 - A spec writes into a real farm, or its throwaway farm is never deleted: E2E-FARMS
+- E2e spec leaves farms or users behind; counts move under your run: E2E-TEARDOWN
