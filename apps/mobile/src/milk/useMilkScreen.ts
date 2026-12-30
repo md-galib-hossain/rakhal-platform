@@ -32,7 +32,7 @@ export type MilkScreenTab = 'collection' | 'analytics';
 export function useMilkScreen() {
   const sync = useSync();
   const { ready, snapshot } = sync;
-  const { client } = useAuth();
+  const { client, farmId } = useAuth();
   const { t } = useLocale();
   const toast = useToast();
 
@@ -186,14 +186,21 @@ export function useMilkScreen() {
         });
       });
     }
-    void sync.list().then((rows) => {
+    void sync.list().then((all) => {
+      // The outbox holds every farm this user wrote to; this screen shows one.
+      const rows = all.filter((r) => r.farmId === farmId);
       setOutboxRows(rows);
       const saves = rows.filter((r) => r.endpoint === 'milk.saveLog' && r.status !== 'done');
       if (saves.length > 0) {
         lastSaveLocalId.current = saves[saves.length - 1]!.localId;
       }
     });
-  }, [ready, sync, date]);
+  }, [ready, sync, date, farmId]);
+
+  // A submit must never wait on a save queued for another farm: that farm's rows are not sent from here.
+  useEffect(() => {
+    lastSaveLocalId.current = null;
+  }, [farmId]);
 
   // Fetch milk logs for the selected date (today uses cache + online refresh; other dates fetch online)
   useEffect(() => {
