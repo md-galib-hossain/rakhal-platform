@@ -3,7 +3,6 @@ import {
   HealthCareType,
   HealthCaseStatus,
   HealthTaskStatus,
-  PlanEnrollmentStatus,
 } from '@prisma/client';
 import { FarmClockService } from 'src/common/farm-time/farm-clock.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
@@ -11,6 +10,7 @@ import { activeHerd } from 'src/modules/cattle/domain/herd-scope';
 import { cellState, roundBucket, RoundBucket } from '../../domain/health-round';
 import { HealthRoundsService } from './health-rounds.service';
 import { HealthWithholdingService } from './health-withholding.service';
+import { LIVE_RUN_STEP } from '../case-scope';
 
 const OPEN_CASE_STATUSES: HealthCaseStatus[] = [
   HealthCaseStatus.ACTIVE,
@@ -67,6 +67,7 @@ export class HealthSummaryService {
         where: {
           farmId,
           deletedAt: null,
+          ...LIVE_RUN_STEP,
           status: {
             in: [
               HealthTaskStatus.PENDING,
@@ -76,13 +77,7 @@ export class HealthSummaryService {
           },
           cattle: activeHerd(farmId),
         },
-        select: {
-          id: true,
-          status: true,
-          dueDateTime: true,
-          healthCase: { select: { status: true, deletedAt: true } },
-          planEnrollment: { select: { status: true, deletedAt: true } },
-        },
+        select: { id: true, status: true, dueDateTime: true },
       }),
     ]);
 
@@ -94,14 +89,7 @@ export class HealthSummaryService {
     const now = new Date();
     for (const task of tasks) {
       if (taskIds.has(task.id)) continue;
-      const run = task.healthCase ?? task.planEnrollment;
-      const live =
-        !run ||
-        (run.deletedAt === null &&
-          (task.healthCase
-            ? OPEN_CASE_STATUSES.includes(task.healthCase.status)
-            : task.planEnrollment?.status === PlanEnrollmentStatus.ACTIVE));
-      const { state } = cellState({ ...task, live }, timezone, now);
+      const { state } = cellState({ ...task, live: true }, timezone, now);
       if (state === 'overdue') work.late += 1;
       else if (state === 'today') work.today += 1;
       else if (state === 'upcoming') work.later += 1;
