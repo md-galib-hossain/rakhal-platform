@@ -98,7 +98,7 @@ describe('Farm profile pictures (e2e)', () => {
     },
   );
 
-  it('keeps the logo key reports read, under the farm prefix', async () => {
+  it('keeps the logo key reports read, without the farm id', async () => {
     const res = (await upload(owner, 'logo').expect(201)).body as {
       data: Image;
     };
@@ -106,7 +106,8 @@ describe('Farm profile pictures (e2e)', () => {
     const farm = await prisma.farm.findUniqueOrThrow({
       where: { id: owner.farmId },
     });
-    expect(farm.logo).toContain(`farms/${owner.farmId}/`);
+    // Shown to other farms later, so the address must not carry the farm id (ADR-010).
+    expect(farm.logo).toMatch(/^profile\/[^/]+\/full\.jpg$/);
   });
 
   it('only the owner can write; a manager sees the profile read-only', async () => {

@@ -45,6 +45,12 @@ function jpeg(w: number, h: number): Buffer {
 }
 
 describe('isFarmOwnedKey', () => {
+  it('accepts a farm profile picture key', () => {
+    expect(isFarmOwnedKey('profile/a1/full.jpg', 'f1')).toBe(true);
+    expect(isFarmOwnedKey('profile/a1/../f2/full.jpg', 'f1')).toBe(false);
+    expect(isFarmOwnedKey('profile/full.jpg', 'f1')).toBe(false);
+  });
+
   it('accepts only farms/<farmId>/...', () => {
     expect(isFarmOwnedKey('farms/f1/a/full.jpg', 'f1')).toBe(true);
     expect(isFarmOwnedKey('farms/f2/a/full.jpg', 'f1')).toBe(false);

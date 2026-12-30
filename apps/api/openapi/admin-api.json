@@ -25403,6 +25403,32 @@
         },
         "type": "object"
       },
+      "UpdateSharingDto": {
+        "properties": {
+          "accept_data_visibility_terms": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "share_achievements": {
+            "type": "boolean"
+          },
+          "share_animals": {
+            "type": "boolean"
+          },
+          "share_kpis": {
+            "type": "boolean"
+          },
+          "share_milk": {
+            "type": "boolean"
+          },
+          "share_rank": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "UpdateShedDto": {
         "properties": {
           "capacity": {

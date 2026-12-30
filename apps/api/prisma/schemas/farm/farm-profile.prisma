@@ -1,0 +1,40 @@
+/// What a farm shows to other farms (ADR-010). No row, or `publishedAt` null = nothing is visible. Every share switch is
+/// off until the owner turns it on.
+model FarmProfile {
+  farmId String @id
+
+  publishedAt DateTime?
+  /// When and by whom the sharing terms were accepted, and which text (`SHARING_CONSENT_VERSION`).
+  consentAt      DateTime?
+  consentVersion Int?
+  consentBy      String?
+  /// Admin takedown: hidden from others whatever the owner set.
+  blockedAt DateTime?
+
+  shareAnimals      Boolean @default(false)
+  shareMilk         Boolean @default(false)
+  shareKpis         Boolean @default(false)
+  shareAchievements Boolean @default(false)
+  shareRank         Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+}
+
+/// A person follows a farm. Kept per user, not per farm, so it survives switching farms. `blockedAt` = the farm removed
+/// this follower; the row stays so they cannot follow again.
+model FarmFollow {
+  id         String    @id @default(cuid())
+  followerId String
+  farmId     String
+  blockedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  follower User @relation(fields: [followerId], references: [id], onDelete: Cascade)
+  farm     Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, farmId])
+  @@index([farmId, createdAt])
+}

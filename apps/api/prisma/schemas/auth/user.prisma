@@ -39,6 +39,7 @@ model User {
   deletedAt DateTime?
 
   sessions      Session[]
+  following     FarmFollow[]
   oauthAccounts OAuthAccount[]
 
   authTokens AuthToken[]

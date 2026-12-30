@@ -153,7 +153,7 @@ export class ScoreboardProfileService {
    * Which badges, never when, for which animal or how often: that would show calvings and herd size. A badge the farm
    * hides on an animal does not count for that animal; the farm's profile still lists it if another animal shows it.
    */
-  private async badges(where: Prisma.RatingBadgeWhereInput) {
+  async badges(where: Prisma.RatingBadgeWhereInput) {
     const rows = await this.prisma.ratingBadge.findMany({
       where,
       // One row per badge and animal: what is hidden differs between animals.
