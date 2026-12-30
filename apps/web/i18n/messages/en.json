@@ -170,6 +170,10 @@
       "createAccount": "Create one",
       "genericError": "Something went wrong. Please try again."
     },
+    "google": {
+      "or": "or",
+      "linkRefused": "This email already has an account. Sign in with your password, or use \"Forgot password\"."
+    },
     "farmPicker": {
       "title": "Choose a farm",
       "subtitle": "Your account has access to more than one farm.",

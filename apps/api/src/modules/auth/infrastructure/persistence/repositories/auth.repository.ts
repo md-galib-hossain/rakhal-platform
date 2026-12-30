@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   AuditAction,
+  AuthProvider,
   Language as PrismaLanguage,
   SessionStatus,
   TokenType,
@@ -22,6 +23,22 @@ export class RefreshTokenAlreadyRotatedError extends Error {
   }
 }
 
+/** The password hash a login verified was replaced before its session could be written. */
+export class PasswordChangedError extends Error {
+  constructor() {
+    super('Password changed while signing in');
+    this.name = 'PasswordChangedError';
+  }
+}
+
+/** The account is already linked to a different account at this provider. */
+export class OAuthLinkConflictError extends Error {
+  constructor() {
+    super('Account is already linked to a different provider account');
+    this.name = 'OAuthLinkConflictError';
+  }
+}
+
 @Injectable()
 export class AuthRepository implements EmailVerificationTokenPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -33,6 +50,142 @@ export class AuthRepository implements EmailVerificationTokenPort {
   /** `username` must already be normalised (lowercase); the column is stored lowercase. */
   findUserByUsername(username: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { username } });
+  }
+
+  async findUserByOAuthAccount(
+    provider: AuthProvider,
+    providerAccountId: string,
+  ): Promise<User | null> {
+    const account = await this.prisma.oAuthAccount.findUnique({
+      where: {
+        provider_providerAccountId: { provider, providerAccountId },
+      },
+      include: { user: true },
+    });
+    return account?.user ?? null;
+  }
+
+  /** Register stores the email as typed, so lookups also have to match it ignoring case. */
+  private async findUsersByEmailIgnoringCase(email: string): Promise<User[]> {
+    const wanted = email.toLowerCase();
+    // Prisma runs this as ILIKE and passes `_`, `%` and `\` through as pattern characters, so escape
+    // them: otherwise `%@%` on a public route would load every user row.
+    const pattern = email.replace(/[\\%_]/g, '\\$&');
+    const candidates = await this.prisma.user.findMany({
+      where: { email: { equals: pattern, mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return candidates.filter((u) => u.email.toLowerCase() === wanted);
+  }
+
+  /** Google sign-in: a verified account first (its owner proved the address), then the exact
+   * spelling, then the oldest. */
+  async findUserByEmailIgnoringCase(email: string): Promise<User | null> {
+    const matches = await this.findUsersByEmailIgnoringCase(email);
+    const verified = matches.filter((u) => u.isEmailVerified);
+    const pool = verified.length > 0 ? verified : matches;
+    return pool.find((u) => u.email === email) ?? pool[0] ?? null;
+  }
+
+  /** Password login and forgot-password: the exact spelling, else the only other spelling. Several
+   * case variants and no exact one is ambiguous, so it finds nothing. */
+  async findUserByEmailForSignIn(email: string): Promise<User | null> {
+    const exact = await this.findUserByEmail(email);
+    if (exact) return exact;
+    const matches = await this.findUsersByEmailIgnoringCase(email);
+    return matches.length === 1 ? matches[0] : null;
+  }
+
+  async isEmailTaken(email: string): Promise<boolean> {
+    return (await this.findUsersByEmailIgnoringCase(email)).length > 0;
+  }
+
+  /** A new account that signs in through a provider only: no password, email already verified. */
+  createOAuthUser(data: {
+    email: string;
+    name: string;
+    provider: AuthProvider;
+    providerAccountId: string;
+  }): Promise<User> {
+    return this.prisma.user.create({
+      data: {
+        email: data.email,
+        name: data.name,
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        oauthAccounts: {
+          create: {
+            provider: data.provider,
+            providerAccountId: data.providerAccountId,
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * ADR-011 account pre-hijack protection. Whoever registered an address that was never verified may not
+   * be its owner, so linking removes their password, sessions and push devices in the same transaction.
+   * A verified account keeps all of them.
+   */
+  linkOAuthAccount(data: {
+    userId: string;
+    provider: AuthProvider;
+    providerAccountId: string;
+  }): Promise<{ user: User; passwordRemoved: boolean }> {
+    const { userId, provider, providerAccountId } = data;
+    // An undefined id in a bulk write matches every row.
+    if (!userId) throw new Error('linkOAuthAccount needs a userId');
+
+    return this.prisma.$transaction(async (prisma) => {
+      // Locks the user row, so two links for one account cannot both pass the check below.
+      await prisma.user.update({
+        where: { id: userId },
+        data: { updatedAt: new Date() },
+      });
+      const current = await prisma.oAuthAccount.findFirst({
+        where: { userId, provider },
+      });
+      if (current) {
+        if (current.providerAccountId !== providerAccountId) {
+          throw new OAuthLinkConflictError();
+        }
+        const user = await prisma.user.findUniqueOrThrow({
+          where: { id: userId },
+        });
+        return { user, passwordRemoved: false };
+      }
+
+      const claimed = await prisma.user.updateMany({
+        where: { id: userId, isEmailVerified: false },
+        data: {
+          passwordHash: null,
+          isEmailVerified: true,
+          emailVerifiedAt: new Date(),
+        },
+      });
+
+      if (claimed.count > 0) {
+        await prisma.session.updateMany({
+          where: { userId, status: SessionStatus.ACTIVE },
+          data: { status: SessionStatus.REVOKED },
+        });
+        await prisma.refreshToken.updateMany({
+          where: { session: { userId }, isRevoked: false },
+          data: { isRevoked: true, revokedAt: new Date() },
+        });
+        await prisma.deviceToken.deleteMany({ where: { userId } });
+      }
+
+      await prisma.oAuthAccount.create({
+        data: { userId, provider, providerAccountId },
+      });
+
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+      });
+      return { user, passwordRemoved: claimed.count > 0 };
+    });
   }
 
   updateUsername(userId: string, username: string) {
@@ -144,15 +297,36 @@ export class AuthRepository implements EmailVerificationTokenPort {
     });
   }
 
-  updateUserPassword(userId: string, passwordHash: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
+  /** Password reset proves control of the mailbox, so it also drops every provider link: whoever
+   * else could sign in that way is out. */
+  resetUserPassword(userId: string, passwordHash: string) {
+    // An undefined id in a bulk write matches every row.
+    if (!userId) throw new Error('resetUserPassword needs a userId');
+
+    return this.prisma.$transaction(async (prisma) => {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+      });
+      await prisma.oAuthAccount.deleteMany({ where: { userId } });
+    });
+  }
+
+  /** `false` when the hash the caller verified is no longer the stored one. */
+  async replacePasswordHash(data: {
+    userId: string;
+    currentHash: string;
+    nextHash: string;
+  }): Promise<boolean> {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: data.userId, passwordHash: data.currentHash },
       data: {
-        passwordHash,
+        passwordHash: data.nextHash,
         failedLoginAttempts: 0,
         lockedUntil: null,
       },
     });
+    return count > 0;
   }
 
   async verifyEmailToken(token: string): Promise<User | null> {
@@ -300,17 +474,33 @@ export class AuthRepository implements EmailVerificationTokenPort {
     ipAddress?: string;
     userAgent?: string;
     deviceName?: string;
+    /** The hash a password login verified; the session is written only if it is still stored. */
+    expectedPasswordHash?: string;
   }) {
     return this.prisma.$transaction(async (prisma) => {
-      const user = await prisma.user.update({
-        where: { id: data.userId },
-        data: {
-          failedLoginAttempts: 0,
-          lastFailedLoginAt: null,
-          lockedUntil: null,
-          lastLoginAt: new Date(),
-        },
-      });
+      const signedIn = {
+        failedLoginAttempts: 0,
+        lastFailedLoginAt: null,
+        lockedUntil: null,
+        lastLoginAt: new Date(),
+      };
+      if (data.expectedPasswordHash === undefined) {
+        await prisma.user.update({
+          where: { id: data.userId },
+          data: signedIn,
+        });
+      } else {
+        // Also locks the row until the session exists, so a concurrent password removal waits and
+        // then revokes this session too.
+        const { count } = await prisma.user.updateMany({
+          where: {
+            id: data.userId,
+            passwordHash: data.expectedPasswordHash,
+          },
+          data: signedIn,
+        });
+        if (count === 0) throw new PasswordChangedError();
+      }
 
       const session = await prisma.session.create({
         data: {
@@ -346,7 +536,7 @@ export class AuthRepository implements EmailVerificationTokenPort {
         },
       });
 
-      return { user, session };
+      return { session };
     });
   }
 

@@ -7,6 +7,11 @@ export interface LoginInput {
   farmId?: string;
 }
 
+export interface GoogleLoginInput {
+  idToken: string;
+  farmId?: string;
+}
+
 export interface LogoutInput {
   sessionId?: string;
 }

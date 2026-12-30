@@ -10,6 +10,11 @@ export const authConfig = registerAs('auth', () => ({
   accessExpiresIn: env.JWT_ACCESS_EXPIRES_IN,
   refreshExpiresIn: env.JWT_REFRESH_EXPIRES_IN,
 
+  googleClientIds: (env.GOOGLE_OAUTH_CLIENT_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean),
+
   password: {
     argon2MemoryCost: env.ARGON2_MEMORY_COST,
     argon2TimeCost: env.ARGON2_TIME_COST,

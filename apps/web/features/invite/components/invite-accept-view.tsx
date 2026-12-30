@@ -10,6 +10,7 @@ import { ApiError, NetworkError } from "@/lib/api/errors";
 import { Button } from "@rakhal/ui/ui/button";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { authApi } from "@/features/auth/api";
+import { GoogleButton } from "@/features/auth/components/google-button";
 import type { InvitePreview } from "../types";
 
 const credentialsSchema = z.object({
@@ -56,21 +57,42 @@ async function acceptInvite(token: string): Promise<{ farmId: string }> {
 export function InviteAcceptView({ token, preview, notFound, hasSession, sessionEmail }: Props) {
   const router = useRouter();
   const t = useTranslations("invite");
+  const tGoogle = useTranslations("auth.google");
   const [mode, setMode] = useState<"login" | "register">("login");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const form = useForm<CredentialsInput>({ resolver: zodResolver(credentialsSchema) });
 
-  async function finishAccept() {
+  async function finishAccept(): Promise<boolean> {
     setPending(true);
     setError(null);
     try {
       await acceptInvite(token);
       router.push("/dashboard");
+      return true;
     } catch (err) {
       setPending(false);
       setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
+      return false;
+    }
+  }
+
+  async function onGoogle(idToken: string) {
+    setPending(true);
+    setError(null);
+    try {
+      // "bootstrap" like loginBootstrap above: acceptInvite moves the session onto the farm.
+      await authApi.loginWithGoogle({ idToken, farmId: "bootstrap" });
+    } catch (err) {
+      setPending(false);
+      if (err instanceof ApiError && err.status === 409) setError(tGoogle("linkRefused"));
+      else setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
+      return;
+    }
+    // The Google account picked may not be the invited one: don't leave it signed in.
+    if (!(await finishAccept())) {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     }
   }
 
@@ -181,6 +203,8 @@ export function InviteAcceptView({ token, preview, notFound, hasSession, session
                 {pending ? t("accepting") : mode === "register" ? t("registerAndAccept") : t("loginAndAccept")}
               </Button>
             </form>
+
+            <GoogleButton onCredential={onGoogle} />
           </>
         )}
       </div>

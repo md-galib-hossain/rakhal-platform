@@ -6,6 +6,7 @@
 ├ ƒ /activity
 ├ ƒ /animals
 ├ ƒ /animals/[id]
+├ ƒ /api/auth/google
 ├ ƒ /api/auth/login
 ├ ƒ /api/auth/logout
 ├ ƒ /api/auth/logout-all

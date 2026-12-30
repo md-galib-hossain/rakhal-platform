@@ -56,6 +56,7 @@
     "csrf-csrf": "4.0.3",
     "dotenv": "17.4.2",
     "exceljs": "4.4.0",
+    "google-auth-library": "11.4.1",
     "helmet": "8.1.0",
     "ioredis": "5.10.1",
     "nestjs-pino": "4.6.1",

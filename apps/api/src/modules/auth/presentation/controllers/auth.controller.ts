@@ -23,11 +23,14 @@ import {
 } from 'src/core/security/auth-cookie-options';
 import { AuthService } from '../../application/services/auth.service';
 import { CsrfService } from '../../application/services/csrf.service';
+import type { LoginContext } from '../../domain/login-context.type';
+import type { LoginResult } from '../../domain/login-result.type';
 import type { AuthenticatedHttpRequest } from '../../domain/authenticated-http-request.type';
 import { AuthenticatedRequestContext } from '../../domain/authenticated-request-context.type';
 import { CsrfGuard } from '../guards/csrf.guard';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { SessionGuard } from '../guards/session.guard';
+import { GoogleLoginDto } from '../dto/google-login.dto';
 import { LoginDto } from '../dto/login.dto';
 import { LogoutDto } from '../dto/logout.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
@@ -70,35 +73,28 @@ export class AuthController {
     @Req() request: AuthenticatedHttpRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.loginWithContext(dto, {
-      ipAddress: request.ip,
-      userAgent: request.headers['user-agent'],
-      deviceName:
-        typeof request.headers['x-device-name'] === 'string'
-          ? request.headers['x-device-name']
-          : undefined,
-    });
+    const result = await this.authService.loginWithContext(
+      dto,
+      this.getLoginContext(request),
+    );
 
-    // Native clients (`X-Client: mobile`) have no cookie jar: hand the refresh
-    // token back in the body and set no cookie. Browsers are unchanged.
-    const nativeClient = this.isNativeClient(request);
-    if (!nativeClient) {
-      response.cookie(
-        this.config.refreshCookie.name,
-        result.refreshToken,
-        getRefreshCookieOptions(this.config),
-      );
-    }
+    return this.sendSession(result, request, response);
+  }
 
-    return {
-      accessToken: result.accessToken,
-      ...(nativeClient ? { refreshToken: result.refreshToken } : {}),
-      sessionId: result.sessionId,
-      user: result.user,
-      farmId: result.farmId,
-      needsFarm: result.needsFarm,
-      farms: result.farms,
-    };
+  /** ADR-011: create the account or sign in with a Google ID token. Same response as `/auth/login`. */
+  @Post('google')
+  @ThrottleAuth()
+  async google(
+    @Body() dto: GoogleLoginDto,
+    @Req() request: AuthenticatedHttpRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.loginWithGoogle(
+      dto,
+      this.getLoginContext(request),
+    );
+
+    return this.sendSession(result, request, response);
   }
 
   @Post('verify-email')
@@ -276,6 +272,44 @@ export class AuthController {
       auth.user.sub,
       dto.preferredLanguage,
     );
+  }
+
+  private getLoginContext(request: AuthenticatedHttpRequest): LoginContext {
+    return {
+      ipAddress: request.ip,
+      userAgent: request.headers['user-agent'],
+      deviceName:
+        typeof request.headers['x-device-name'] === 'string'
+          ? request.headers['x-device-name']
+          : undefined,
+    };
+  }
+
+  /** Native clients (`X-Client: mobile`) have no cookie jar: hand the refresh token back in the body
+   * and set no cookie. Browsers get the cookie. */
+  private sendSession(
+    result: LoginResult,
+    request: AuthenticatedHttpRequest,
+    response: Response,
+  ) {
+    const nativeClient = this.isNativeClient(request);
+    if (!nativeClient) {
+      response.cookie(
+        this.config.refreshCookie.name,
+        result.refreshToken,
+        getRefreshCookieOptions(this.config),
+      );
+    }
+
+    return {
+      accessToken: result.accessToken,
+      ...(nativeClient ? { refreshToken: result.refreshToken } : {}),
+      sessionId: result.sessionId,
+      user: result.user,
+      farmId: result.farmId,
+      needsFarm: result.needsFarm,
+      farms: result.farms,
+    };
   }
 
   /** `X-Client: mobile` opts a native client into body-delivered refresh tokens. */

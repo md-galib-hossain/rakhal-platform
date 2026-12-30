@@ -72,6 +72,7 @@ jobs:
               APP_PORT=3005
               NEXT_PUBLIC_APP_URL=${{ vars.WEB_PUBLIC_URL || 'https://farm.rakhal.app' }}
               NEXT_PUBLIC_FARM_URL=${{ vars.FARM_PUBLIC_URL || 'https://farm.rakhal.app' }}
+              NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
           - name: admin
             file: docker/next.Dockerfile
             target: ""

@@ -3,6 +3,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -13,7 +14,13 @@ import {
   usernameProblem,
 } from '../../domain/username';
 import type { ConfigType } from '@nestjs/config';
-import { AuditAction, Language, SessionStatus } from '@prisma/client';
+import {
+  AuditAction,
+  AuthProvider,
+  Language,
+  SessionStatus,
+  type User,
+} from '@prisma/client';
 import { AppLanguage } from 'src/common/i18n/language';
 import { createHash, randomBytes } from 'crypto';
 import { DomainEventBusService } from 'src/common/events/domain-event-bus.service';
@@ -24,6 +31,7 @@ import { USER_REGISTERED_EVENT } from 'src/modules/auth/domain/events/user-regis
 import {
   ChangePasswordInput,
   ForgotPasswordInput,
+  GoogleLoginInput,
   LoginInput,
   LogoutInput,
   RefreshTokenInput,
@@ -38,9 +46,16 @@ import { RegisteredUser } from '../../domain/registered-user.type';
 import { AuthTokenPayload } from '../../domain/auth-token-payload.type';
 import {
   AuthRepository,
+  OAuthLinkConflictError,
+  PasswordChangedError,
   RefreshTokenAlreadyRotatedError,
 } from '../../infrastructure/persistence/repositories/auth.repository';
 import { PermissionService } from 'src/modules/permission/application/services/permission.service';
+import {
+  GOOGLE_TOKEN_VERIFIER,
+  type GoogleIdentity,
+  type GoogleTokenVerifierPort,
+} from '../ports/google-token-verifier.port';
 import { PasswordService } from './password.service';
 import { PermissionsVersionCacheService } from './permissions-version-cache.service';
 import { RefreshTokenService } from './refresh-token.service';
@@ -71,11 +86,17 @@ export class AuthService {
     private readonly eventBus: DomainEventBusService,
     private readonly logger: LoggerService,
     private readonly cacheService: CacheService,
+    @Inject(GOOGLE_TOKEN_VERIFIER)
+    private readonly googleTokenVerifier: GoogleTokenVerifierPort,
   ) {
     this.log = this.logger.setContext(AuthService.name);
   }
 
   async register(dto: RegisterInput): Promise<RegisterResult> {
+    // The unique index is case-sensitive; an account may exist under another spelling.
+    if (await this.authRepository.isEmailTaken(dto.email)) {
+      throw new ConflictException('Email already exists');
+    }
     const passwordHash = await this.passwordService.hashPassword(dto.password);
 
     try {
@@ -519,7 +540,9 @@ export class AuthService {
 
   async forgotPassword(email: string): Promise<{ success: true }> {
     const input: ForgotPasswordInput = { email };
-    const user = await this.authRepository.findUserByEmail(input.email);
+    const user = await this.authRepository.findUserByEmailForSignIn(
+      input.email,
+    );
 
     if (user) {
       const resetToken = randomBytes(48).toString('hex');
@@ -567,7 +590,7 @@ export class AuthService {
       input.newPassword,
     );
 
-    await this.authRepository.updateUserPassword(
+    await this.authRepository.resetUserPassword(
       resetToken.user.id,
       nextPasswordHash,
     );
@@ -614,7 +637,14 @@ export class AuthService {
       input.newPassword,
     );
 
-    await this.authRepository.updateUserPassword(user.id, nextPasswordHash);
+    const replaced = await this.authRepository.replacePasswordHash({
+      userId: user.id,
+      currentHash: user.passwordHash,
+      nextHash: nextPasswordHash,
+    });
+    if (!replaced) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
     await this.revokeAccessAfterPasswordUpdate(user.id);
 
     this.eventBus.emit(PASSWORD_CHANGED_EVENT, {
@@ -642,7 +672,7 @@ export class AuthService {
     // it contains `@`; usernames can never contain one.
     const identifier = dto.email ?? dto.identifier ?? '';
     const user = isEmailIdentifier(identifier)
-      ? await this.authRepository.findUserByEmail(identifier)
+      ? await this.authRepository.findUserByEmailForSignIn(identifier)
       : await this.authRepository.findUserByUsername(
           normalizeUsername(identifier),
         );
@@ -656,22 +686,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    if (user.isBlocked || this.isLockActive(user.lockedUntil)) {
-      await this.authRepository.recordSuspiciousLogin({
-        userId: user.id,
-        ipAddress: context.ipAddress,
-        userAgent: context.userAgent,
-        deviceName: context.deviceName,
-        reason: user.isBlocked ? 'blocked-user' : 'account-locked',
-      });
-
-      this.log.warn('Rejected login for blocked or locked account', {
-        userId: user.id,
-        reason: user.isBlocked ? 'blocked-user' : 'account-locked',
-      });
-
-      throw new UnauthorizedException('Invalid credentials');
-    }
+    await this.assertNotBlockedOrLocked(user, context);
 
     const isValid = await this.passwordService.verifyPassword(
       user.passwordHash,
@@ -692,13 +707,170 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    return this.issueSession(user, dto.farmId, context, user.passwordHash);
+  }
+
+  /**
+   * ADR-011: sign in (or create the account) with a Google ID token. Lookup order: the linked Google
+   * account, then the email, then a new user. Deleted, blocked and locked accounts get the same generic
+   * 401 as password login, before anything about them is changed.
+   */
+  async loginWithGoogle(
+    dto: GoogleLoginInput,
+    context: LoginContext = {},
+  ): Promise<LoginResult> {
+    if (!this.googleTokenVerifier.isConfigured()) {
+      // 404, not 503: the exception filter hides 5xx messages in production.
+      throw new NotFoundException('Google sign-in is not configured');
+    }
+
+    const identity = await this.googleTokenVerifier.verify(dto.idToken);
+    if (!identity?.emailVerified) {
+      this.log.warn('Rejected Google sign-in', {
+        reason: identity ? 'email-not-verified' : 'invalid-token',
+      });
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    let user: User;
+    try {
+      user = await this.resolveGoogleUser(identity, context);
+    } catch (error) {
+      // A concurrent sign-in created the user or the link first: resolve again against what it wrote.
+      if (!this.isUniqueConstraintError(error)) throw error;
+      user = await this.resolveGoogleUser(identity, context);
+    }
+
+    return this.issueSession(user, dto.farmId, context);
+  }
+
+  private async resolveGoogleUser(
+    identity: GoogleIdentity,
+    context: LoginContext,
+  ): Promise<User> {
+    const linked = await this.authRepository.findUserByOAuthAccount(
+      AuthProvider.GOOGLE,
+      identity.sub,
+    );
+    if (linked) {
+      await this.assertCanSignIn(linked, context);
+      return linked;
+    }
+
+    const existing = await this.authRepository.findUserByEmailIgnoringCase(
+      identity.email,
+    );
+    if (existing) {
+      await this.assertCanSignIn(existing, context);
+      // Google vouches for who holds an address now only for its own domains and Workspace ones.
+      if (!this.isGoogleAuthoritative(identity)) {
+        throw this.googleLinkRefused(existing.id, 'email-not-google-hosted');
+      }
+      let linkResult: { user: User; passwordRemoved: boolean };
+      try {
+        linkResult = await this.authRepository.linkOAuthAccount({
+          userId: existing.id,
+          provider: AuthProvider.GOOGLE,
+          providerAccountId: identity.sub,
+        });
+      } catch (error) {
+        if (error instanceof OAuthLinkConflictError) {
+          throw this.googleLinkRefused(existing.id, 'other-google-account');
+        }
+        throw error;
+      }
+      const { user, passwordRemoved } = linkResult;
+      if (passwordRemoved) {
+        await this.permissionsVersionCache.invalidate(user.id);
+      }
+      this.log.audit('auth.google_linked', {
+        userId: user.id,
+        passwordRemoved,
+      });
+      return user;
+    }
+
+    const email = identity.email.toLowerCase();
+    // No USER_REGISTERED event: its only listener mails a verification link, and Google already
+    // verified this address.
+    const user = await this.authRepository.createOAuthUser({
+      email,
+      name: identity.name?.trim() || email.split('@')[0],
+      provider: AuthProvider.GOOGLE,
+      providerAccountId: identity.sub,
+    });
+    this.log.audit('auth.register', {
+      userId: user.id,
+      tenantId: user.id,
+      farmId: null,
+      correlationId: null,
+      timestamp: new Date().toISOString(),
+      emailDomain: email.split('@')[1] ?? null,
+      provider: AuthProvider.GOOGLE,
+    });
+    return user;
+  }
+
+  private isGoogleAuthoritative(identity: GoogleIdentity): boolean {
+    return (
+      Boolean(identity.hostedDomain) ||
+      /@(gmail|googlemail)\.com$/i.test(identity.email)
+    );
+  }
+
+  /** 409 is what tells the web app to show its own translated version of this. */
+  private googleLinkRefused(userId: string, reason: string) {
+    this.log.warn('Refused to link a Google account', { userId, reason });
+    return new ConflictException(
+      'This email already has an account. Sign in with your password, or use "Forgot password".',
+    );
+  }
+
+  private async assertCanSignIn(
+    user: User,
+    context: LoginContext,
+  ): Promise<void> {
+    if (user.deletedAt) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    await this.assertNotBlockedOrLocked(user, context);
+  }
+
+  private async assertNotBlockedOrLocked(
+    user: User,
+    context: LoginContext,
+  ): Promise<void> {
+    if (!user.isBlocked && !this.isLockActive(user.lockedUntil)) return;
+
+    const reason = user.isBlocked ? 'blocked-user' : 'account-locked';
+    await this.authRepository.recordSuspiciousLogin({
+      userId: user.id,
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+      deviceName: context.deviceName,
+      reason,
+    });
+    this.log.warn('Rejected login for blocked or locked account', {
+      userId: user.id,
+      reason,
+    });
+    throw new UnauthorizedException('Invalid credentials');
+  }
+
+  /** Everything after the caller's identity is proven: shared by password and Google sign-in. */
+  private async issueSession(
+    user: User,
+    requestedFarmId: string | undefined,
+    context: LoginContext,
+    expectedPasswordHash?: string,
+  ): Promise<LoginResult> {
     // Resolve the token's farmId. Explicit `dto.farmId` is passed through
     // verbatim (unchanged behavior — includes the historical `"bootstrap"`
     // placeholder some callers still send). Omitted → auto-resolve from the
     // caller's real memberships: 0 → `""` + `needsFarm`, 1 → auto-scoped,
     // 2+ → `""` + the farm list, so the client can `POST /auth/refresh
     // {farmId}` to escalate without a second password-bearing login.
-    let farmId = dto.farmId;
+    let farmId = requestedFarmId;
     let farms: LoginFarmSummary[] | undefined;
     if (farmId === undefined) {
       const memberships = await this.authRepository.listActiveFarmMemberships(
@@ -722,16 +894,25 @@ export class AuthService {
     const tokenFamily = randomBytes(16).toString('hex');
     const refreshTokenHash = this.refreshTokenService.hashToken(refreshToken);
 
-    const { session } = await this.authRepository.completeSuccessfulLogin({
-      userId: user.id,
-      sessionExpiresAt,
-      refreshTokenHash,
-      tokenFamily,
-      refreshTokenExpiresAt,
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-      deviceName: context.deviceName,
-    });
+    let session: { id: string };
+    try {
+      ({ session } = await this.authRepository.completeSuccessfulLogin({
+        userId: user.id,
+        sessionExpiresAt,
+        refreshTokenHash,
+        tokenFamily,
+        refreshTokenExpiresAt,
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+        deviceName: context.deviceName,
+        expectedPasswordHash,
+      }));
+    } catch (error) {
+      if (error instanceof PasswordChangedError) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+      throw error;
+    }
 
     const accessToken = await this.tokenService.signAccessToken(
       this.buildAccessTokenPayload({

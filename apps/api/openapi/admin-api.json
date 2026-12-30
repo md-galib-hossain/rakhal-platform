@@ -12434,6 +12434,21 @@
         ],
         "type": "object"
       },
+      "GoogleLoginDto": {
+        "properties": {
+          "farmId": {
+            "type": "string"
+          },
+          "idToken": {
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "idToken"
+        ],
+        "type": "object"
+      },
       "HealthActionType": {
         "enum": [
           "MEDICINE",

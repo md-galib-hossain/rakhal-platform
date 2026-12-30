@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { AuthService } from './services/auth.service';
 import { SessionService } from './services/session.service';
+import { PasswordChangedError } from '../infrastructure/persistence/repositories/auth.repository';
 
 describe('AuthService', () => {
   type SuccessfulLoginCall = {
@@ -30,13 +31,20 @@ describe('AuthService', () => {
   } as const;
 
   let authRepository: {
-    findUserByEmail: jest.Mock;
+    findUserByEmailForSignIn: jest.Mock;
     findUserByUsername: jest.Mock;
     updateUsername: jest.Mock;
     findSafeUserById: jest.Mock;
     recordFailedLoginAttempt: jest.Mock;
     recordSuspiciousLogin: jest.Mock;
     completeSuccessfulLogin: jest.Mock;
+    isEmailTaken: jest.Mock;
+    findUserById: jest.Mock;
+    replacePasswordHash: jest.Mock;
+    findUserByOAuthAccount: jest.Mock;
+    findUserByEmailIgnoringCase: jest.Mock;
+    createOAuthUser: jest.Mock;
+    linkOAuthAccount: jest.Mock;
   };
   let passwordService: {
     hashPassword: jest.Mock;
@@ -69,17 +77,28 @@ describe('AuthService', () => {
     get: jest.Mock;
     set: jest.Mock;
   };
+  let googleTokenVerifier: {
+    isConfigured: jest.Mock;
+    verify: jest.Mock;
+  };
   let service: AuthService;
 
   beforeEach(() => {
     authRepository = {
-      findUserByEmail: jest.fn(),
+      findUserByEmailForSignIn: jest.fn(),
       findUserByUsername: jest.fn(),
       updateUsername: jest.fn(),
       findSafeUserById: jest.fn(),
       recordFailedLoginAttempt: jest.fn(),
       recordSuspiciousLogin: jest.fn(),
       completeSuccessfulLogin: jest.fn(),
+      isEmailTaken: jest.fn(),
+      findUserById: jest.fn(),
+      replacePasswordHash: jest.fn(),
+      findUserByOAuthAccount: jest.fn(),
+      findUserByEmailIgnoringCase: jest.fn(),
+      createOAuthUser: jest.fn(),
+      linkOAuthAccount: jest.fn(),
     };
     passwordService = {
       hashPassword: jest.fn(),
@@ -113,6 +132,10 @@ describe('AuthService', () => {
       set: jest.fn(),
     };
     logger.setContext.mockReturnValue(logger);
+    googleTokenVerifier = {
+      isConfigured: jest.fn().mockReturnValue(true),
+      verify: jest.fn(),
+    };
 
     service = new AuthService(
       config as never,
@@ -126,11 +149,12 @@ describe('AuthService', () => {
       eventBus as never,
       logger as never,
       cacheService as never,
+      googleTokenVerifier,
     );
   });
 
   it('issues a minimal access token and persists the refresh token hash on login', async () => {
-    authRepository.findUserByEmail.mockResolvedValue({
+    authRepository.findUserByEmailForSignIn.mockResolvedValue({
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
@@ -188,7 +212,7 @@ describe('AuthService', () => {
   });
 
   it('tracks failed login attempts when the password is invalid', async () => {
-    authRepository.findUserByEmail.mockResolvedValue({
+    authRepository.findUserByEmailForSignIn.mockResolvedValue({
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
@@ -221,7 +245,7 @@ describe('AuthService', () => {
   });
 
   it('RD-043: resets the failed-attempt streak to 1 once the lockout window has elapsed', async () => {
-    authRepository.findUserByEmail.mockResolvedValue({
+    authRepository.findUserByEmailForSignIn.mockResolvedValue({
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
@@ -257,7 +281,7 @@ describe('AuthService', () => {
   });
 
   it('records a suspicious login when the account is blocked', async () => {
-    authRepository.findUserByEmail.mockResolvedValue({
+    authRepository.findUserByEmailForSignIn.mockResolvedValue({
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
@@ -288,7 +312,7 @@ describe('AuthService', () => {
   });
 
   it('locks the account after enough invalid attempts', async () => {
-    authRepository.findUserByEmail.mockResolvedValue({
+    authRepository.findUserByEmailForSignIn.mockResolvedValue({
       id: 'user-1',
       email: 'alice@example.com',
       name: 'Alice',
@@ -360,12 +384,12 @@ describe('AuthService', () => {
       expect(authRepository.findUserByUsername).toHaveBeenCalledWith(
         'rahim.uddin',
       );
-      expect(authRepository.findUserByEmail).not.toHaveBeenCalled();
+      expect(authRepository.findUserByEmailForSignIn).not.toHaveBeenCalled();
       expect(result.accessToken).toBe('access-token');
     });
 
     it('treats an identifier containing @ as an email', async () => {
-      authRepository.findUserByEmail.mockResolvedValue(user);
+      authRepository.findUserByEmailForSignIn.mockResolvedValue(user);
       primeSuccessfulLogin();
 
       await service.loginWithContext({
@@ -374,14 +398,14 @@ describe('AuthService', () => {
         farmId: 'farm-1',
       });
 
-      expect(authRepository.findUserByEmail).toHaveBeenCalledWith(
+      expect(authRepository.findUserByEmailForSignIn).toHaveBeenCalledWith(
         'alice@example.com',
       );
       expect(authRepository.findUserByUsername).not.toHaveBeenCalled();
     });
 
     it('the legacy email field wins over identifier', async () => {
-      authRepository.findUserByEmail.mockResolvedValue(user);
+      authRepository.findUserByEmailForSignIn.mockResolvedValue(user);
       primeSuccessfulLogin();
 
       await service.loginWithContext({
@@ -530,6 +554,163 @@ describe('AuthService', () => {
       const result = await service.me('user-1', 'bootstrap', 3);
 
       expect(result.permissions).toEqual([]);
+    });
+  });
+
+  describe('loginWithGoogle', () => {
+    const identity = {
+      sub: 'google-sub-1',
+      email: 'Alice@Example.com',
+      emailVerified: true,
+      hostedDomain: 'example.com',
+      name: 'Alice',
+    };
+    const user = {
+      id: 'user-1',
+      email: 'alice@example.com',
+      name: 'Alice',
+      passwordHash: null,
+      isEmailVerified: true,
+      isBlocked: false,
+      lockedUntil: null,
+      deletedAt: null,
+      permissionsVersion: 1,
+    };
+
+    beforeEach(() => {
+      googleTokenVerifier.verify.mockResolvedValue(identity);
+      authRepository.findUserByOAuthAccount.mockResolvedValue(null);
+      authRepository.findUserByEmailIgnoringCase.mockResolvedValue(null);
+      authRepository.createOAuthUser.mockResolvedValue(user);
+      authRepository.completeSuccessfulLogin.mockResolvedValue({
+        session: { id: 'session-1' },
+      });
+      tokenService.signAccessToken.mockResolvedValue('access-token');
+      refreshTokenService.generateToken.mockReturnValue('raw-refresh-token');
+      refreshTokenService.hashToken.mockReturnValue('hashed-refresh-token');
+    });
+
+    it('creates the user without emitting the verification-mail event', async () => {
+      await service.loginWithGoogle({ idToken: 'token', farmId: 'bootstrap' });
+
+      expect(authRepository.createOAuthUser).toHaveBeenCalledWith({
+        email: 'alice@example.com',
+        name: 'Alice',
+        provider: 'GOOGLE',
+        providerAccountId: 'google-sub-1',
+      });
+      expect(eventBus.emit).not.toHaveBeenCalled();
+    });
+
+    it('resolves again when a concurrent sign-in wins the create', async () => {
+      authRepository.createOAuthUser.mockRejectedValue({ code: 'P2002' });
+      authRepository.findUserByOAuthAccount
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(user);
+
+      const result = await service.loginWithGoogle({
+        idToken: 'token',
+        farmId: 'bootstrap',
+      });
+
+      expect(result.user.id).toBe('user-1');
+    });
+
+    it.each([
+      ['an invalid token', null],
+      ['an unverified Google email', { ...identity, emailVerified: false }],
+    ])('rejects %s without touching any account', async (_label, value) => {
+      googleTokenVerifier.verify.mockResolvedValue(value);
+
+      await expect(
+        service.loginWithGoogle({ idToken: 'token' }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(authRepository.createOAuthUser).not.toHaveBeenCalled();
+      expect(authRepository.linkOAuthAccount).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['deleted', { deletedAt: new Date() }],
+      ['blocked', { isBlocked: true }],
+      ['locked', { lockedUntil: new Date(Date.now() + 60_000) }],
+    ])('does not link a %s account', async (_label, patch) => {
+      authRepository.findUserByEmailIgnoringCase.mockResolvedValue({
+        ...user,
+        isEmailVerified: false,
+        ...patch,
+      });
+
+      await expect(
+        service.loginWithGoogle({ idToken: 'token' }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(authRepository.linkOAuthAccount).not.toHaveBeenCalled();
+      expect(authRepository.completeSuccessfulLogin).not.toHaveBeenCalled();
+    });
+
+    it('says when Google sign-in is not configured', async () => {
+      googleTokenVerifier.isConfigured.mockReturnValue(false);
+
+      await expect(
+        service.loginWithGoogle({ idToken: 'token' }),
+      ).rejects.toThrow('Google sign-in is not configured');
+    });
+  });
+
+  describe('password changed underneath the request', () => {
+    const user = {
+      id: 'user-1',
+      email: 'alice@example.com',
+      name: 'Alice',
+      passwordHash: 'verified-hash',
+      isEmailVerified: true,
+      isBlocked: false,
+      lockedUntil: null,
+      deletedAt: null,
+      permissionsVersion: 1,
+    };
+
+    beforeEach(() => {
+      passwordService.verifyPassword.mockResolvedValue(true);
+      refreshTokenService.generateToken.mockReturnValue('raw-refresh-token');
+      refreshTokenService.hashToken.mockReturnValue('hashed-refresh-token');
+    });
+
+    it('gives no session when the verified hash is gone at write time', async () => {
+      authRepository.findUserByEmailForSignIn.mockResolvedValue(user);
+      authRepository.completeSuccessfulLogin.mockRejectedValue(
+        new PasswordChangedError(),
+      );
+
+      await expect(
+        service.loginWithContext({
+          email: user.email,
+          password: 'correct-password',
+          farmId: 'farm-1',
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(authRepository.completeSuccessfulLogin).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedPasswordHash: 'verified-hash' }),
+      );
+      expect(tokenService.signAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('does not change a password that was replaced meanwhile', async () => {
+      authRepository.findUserById.mockResolvedValue(user);
+      passwordService.hashPassword.mockResolvedValue('next-hash');
+      authRepository.replacePasswordHash.mockResolvedValue(false);
+
+      await expect(
+        service.changePassword(user.id, {
+          currentPassword: 'correct-password',
+          newPassword: 'next-password',
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(authRepository.replacePasswordHash).toHaveBeenCalledWith({
+        userId: 'user-1',
+        currentHash: 'verified-hash',
+        nextHash: 'next-hash',
+      });
+      expect(eventBus.emit).not.toHaveBeenCalled();
     });
   });
 });
