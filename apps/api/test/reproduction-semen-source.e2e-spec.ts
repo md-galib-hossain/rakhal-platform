@@ -1,7 +1,13 @@
 ﻿import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { FarmService } from '../src/modules/farm/application/services/farm.service';
-import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import {
+  AuthedUser,
+  createTestApp,
+  loginAs,
+  TestContext,
+  purgeTestAccounts,
+} from './utils/e2e';
 
 /**
  * Record AI: explicit semenSource (FARM_INVENTORY/TECHNICIAN_SUPPLIED/
@@ -40,7 +46,10 @@ describe('Reproduction — AI semen source (e2e)', () => {
     financialAccountId = account.id;
   }, 30_000);
 
+  const crossFarmIds: string[] = [];
+
   afterAll(async () => {
+    await purgeTestAccounts(prisma, { farmIds: crossFarmIds });
     await ctx.app.close();
   });
 
@@ -199,6 +208,7 @@ describe('Reproduction — AI semen source (e2e)', () => {
     const farm2 = await ctx.app
       .get(FarmService)
       .create(ownerUserId, { name: `E2E Cross Farm ${Date.now()}` });
+    crossFarmIds.push(farm2.id);
     const otherProvider = await prisma.serviceProvider.create({
       data: {
         farmId: farm2.id,

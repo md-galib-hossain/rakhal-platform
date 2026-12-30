@@ -5,7 +5,13 @@ import { SYSTEM_ROLES } from 'src/modules/permission/domain/permission-catalogue
 import { PLAN_NAMES } from 'src/modules/subscription/domain/subscription-features';
 import { SubscriptionAccessService } from 'src/modules/subscription/application/services/subscription-access.service';
 import { LegalConsentService } from 'src/modules/compliance/application/services/legal-consent.service';
-import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import {
+  AuthedUser,
+  createTestApp,
+  loginAs,
+  TestContext,
+  purgeTestAccounts,
+} from './utils/e2e';
 
 /**
  * Onboarding e2e (RAKHAL-022/023/025): status/complete flag, configure (reuses
@@ -25,8 +31,12 @@ describe('Onboarding (e2e)', () => {
   const api = (p: string): string => `${ctx.prefix}${p}`;
   const server = () => ctx.app.getHttpServer();
 
-  const uniqueEmail = (label: string): string =>
-    `${label}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@demo.rakhal.test`;
+  const emails: string[] = [];
+  const uniqueEmail = (label: string): string => {
+    const email = `${label}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@demo.rakhal.test`;
+    emails.push(email);
+    return email;
+  };
 
   beforeAll(async () => {
     ctx = await createTestApp();
@@ -36,6 +46,11 @@ describe('Onboarding (e2e)', () => {
   }, 30_000);
 
   afterAll(async () => {
+    const users = await prisma.user.findMany({
+      where: { email: { in: emails } },
+      select: { id: true },
+    });
+    await purgeTestAccounts(prisma, { userIds: users.map((u) => u.id) });
     await ctx.app.close();
   });
 

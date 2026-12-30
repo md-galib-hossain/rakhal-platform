@@ -516,3 +516,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-30, Claude Code (T4-S3)
 
 - **A `StatusBadge` inside a pressable card is not part of the card's Android label.** `uiautomator dump` showed a round card as name and date only, with "Late steps: 2" missing, so TalkBack would not say it was late. Give the pressable an explicit `accessibilityLabel` that includes what the badge says, and pin it in Jest.
+
+## 2026-12-30, Claude Code (E2E-TEARDOWN)
+
+- **E2e teardown goes through `purgeTestAccounts` (`apps/api/test/utils/purge.ts`), never `prisma.farm.delete(...).catch()`.** It follows the database's foreign keys and throws when it cannot delete; the swallowed version left about 50 farms and 100 users per full run. A new spec that creates a user or a farm passes the ids to it (or calls `deleteThrowawayOwner`).
+- **Only one e2e run at a time can prove counts.** The dev database is shared by every worktree, so another session's run (on a branch without this fix) adds rows during yours.

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { createTestApp, TestContext } from './utils/e2e';
+import { createTestApp, TestContext, purgeTestAccounts } from './utils/e2e';
 import { AdminTotpService } from '../src/modules/admin/application/services/admin-totp.service';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { FarmService } from '../src/modules/farm/application/services/farm.service';
@@ -38,16 +38,10 @@ describe('Admin force-revoke user sessions (e2e)', () => {
   }, 30_000);
 
   afterAll(async () => {
-    for (const farmId of tempFarmIds) {
-      await prisma.farm
-        .delete({ where: { id: farmId } })
-        .catch(() => undefined);
-    }
-    for (const userId of tempUserIds) {
-      await prisma.user
-        .delete({ where: { id: userId } })
-        .catch(() => undefined);
-    }
+    await purgeTestAccounts(prisma, {
+      userIds: tempUserIds,
+      farmIds: tempFarmIds,
+    });
     await ctx.app.close();
   });
 

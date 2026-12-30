@@ -1,6 +1,12 @@
 import request from 'supertest';
 import sharp from 'sharp';
-import { bearer, createTestApp, loginAs, TestContext } from './utils/e2e';
+import {
+  bearer,
+  createTestApp,
+  loginAs,
+  TestContext,
+  purgeTestAccounts,
+} from './utils/e2e';
 import type { AuthedUser } from './utils/e2e';
 import { currentTotpCode } from './utils/totp';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
@@ -76,18 +82,10 @@ describe('Support feedback + trial-abuse (e2e)', () => {
       where: { farmId: owner.farmId },
     });
     await prisma.mediaAsset.deleteMany({ where: { farmId: owner.farmId } });
-    for (const fid of tempFarmIds) {
-      await prisma.farmSubscription.deleteMany({ where: { farmId: fid } });
-      await prisma.farmMember.deleteMany({ where: { farmId: fid } });
-      await prisma.farm.delete({ where: { id: fid } }).catch(() => undefined);
-    }
-    if (trialUserId) {
-      await prisma.trialGrant.deleteMany({ where: { userId: trialUserId } });
-      await prisma.consentRecord.deleteMany({ where: { userId: trialUserId } });
-      await prisma.user
-        .delete({ where: { id: trialUserId } })
-        .catch(() => undefined);
-    }
+    await purgeTestAccounts(prisma, {
+      userIds: [trialUserId],
+      farmIds: tempFarmIds,
+    });
     await ctx.app.close();
   });
 

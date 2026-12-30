@@ -1,4 +1,4 @@
-import { createTestApp, TestContext } from './utils/e2e';
+import { createTestApp, TestContext, purgeTestAccounts } from './utils/e2e';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { TransactionalEmailService } from '../src/modules/email/application/services/transactional-email.service';
 import { EmailTemplate } from '../src/modules/email/domain/enums/email-template.enum';
@@ -57,6 +57,10 @@ describe('Transactional comms (e2e)', () => {
     for (const uid of tempUserIds) {
       await prisma.user.delete({ where: { id: uid } }).catch(() => undefined);
     }
+    await purgeTestAccounts(prisma, {
+      userIds: tempUserIds,
+      farmIds: tempFarmIds,
+    });
     await ctx.app.close();
   });
 
