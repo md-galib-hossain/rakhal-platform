@@ -64,6 +64,19 @@ npx eas-cli@latest build --platform android --profile preview --non-interactive 
 - Installing over an older preview APK keeps the data. Push needs a Google Play image on an emulator; the production API needs `FIREBASE_CREDENTIALS_PATH` to send a real push.
 - Test accounts and data in this APK are whatever the production API has; the demo seed (`owner@demo.rakhal.test` ...) lives only in the local database. To test against the local API use Expo Go (section 2) or the dev client.
 
+## 2d. Continue with Google (ADR-011)
+The button needs native code, so **Expo Go never shows it** (nor does a dev or preview APK built before the library was added). It is also hidden when `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is unset, and on iOS.
+
+Owner setup, once, in the Google Cloud project that holds the web client:
+1. Web OAuth client (ADR-011 setup). Its ID goes into the API's `GOOGLE_OAUTH_CLIENT_IDS` and into the app as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. The ID token the phone gets has this audience.
+2. A second OAuth client of type **Android**: package `com.mdgalibhossain.rakhal` and the SHA-1 of the key that signs the APK (`npx eas-cli@latest credentials --platform android`, Keystore). A locally built debug APK is signed with another key and needs its own Android client. The Android client ID is not put anywhere in the app.
+3. Give the app the web client ID. Dev client with Metro: `apps/mobile/.env` (see `.env.example`). EAS builds: a plain-text EAS environment variable, `npx eas-cli@latest env:create --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value <id> --visibility plaintext --environment preview --environment development` (add `production` when used).
+4. Build a new APK (section 2c, or `--profile development`).
+
+No Expo config plugin is needed for Android. Do not let `expo install` add one: without options it switches the app to the Firebase variant.
+
+To check on the device (a Google Play image on an emulator): chooser appears; dismissing it says nothing; a new address lands on the "No farm yet" screen; sign out, tap again, the chooser appears again; with the API stopped, the no-connection message. A generic "Google sign-in did not work" straight after picking an account usually means the Android client's package or SHA-1 is wrong (`DEVELOPER_ERROR`).
+
 ## 3. Checked on the device
 Bangla and English sign-in, validation, wrong password, login by email, farm picker (login list and `GET /farms`), choosing a farm, session restore after a cold start, cold start with the API down (stays signed in), network error with retry, session revoked by the server (`logout-all`) showing "You were signed out", sign out, Android Back.
 Not covered yet: login by username (no demo user has one), TalkBack, 200% font scale, dark theme, physical device, iOS.

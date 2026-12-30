@@ -351,3 +351,15 @@ test("download gives up when the body never arrives, and follows the caller's ab
   setTimeout(() => caller.abort(), 10);
   await assert.rejects(client.download("/reports/1/download", { signal: caller.signal }), NetworkError);
 });
+
+test("loginWithGoogle posts only the ID token, without a bearer, and stores the rotated token", async () => {
+  const { client, calls, store } = setup(() => auth(1, ""), null);
+  const info = await client.loginWithGoogle("google-id-token");
+
+  assert.equal(info.needsFarm, true);
+  assert.equal(calls[0]?.url, "https://api.test/api/v1/auth/google");
+  assert.deepEqual(calls[0]?.body, { idToken: "google-id-token" });
+  assert.equal(calls[0]?.headers["X-Client"], "mobile");
+  assert.equal(calls[0]?.headers.Authorization, undefined);
+  assert.deepEqual(store.peek(), { refreshToken: "refresh-1", farmId: "" });
+});

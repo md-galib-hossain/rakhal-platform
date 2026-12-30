@@ -189,6 +189,15 @@ export class ApiClient {
     return this.adoptSession(data, params.farmId);
   }
 
+  /** Sign in, or create the account, with a Google ID token (ADR-011). Same session handling as `login`. */
+  async loginWithGoogle(idToken: string): Promise<SessionInfo> {
+    const { data } = await this.send<AuthPayload>("POST", "/auth/google", {
+      body: { idToken },
+      auth: false,
+    });
+    return this.adoptSession(data);
+  }
+
   /** Mint a fresh access token (rotating the refresh token), optionally switching farm. Single-flight. */
   refresh(farmId?: string): Promise<SessionInfo> {
     if (this.refreshInFlight) return this.refreshInFlight;
