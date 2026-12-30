@@ -1,6 +1,7 @@
 /**
  * Animal list action row: search, filters, groups and add as equal icon buttons, right aligned.
- * Search opens leftwards into the free space, so the other three buttons never move.
+ * Search opens leftwards into the free space, so the other three buttons never move. No button is filled:
+ * none of these actions is frequent enough to lead the screen.
  *
  * `progress` belongs to the parent, so a header that remounts does not replay the opening.
  */
@@ -14,7 +15,8 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FilterIcon, SearchIcon, UsersIcon } from './CattleIcons.tsx';
 
-const EXPAND_MS = 220;
+const OPEN_MS = 250;
+const CLOSE_MS = 180; // leaving is quicker than arriving
 const ICON_SIZE = 20;
 
 export interface CattleToolbarProps {
@@ -52,6 +54,9 @@ export function CattleToolbar({
   const size = tokens.touchTarget.min;
   const [slotWidth, setSlotWidth] = useState(0);
   const inputRef = useRef<TextInputInstance | null>(null);
+  // The input stays on screen until the closing animation ends.
+  const [rendered, setRendered] = useState(searchOpen);
+  if (searchOpen && !rendered) setRendered(true);
   // Focus only when the user opens the search, not when the header remounts with it already open.
   const focusRequested = useRef(false);
 
@@ -61,18 +66,21 @@ export function CattleToolbar({
     const timer = setTimeout(() => {
       focusRequested.current = false;
       inputRef.current?.focus();
-    }, EXPAND_MS);
+    }, OPEN_MS);
     return () => clearTimeout(timer);
   }, [searchOpen]);
 
+  // Native driver: the list re-renders when the search opens, and a JS-driven animation skipped to its end.
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: searchOpen ? 1 : 0,
-      duration: reduceMotion ? 0 : EXPAND_MS,
+      duration: reduceMotion ? 0 : searchOpen ? OPEN_MS : CLOSE_MS,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: false, // width cannot run on the native driver
+      useNativeDriver: true,
     });
-    animation.start();
+    animation.start(({ finished }) => {
+      if (finished && !searchOpen) setRendered(false);
+    });
     return () => animation.stop();
   }, [searchOpen, progress, reduceMotion]);
 
@@ -117,22 +125,77 @@ export function CattleToolbar({
         onLayout={(e) => setSlotWidth(e.nativeEvent.layout.width)}
         style={{ flex: 1, minWidth: size, alignItems: 'flex-end' }}
       >
-        {searchOpen ? (
-          <Animated.View
-            style={{
-              width:
-                slotWidth > 0 ? progress.interpolate({ inputRange: [0, 1], outputRange: [size, slotWidth] }) : '100%',
-              height: size,
-              flexDirection: 'row',
-              alignItems: 'center',
-              overflow: 'hidden',
-              paddingLeft: tokens.spacing.sm,
-              borderRadius: tokens.radius.md,
-              backgroundColor: colors.card,
-              gap: tokens.spacing.xs,
-            }}
+        {rendered ? (
+          // A full-width box slides out from under the next button and is clipped to the slot: width cannot
+          // run on the native driver, position can.
+          <View
+            pointerEvents={searchOpen ? 'auto' : 'none'}
+            style={{ width: '100%', height: size, overflow: 'hidden', borderRadius: tokens.radius.md }}
           >
-            {/* The border is drawn on top, so the close button inside keeps the full 48dp. */}
+            <Animated.View
+              style={{
+                width: '100%',
+                height: size,
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingLeft: tokens.spacing.sm,
+                borderRadius: tokens.radius.md,
+                backgroundColor: colors.card,
+                gap: tokens.spacing.xs,
+                opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
+                transform: [
+                  {
+                    translateX: progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [Math.max(0, slotWidth - size), 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              {/* The border is drawn on top, so the close button inside keeps the full 48dp. */}
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: tokens.radius.md,
+                }}
+              />
+              <SearchIcon size={16} color={colors.mutedForeground} />
+              <TextInput
+                ref={inputRef}
+                testID="cattle-search"
+                accessibilityLabel={t('cattle.search.label')}
+                value={search}
+                onChangeText={onSearchChange}
+                onBlur={() => {
+                  if (!search.trim()) onCloseSearch();
+                }}
+                placeholder={t('cattle.search.placeholder')}
+                placeholderTextColor={colors.mutedForeground}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={{ flex: 1, minWidth: 0, color: colors.foreground, fontSize: 13, paddingVertical: tokens.spacing.xs }}
+              />
+              <PressableSurface
+                accessibilityRole="button"
+                accessibilityLabel={search.length > 0 ? t('cattle.search.clear') : t('cattle.search.close')}
+                pressedStyle="overlay"
+                onPress={search.length > 0 ? onClearSearch : close}
+                testID={search.length > 0 ? 'cattle-search-clear' : 'cattle-search-close'}
+                style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Glyph name="close" size={16} color="mutedForeground" />
+              </PressableSurface>
+            </Animated.View>
+            {/* Right edge that stays put, so the box looks closed while it slides. */}
             <View
               pointerEvents="none"
               style={{
@@ -140,40 +203,15 @@ export function CattleToolbar({
                 top: 0,
                 right: 0,
                 bottom: 0,
-                left: 0,
+                width: size,
                 borderWidth: 1,
+                borderLeftWidth: 0,
                 borderColor: colors.border,
-                borderRadius: tokens.radius.md,
+                borderTopRightRadius: tokens.radius.md,
+                borderBottomRightRadius: tokens.radius.md,
               }}
             />
-            <SearchIcon size={16} color={colors.mutedForeground} />
-            <TextInput
-              ref={inputRef}
-              testID="cattle-search"
-              accessibilityLabel={t('cattle.search.label')}
-              value={search}
-              onChangeText={onSearchChange}
-              onBlur={() => {
-                if (!search.trim()) onCloseSearch();
-              }}
-              placeholder={t('cattle.search.placeholder')}
-              placeholderTextColor={colors.mutedForeground}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              style={{ flex: 1, minWidth: 0, color: colors.foreground, fontSize: 13, paddingVertical: tokens.spacing.xs }}
-            />
-            <PressableSurface
-              accessibilityRole="button"
-              accessibilityLabel={search.length > 0 ? t('cattle.search.clear') : t('cattle.search.close')}
-              pressedStyle="overlay"
-              onPress={search.length > 0 ? onClearSearch : close}
-              testID={search.length > 0 ? 'cattle-search-clear' : 'cattle-search-close'}
-              style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Glyph name="close" size={16} color="mutedForeground" />
-            </PressableSurface>
-          </Animated.View>
+          </View>
         ) : (
           button(
             t('cattle.search.label'),
@@ -224,16 +262,14 @@ export function CattleToolbar({
         <UsersIcon size={ICON_SIZE} color={groupActive ? colors.primary : colors.foreground} />,
       )}
 
-      <PressableSurface
-        accessibilityRole="button"
-        accessibilityLabel={t('cattle.actions.addAnimal')}
-        pressedStyle="overlay"
-        onPress={onAddAnimal}
-        testID="cattle-add-animal-btn"
-        style={[square(false), { borderColor: colors.primary, backgroundColor: colors.primary }]}
-      >
-        <Glyph name="plus" size={24} color="primaryForeground" />
-      </PressableSurface>
+      {/* Quiet like its neighbours: adding an animal is rare, so it must not pull the eye (LESSONS, galib-11). */}
+      {button(
+        t('cattle.actions.addAnimal'),
+        'cattle-add-animal-btn',
+        onAddAnimal,
+        false,
+        <Glyph name="plus" size={24} color="foreground" />,
+      )}
     </View>
   );
 }

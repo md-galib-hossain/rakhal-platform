@@ -31,6 +31,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Text moved off a picture needs the theme colour: T-20261222-galib-15. Hard-coded units: T-20261216-galib-11
 
 ## Layout and keyboard (mobile)
+- Which button may be filled (rare actions are not), and animating open/close so it shows on a phone: T-20261230-galib-11
 - Dropped pull request after a save, toast behind the keyboard, stale API build: T-20261229-galib-03
 - Focused input and the keyboard: T-20261224-galib-09, T-20261224-galib-15, T-20261226-galib-01, T-20261226-galib-07, T-20261228-galib-09. Cursor but no keyboard on an input animating open: T-20261230-galib-10
 - `flex: 1` in shared controls, double list padding, unequal buttons: T-20261216-galib-09, T-20261222-galib-02
