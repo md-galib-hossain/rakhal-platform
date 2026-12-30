@@ -529,3 +529,8 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-30, Claude Code (T-20261230-galib-10)
 
 - **Android shows the cursor but no keyboard when `focus()` runs on an input that is still zero width** (an input inside a view that is animating open). Focus it after the animation. Jest passes either way: check `adb shell dumpsys input_method | grep mInputShown` on the emulator.
+
+## 2026-12-30, Claude Code (T-20261230-galib-11)
+
+- **Filled (primary) buttons are for the action a screen is used for most** (owner and their UX designer). A rare action such as "add animal" on a list looks like its neighbours (border, no fill): a fill there pulls the eye away from the data and pushes people towards something they seldom need. Before filling a button ask how often it is pressed on that screen; if not often, do not fill it.
+- **Every open and close is animated, both ways, on the native driver** (`transform`, `opacity`). A width animation runs on the JS thread and jumps to the end when a list re-renders in the same moment: on a phone it looks like no animation at all, and Jest cannot see it. Ease-out, about 250 ms in and 180 ms out, none with reduce motion. Check by recording the emulator and looking at the frames, not at before and after screenshots.
