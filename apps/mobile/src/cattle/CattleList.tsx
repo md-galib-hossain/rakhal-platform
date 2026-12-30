@@ -128,7 +128,7 @@ export function CattleList({
     setSearch('');
   }, []);
 
-  const { items, status, hasSynced, syncState, reload } = useCattleList({ search });
+  const { items, status, hasSynced, partial, syncState, reload } = useCattleList({ search });
   const { versions: syncVersions } = useSync();
   const lastSeenVersionsRef = useRef(syncVersions);
 
@@ -245,6 +245,12 @@ export function CattleList({
   const renderHeader = useCallback(
     () => (
       <View style={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.xs }}>
+        {partial ? (
+          <Text role="caption" color="mutedForeground" testID="cattle-partial">
+            {t('cattle.partial')}
+          </Text>
+        ) : null}
+
         {/* 1. Highlights KPI Bar (Non-sticky) */}
         <CattleHighlightsBar
           highlights={highlights}
@@ -261,6 +267,8 @@ export function CattleList({
       selectedCategory,
       setSelectedCategory,
       tokens,
+      partial,
+      t,
     ],
   );
 

@@ -1839,11 +1839,23 @@ export class HealthService {
         });
       }
       await this.stampMovements(tx, deduction?.movementIds, treatmentLog.id);
+      // The medicine decides the hold; no client types the days. Typed days, including 0, override.
+      const medicine = treatmentLog.medicineId
+        ? await tx.medicine.findFirst({
+            where: { id: treatmentLog.medicineId, farmId },
+            select: { milkWithdrawalDays: true, meatWithdrawalDays: true },
+          })
+        : null;
       const withdrawal = await this.createSafetyWithdrawalIfNeeded(
         tx,
         healthCase,
         treatmentLog,
-        dto,
+        {
+          milkWithdrawalDays:
+            dto.milkWithdrawalDays ?? medicine?.milkWithdrawalDays ?? undefined,
+          meatWithdrawalDays:
+            dto.meatWithdrawalDays ?? medicine?.meatWithdrawalDays ?? undefined,
+        },
       );
       const autoClosed = await this.updateCaseProgress(tx, id);
       // RAKHAL-497: the completed step (and an auto-closed case) leaves its notice group.

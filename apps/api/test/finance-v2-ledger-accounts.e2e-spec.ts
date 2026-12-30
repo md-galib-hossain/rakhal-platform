@@ -3,7 +3,7 @@ import { LedgerAccountCategory } from '@prisma/client';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { DEFAULT_CHART_OF_ACCOUNTS } from 'src/modules/finance-v2/ledger/domain/default-chart-of-accounts';
 import { LedgerAccountService } from 'src/modules/finance-v2/ledger/application/ledger-account.service';
-import { createTestApp, TestContext } from './utils/e2e';
+import { createTestApp, TestContext, purgeTestAccounts } from './utils/e2e';
 
 /**
  * RAKHAL-333 — `LedgerAccount` chart of accounts + per-farm seeding
@@ -23,6 +23,7 @@ describe('Finance V2 — LedgerAccount chart of accounts (e2e)', () => {
   const server = () => ctx.app.getHttpServer();
 
   const registeredFarmIds: string[] = [];
+  const registeredEmails: string[] = [];
 
   beforeAll(async () => {
     ctx = await createTestApp();
@@ -30,23 +31,14 @@ describe('Finance V2 — LedgerAccount chart of accounts (e2e)', () => {
   }, 30_000);
 
   afterAll(async () => {
-    // Best-effort local cleanup — new users/farms this spec created. Ledger
-    // accounts cascade-delete with the farm's FK (`onDelete: Restrict` is not
-    // set on the reverse — Farm delete cascades via Prisma's own relation
-    // semantics is out of scope here; deleting the farm rows is sufficient
-    // for this spec, ledger accounts are removed by the DB's own FK cascade
-    // configured on `LedgerAccount.farm`).
-    for (const farmId of registeredFarmIds) {
-      await prisma.ledgerAccount
-        .deleteMany({ where: { farmId } })
-        .catch(() => undefined);
-      await prisma.farmMember
-        .deleteMany({ where: { farmId } })
-        .catch(() => undefined);
-      await prisma.farm
-        .delete({ where: { id: farmId } })
-        .catch(() => undefined);
-    }
+    const users = await prisma.user.findMany({
+      where: { email: { in: registeredEmails } },
+      select: { id: true },
+    });
+    await purgeTestAccounts(prisma, {
+      userIds: users.map((u) => u.id),
+      farmIds: registeredFarmIds,
+    });
     await ctx.app.close();
   });
 
@@ -54,6 +46,7 @@ describe('Finance V2 — LedgerAccount chart of accounts (e2e)', () => {
   async function registerConsentedUser(): Promise<{ token: string }> {
     const email = `rakhal-333-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@e2e.rakhal.test`;
     const password = 'LedgerTest123';
+    registeredEmails.push(email);
 
     await request(server())
       .post(api('/auth/register'))

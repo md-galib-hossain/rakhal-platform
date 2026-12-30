@@ -1,5 +1,11 @@
 import request from 'supertest';
-import { bearer, createTestApp, loginAs, TestContext } from './utils/e2e';
+import {
+  bearer,
+  createTestApp,
+  loginAs,
+  TestContext,
+  purgeTestAccounts,
+} from './utils/e2e';
 import type { AuthedUser } from './utils/e2e';
 import { BillingPeriod } from '@prisma/client';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
@@ -98,6 +104,10 @@ describe('Legal consent (e2e)', () => {
         .delete({ where: { id: userId } })
         .catch(() => undefined);
     }
+    await purgeTestAccounts(prisma, {
+      userIds: tempUserIds,
+      farmIds: tempFarmIds,
+    });
     await ctx.app.close();
   });
 

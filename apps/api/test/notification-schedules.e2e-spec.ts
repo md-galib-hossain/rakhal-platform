@@ -12,6 +12,7 @@ import {
   type NotificationV2Harness,
   type TestContext,
   type ThrowawayOwner,
+  purgeTestAccounts,
 } from './utils/e2e';
 
 /**
@@ -117,12 +118,7 @@ describe('Notification schedules API (RAKHAL-494)', () => {
     await prisma.notificationSchedule
       .deleteMany({ where: { farmId: { in: [a.farmId, b.farmId] } } })
       .catch(() => undefined);
-    await prisma.farmMember
-      .deleteMany({ where: { userId: { in: created } } })
-      .catch(() => undefined);
-    await prisma.user
-      .deleteMany({ where: { id: { in: created } } })
-      .catch(() => undefined);
+    await purgeTestAccounts(prisma, { userIds: created });
     await deleteThrowawayOwner(prisma, a);
     await deleteThrowawayOwner(prisma, b);
     await ctx.app.close();

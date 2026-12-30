@@ -297,3 +297,7 @@ Ship **"Add stock" + "Resend" only**. The restock-request entity is deferred; re
 - Hard rules (wrong date, animal left the herd) answer 422: the row is kept as failed. An open case for the same condition is only a warning there (`OPEN_CASE_EXISTS`): a queued report is saved as a second case, with the warning stored on the event. The form blocks this only while it can read the sick bay.
 - A 409 "already in progress" from the event route has no `IDEMPOTENCY_IN_PROGRESS` code, so the sender marks the row failed; "Send again" replays with the same key.
 - `payload.animalLabel` is sent so the sync list can name the animal; the server drops it.
+
+## Implementation notes: partial herd on first download (2026-12-30)
+- A farm with no full herd pull yet saves cattle pages as they arrive (after the first page, then every tenth). The list shows them with a "not complete" line until the last page is in. Once a herd has been pulled in full, a refresh is all or nothing as before: a failed page keeps the previous cache.
+- `herdPartial` in the sync snapshot is true while the cache holds rows of a herd never pulled in full, also after a restart.

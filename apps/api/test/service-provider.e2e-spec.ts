@@ -1,7 +1,13 @@
 import request from 'supertest';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
 import { FarmService } from '../src/modules/farm/application/services/farm.service';
-import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
+import {
+  AuthedUser,
+  createTestApp,
+  loginAs,
+  TestContext,
+  purgeTestAccounts,
+} from './utils/e2e';
 
 /**
  * ServiceProvider directory (settings module) — technician/vet contacts used
@@ -34,7 +40,10 @@ describe('Settings — Service Providers (e2e)', () => {
     ownerUserId = user.id;
   }, 30_000);
 
+  const crossFarmIds: string[] = [];
+
   afterAll(async () => {
+    await purgeTestAccounts(prisma, { farmIds: crossFarmIds });
     await ctx.app.close();
   });
 
@@ -105,6 +114,7 @@ describe('Settings — Service Providers (e2e)', () => {
     const farm2 = await ctx.app
       .get(FarmService)
       .create(ownerUserId, { name: `E2E SP Cross Farm ${Date.now()}` });
+    crossFarmIds.push(farm2.id);
     const farm2Login = await request(server())
       .post(api('/auth/login'))
       .send({

@@ -21,6 +21,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Queued writes of another farm show on this farm's screen: T-20261230-galib-05
 
 ## Bangla text and large font (mobile)
+- Badge text missing from a card's screen-reader label: T4-S3 (2026-12-30)
 - Last word missing in a badge, chip or tag: T-20261217-galib-03, T-20261224-galib-16, T4-FIX
 - Last word missing in a header, label or button: T-20261218-claude-06, T-20261222-galib-06, T-20261224-galib-13, T-20261226-galib-01 (settings)
 - Label growth broke a content-sized button: T-20261222-galib-09
@@ -103,3 +104,4 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 
 ## API e2e data
 - A spec writes into a real farm, or its throwaway farm is never deleted: E2E-FARMS
+- E2e spec leaves farms or users behind; counts move under your run: E2E-TEARDOWN
