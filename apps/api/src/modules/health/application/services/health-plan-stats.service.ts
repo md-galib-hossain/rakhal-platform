@@ -18,6 +18,7 @@ import {
   PlanSchedule,
   PlanStats,
 } from '../../domain/health-plan-stats';
+import { KEPT_CASE } from '../case-scope';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Steps due this soon (or already overdue) count as "due". */
@@ -89,7 +90,7 @@ export class HealthPlanStatsService {
 
     const [cases, enrollments, due, closeSteps, nextSteps] = await Promise.all([
       this.prisma.healthCase.findMany({
-        where: { farmId, healthPlanId: { in: ids }, deletedAt: null },
+        where: { farmId, healthPlanId: { in: ids }, ...KEPT_CASE },
         select: { healthPlanId: true, cattleId: true, status: true },
       }),
       this.prisma.planEnrollment.findMany({

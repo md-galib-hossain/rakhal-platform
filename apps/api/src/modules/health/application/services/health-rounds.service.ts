@@ -42,6 +42,7 @@ import {
 } from '../../presentation/dto/health-rounds.dto';
 import { farmDayStart } from '../../domain/health-farm-day';
 import { HealthService } from './health.service';
+import { KEPT_CASE } from '../case-scope';
 
 const OPEN_CASE_STATUSES: HealthCaseStatus[] = [
   HealthCaseStatus.ACTIVE,
@@ -186,9 +187,10 @@ export class HealthRoundsService {
         },
       }),
       this.prisma.healthCase.findMany({
-        where: { farmId, healthPlanId: { in: planIds }, deletedAt: null },
+        where: { farmId, healthPlanId: { in: planIds }, ...KEPT_CASE },
         select: {
           id: true,
+          deletedAt: true,
           healthPlanId: true,
           cattleId: true,
           status: true,
@@ -237,7 +239,8 @@ export class HealthRoundsService {
     const appliedAt = firstStepCreatedAt(tasks, caseById);
     for (const c of cases) {
       const plan = planById.get(c.healthPlanId as string);
-      if (!plan) continue;
+      // An archived case with no step left on the protocol was never part of a course (old migrated rows).
+      if (!plan || (c.deletedAt && !appliedAt.has(c.id))) continue;
       const day = dayOf(appliedAt.get(c.id) ?? c.startDate);
       const key = treatmentRoundKey(plan.id, day);
       let draft = drafts.get(key);
@@ -298,6 +301,8 @@ export class HealthRoundsService {
     let planId: string;
     let startDate: Date;
     let applicationId: string | undefined;
+    // A finished case no longer reads as "on the protocol", so its animal is left out here, not given a second row.
+    let inRound = new Set<string>();
     if (parts.type === 'APPLICATION') {
       const application = await this.prisma.planApplication.findFirst({
         where: { id: parts.applicationId, farmId, deletedAt: null },
@@ -309,11 +314,14 @@ export class HealthRoundsService {
       applicationId = parts.applicationId;
     } else {
       planId = parts.planId;
-      if (
-        !(await this.treatmentRoundExists(farmId, planId, parts.day, timezone))
-      ) {
-        throw new NotFoundException('Round not found');
-      }
+      const members = await this.treatmentRoundCases(
+        farmId,
+        planId,
+        parts.day,
+        timezone,
+      );
+      if (members.length === 0) throw new NotFoundException('Round not found');
+      inRound = new Set(members.map((c) => c.cattleId));
       // an instant safely inside the round's farm day (noon), so the derived round day is exactly `parts.day`
       startDate = new Date(
         farmDayStart(parts.day, timezone).getTime() + 12 * 60 * 60 * 1000,
@@ -330,17 +338,25 @@ export class HealthRoundsService {
       );
     }
 
+    const already = [...new Set(dto.cattleIds)].filter((id) => inRound.has(id));
     const result = await this.health.addAnimalsToRound(farmId, userId, {
       plan,
-      cattleIds: dto.cattleIds,
+      cattleIds: dto.cattleIds.filter((id) => !inRound.has(id)),
       startDate,
       applicationId,
     });
     return {
       roundKey,
       addedCount: result.appliedCount,
-      skippedCount: result.skippedCount,
-      results: result.results,
+      skippedCount: result.skippedCount + already.length,
+      results: [
+        ...result.results,
+        ...already.map((cattleId) => ({
+          cattleId,
+          status: 'skipped' as const,
+          reason: 'Animal is already in this round',
+        })),
+      ],
     };
   }
 
@@ -392,12 +408,14 @@ export class HealthRoundsService {
       }
     } else {
       const timezone = await this.clock.timezone(farmId);
-      const caseIds = await this.treatmentRoundCaseIds(
-        farmId,
-        parts.planId,
-        parts.day,
-        timezone,
-      );
+      const caseIds = (
+        await this.treatmentRoundCases(
+          farmId,
+          parts.planId,
+          parts.day,
+          timezone,
+        )
+      ).map((c) => c.id);
       if (caseIds.length === 0) throw new NotFoundException('Round not found');
       for (const id of caseIds) {
         add(await this.health.cancelCaseProtocol(farmId, userId, id, reason));
@@ -406,16 +424,22 @@ export class HealthRoundsService {
     return { roundKey, ...totals };
   }
 
-  /** The cases of a treatment round (plan + farm day) — the ids behind `treatmentRoundExists`. */
-  private async treatmentRoundCaseIds(
+  /** The cases of a treatment round (plan + farm day), finished ones included. Same day rule as `list` / `grid`. */
+  private async treatmentRoundCases(
     farmId: string,
     planId: string,
     day: string,
     timezone: string,
-  ): Promise<string[]> {
+  ): Promise<{ id: string; cattleId: string }[]> {
     const cases = await this.prisma.healthCase.findMany({
-      where: { farmId, healthPlanId: planId, deletedAt: null },
-      select: { id: true, healthPlanId: true, startDate: true },
+      where: { farmId, healthPlanId: planId, ...KEPT_CASE },
+      select: {
+        id: true,
+        cattleId: true,
+        deletedAt: true,
+        healthPlanId: true,
+        startDate: true,
+      },
     });
     if (cases.length === 0) return [];
     const tasks = await this.prisma.healthTask.findMany({
@@ -429,39 +453,10 @@ export class HealthRoundsService {
     });
     const caseById = new Map(cases.map((c) => [c.id, c]));
     const appliedAt = firstStepCreatedAt(tasks, caseById);
-    return cases
-      .filter(
-        (c) =>
-          localDateIso(timezone, appliedAt.get(c.id) ?? c.startDate) === day,
-      )
-      .map((c) => c.id);
-  }
-
-  /** Does a treatment round (plan + farm day) have at least one case in it? Same day rule as `list` / `grid`. */
-  private async treatmentRoundExists(
-    farmId: string,
-    planId: string,
-    day: string,
-    timezone: string,
-  ): Promise<boolean> {
-    const cases = await this.prisma.healthCase.findMany({
-      where: { farmId, healthPlanId: planId, deletedAt: null },
-      select: { id: true, healthPlanId: true, startDate: true },
-    });
-    if (cases.length === 0) return false;
-    const tasks = await this.prisma.healthTask.findMany({
-      where: {
-        farmId,
-        deletedAt: null,
-        healthPlanId: planId,
-        healthCaseId: { in: cases.map((c) => c.id) },
-      },
-      select: TASK_SELECT,
-    });
-    const caseById = new Map(cases.map((c) => [c.id, c]));
-    const appliedAt = firstStepCreatedAt(tasks, caseById);
-    return cases.some(
-      (c) => localDateIso(timezone, appliedAt.get(c.id) ?? c.startDate) === day,
+    return cases.filter(
+      (c) =>
+        !(c.deletedAt && !appliedAt.has(c.id)) &&
+        localDateIso(timezone, appliedAt.get(c.id) ?? c.startDate) === day,
     );
   }
 
@@ -549,9 +544,10 @@ export class HealthRoundsService {
       plan = found;
       startDate = parts.day;
       const cases = await this.prisma.healthCase.findMany({
-        where: { farmId, healthPlanId: parts.planId, deletedAt: null },
+        where: { farmId, healthPlanId: parts.planId, ...KEPT_CASE },
         select: {
           id: true,
+          deletedAt: true,
           caseCode: true,
           healthPlanId: true,
           status: true,
@@ -573,7 +569,9 @@ export class HealthRoundsService {
       const caseById = new Map(cases.map((c) => [c.id, c]));
       const appliedAt = firstStepCreatedAt(allTasks, caseById);
       const members = cases.filter(
-        (c) => dayOf(appliedAt.get(c.id) ?? c.startDate) === parts.day,
+        (c) =>
+          !(c.deletedAt && !appliedAt.has(c.id)) &&
+          dayOf(appliedAt.get(c.id) ?? c.startDate) === parts.day,
       );
       if (members.length === 0) throw new NotFoundException('Round not found');
       const memberIds = new Set(members.map((c) => c.id));

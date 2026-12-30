@@ -539,3 +539,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-30, Claude Code (T-20261230-galib-14)
 
 - **A loading skeleton must not replace the block that holds a search box.** A search or filter change refetches; swapping the list for a skeleton rebuilds the box and the keyboard closes. Show the skeleton only for a new category or a retry, or keep it inside the list (`ListEmptyComponent`). A test only catches it when the response is held open: return a promise that never settles from the fake handler.
+
+## 2026-12-31, Claude Code (T-20261231-galib-05)
+
+- **Test a course through its final dose.** The last dose closes the case and also sets `deletedAt`, so every read that filtered `deletedAt: null` dropped the animal: a fully recorded course was in neither Running nor Finished (grid 404), and cancelling a part-recorded one left the finished animal's dose, cost and milk/meat hold in place. Tests that stop after the first of several doses never see it. A read about a course uses `KEPT_CASE` (`apps/api/src/modules/health/application/case-scope.ts`): only a case removed as a mistake has `deletedAt` and no `closedDate`.
