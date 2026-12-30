@@ -21,18 +21,19 @@ const FARM = 'f1';
 
 /** Answers every pull route with an empty list unless the test overrides it. */
 const base =
-  (write: Responder): Responder =>
+  (write: Responder, get?: Responder): Responder =>
   (call) => {
+    if (call.method === 'GET' && get) return get(call);
     if (call.method === 'GET') return call.path === '/cattle' || call.path === '/tasks' ? page([]) : [];
     return write(call);
   };
 
-async function setup(write: Responder = () => ({ ok: true }), options: { reachable?: () => boolean } = {}) {
+async function setup(write: Responder = () => ({ ok: true }), options: { reachable?: () => boolean; get?: Responder } = {}) {
   const db = createNodeSqliteDb();
   await migrate(db);
   let t = 1_000_000;
   const clock = { now: () => t, advance: (ms: number) => (t += ms) };
-  const fake = createFakeApi(base(write));
+  const fake = createFakeApi(base(write, options.get));
   const timers = createManualTimers();
   let probes = 0;
   let hint: boolean | null = null;
@@ -346,4 +347,25 @@ test('the herd version goes up when the herd is read, even if another route then
   assert.ok(first > 0);
   await s.engine.kick({ pull: true });
   assert.equal(s.engine.getSnapshot().herdVersion, first + 1);
+});
+
+test('a first herd download is flagged as partial until every page is in', async () => {
+  let fail = true;
+  const s = await setup(undefined, {
+    get: (call) => {
+      if (call.path !== '/cattle') return call.path === '/tasks' ? page([]) : [];
+      if (!call.query?.cursor) return page([{ id: 'c1', tagNumber: 'T1' }], 'next');
+      if (fail) throw apiError(500, 'BROKEN');
+      return page([{ id: 'c2', tagNumber: 'T2' }]);
+    },
+  });
+
+  await s.engine.start();
+  assert.equal(s.engine.getSnapshot().herdPartial, true);
+  assert.equal((await readCache(s.db, FARM, 'cattle')).length, 1);
+
+  fail = false;
+  await s.engine.kick({ pull: true });
+  assert.equal(s.engine.getSnapshot().herdPartial, false);
+  assert.equal((await readCache(s.db, FARM, 'cattle')).length, 2);
 });

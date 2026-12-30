@@ -23,6 +23,8 @@ export interface CattleListResult {
   status: CattleListStatus;
   /** True once a pull has ever finished on this phone. False + empty list = "not downloaded yet", not "no animals". */
   hasSynced: boolean;
+  /** True while the first herd download is unfinished: `items` is only part of the farm. */
+  partial: boolean;
   lastSyncedAt: number | null;
   syncState: SyncState;
   /** Read again from the cache (retry after an error). */
@@ -80,6 +82,7 @@ export function useCattleList({ search = '', limit = CATTLE_LIST_LIMIT }: UseCat
     items,
     status,
     hasSynced: lastSyncedAt !== null,
+    partial: snapshot.herdPartial === true,
     lastSyncedAt,
     syncState: snapshot.state,
     reload,

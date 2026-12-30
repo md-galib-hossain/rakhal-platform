@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
+import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { CattleList } from './CattleList.tsx';
@@ -43,6 +43,7 @@ describe('CattleList', () => {
     const h = syncHarness({ handler: server(cows) });
     await open(h);
     await waitFor(() => expect(screen.getByTestId('cattle-row-c1')).toBeTruthy());
+    expect(screen.queryByTestId('cattle-partial')).toBeNull();
     expect(screen.getByText('Rupa')).toBeTruthy();
     expect(screen.getByText('Milking')).toBeTruthy();
     expect(screen.getByText('Sick')).toBeTruthy();
@@ -90,6 +91,22 @@ describe('CattleList', () => {
     await open(h);
     await waitFor(() => expect(screen.getByTestId('cattle-empty')).toBeTruthy());
     expect(screen.queryByTestId('cattle-not-downloaded')).toBeNull();
+  });
+
+  it('shows the animals already downloaded, and says the list is not complete, when a first download stops', async () => {
+    const h = syncHarness({
+      handler: (url, body, method) => {
+        if (method === 'GET' && url.includes('/cattle?')) {
+          return url.includes('cursor=')
+            ? fail(500)
+            : { status: 200, json: { success: true, data: cows, meta: { hasNextPage: true, endCursor: 'next' } } };
+        }
+        return server([])(url, body, method);
+      },
+    });
+    await open(h);
+    await waitFor(() => expect(screen.getByTestId('cattle-row-c1')).toBeTruthy());
+    expect(screen.getByTestId('cattle-partial')).toBeTruthy();
   });
 
   it('never synced and offline: explains the animals are not on the phone yet', async () => {

@@ -251,6 +251,8 @@ export function buildPullSpecs(now: number): PullSpec[] {
 /**
  * Fetch every page of one entity, then replace the farm's cached rows for it inside one transaction. A failure at any
  * page (network, parse) throws before the transaction starts, so the previous cache is kept whole: never a partial wipe.
+ * The one exception is a first download with `onPartial`: there is no previous cache to keep, so pages are saved as
+ * they arrive and a large herd is usable before the last one.
  * Rows missing from the answer disappear from the cache, which is how a deletion on the server reaches the device.
  */
 export interface PullControl {
@@ -258,6 +260,21 @@ export interface PullControl {
   pause?: (ms: number) => Promise<void>;
   /** True once the caller no longer wants the result (signed out, farm switched): nothing more is fetched or written. */
   cancelled?: () => boolean;
+  /** Save pages as they arrive while this entity has never been pulled in full, and call this after each save. */
+  onPartial?: () => Promise<void>;
+}
+
+/** Re-reading the whole list after every page is too much work on a large herd. */
+const PARTIAL_EVERY_PAGES = 10;
+
+const UPSERT_ROW = 'INSERT OR REPLACE INTO cache_rows (farm_id, entity, id, search, data) VALUES (?, ?, ?, ?, ?)';
+
+/** True when the cache holds some rows of an entity that was never pulled in full. */
+export async function isPartial(db: SqlDb, farmId: string, entity: CacheEntity): Promise<boolean> {
+  const done = await db.all('SELECT value FROM meta WHERE key = ?', [pulledAtKey(farmId, entity)]);
+  if (done.length > 0) return false;
+  const rows = await db.all('SELECT id FROM cache_rows WHERE farm_id = ? AND entity = ? LIMIT 1', [farmId, entity]);
+  return rows.length > 0;
 }
 
 export async function pullEntity(
@@ -277,6 +294,10 @@ export async function pullEntity(
   let pages = 0;
   let sessionConfigToStore: string | null = null;
   let more = true;
+  let saved = 0;
+  const savePartial =
+    control.onPartial !== undefined &&
+    (await db.all('SELECT value FROM meta WHERE key = ?', [pulledAtKey(farmId, spec.entity)])).length === 0;
   while (more) {
     stopIfCancelled();
     let res;
@@ -305,6 +326,17 @@ export async function pullEntity(
     cursor = hasNext ? (str(res.meta?.endCursor) ?? undefined) : undefined;
     pages += 1;
     more = cursor !== undefined;
+    if (savePartial && more && pages % PARTIAL_EVERY_PAGES === 1 && rows.length > saved) {
+      stopIfCancelled();
+      const batch = rows.slice(saved);
+      await db.transaction(async (tx) => {
+        for (const row of batch) {
+          await tx.run(UPSERT_ROW, [farmId, spec.entity, row.id, row.search, JSON.stringify(row.data)]);
+        }
+      });
+      saved = rows.length;
+      await control.onPartial?.();
+    }
     if (more && pages >= MAX_PAGES) throw new Error(`Too many pages of ${spec.entity}`);
   }
   stopIfCancelled();
@@ -312,10 +344,7 @@ export async function pullEntity(
   await db.transaction(async (tx) => {
     await tx.run('DELETE FROM cache_rows WHERE farm_id = ? AND entity = ?', [farmId, spec.entity]);
     for (const row of rows) {
-      await tx.run(
-        'INSERT OR REPLACE INTO cache_rows (farm_id, entity, id, search, data) VALUES (?, ?, ?, ?, ?)',
-        [farmId, spec.entity, row.id, row.search, JSON.stringify(row.data)],
-      );
+      await tx.run(UPSERT_ROW, [farmId, spec.entity, row.id, row.search, JSON.stringify(row.data)]);
     }
     await tx.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
       pulledAtKey(farmId, spec.entity),
