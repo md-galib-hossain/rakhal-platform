@@ -13731,6 +13731,10 @@
             "nullable": true,
             "type": "number"
           },
+          "dueCount": {
+            "description": "Animals of the whole round with this step late or due today.",
+            "type": "number"
+          },
           "key": {
             "type": "string"
           },
@@ -13746,7 +13750,8 @@
           "key",
           "stepNumber",
           "dayNumber",
-          "title"
+          "title",
+          "dueCount"
         ],
         "type": "object"
       },
@@ -14924,6 +14929,52 @@
         ],
         "type": "object"
       },
+      "HealthRoundRecordFailureDto": {
+        "properties": {
+          "cattleId": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId",
+          "cattleId",
+          "message"
+        ],
+        "type": "object"
+      },
+      "HealthRoundRecordResponseDto": {
+        "properties": {
+          "alreadyDone": {
+            "type": "number"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/HealthRoundRecordFailureDto"
+            },
+            "type": "array"
+          },
+          "recorded": {
+            "type": "number"
+          },
+          "remaining": {
+            "description": "Late or due-today steps still open, failed ones included.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "recorded",
+          "alreadyDone",
+          "failed",
+          "remaining"
+        ],
+        "type": "object"
+      },
       "HealthRoundRowDto": {
         "properties": {
           "animalCount": {
@@ -15232,6 +15283,84 @@
           "cattle",
           "healthPlan",
           "tasks"
+        ],
+        "type": "object"
+      },
+      "HealthSummaryResponseDto": {
+        "properties": {
+          "sick": {
+            "$ref": "#/components/schemas/HealthSummarySickDto"
+          },
+          "withholding": {
+            "$ref": "#/components/schemas/HealthSummaryWithholdingDto"
+          },
+          "work": {
+            "$ref": "#/components/schemas/HealthSummaryWorkDto"
+          }
+        },
+        "required": [
+          "sick",
+          "work",
+          "withholding"
+        ],
+        "type": "object"
+      },
+      "HealthSummarySickDto": {
+        "properties": {
+          "animals": {
+            "type": "number"
+          },
+          "cases": {
+            "description": "Open curative cases of active animals.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cases",
+          "animals"
+        ],
+        "type": "object"
+      },
+      "HealthSummaryWithholdingDto": {
+        "properties": {
+          "animals": {
+            "type": "number"
+          },
+          "meat": {
+            "description": "Animals with meat held.",
+            "type": "number"
+          },
+          "milk": {
+            "description": "Animals with milk held.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "animals",
+          "milk",
+          "meat"
+        ],
+        "type": "object"
+      },
+      "HealthSummaryWorkDto": {
+        "properties": {
+          "late": {
+            "description": "Rounds with a late step, plus late steps that are in no round.",
+            "type": "number"
+          },
+          "later": {
+            "description": "Running rounds with only future steps, plus future loose steps.",
+            "type": "number"
+          },
+          "today": {
+            "description": "Rounds with a step due today and none late, plus such loose steps.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "late",
+          "today",
+          "later"
         ],
         "type": "object"
       },
@@ -16084,6 +16213,69 @@
           "recordedBy",
           "createdAt",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "HealthWithholdingAnimalDto": {
+        "properties": {
+          "cattle": {
+            "$ref": "#/components/schemas/HealthWithholdingCattleDto"
+          },
+          "meatHeld": {
+            "type": "boolean"
+          },
+          "meatUntil": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "milkHeld": {
+            "type": "boolean"
+          },
+          "milkUntil": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "releasable": {
+            "description": "Every held date has passed; release each withdrawal id.",
+            "type": "boolean"
+          },
+          "withdrawalIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cattle",
+          "milkHeld",
+          "meatHeld",
+          "milkUntil",
+          "meatUntil",
+          "releasable",
+          "withdrawalIds"
+        ],
+        "type": "object"
+      },
+      "HealthWithholdingCattleDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tagNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tagNumber"
         ],
         "type": "object"
       },
@@ -20381,6 +20573,24 @@
         },
         "required": [
           "volumeReceivedL"
+        ],
+        "type": "object"
+      },
+      "RecordRoundStepDto": {
+        "properties": {
+          "columnKey": {
+            "type": "string"
+          },
+          "excludeCattleIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "columnKey"
         ],
         "type": "object"
       },
@@ -37451,6 +37661,31 @@
           },
           {
             "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "startDate",
+                "urgency"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "enum": [
+                "late",
+                "today",
+                "later"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": true,
             "schema": {
@@ -37730,6 +37965,66 @@
                     "success",
                     "data",
                     "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/rounds/{roundKey}/record": {
+      "post": {
+        "operationId": "HealthController_recordRoundStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRoundStepDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/HealthRoundRecordResponseDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -38124,6 +38419,47 @@
                     "success",
                     "data",
                     "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/summary": {
+      "get": {
+        "operationId": "HealthController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/HealthSummaryResponseDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -38894,6 +39230,103 @@
                   "required": [
                     "success",
                     "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/withholding": {
+      "get": {
+        "operationId": "HealthController_withholding",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "milk",
+                "meat"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "required": true,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/HealthWithholdingAnimalDto"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/CursorPageMetaDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
                   ],
                   "type": "object"
                 }

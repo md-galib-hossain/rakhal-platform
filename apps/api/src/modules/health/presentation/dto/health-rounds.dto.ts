@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsNotEmpty,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -34,6 +35,17 @@ export class RoundsQueryDto extends CursorPaginationQueryDto {
   @IsOptional()
   @IsString()
   healthPlanId?: string;
+
+  /** `urgency` = late rounds first, then due today, then by next due date, finished last (`sortOrder` is ignored).
+   * Default `startDate`. */
+  @IsOptional()
+  @IsIn(['startDate', 'urgency'])
+  sort?: 'startDate' | 'urgency';
+
+  /** Only rounds with a late step / a step due today and none late / only future steps. */
+  @IsOptional()
+  @IsIn(['late', 'today', 'later'])
+  bucket?: 'late' | 'today' | 'later';
 }
 
 /** `GET /health/rounds/:roundKey/grid` (RAKHAL-472). Pages by animal (limit ≤100), most urgent animal first. */
@@ -52,6 +64,21 @@ export class AddRoundAnimalsDto {
   @ArrayMaxSize(100)
   @IsString({ each: true })
   cattleIds!: string[];
+}
+
+/** `POST /health/rounds/:roundKey/record` — record one step for every animal that has it late or due today. */
+export class RecordRoundStepDto {
+  /** `columns[].key` of the round grid. */
+  @IsString()
+  @IsNotEmpty()
+  columnKey!: string;
+
+  /** Animals to leave out. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsString({ each: true })
+  excludeCattleIds?: string[];
 }
 
 /** Body of the undo routes (`POST /health/rounds/:roundKey/cancel`, `POST /health/treatments/:id/void`): why it is undone. */

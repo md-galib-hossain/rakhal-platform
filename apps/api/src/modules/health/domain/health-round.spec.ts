@@ -4,6 +4,7 @@ import {
   cellState,
   GridRunFact,
   parseRoundKey,
+  roundBucket,
   RoundTaskFact,
   summarizeRound,
   treatmentRoundKey,
@@ -245,5 +246,47 @@ describe('buildRoundGrid — edge cases', () => {
       NOW,
     );
     expect(grid.rows[0].cells).toEqual({});
+  });
+});
+
+describe('roundBucket', () => {
+  const round = (
+    stepsOverdue: number,
+    stepsDueToday: number,
+    nextDueDate: string | null,
+  ) => roundBucket({ stepsOverdue, stepsDueToday, nextDueDate });
+
+  it('takes the most urgent step, and nothing for a finished round', () => {
+    expect(round(1, 2, '2026-10-01')).toBe('late');
+    expect(round(0, 2, '2026-10-02')).toBe('today');
+    expect(round(0, 0, '2026-10-05')).toBe('later');
+    expect(round(0, 0, null)).toBeNull();
+  });
+});
+
+describe('grid column due counts', () => {
+  const run = (runKey: string): GridRunFact => ({
+    runKey,
+    runType: 'ENROLLMENT',
+    healthCaseId: null,
+    planEnrollmentId: runKey,
+    caseCode: null,
+    cattle: { id: runKey, name: null, tagNumber: runKey },
+  });
+
+  it('counts the animals with the step late or due today', () => {
+    const { columns } = buildRoundGrid(
+      [run('a'), run('b'), run('c'), run('d')],
+      [
+        task({ runKey: 'a', due: -1 }),
+        task({ runKey: 'b', due: 0 }),
+        task({ runKey: 'c', due: 3 }),
+        task({ runKey: 'd', due: -1, live: false }),
+      ],
+      [{ dayNumber: 0, title: 'Dose' }],
+      TZ,
+      NOW,
+    );
+    expect(columns.map((c) => c.dueCount)).toEqual([2]);
   });
 });

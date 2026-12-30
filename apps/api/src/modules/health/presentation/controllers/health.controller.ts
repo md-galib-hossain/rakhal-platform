@@ -62,10 +62,14 @@ import {
 } from '../dto/health-query.dto';
 import {
   AddRoundAnimalsDto,
+  RecordRoundStepDto,
   RoundGridQueryDto,
   RoundsQueryDto,
   UndoReasonDto,
 } from '../dto/health-rounds.dto';
+import { WithholdingQueryDto } from '../dto/health-withholding.dto';
+import { HealthSummaryService } from '../../application/services/health-summary.service';
+import { HealthWithholdingService } from '../../application/services/health-withholding.service';
 import {
   ApiBearerAuth,
   ApiExtraModels,
@@ -97,7 +101,10 @@ import {
   HealthRoundAddAnimalsResponseDto,
   HealthRoundCancelResponseDto,
   HealthRoundGridDto,
+  HealthRoundRecordResponseDto,
   HealthRoundRowDto,
+  HealthSummaryResponseDto,
+  HealthWithholdingAnimalDto,
   HealthTaskCalendarDayDto,
   HealthTaskListItemDto,
   HealthTaskResponseDto,
@@ -129,6 +136,8 @@ export class HealthController {
     private readonly outcomesService: HealthOutcomesService,
     private readonly planStatsService: HealthPlanStatsService,
     private readonly roundsService: HealthRoundsService,
+    private readonly summaryService: HealthSummaryService,
+    private readonly withholdingService: HealthWithholdingService,
     private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -137,6 +146,25 @@ export class HealthController {
   @ApiEnvelopeResponse(HealthDashboardResponseDto)
   dashboard(@CurrentFarmId() farmId: string) {
     return this.healthService.getHealthDashboard(farmId);
+  }
+
+  /** The three numbers on top of the Healthcare screen: sick now, work waiting, animals under withholding. */
+  @Get('summary')
+  @RequirePermission('healthcare.read')
+  @ApiEnvelopeResponse(HealthSummaryResponseDto)
+  summary(@CurrentFarmId() farmId: string) {
+    return this.summaryService.getSummary(farmId);
+  }
+
+  /** Active animals whose milk or meat is still held, one row per animal, soonest to be free first. */
+  @Get('withholding')
+  @RequirePermission('healthcare.read')
+  @ApiPaginatedResponse(HealthWithholdingAnimalDto)
+  withholding(
+    @CurrentFarmId() farmId: string,
+    @Query() query: WithholdingQueryDto,
+  ) {
+    return this.withholdingService.list(farmId, query);
   }
 
   /** RAKHAL-467: what was the sickness, what did we do, what was the result — over the cases opened in the last
@@ -426,6 +454,20 @@ export class HealthController {
     @Body() dto: AddRoundAnimalsDto,
   ) {
     return this.roundsService.addAnimals(farmId, userId, roundKey, dto);
+  }
+
+  /** Record one step for every animal of the round that has it late or due today (200 animals per call). */
+  @Post('rounds/:roundKey/record')
+  @HttpCode(200)
+  @RequirePermission('healthcare.log-treatment')
+  @ApiEnvelopeResponse(HealthRoundRecordResponseDto)
+  recordRoundStep(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @Param('roundKey') roundKey: string,
+    @Body() dto: RecordRoundStepDto,
+  ) {
+    return this.roundsService.recordStep(farmId, userId, roundKey, dto);
   }
 
   /** Undo a whole application (every animal of the round) as a mistake: doses reversed, steps deleted. */

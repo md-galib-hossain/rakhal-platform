@@ -135,6 +135,18 @@ export function summarizeRound(
   };
 }
 
+export type RoundBucket = 'late' | 'today' | 'later';
+
+/** Where a round sits in the work list: any late step, else any step due today, else a future one. `null` = nothing
+ * left to do (finished). */
+export function roundBucket(
+  round: Pick<RoundSummary, 'stepsOverdue' | 'stepsDueToday' | 'nextDueDate'>,
+): RoundBucket | null {
+  if (round.stepsOverdue > 0) return 'late';
+  if (round.stepsDueToday > 0) return 'today';
+  return round.nextDueDate ? 'later' : null;
+}
+
 export interface GridStepFact {
   dayNumber: number;
   title: string;
@@ -155,6 +167,8 @@ export interface GridColumn {
   stepNumber: number | null;
   dayNumber: number | null;
   title: string;
+  /** Animals of the whole round with this step due today or late. */
+  dueCount: number;
 }
 
 export interface GridCell {
@@ -193,6 +207,7 @@ export function buildRoundGrid(
     stepNumber: i + 1,
     dayNumber: step.dayNumber,
     title: step.title,
+    dueCount: 0,
   }));
   const columnOf = (task: RoundTaskFact): string => {
     if (
@@ -209,6 +224,7 @@ export function buildRoundGrid(
         stepNumber: null,
         dayNumber: null,
         title: task.title,
+        dueCount: 0,
       });
     }
     return key;
@@ -236,6 +252,13 @@ export function buildRoundGrid(
     };
     if (isDueState(state)) row.dueCount += 1;
     if (state === 'overdue') row.overdueCount += 1;
+  }
+
+  for (const column of columns) {
+    column.dueCount = [...rows.values()].filter((row) => {
+      const cell = row.cells[column.key];
+      return cell !== undefined && isDueState(cell.state);
+    }).length;
   }
 
   const label = (row: GridRow) => row.cattle.name ?? row.cattle.tagNumber;

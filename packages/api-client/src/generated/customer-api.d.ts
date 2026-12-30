@@ -3283,6 +3283,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/rounds/{roundKey}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["HealthController_recordRoundStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/safety-withdrawals": {
         parameters: {
             query?: never;
@@ -3339,6 +3355,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["HealthController_sickBay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HealthController_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3469,6 +3501,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["HealthController_voidTreatment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/withholding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HealthController_withholding"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9786,6 +9834,8 @@ export interface components {
         };
         HealthGridColumnDto: {
             dayNumber: number | null;
+            /** @description Animals of the whole round with this step late or due today. */
+            dueCount: number;
             key: string;
             stepNumber: number | null;
             title: string;
@@ -10080,6 +10130,18 @@ export interface components {
             id: string;
             name: string;
         };
+        HealthRoundRecordFailureDto: {
+            cattleId: string;
+            message: string;
+            taskId: string;
+        };
+        HealthRoundRecordResponseDto: {
+            alreadyDone: number;
+            failed: components["schemas"]["HealthRoundRecordFailureDto"][];
+            recorded: number;
+            /** @description Late or due-today steps still open, failed ones included. */
+            remaining: number;
+        };
         HealthRoundRowDto: {
             animalCount: number;
             healthPlan: components["schemas"]["HealthRoundPlanRefDto"];
@@ -10154,6 +10216,31 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             withdrawalDaysLeft: number | null;
+        };
+        HealthSummaryResponseDto: {
+            sick: components["schemas"]["HealthSummarySickDto"];
+            withholding: components["schemas"]["HealthSummaryWithholdingDto"];
+            work: components["schemas"]["HealthSummaryWorkDto"];
+        };
+        HealthSummarySickDto: {
+            animals: number;
+            /** @description Open curative cases of active animals. */
+            cases: number;
+        };
+        HealthSummaryWithholdingDto: {
+            animals: number;
+            /** @description Animals with meat held. */
+            meat: number;
+            /** @description Animals with milk held. */
+            milk: number;
+        };
+        HealthSummaryWorkDto: {
+            /** @description Rounds with a late step, plus late steps that are in no round. */
+            late: number;
+            /** @description Running rounds with only future steps, plus future loose steps. */
+            later: number;
+            /** @description Rounds with a step due today and none late, plus such loose steps. */
+            today: number;
         };
         HealthTaskCalendarDayDto: {
             /** @description Task count per HealthTaskStatus that has tasks that day. */
@@ -10362,6 +10449,23 @@ export interface components {
             temperature: string | null;
             /** Format: date-time */
             updatedAt: string;
+        };
+        HealthWithholdingAnimalDto: {
+            cattle: components["schemas"]["HealthWithholdingCattleDto"];
+            meatHeld: boolean;
+            /** Format: date-time */
+            meatUntil: string | null;
+            milkHeld: boolean;
+            /** Format: date-time */
+            milkUntil: string | null;
+            /** @description Every held date has passed; release each withdrawal id. */
+            releasable: boolean;
+            withdrawalIds: string[];
+        };
+        HealthWithholdingCattleDto: {
+            id: string;
+            name: string | null;
+            tagNumber: string;
         };
         /** @enum {string} */
         HerdStatus: "ACTIVE" | "SOLD" | "CULLED" | "DECEASED";
@@ -11457,6 +11561,10 @@ export interface components {
         RecordReceiptDto: {
             driverName?: string;
             volumeReceivedL: number;
+        };
+        RecordRoundStepDto: {
+            columnKey: string;
+            excludeCattleIds?: string[];
         };
         RecordStarterFeedDto: {
             amountG?: number;
@@ -18712,11 +18820,13 @@ export interface operations {
     HealthController_getRounds: {
         parameters: {
             query: {
+                bucket?: "late" | "today" | "later";
                 cursor?: string;
                 healthPlanId?: string;
                 kind?: "TREATMENT" | "PREVENTION" | "BREEDING";
                 limit: components["schemas"]["Object"];
                 search?: string;
+                sort?: "startDate" | "urgency";
                 sortOrder: "asc" | "desc";
                 status?: "RUNNING" | "FINISHED";
             };
@@ -18823,6 +18933,35 @@ export interface operations {
                     "application/json": {
                         data: components["schemas"]["HealthRoundGridDto"];
                         meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    HealthController_recordRoundStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordRoundStepDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["HealthRoundRecordResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -18941,6 +19080,29 @@ export interface operations {
                     "application/json": {
                         data: components["schemas"]["HealthSickBayItemDto"][];
                         meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    HealthController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["HealthSummaryResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -19210,6 +19372,35 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["VoidTreatmentResponseDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    HealthController_withholding: {
+        parameters: {
+            query: {
+                cursor?: string;
+                kind?: "milk" | "meat";
+                limit: components["schemas"]["Object"];
+                sortOrder: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["HealthWithholdingAnimalDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
