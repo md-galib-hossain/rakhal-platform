@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
   HealthCaseStatus,
+  HealthTaskStatus,
   HerdStatus,
   PlanEnrollmentStatus,
   Prisma,
@@ -17,12 +19,15 @@ import {
   decodeCursor,
   encodeCursor,
 } from 'src/common/pagination';
+import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import {
   applicationRoundKey,
   buildRoundGrid,
   GridRunFact,
+  isDueState,
   parseRoundKey,
+  roundBucket,
   RoundSummary,
   RoundTaskFact,
   summarizeRound,
@@ -31,6 +36,7 @@ import {
 import { planKind, PlanKind } from '../../domain/health-plan-stats';
 import {
   AddRoundAnimalsDto,
+  RecordRoundStepDto,
   RoundGridQueryDto,
   RoundsQueryDto,
 } from '../../presentation/dto/health-rounds.dto';
@@ -42,6 +48,15 @@ const OPEN_CASE_STATUSES: HealthCaseStatus[] = [
   HealthCaseStatus.IMPROVING,
   HealthCaseStatus.WORSENING,
   HealthCaseStatus.STABLE,
+];
+
+/** Most animals one record call writes; the rest are reported in `remaining`. */
+const RECORD_BATCH = 200;
+
+const OPEN_STEP_STATUSES: HealthTaskStatus[] = [
+  HealthTaskStatus.PENDING,
+  HealthTaskStatus.RESCHEDULED,
+  HealthTaskStatus.OVERDUE,
 ];
 
 const PLAN_SELECT = {
@@ -112,16 +127,33 @@ export class HealthRoundsService {
     private readonly prisma: PrismaService,
     private readonly clock: FarmClockService,
     private readonly health: HealthService,
+    private readonly log: LoggerService,
   ) {}
 
   async list(
     farmId: string,
     query: RoundsQueryDto,
   ): Promise<CursorPage<RoundRow>> {
+    const urgent = query.sort === 'urgency';
+    const sortKey = urgent ? urgencySortKey : roundSortKey;
+    const compare = urgent ? urgencyCompare : roundCompare(query);
+    const rows = (await this.allRounds(farmId, query)).rows.filter(
+      (row) =>
+        (!query.status || row.status === query.status) &&
+        (!query.bucket || roundBucket(row) === query.bucket),
+    );
+    rows.sort((a, b) => compare(sortKey(a), sortKey(b)));
+    return keysetPage(rows, compare, query, sortKey);
+  }
+
+  /** Every round of the farm (or of the matching protocols), unsorted, and the ids of the steps inside them. */
+  async allRounds(
+    farmId: string,
+    query: Pick<RoundsQueryDto, 'healthPlanId' | 'search' | 'kind'> = {},
+  ): Promise<{ rows: RoundRow[]; taskIds: Set<string> }> {
     const timezone = await this.clock.timezone(farmId);
     const now = new Date();
     const dayOf = (d: Date) => localDateIso(timezone, d);
-    const compare = roundCompare(query);
 
     const plans = (
       await this.prisma.healthPlan.findMany({
@@ -135,7 +167,7 @@ export class HealthRoundsService {
         select: PLAN_SELECT,
       })
     ).filter((plan) => !query.kind || planKind(plan.category) === query.kind);
-    if (plans.length === 0) return keysetPage<RoundRow>([], compare, query);
+    if (plans.length === 0) return { rows: [], taskIds: new Set() };
 
     const planIds = plans.map((plan) => plan.id);
     const [applications, enrollments, cases, tasks] = await Promise.all([
@@ -230,19 +262,18 @@ export class HealthRoundsService {
       draft.tasks.push(toFact(task, runId, liveOfRun.get(runId) ?? false));
     }
 
-    const rows: RoundRow[] = [...drafts.values()]
-      .map((draft) => ({
+    const all = [...drafts.values()];
+    return {
+      rows: all.map((draft) => ({
         roundKey: draft.key,
         healthPlan: draft.plan,
         kind: planKind(draft.plan.category),
         startDate: draft.startDate,
         animalCount: draft.cattleIds.size,
         ...summarizeRound(draft.tasks, timezone, now, dayOf),
-      }))
-      .filter((row) => !query.status || row.status === query.status);
-
-    rows.sort((a, b) => compare(roundSortKey(a), roundSortKey(b)));
-    return keysetPage(rows, compare, query, roundSortKey);
+      })),
+      taskIds: new Set(all.flatMap((draft) => draft.tasks.map((t) => t.id))),
+    };
   }
 
   /**
@@ -434,7 +465,8 @@ export class HealthRoundsService {
     );
   }
 
-  async grid(farmId: string, roundKey: string, query: RoundGridQueryDto) {
+  /** The whole grid of one round: every animal, unpaged, most urgent first. */
+  private async loadRound(farmId: string, roundKey: string) {
     const parts = parseRoundKey(roundKey);
     if (!parts) throw new NotFoundException('Round not found');
     const timezone = await this.clock.timezone(farmId);
@@ -575,6 +607,31 @@ export class HealthRoundsService {
       timezone,
       now,
     );
+    return {
+      plan,
+      startDate,
+      runs,
+      facts,
+      columns,
+      rows,
+      timezone,
+      now,
+      dayOf,
+    };
+  }
+
+  async grid(farmId: string, roundKey: string, query: RoundGridQueryDto) {
+    const {
+      plan,
+      startDate,
+      runs,
+      facts,
+      columns,
+      rows,
+      timezone,
+      now,
+      dayOf,
+    } = await this.loadRound(farmId, roundKey);
     const shown = query.dueOnly ? rows.filter((row) => row.dueCount > 0) : rows;
     const items = shown.map((row) => ({
       runKey: row.runKey,
@@ -614,6 +671,103 @@ export class HealthRoundsService {
       },
       meta: page.meta,
     };
+  }
+
+  /**
+   * Records one step of a round for every animal that has it late or due today. Each animal goes through the same path
+   * as a single completion (its own transaction, once only), so a failure leaves the others recorded and the call is
+   * safe to send again.
+   */
+  async recordStep(
+    farmId: string,
+    userId: string,
+    roundKey: string,
+    dto: RecordRoundStepDto,
+  ) {
+    const { columns, rows } = await this.loadRound(farmId, roundKey);
+    if (!columns.some((c) => c.key === dto.columnKey)) {
+      throw new BadRequestException('This round has no such step');
+    }
+    const excluded = new Set(dto.excludeCattleIds ?? []);
+    const steps = rows.flatMap((row) => {
+      const cell = row.cells[dto.columnKey];
+      return cell && !excluded.has(row.cattle.id)
+        ? [{ ...cell, cattleId: row.cattle.id }]
+        : [];
+    });
+    const due = steps.filter((step) => isDueState(step.state));
+
+    let recorded = 0;
+    let doneElsewhere = 0;
+    const failed: { taskId: string; cattleId: string; message: string }[] = [];
+    for (const { taskId, cattleId } of due.slice(0, RECORD_BATCH)) {
+      try {
+        if (await this.recordOne(farmId, userId, taskId)) recorded += 1;
+        else doneElsewhere += 1;
+      } catch (error) {
+        this.log.warn('Round step not fully recorded', {
+          farmId,
+          taskId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        // The dose may have committed before a later side effect (cost, notice) failed.
+        const after = await this.prisma.healthTask.findFirst({
+          where: { id: taskId, farmId },
+          select: { status: true },
+        });
+        if (after?.status === HealthTaskStatus.COMPLETED) recorded += 1;
+        else {
+          failed.push({
+            taskId,
+            cattleId,
+            message:
+              error instanceof HttpException
+                ? error.message
+                : 'Could not record this step',
+          });
+        }
+      }
+    }
+    return {
+      recorded,
+      alreadyDone:
+        steps.filter((step) => step.state === 'done').length + doneElsewhere,
+      failed,
+      remaining: due.length - recorded - doneElsewhere,
+    };
+  }
+
+  /** `true` = this call completed the step, `false` = it already was. */
+  private async recordOne(
+    farmId: string,
+    userId: string,
+    taskId: string,
+  ): Promise<boolean> {
+    const task = await this.prisma.healthTask.findFirst({
+      where: { id: taskId, farmId, deletedAt: null },
+      select: {
+        status: true,
+        medicineId: true,
+        medicineName: true,
+        healthCaseId: true,
+      },
+    });
+    if (!task) throw new NotFoundException('Health task not found');
+    if (task.status === HealthTaskStatus.COMPLETED) return false;
+    if (!OPEN_STEP_STATUSES.includes(task.status)) {
+      throw new BadRequestException('This step is no longer open');
+    }
+    // Same split as the apps make for one step: with a medicine the dose is recorded, without one it is ticked off.
+    if (task.medicineId || task.medicineName) {
+      const result = task.healthCaseId
+        ? await this.health.logTreatment(farmId, userId, task.healthCaseId, {
+            healthTaskId: taskId,
+          })
+        : await this.health.logTaskTreatment(farmId, userId, taskId, {});
+      return !('alreadyCompleted' in result);
+    }
+    await this.health.completeTask(farmId, userId, taskId);
+    return true;
   }
 }
 
@@ -665,6 +819,26 @@ const roundSortKey = (row: RoundRow): SortKey => ({
   id: row.roundKey,
   startDate: row.startDate,
 });
+
+const URGENCY = { late: 0, today: 1, later: 2 } as const;
+
+const urgencySortKey = (row: RoundRow): SortKey => {
+  const bucket = roundBucket(row);
+  return {
+    id: row.roundKey,
+    rank: bucket ? URGENCY[bucket] : 3,
+    next: row.nextDueDate ?? '9999-12-31',
+  };
+};
+
+/** Late, due today, later, finished; inside each the earliest open step first. */
+function urgencyCompare(a: SortKey, b: SortKey): number {
+  return (
+    Number(a.rank) - Number(b.rank) ||
+    String(a.next).localeCompare(String(b.next)) ||
+    a.id.localeCompare(b.id)
+  );
+}
 
 /** Newest round first by default (`sortOrder=asc` flips it); the round key breaks ties. */
 function roundCompare(query: Pick<RoundsQueryDto, 'sortOrder'>) {

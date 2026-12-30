@@ -16,6 +16,8 @@ import { HealthCycleService } from './application/services/health-cycle.service'
 import { HealthOutcomesService } from './application/services/health-outcomes.service';
 import { HealthPlanStatsService } from './application/services/health-plan-stats.service';
 import { HealthRoundsService } from './application/services/health-rounds.service';
+import { HealthSummaryService } from './application/services/health-summary.service';
+import { HealthWithholdingService } from './application/services/health-withholding.service';
 import { HealthStepSourceResolver } from './application/resolvers/health-step-source.resolver';
 import { HealthStepNotificationProducer } from './application/resolvers/health-step-notification.producer';
 import { CattleHealthController } from './presentation/controllers/cattle-health.controller';
@@ -49,6 +51,8 @@ import { PurchasingModule } from '../purchasing/purchasing.module';
     HealthOutcomesService,
     HealthPlanStatsService,
     HealthRoundsService,
+    HealthSummaryService,
+    HealthWithholdingService,
     // RAKHAL-497 (Notifications v2): health steps as a schedule source; inert while NV2_ENABLED is off.
     HealthStepSourceResolver,
     HealthStepNotificationProducer,

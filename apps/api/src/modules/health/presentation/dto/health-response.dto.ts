@@ -22,6 +22,8 @@ import type { HealthOutcomesService } from '../../application/services/health-ou
 import type { HealthRoundsService } from '../../application/services/health-rounds.service';
 import type { PlanStats } from '../../domain/health-plan-stats';
 import type { HealthService } from '../../application/services/health.service';
+import type { HealthSummaryService } from '../../application/services/health-summary.service';
+import type { HealthWithholdingService } from '../../application/services/health-withholding.service';
 
 /**
  * Documented response shapes for the health routes typed under RD-140. Each class mirrors what the
@@ -875,11 +877,91 @@ export class HealthRoundRowDto {
   status!: 'RUNNING' | 'FINISHED';
 }
 
+export class HealthSummarySickDto {
+  @ApiProperty({ description: 'Open curative cases of active animals.' })
+  cases!: number;
+  @ApiProperty() animals!: number;
+}
+
+export class HealthSummaryWorkDto {
+  @ApiProperty({
+    description:
+      'Rounds with a late step, plus late steps that are in no round.',
+  })
+  late!: number;
+  @ApiProperty({
+    description:
+      'Rounds with a step due today and none late, plus such loose steps.',
+  })
+  today!: number;
+  @ApiProperty({
+    description:
+      'Running rounds with only future steps, plus future loose steps.',
+  })
+  later!: number;
+}
+
+export class HealthSummaryWithholdingDto {
+  @ApiProperty() animals!: number;
+  @ApiProperty({ description: 'Animals with milk held.' }) milk!: number;
+  @ApiProperty({ description: 'Animals with meat held.' }) meat!: number;
+}
+
+export class HealthSummaryResponseDto {
+  @ApiProperty({ type: () => HealthSummarySickDto })
+  sick!: HealthSummarySickDto;
+  @ApiProperty({ type: () => HealthSummaryWorkDto })
+  work!: HealthSummaryWorkDto;
+  @ApiProperty({ type: () => HealthSummaryWithholdingDto })
+  withholding!: HealthSummaryWithholdingDto;
+}
+
+export class HealthWithholdingCattleDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+  @ApiProperty() tagNumber!: string;
+}
+
+export class HealthWithholdingAnimalDto {
+  @ApiProperty({ type: () => HealthWithholdingCattleDto })
+  cattle!: HealthWithholdingCattleDto;
+  @ApiProperty() milkHeld!: boolean;
+  @ApiProperty() meatHeld!: boolean;
+  @ApiProperty({ ...DATE_TIME, nullable: true }) milkUntil!: Date | null;
+  @ApiProperty({ ...DATE_TIME, nullable: true }) meatUntil!: Date | null;
+  @ApiProperty({
+    description: 'Every held date has passed; release each withdrawal id.',
+  })
+  releasable!: boolean;
+  @ApiProperty({ type: [String] }) withdrawalIds!: string[];
+}
+
+export class HealthRoundRecordFailureDto {
+  @ApiProperty() taskId!: string;
+  @ApiProperty() cattleId!: string;
+  @ApiProperty() message!: string;
+}
+
+export class HealthRoundRecordResponseDto {
+  @ApiProperty() recorded!: number;
+  @ApiProperty() alreadyDone!: number;
+  @ApiProperty({ type: () => [HealthRoundRecordFailureDto] })
+  failed!: HealthRoundRecordFailureDto[];
+  @ApiProperty({
+    description: 'Late or due-today steps still open, failed ones included.',
+  })
+  remaining!: number;
+}
+
 export class HealthGridColumnDto {
   @ApiProperty() key!: string;
   @ApiProperty({ type: Number, nullable: true }) stepNumber!: number | null;
   @ApiProperty({ type: Number, nullable: true }) dayNumber!: number | null;
   @ApiProperty() title!: string;
+  @ApiProperty({
+    description: 'Animals of the whole round with this step late or due today.',
+  })
+  dueCount!: number;
 }
 
 export class HealthGridCellDto {
@@ -1001,6 +1083,19 @@ export type HealthShapeGuards = [
     Ret<'getPlanRuns'> extends CursorPage<HealthPlanRunDto> ? true : false
   >,
   Assert<Same<RoundsRet<'cancelRound'>, HealthRoundCancelResponseDto>>,
+  Assert<Same<RoundsRet<'recordStep'>, HealthRoundRecordResponseDto>>,
+  Assert<
+    Same<
+      Awaited<ReturnType<HealthSummaryService['getSummary']>>,
+      HealthSummaryResponseDto
+    >
+  >,
+  Assert<
+    Same<
+      Awaited<ReturnType<HealthWithholdingService['list']>>,
+      CursorPage<HealthWithholdingAnimalDto>
+    >
+  >,
   Assert<
     RoundsRet<'addAnimals'> extends HealthRoundAddAnimalsResponseDto
       ? true
