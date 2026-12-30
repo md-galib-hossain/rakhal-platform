@@ -1,12 +1,12 @@
 ---
 id: E2E-FARMS
 title: API e2e specs never write into a farm they did not create
-status: review
+status: done
 agent: claude-e2e-farms
 harness: claude-code
 branch: fix/e2e-own-farms
 started: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 paths:
   - apps/api/test/rakhal-339-sale.e2e-spec.ts
   - apps/api/test/sell-inventory.e2e-spec.ts
