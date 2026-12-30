@@ -20,6 +20,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Drag inside a Modal does nothing (claim the touch at start): UI25
 
 ## Bangla text and large font (mobile)
+- Badge text missing from a card's screen-reader label: T4-S3 (2026-12-30)
 - Last word missing in a badge, chip or tag: T-20261217-galib-03, T-20261224-galib-16, T4-FIX
 - Last word missing in a header, label or button: T-20261218-claude-06, T-20261222-galib-06, T-20261224-galib-13, T-20261226-galib-01 (settings)
 - Label growth broke a content-sized button: T-20261222-galib-09

@@ -307,3 +307,28 @@ Pixel 8 emulator, Expo Go, API and Metro from the branch (5105, 8083), owner acc
 - Fixed from this run: the score and badge rows painted over the card's rounded border.
 - Not run: camera capture, the farm (logo) picture, saving the edit sheet, manager and worker accounts, offline, TalkBack.
 - Seen once: an "Uncaught Error: Cannot find native module 'ExpoApplication'" log box from `expo-notifications` on the first open; it did not return after a force-stop.
+
+1. Open a case: Log treatment and Health update need `healthcare.log-treatment`, Close case needs `healthcare.close-case`; a closed case offers none.
+2. Log treatment with an inventory medicine: stock and unit show, the save button stays above the keyboard, the timeline gains the entry. Ask for more than is in stock: the server's reason shows and the form stays.
+3. Log two medicines with a vet fee: two timeline entries, one fee.
+4. Health update: temperature and progress are required; the case badge follows the progress.
+5. Close as recovered: the case leaves the open list and a toast names the animal.
+6. Record a death: the second confirmation appears and nothing is sent before it.
+7. Stop the API and open an action: the offline notice shows and Save is disabled.
+8. Bangla, dark theme, 200% font on the three sheets; TalkBack once (new buttons and chips).
+
+## Protocol rounds (T4-S3)
+
+Healthcare, "Protocol rounds". Use a demo farm and a protocol applied to test animals only.
+
+1. "Needs work" lists rounds with late or due steps, "Upcoming" the rest, "Finished" the closed ones.
+2. Open a round: one card per animal, each step with its state as text and colour.
+3. Tap a due step, Record: the step turns Done and stock drops by the step's dose. A future step offers only Move and Skip.
+4. "Record all due" (shown when 2 or more animals are due on a step) asks first, then records them one by one.
+5. Move to another day and Skip, each with an optional reason.
+6. Cancel round asks first. Only cancel a round you applied yourself.
+7. Offline: a notice shows and Save, Record all and Cancel round are disabled.
+8. Repeat in Bangla, dark theme and 200% font.
+
+Checked on the Pixel 8 emulator 2026-12-30 (Demo Farm, API built from the branch), on a test plan with no medicine: lists, round grid, Skip with a reason (keyboard under the field), Record all due, Move with the date picker, Cancel round; dark at 200% font and Bangla (read only). Card labels read from `uiautomator dump`.
+NOT run on a device: recording a dose that draws stock, a single Record from the step sheet, the Finished tab, offline, a worker login, the next page of a large round, TalkBack with swipes, iOS.
