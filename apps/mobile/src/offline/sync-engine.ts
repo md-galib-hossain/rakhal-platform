@@ -2,7 +2,7 @@ import { NetworkError } from '@rakhal/api-client';
 import { backoffDelayMs } from './backoff.ts';
 import { claimDatabase, clearLocalData } from './owner.ts';
 import { createOutbox, type EnqueueInput, type OutboxCounts, type OutboxRow } from './outbox.ts';
-import { buildPullSpecs, lastPulledAt, pullEntity, writeHerdStatusSnapshot, type ApiGetter } from './pull.ts';
+import { buildPullSpecs, isPartial, lastPulledAt, pullEntity, writeHerdStatusSnapshot, type ApiGetter } from './pull.ts';
 import { sendRow, type ApiRequester } from './sender.ts';
 import type { SqlDb } from './sql-db.ts';
 
@@ -11,6 +11,8 @@ export type SyncState = 'idle' | 'syncing' | 'offline' | 'paused';
 export interface SyncSnapshot extends OutboxCounts {
   /** Goes up each time the herd cache is rewritten. */
   herdVersion?: number;
+  /** The first herd download is not finished: the cached list holds only part of the farm's animals. */
+  herdPartial?: boolean;
   state: SyncState;
   /** When the working set was last pulled successfully (device clock). */
   lastSyncedAt: number | null;
@@ -75,6 +77,7 @@ export function createSyncEngine(deps: EngineDeps) {
   let lastSyncedAt: number | null = null;
   let lastPullAt: number | null = null;
   let herdVersion = 0;
+  let herdPartial = false;
   let nextRetryAt: number | null = null;
   let counts: OutboxCounts = { waiting: 0, failed: 0, conflict: 0 };
   let timer: unknown = null;
@@ -86,7 +89,7 @@ export function createSyncEngine(deps: EngineDeps) {
   let recovered = false;
 
   const listeners = new Set<() => void>();
-  const build = (): SyncSnapshot => ({ ...counts, state, lastSyncedAt, lastError, nextRetryAt, herdVersion });
+  const build = (): SyncSnapshot => ({ ...counts, state, lastSyncedAt, lastError, nextRetryAt, herdVersion, herdPartial });
   let snapshot = build();
 
   async function publish(): Promise<void> {
@@ -169,9 +172,18 @@ export function createSyncEngine(deps: EngineDeps) {
         await pullEntity(deps.api, deps.db, farmId, spec, now(), {
           pause: (ms) => new Promise<void>((resolve) => timers.set(resolve, ms)),
           cancelled: () => stopped,
+          onPartial:
+            spec.entity === 'cattle'
+              ? async () => {
+                  herdPartial = true;
+                  herdVersion += 1;
+                  await publish();
+                }
+              : undefined,
         });
         // The herd list shows these rows now, not when the whole pull ends (or never, if another route fails).
         if (spec.entity === 'cattle') {
+          herdPartial = false;
           herdVersion += 1;
           await publish();
         }
@@ -266,6 +278,7 @@ export function createSyncEngine(deps: EngineDeps) {
     async start(): Promise<void> {
       await claimDatabase(deps.db, userId);
       lastSyncedAt = await lastPulledAt(deps.db, farmId);
+      herdPartial = await isPartial(deps.db, farmId, 'cattle');
       await publish();
       await kick({ pull: true });
     },
@@ -324,6 +337,7 @@ export function createSyncEngine(deps: EngineDeps) {
       clearTimer();
       await clearLocalData(deps.db);
       lastSyncedAt = null;
+      herdPartial = false;
       await publish();
     },
 

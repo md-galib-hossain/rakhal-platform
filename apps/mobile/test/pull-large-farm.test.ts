@@ -53,3 +53,29 @@ test('a pull cancelled while waiting writes nothing', async () => {
 
   assert.equal((await readCache(db, 'farm', 'cattle')).length, 0);
 });
+
+test('a first download saves rows while later pages are still coming', async () => {
+  const db = await freshDb();
+  const seen: number[] = [];
+
+  await pullEntity(pagedApi(25, 0).api, db, 'farm', cattle, NOW, {
+    onPartial: async () => void seen.push((await readCache(db, 'farm', 'cattle')).length),
+  });
+
+  // After the first page, then every tenth: reading the whole list back after each page is too much work.
+  assert.deepEqual(seen, [1, 11, 21]);
+  assert.equal((await readCache(db, 'farm', 'cattle')).length, 25);
+});
+
+test('a refresh of an already downloaded herd never writes part of it', async () => {
+  const db = await freshDb();
+  await pullEntity(pagedApi(2, 0).api, db, 'farm', cattle, NOW);
+  let partials = 0;
+
+  await assert.rejects(
+    pullEntity(pagedApi(5, 3).api, db, 'farm', cattle, NOW, { onPartial: async () => void (partials += 1) }),
+  );
+
+  assert.equal(partials, 0);
+  assert.equal((await readCache(db, 'farm', 'cattle')).length, 2);
+});
