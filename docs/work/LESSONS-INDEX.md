@@ -66,6 +66,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - React Native Testing Library `act`, unmount, await every press: inventory series, T-20261208-galib-05, T-20261222-galib-11
 - e2e owner login lands on a Free-plan farm, 403 on formulator routes: T-20261227-galib-09
 - Milk rows carry a time of day, group by day not by `logDate`: T-20261227-galib-10
+- Test a health course through its final dose (finishing archives the case): T-20261231-galib-05
 - e2e: a name pattern can match your worktree folder and run everything: T-20261227-galib-10. Run in batches or one spec at a time: T-20261208-galib-04, T-20261208-galib-09, T-20261219-galib-01, T-20261221-galib-01
 - Animation and load flakes: T-20261208-galib-10, T-20261219-galib-03, T-20261218-claude-07
 - `Promise resolution is still pending`: T-20261208-galib-10. Focus effect loops in Jest: T-20261224-galib-06

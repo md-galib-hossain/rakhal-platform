@@ -27,6 +27,7 @@ import {
   TaskPriority,
   TaskSource,
 } from '@prisma/client';
+import { KEPT_CASE, LIVE_RUN_STEP } from '../case-scope';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { getCursorArgs, toCursorPage } from 'src/common/pagination';
@@ -1637,10 +1638,16 @@ export class HealthService {
       where: {
         id: caseId,
         farmId,
-        deletedAt: null,
         healthPlanId: { not: null },
+        ...KEPT_CASE,
       },
-      select: { id: true },
+      select: {
+        id: true,
+        cattleId: true,
+        deletedAt: true,
+        closedDate: true,
+        closeReason: true,
+      },
     });
     if (!healthCase) {
       throw new NotFoundException('That animal is not on this protocol');
@@ -1659,12 +1666,20 @@ export class HealthService {
         where: { farmId, healthCaseId: healthCase.id, voidedAt: null },
       }),
     ]);
-    const caseRemoved = otherSteps === 0 && otherDoses === 0;
+    // Closed by its own last dose: part of the mistake. Closed by hand (or by death): that history is the animal's.
+    const finishedByPlan = healthCase.closeReason === 'protocol_completed';
+    const caseRemoved =
+      otherSteps === 0 &&
+      otherDoses === 0 &&
+      (!healthCase.closedDate || finishedByPlan);
     await this.prisma.healthCase.update({
       where: { id: healthCase.id },
       data: caseRemoved
         ? {
-            deletedAt: new Date(),
+            deletedAt: healthCase.deletedAt ?? new Date(),
+            // no closing date: see `KEPT_CASE`
+            closedDate: null,
+            closeReason: null,
             healthPlanId: null,
             totalSteps: 0,
             currentStep: 0,
@@ -1677,6 +1692,16 @@ export class HealthService {
             progressPercentage: 0,
           },
     });
+    if (finishedByPlan && healthCase.closedDate) {
+      await this.reverseAqrNear(
+        farmId,
+        healthCase.cattleId,
+        'Animal Recovered',
+        healthCase.closedDate,
+        userId,
+        'Protocol cancelled.',
+      );
+    }
     this.log.info('Protocol cancelled on case', {
       farmId,
       caseId,
@@ -2808,7 +2833,21 @@ export class HealthService {
         : query.noPlan
           ? { healthPlanId: null }
           : {}),
-      ...(dueBefore ? { AND: [{ dueDateTime: { lt: dueBefore } }] } : {}),
+      AND: [
+        ...(dueBefore ? [{ dueDateTime: { lt: dueBefore } }] : []),
+        // The "no protocol" work list: an open step of a closed case or a departed animal is not work (the summary does
+        // not count it either). Done and skipped steps stay as history.
+        ...(query.noPlan && !query.healthPlanId
+          ? [
+              {
+                OR: [
+                  { status: { notIn: OPEN_TASK_STATUSES } },
+                  { cattle: activeHerd(farmId), ...LIVE_RUN_STEP },
+                ],
+              },
+            ]
+          : []),
+      ],
       ...(query.type ? { taskType: query.type } : {}),
       ...(query.date
         ? {
