@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import Activity from '../../app/activity.tsx';
+import Activity from '../../app/(tabs)/activity.tsx';
 import { fail, ok, sessionReply, type Handler, type Reply } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount, type MountOptions } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
@@ -10,7 +10,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: { push: jest.fn() },
+  useFocusEffect: () => {},
 }));
 
 afterEach(restoreMount);
@@ -65,16 +66,57 @@ describe('ActivityScreen', () => {
     expect(screen.getByText('By Karim')).toBeTruthy();
     expect(screen.getByText('Amount −৳500')).toBeTruthy();
 
-    expect(screen.getByLabelText('Back')).toBeTruthy();
     expect(screen.getByLabelText('Date, All dates')).toBeTruthy();
     expect(screen.getByLabelText('View animal, Title a')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('activity-animal-a'));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/cattle/[id]', params: { id: 'cow-1' } });
 
-    await fireEvent.press(screen.getByTestId('activity-load-more'));
+    await fireEvent(screen.getByTestId('activity-list'), 'endReached');
     await waitFor(() => expect(screen.getByTestId('activity-entry-b')).toBeTruthy());
-    expect(screen.queryByTestId('activity-load-more')).toBeNull();
+    expect(screen.queryByTestId('activity-loading-more')).toBeNull();
+    await act(async () => {});
+  });
+
+  it('folds and unfolds the entries of a date, and still reaches older dates while folded', async () => {
+    const older = { ...entry('old'), timestamp: '2026-12-19T06:00:00.000Z' };
+    await open((url) => (url.includes('cursor=c2') ? page([older]) : page([entry('a')], 'c2')));
+    await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
+    const header = screen.getByTestId('activity-day-2026-12-20');
+    expect(header).toBeExpanded();
+    expect(screen.getByLabelText('20 Dec, 2026')).toBeTruthy();
+
+    await fireEvent.press(header);
+    expect(screen.queryByTestId('activity-entry-a')).toBeNull();
+    expect(screen.getByTestId('activity-day-2026-12-20')).toBeCollapsed();
+    await waitFor(() => expect(screen.getByTestId('activity-entry-old')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('activity-day-2026-12-20'));
+    expect(screen.getByTestId('activity-entry-a')).toBeTruthy();
+    await act(async () => {});
+  });
+
+  it('does not load more on scroll while a search is typed', async () => {
+    const { urls } = await open(() => page([entry('a')], 'c2'));
+    await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('activity-search'), 'Title');
+    await fireEvent(screen.getByTestId('activity-list'), 'endReached');
+    expect(urls.some((u) => u.includes('cursor=c2'))).toBe(false);
+    await act(async () => {});
+  });
+
+  it('keeps the rows and offers a retry when the next page fails', async () => {
+    let calls = 0;
+    await open((url) => {
+      if (!url.includes('cursor=c2')) return page([entry('a')], 'c2');
+      return (calls += 1) === 1 ? fail(500) : page([entry('b')]);
+    });
+    await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
+    await fireEvent(screen.getByTestId('activity-list'), 'endReached');
+    await waitFor(() => expect(screen.getByTestId('activity-more-failed')).toBeTruthy());
+    expect(screen.getByTestId('activity-entry-a')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('activity-load-more-retry'));
+    await waitFor(() => expect(screen.getByTestId('activity-entry-b')).toBeTruthy());
     await act(async () => {});
   });
 
@@ -105,7 +147,6 @@ describe('ActivityScreen', () => {
   it('renders in Bangla, dark, at 200% font', async () => {
     await open(() => page([entry('a')]), ['*'], { locale: 'bn', scheme: 'dark', fontScale: 2 });
     await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
-    expect(screen.getByText('কার্যকলাপ লগ')).toBeTruthy();
     await act(async () => {});
   });
 });

@@ -60,6 +60,10 @@ export const envSchema = z.object({
 
   JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
 
+  // ADR-011: OAuth client ids whose Google ID tokens `POST /auth/google` accepts (comma list: web,
+  // Android, iOS). No client secret is needed. Unset = the app boots and the route says so.
+  GOOGLE_OAUTH_CLIENT_IDS: z.string().optional(),
+
   // Platform-admin identity (RAKHAL-224, ADR-019). A **separate** secret from
   // the farm JWTs is the enforcement that a farm access token can never
   // authenticate as an admin (and vice-versa). Required + fail-closed like the
@@ -202,6 +206,9 @@ export const envSchema = z.object({
   // In test (`NODE_ENV=test`) the in-memory adapter is always used, so the suite
   // never touches the real bucket. In production `STORAGE_PROVIDER=r2` requires the
   // R2_* creds (fail-closed at boot); dev without creds falls back to memory.
+  // ADR-010: follow and sharing between farms. Off until launched after the MVP.
+  FARM_PROFILE_SOCIAL_ENABLED: stringBoolean.default(false),
+
   STORAGE_PROVIDER: z.enum(['r2', 'memory']).default('memory'),
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),

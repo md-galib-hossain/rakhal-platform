@@ -71,12 +71,19 @@ import {
 } from './reports-api.constants';
 import { PreviewLimiter } from './preview-limiter';
 import {
+  finishedMonths,
+  isReportableMonth,
+  monthReportPeriod,
+} from './report-months';
+import {
   REPORT_LIFECYCLE,
+  type CreateMonthlyReportResult,
   type CreateReportResult,
   type ReportCaller,
   type ReportDetail,
   type ReportDownload,
   type ReportLifecyclePort,
+  type ReportMonths,
   type ReportSummary,
 } from './reports-api.types';
 
@@ -294,7 +301,7 @@ export class ReportsApiService {
       // One transaction per farm (advisory lock) so the duplicate check, the in-flight cap and the
       // insert cannot interleave across concurrent requests.
       outcome = await this.prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reports:${caller.farmId}`}))`;
+        await this.lockFarmReports(tx, caller.farmId);
         if (key) {
           const replay = await this.findByIdempotencyKey(
             tx,
@@ -365,28 +372,7 @@ export class ReportsApiService {
     }
     const row = outcome.row;
 
-    try {
-      await this.queue.enqueue(row.id);
-    } catch (err) {
-      this.log.error('Report enqueue failed', err, { reportId: row.id });
-      await this.prisma.report
-        .updateMany({
-          where: { id: row.id, farmId: caller.farmId, status: 'QUEUED' },
-          data: {
-            status: 'FAILED',
-            errorCategory: 'QUEUE_UNAVAILABLE',
-            errorMessage: 'The report could not be queued. Please retry.',
-          },
-        })
-        .catch(() => undefined);
-      throw new ServiceUnavailableException({
-        message: 'The report could not be queued. Please retry.',
-        details: {
-          reason: ReportApiReason.QUEUE_UNAVAILABLE,
-          reportId: row.id,
-        },
-      });
-    }
+    await this.enqueueNewReport(caller, row.id);
 
     await this.auditSafe(caller, AuditAction.REPORT_GENERATED, row.id, {
       type: 'ON_DEMAND',
@@ -395,6 +381,130 @@ export class ReportsApiService {
       includesFinance,
     });
     return { duplicate: false, replayed: false, report: this.toSummary(row) };
+  }
+
+  // ── monthly ───────────────────────────────────────────────────────────────
+
+  /**
+   * Finished months, each with its MONTHLY report (any origin): the newest non-FAILED one, else the newest
+   * FAILED one. {@link createMonthly} picks by the same rule.
+   */
+  async months(caller: ReportCaller): Promise<ReportMonths> {
+    const canFinance = await this.canFinance(caller);
+    const { timezone, createdAt } = await this.farmCalendar(caller.farmId);
+    const months = finishedMonths(createdAt, new Date(), timezone);
+    const rows = months.length
+      ? await this.prisma.report.findMany({
+          where: {
+            ...this.monthlyWhere(caller.farmId, canFinance),
+            periodStartDate: { in: months.map((m) => `${m}-01`) },
+          },
+          select: SUMMARY_SELECT,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        })
+      : [];
+    // Rows are newest first: the first one wins unless it FAILED and an older one did not.
+    const chosen = new Map<string, SummaryRow>();
+    for (const row of rows) {
+      const month = row.periodStartDate.slice(0, 7);
+      const current = chosen.get(month);
+      if (
+        !current ||
+        (current.status === 'FAILED' && row.status !== 'FAILED')
+      ) {
+        chosen.set(month, row);
+      }
+    }
+    return {
+      items: months.map((month) => {
+        const row = chosen.get(month);
+        return { month, report: row ? this.toSummary(row) : null };
+      }),
+    };
+  }
+
+  /**
+   * Get or create the report of one finished month. A FAILED report never blocks: a new row is made
+   * (retry is capped and keeps the old template and snapshot).
+   * `refresh` also passes over a COMPLETED one, so late entries get in; a report still being generated is
+   * returned instead of starting a twin. Older rows stay.
+   */
+  async createMonthly(
+    caller: ReportCaller,
+    month: string,
+    refresh = false,
+  ): Promise<CreateMonthlyReportResult> {
+    const canFinance = await this.canFinance(caller);
+    const { timezone, createdAt } = await this.farmCalendar(caller.farmId);
+    if (!isReportableMonth(month, createdAt, new Date(), timezone)) {
+      throw new BadRequestException({
+        message: 'Invalid report period',
+        details: { reason: ReportApiReason.INVALID_PERIOD },
+      });
+    }
+    const period = monthReportPeriod(month, timezone);
+    // Read before the transaction: no need to hold the farm lock for it.
+    const template = await this.latestTemplate('MONTHLY');
+
+    // Same per-farm lock as `create`, so two callers cannot both insert the month.
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await this.lockFarmReports(tx, caller.farmId);
+      const existing = await tx.report.findFirst({
+        where: {
+          ...this.monthlyWhere(caller.farmId, canFinance),
+          periodStartDate: period.startDate,
+          status: refresh
+            ? { in: ['QUEUED', 'PROCESSING'] }
+            : { not: 'FAILED' },
+        },
+        select: SUMMARY_SELECT,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      });
+      if (existing) return { created: false, row: existing };
+      await this.assertInFlightCapacity(tx, caller.farmId);
+
+      const metricIds = allowedMetricIds(
+        template.definition,
+        METRIC_REGISTRY,
+      ).filter((id) => canFinance || !isFinanceMetric(METRIC_REGISTRY[id]));
+      const row = await tx.report.create({
+        data: {
+          farmId: caller.farmId,
+          origin: 'ON_DEMAND',
+          type: 'MONTHLY',
+          templateVersionId: template.id,
+          periodStart: new Date(period.start),
+          periodEnd: new Date(period.end),
+          periodStartDate: period.startDate,
+          periodEndDate: period.endDate,
+          timezone: period.timezone,
+          scope: { kind: 'ALL_ELIGIBLE' },
+          selectedMetricIds: metricIds.sort(),
+          // Not derived from the template: a finance caller's lookup only matches finance rows.
+          includesFinance: canFinance,
+          status: 'QUEUED',
+          requestedBy: caller.userId,
+        },
+        select: SUMMARY_SELECT,
+      });
+      return { created: true, row };
+    });
+
+    if (outcome.created) {
+      await this.enqueueNewReport(caller, outcome.row.id);
+      await this.auditSafe(
+        caller,
+        AuditAction.REPORT_GENERATED,
+        outcome.row.id,
+        {
+          type: 'MONTHLY',
+          periodStart: period.startDate,
+          periodEnd: period.endDate,
+          includesFinance: outcome.row.includesFinance,
+        },
+      );
+    }
+    return { created: outcome.created, report: this.toSummary(outcome.row) };
   }
 
   // ── reads ─────────────────────────────────────────────────────────────────
@@ -647,6 +757,65 @@ export class ReportsApiService {
     };
   }
 
+  /** Serialises report creation per farm until the transaction ends. */
+  private async lockFarmReports(tx: Db, farmId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reports:${farmId}`}))`;
+  }
+
+  /** Enqueues a just-inserted QUEUED row; if the queue is down, marks it FAILED and answers 503. */
+  private async enqueueNewReport(
+    caller: ReportCaller,
+    reportId: string,
+  ): Promise<void> {
+    try {
+      await this.queue.enqueue(reportId);
+    } catch (err) {
+      this.log.error('Report enqueue failed', err, { reportId });
+      await this.prisma.report
+        .updateMany({
+          where: { id: reportId, farmId: caller.farmId, status: 'QUEUED' },
+          data: {
+            status: 'FAILED',
+            errorCategory: 'QUEUE_UNAVAILABLE',
+            errorMessage: 'The report could not be queued. Please retry.',
+          },
+        })
+        .catch(() => undefined);
+      throw new ServiceUnavailableException({
+        message: 'The report could not be queued. Please retry.',
+        details: { reason: ReportApiReason.QUEUE_UNAVAILABLE, reportId },
+      });
+    }
+  }
+
+  private async farmCalendar(
+    farmId: string,
+  ): Promise<{ timezone: string; createdAt: Date }> {
+    const [timezone, farm] = await Promise.all([
+      this.farmClock.timezone(farmId),
+      this.prisma.farm.findUniqueOrThrow({
+        where: { id: farmId },
+        select: { createdAt: true },
+      }),
+    ]);
+    return { timezone, createdAt: farm.createdAt };
+  }
+
+  /**
+   * The MONTHLY rows that answer for a month. With `finance.read` a finance-free report counts as absent,
+   * so someone without it opening a month first cannot withhold the finance figures.
+   */
+  private monthlyWhere(
+    farmId: string,
+    canFinance: boolean,
+  ): Prisma.ReportWhereInput {
+    return {
+      ...this.visibleWhere(farmId, canFinance),
+      type: 'MONTHLY',
+      ...(canFinance ? { includesFinance: true } : {}),
+    };
+  }
+
   private notFound(): NotFoundException {
     return new NotFoundException('Report not found');
   }
@@ -725,7 +894,7 @@ export class ReportsApiService {
   }
 
   private async latestTemplate(
-    type: 'ON_DEMAND',
+    type: 'ON_DEMAND' | 'MONTHLY',
   ): Promise<{ id: string; definition: ReportTemplateDefinition }> {
     const row = await this.latestTemplateRow(type);
     if (!row) {

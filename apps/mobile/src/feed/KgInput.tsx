@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
+import { Stepped } from '../components/forms/Stepped.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { parseDecimalInput, toInputString } from '../components/forms/decimal-input.ts';
 import { Text } from '../components/primitives/Text.tsx';
@@ -46,11 +47,12 @@ export function KgInput({ label, accessibilityName, value, onChange, max, hint, 
 
   if (compact) {
     return (
+      <Stepped value={draft} onChangeText={handle} label={accessibilityName ?? label} max={max} disabled={disabled} testID={testID}>
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          width: 112,
+          minWidth: 80,
           height: tokens.touchTarget.min,
           paddingHorizontal: tokens.spacing.sm,
           gap: tokens.spacing.xs,
@@ -77,6 +79,7 @@ export function KgInput({ label, accessibilityName, value, onChange, max, hint, 
           {t('feed.kgUnit')}
         </Text>
       </View>
+      </Stepped>
     );
   }
 
@@ -92,6 +95,7 @@ export function KgInput({ label, accessibilityName, value, onChange, max, hint, 
       inputMode="decimal"
       disabled={disabled}
       testID={testID}
+      stepper={{ max }}
     />
   );
 }

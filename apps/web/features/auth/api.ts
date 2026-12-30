@@ -30,6 +30,23 @@ export const authApi = {
     return unwrapEnvelope(envelope, res.status);
   },
 
+  /** BFF route like `login`, for the same cookie handling. */
+  async loginWithGoogle(input: { idToken: string; farmId?: string }): Promise<LoginResponse> {
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(input),
+      });
+    } catch (cause) {
+      throw new NetworkError(cause);
+    }
+    const envelope = (await res.json()) as ApiEnvelope<LoginResponse>;
+    return unwrapEnvelope(envelope, res.status);
+  },
+
   register(input: RegisterInput): Promise<RegisterResponse> {
     return apiFetch<RegisterResponse>("/auth/register", { method: "POST", body: input });
   },

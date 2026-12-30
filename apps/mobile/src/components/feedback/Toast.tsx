@@ -5,7 +5,8 @@
  *
  * - Surface: `popover` fill, `border` outline, `radius.full` pill, no shadow (ADR-007), centered floating pill,
  *   `spacing.lg` side margins, `insets.bottom + 16 + bottomOffset` above the bottom (`bottomOffset` per toast, else
- *   the provider default, so a screen with a sticky bar / the tab bar can clear it).
+ *   the provider default, so a screen with a sticky bar / the tab bar can clear it). With the keyboard up the pill
+ *   counts from the top of the keyboard instead of the safe area: Android draws edge to edge, so it would be hidden.
  * - Timing (toast-timing.ts): 4s plain, 5s with action, 6s error, 0 = persistent (shows a close IconButton). For
  *   screen-reader users the window is extended (Android recommended timeout, else x3). Touches never cancel the timer.
  * - A11y: live region polite (assertive for error), `alert` role for error, plus one announceForAccessibility on show.
@@ -14,8 +15,8 @@
  * SPIKE V-C4 (device): Animated native driver, the Android getRecommendedTimeoutMillis path and live-region
  * announcements in Expo Go are implemented per spec and NOT verified on a device (jest only).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
@@ -86,7 +87,26 @@ export interface ToastProviderProps {
   bottomOffset?: number;
 }
 
+/** How much of the bottom of the app the keyboard covers, measured from a zero-height anchor on the bottom edge. */
+function useKeyboardCover() {
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const [covered, setCovered] = useState(0);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => {
+      // `measure`, as in KeyboardRoom: `measureInWindow` leaves out the status bar, the keyboard's screenY does not.
+      anchor.current?.measure((_x, _y, _width, height, _pageX, pageY) => setCovered(Math.max(0, pageY + height - e.endCoordinates.screenY)));
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setCovered(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return { anchor, covered };
+}
+
 export function ToastProvider({ children, bottomOffset = 0 }: ToastProviderProps) {
+  const { anchor, covered } = useKeyboardCover();
   const [active, setActive] = useState<ActiveToast | null>(null);
   const reduceMotion = useReduceMotion(); // read once here so the first toast already knows
   const counter = useRef(0);
@@ -114,8 +134,9 @@ export function ToastProvider({ children, bottomOffset = 0 }: ToastProviderProps
   return (
     <ToastContext.Provider value={api}>
       {children}
+      <View ref={anchor} collapsable={false} pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: 0, width: 0, height: 0 }} />
       {active !== null ? (
-        <ToastView key={active.id} toast={active} defaultBottomOffset={bottomOffset} reduceMotion={reduceMotion} onDismiss={dismiss} onExited={onExited} />
+        <ToastView key={active.id} toast={active} defaultBottomOffset={bottomOffset} keyboardCover={covered} reduceMotion={reduceMotion} onDismiss={dismiss} onExited={onExited} />
       ) : null}
     </ToastContext.Provider>
   );
@@ -124,12 +145,13 @@ export function ToastProvider({ children, bottomOffset = 0 }: ToastProviderProps
 interface ToastViewProps {
   toast: ActiveToast;
   defaultBottomOffset: number;
+  keyboardCover: number;
   reduceMotion: boolean;
   onDismiss: (id: string) => void;
   onExited: (id: string) => void;
 }
 
-function ToastView({ toast, defaultBottomOffset, reduceMotion, onDismiss, onExited }: ToastViewProps) {
+function ToastView({ toast, defaultBottomOffset, keyboardCover, reduceMotion, onDismiss, onExited }: ToastViewProps) {
   const { colors } = useTheme();
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
@@ -203,7 +225,7 @@ function ToastView({ toast, defaultBottomOffset, reduceMotion, onDismiss, onExit
 
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [TOAST_ENTER_OFFSET, 0] });
   const look = TONE_GLYPH[tone];
-  const bottom = toastBottom(insets.bottom, options.bottomOffset ?? defaultBottomOffset);
+  const bottom = toastBottom(keyboardCover || insets.bottom, options.bottomOffset ?? defaultBottomOffset);
 
   return (
     <View

@@ -17,6 +17,7 @@ import { useWindowDimensions, View } from 'react-native';
 import {
   CattleIcon,
   EventsIcon,
+  FinanceIcon,
   FeedIcon,
   HealthIcon,
   HomeIcon,
@@ -28,12 +29,16 @@ import {
   SettingsIcon,
   TasksIcon,
 } from '../assets/icons/index.ts';
+import { ReportsIcon } from '../reports/ReportIcons.tsx';
 import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { ClockIcon } from '../cattle/CattleIcons.tsx';
 import { ReproductionIcon } from '../reproduction/ReproductionIcon.tsx';
+import { TrophyIcon } from '../scoreboard/BoardIcons.tsx';
+import { SubscriptionIcon } from '../subscription/SubscriptionIcon.tsx';
 import { splitsWord } from './label-wrap.ts';
 import type { MoreItemKey, TabConfig, TabKey } from './nav-config.ts';
 
@@ -56,6 +61,7 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
   switch (key) {
     case 'home':
       return <HomeIcon size={size} color={color} focused={isFocused} />;
+    case 'farmProfile': // the farm art of the brand
     case 'cattle':
       return <CattleIcon size={size} color={color} focused={isFocused} />;
     case 'milk':
@@ -71,13 +77,24 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <FeedIcon size={size} color={color} focused={isFocused} />;
     case 'purchasing':
       return <PurchasingIcon size={size} color={color} focused={isFocused} />;
+    case 'finance':
+      return <FinanceIcon size={size} color={color} focused={isFocused} />;
+    case 'reports':
+      return <ReportsIcon size={size} color={color} />;
     case 'sales':
       return <SalesIcon size={size} color={color} focused={isFocused} />;
     case 'reproduction':
       return <ReproductionIcon size={size} color={color} focused={isFocused} />;
+    case 'scoreboard':
+      return <TrophyIcon size={size} color={color} focused={isFocused} />;
+    case 'activity':
+      return <ClockIcon size={size} color={color} />;
+    case 'subscription':
+      return <SubscriptionIcon size={size} color={color} focused={isFocused} />;
     case 'settings':
       return <SettingsIcon size={size} color={color} focused={isFocused} />;
     case 'health':
+    case 'healthPlans':
       return <HealthIcon size={size} color={color} focused={isFocused} />;
     case 'more':
     default:

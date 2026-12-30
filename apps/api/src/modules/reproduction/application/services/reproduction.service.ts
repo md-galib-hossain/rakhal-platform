@@ -827,7 +827,7 @@ export class ReproductionService {
       }
     }
 
-    // AQR: Pregnancy Confirmed (+5) + immutable Activity Log entry (PRD §19.2).
+    // Immutable Activity Log entry + re-rate her (ADR-009).
     if (dto.result === PregnancyDiagnosisResult.PREGNANT) {
       await this.aqrService.applyEvent(
         farmId,
@@ -1105,7 +1105,7 @@ export class ReproductionService {
 
     await this.derivation.refreshDerivedState(farmId, dto.cattleId);
 
-    // AQR: register each live-born calf (+50) just like CattleService does, then
+    // Log each live-born calf's registration just like CattleService does, then
     // spin up the age-based calf-care schedule (PRD §14.5, RD-009).
     for (const birth of calvingEvent?.calfBirths ?? []) {
       if (birth.calfId) {
@@ -1130,7 +1130,7 @@ export class ReproductionService {
       }
     }
 
-    // AQR: Calving Recorded (+8) on the dam + immutable Activity Log entry.
+    // Immutable Activity Log entry for the dam + re-rate her (ADR-009).
     await this.aqrService.applyEvent(
       farmId,
       dto.cattleId,

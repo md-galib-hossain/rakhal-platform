@@ -5,6 +5,8 @@ import {
   AuthedUser,
   bearer,
   createTestApp,
+  createThrowawayOwner,
+  deleteThrowawayOwner,
   loginAs,
   TestContext,
 } from './utils/e2e';
@@ -285,35 +287,42 @@ describe('Sales — Sale + SaleLine (e2e, RAKHAL-339)', () => {
   });
 
   it('rejects an ANIMAL line pointing at a cow from another farm', async () => {
-    const otherFarm = await prisma.farm.findFirstOrThrow({
-      where: { id: { not: owner.farmId } },
-      select: { id: true, ownerId: true },
-    });
-    const foreignCow = await prisma.cattle.create({
-      data: {
-        farmId: otherFarm.id,
-        tagNumber: uniqueTag(),
-        gender: 'FEMALE',
-        createdBy: otherFarm.ownerId,
-      },
-    });
-
-    const res = await request(server())
-      .post(api('/sales'))
-      .set(...bearer(owner))
-      .send({
-        saleDate: new Date().toISOString(),
-        lines: [
-          {
-            type: SaleLineType.ANIMAL,
-            description: 'Cross-farm cow',
-            quantity: 1,
-            unitPrice: 1000,
-            cattleId: foreignCow.id,
-          },
-        ],
+    // Its own farm: never write into a farm this spec did not create.
+    const other = await createThrowawayOwner(
+      ctx,
+      prisma,
+      'RAKHAL339 foreign farm',
+    );
+    try {
+      const foreignCow = await prisma.cattle.create({
+        data: {
+          farmId: other.farmId,
+          tagNumber: uniqueTag(),
+          gender: 'FEMALE',
+          createdBy: other.userId,
+        },
       });
-    expect(res.status).toBe(404);
+
+      const res = await request(server())
+        .post(api('/sales'))
+        .set(...bearer(owner))
+        .send({
+          saleDate: new Date().toISOString(),
+          lines: [
+            {
+              type: SaleLineType.ANIMAL,
+              description: 'Cross-farm cow',
+              quantity: 1,
+              unitPrice: 1000,
+              cattleId: foreignCow.id,
+            },
+          ],
+        });
+      expect(res.status).toBe(404);
+    } finally {
+      await prisma.cattle.deleteMany({ where: { farmId: other.farmId } });
+      await deleteThrowawayOwner(prisma, other);
+    }
   });
 
   it('GET /sales/:id round-trips the created sale', async () => {

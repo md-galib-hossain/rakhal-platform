@@ -59,11 +59,10 @@ export function useMilkScreen() {
   // Calendar status days (e.g. missing entries)
   const [calendarDays, setCalendarDays] = useState<PickerDayEntry[]>([]);
 
-  // Optimistic local yield overrides per cow & session
+  // Unsaved typed yields, per cow AND session, so a value never shows (or saves) under another session
   const [multiYieldOverrides, setMultiYieldOverrides] = useState<
     Record<string, Partial<Record<MilkSession, number | null>>>
   >({});
-  const [yieldOverrides, setYieldOverrides] = useState<Record<string, number | null>>({});
 
   // Container overrides per cow & session
   const [tankOverrides, setTankOverrides] = useState<
@@ -73,9 +72,8 @@ export function useMilkScreen() {
   const lastSaveLocalId = useRef<string | null>(null);
   const prevDateRef = useRef(date);
 
-  // Reset yieldOverrides and stale logs when date changes
+  // Reset unsaved edits and stale logs when date changes
   useEffect(() => {
-    setYieldOverrides({});
     setMultiYieldOverrides({});
     setTankOverrides({});
     if (prevDateRef.current !== date) {
@@ -449,8 +447,6 @@ export function useMilkScreen() {
         // Multi-yield override check
         if (multiYieldOverrides[id]?.[s] !== undefined) {
           finalSessionYield = multiYieldOverrides[id]![s]!;
-        } else if (s === session && id in yieldOverrides) {
-          finalSessionYield = yieldOverrides[id]!;
         }
 
         // Container assignment
@@ -512,7 +508,6 @@ export function useMilkScreen() {
     selectedTankId,
     tanks,
     search,
-    yieldOverrides,
     multiYieldOverrides,
     tankOverrides,
     primaryTank,
@@ -620,10 +615,6 @@ export function useMilkScreen() {
         },
       }));
 
-      if (targetSession === session) {
-        setYieldOverrides((prev) => ({ ...prev, [cattleId]: newYieldL }));
-      }
-
       if (tankId) {
         setTankOverrides((prev) => ({
           ...prev,
@@ -653,7 +644,6 @@ export function useMilkScreen() {
     if (isSavingRef.current || isSubmitting) return;
 
     // Snapshot uncommitted draft overrides for graceful rollback on failure
-    const prevYieldOverrides = { ...yieldOverrides };
     const prevMultiYieldOverrides = { ...multiYieldOverrides };
     const prevTankOverrides = { ...tankOverrides };
     const prevRawMilkLogs = rawMilkLogs;
@@ -668,7 +658,7 @@ export function useMilkScreen() {
     for (const s of configuredSessions) {
       // Only save sessions that have explicit draft overrides
       const hasExplicitEdits =
-        (s === session && (Object.keys(yieldOverrides).length > 0 || rows.some((r) => r.yieldL !== null && r.status !== 'saved'))) ||
+        (s === session && rows.some((r) => r.yieldL !== null && r.status !== 'saved')) ||
         Boolean(Object.keys(multiYieldOverrides).some((id) => multiYieldOverrides[id]?.[s] !== undefined)) ||
         Boolean(Object.keys(tankOverrides).some((id) => tankOverrides[id]?.[s] !== undefined));
 
@@ -738,7 +728,6 @@ export function useMilkScreen() {
 
     // Update outboxRows and clear overrides in the same React render pass
     setOutboxRows((prev) => [...prev, ...optimisticQueuedRows]);
-    setYieldOverrides({});
     setMultiYieldOverrides({});
 
     // Optimistically update rawMilkLogs in memory so local cache never falls behind
@@ -808,7 +797,6 @@ export function useMilkScreen() {
       setOutboxRows((prev) =>
         prev.filter((r) => !optimisticQueuedRows.some((o) => o.localId === r.localId)),
       );
-      setYieldOverrides(prevYieldOverrides);
       setMultiYieldOverrides(prevMultiYieldOverrides);
       setTankOverrides(prevTankOverrides);
       setRawMilkLogs(prevRawMilkLogs);
@@ -825,7 +813,6 @@ export function useMilkScreen() {
     isSubmitting,
     configuredSessions,
     session,
-    yieldOverrides,
     rows,
     multiYieldOverrides,
     tankOverrides,
@@ -843,7 +830,6 @@ export function useMilkScreen() {
 
     // Check if session is already submitted with no new dirty edits
     const hasDirtyEdits =
-      Object.keys(yieldOverrides).length > 0 ||
       Boolean(Object.keys(multiYieldOverrides).some((id) => Object.keys(multiYieldOverrides[id] || {}).length > 0)) ||
       Boolean(Object.keys(tankOverrides).some((id) => Object.keys(tankOverrides[id] || {}).length > 0)) ||
       rows.some((r) => r.yieldL !== null && r.status !== 'saved');
@@ -858,7 +844,6 @@ export function useMilkScreen() {
     }
 
     // Snapshot uncommitted draft overrides for graceful rollback on failure
-    const prevYieldOverrides = { ...yieldOverrides };
     const prevMultiYieldOverrides = { ...multiYieldOverrides };
     const prevTankOverrides = { ...tankOverrides };
     const prevRawMilkLogs = rawMilkLogs;
@@ -914,8 +899,26 @@ export function useMilkScreen() {
       }
     }
 
+    // The server rejects a submit for a session without milk, and the phone would keep it as "Not sent". Look past
+    // the rows on screen: a search or shed filter can hide saved litres.
+    const sessionKey = `${session.toLowerCase()}L`;
+    const sessionHasMilk =
+      batchToQueue.some((item) => item.body.session === session) ||
+      rawMilkLogs.some((l) => Number((l.log as Record<string, unknown> | undefined)?.[sessionKey]) > 0) ||
+      outboxRows.some((ob) => {
+        const body = ob.body as { date?: string; session?: string; entries?: Array<{ yieldL: number | null }> } | null;
+        return (
+          ob.endpoint === 'milk.saveLog' &&
+          ob.status !== 'failed' &&
+          ob.status !== 'conflict' &&
+          body?.date === date &&
+          body.session === session &&
+          Boolean(body.entries?.some((e) => Number(e.yieldL) > 0))
+        );
+      });
+
     // Also submit current session if not already submitted
-    if (!isSessionSubmitted) {
+    if (!isSessionSubmitted && sessionHasMilk) {
       batchToQueue.push({
         endpoint: 'milk.submit',
         method: 'POST',
@@ -927,7 +930,10 @@ export function useMilkScreen() {
       });
     }
 
-    if (batchToQueue.length === 0) return;
+    if (batchToQueue.length === 0) {
+      toast.show({ message: t('milk.nothingToSave'), tone: 'info', bottomOffset: 90 });
+      return;
+    }
 
     isSavingRef.current = true;
     setIsSaving(true);
@@ -956,7 +962,6 @@ export function useMilkScreen() {
 
     // Update outboxRows and clear overrides in the same React render pass
     setOutboxRows((prev) => [...prev, ...optimisticQueuedRows]);
-    setYieldOverrides({});
     setMultiYieldOverrides({});
 
     // Optimistically update rawMilkLogs in memory so local cache never falls behind
@@ -1027,7 +1032,6 @@ export function useMilkScreen() {
       setOutboxRows((prev) =>
         prev.filter((r) => !optimisticQueuedRows.some((o) => o.localId === r.localId)),
       );
-      setYieldOverrides(prevYieldOverrides);
       setMultiYieldOverrides(prevMultiYieldOverrides);
       setTankOverrides(prevTankOverrides);
       setRawMilkLogs(prevRawMilkLogs);
@@ -1043,7 +1047,6 @@ export function useMilkScreen() {
   }, [
     isSubmitting,
     isSessionSubmitted,
-    yieldOverrides,
     multiYieldOverrides,
     tankOverrides,
     rows,
@@ -1055,6 +1058,8 @@ export function useMilkScreen() {
     reloadData,
     toast,
     t,
+    rawMilkLogs,
+    outboxRows,
   ]);
 
   // Submit current session

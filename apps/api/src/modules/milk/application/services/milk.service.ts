@@ -1,3 +1,4 @@
+import { AqrRatingService } from 'src/modules/rating/application/aqr-rating.service';
 import {
   BadRequestException,
   Injectable,
@@ -19,7 +20,6 @@ import { CacheService } from 'src/core/cache/cache.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { FarmClockService } from 'src/common/farm-time/farm-clock.service';
-import { AqrService } from 'src/modules/activity/application/services/aqr.service';
 import { ActivityLogService } from 'src/modules/activity/application/services/activity-log.service';
 import { MilkTankService } from 'src/modules/inventory/application/services/milk-tank.service';
 import { FarmSettingsService } from 'src/modules/farm-settings/farm-settings.service';
@@ -89,7 +89,6 @@ export class MilkService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly aqrService: AqrService,
     private readonly activityLog: ActivityLogService,
     private readonly milkTankService: MilkTankService,
     private readonly farmSettings: FarmSettingsService,
@@ -97,6 +96,7 @@ export class MilkService {
     private readonly animalHoldService: AnimalHoldService,
     logger: LoggerService,
     private readonly clock: FarmClockService,
+    private readonly ratings: AqrRatingService,
     @Optional() private readonly cache?: CacheService,
   ) {
     this.log = logger.setContext(MilkService.name);
@@ -520,6 +520,11 @@ export class MilkService {
     }
 
     if (toSave.length > 0) {
+      // Awaited: the app pulls the herd right after this response. Never throws.
+      await this.ratings.refreshAnimals(
+        farmId,
+        toSave.map((e) => e.cattleId),
+      );
       await this.invalidateDashboardBatch(farmId);
     }
 
@@ -699,21 +704,6 @@ export class MilkService {
       },
     );
 
-    // AQR: milk session logged (+0.5) per newly-submitted cow (RD-006 last emitter).
-    // Parallelized across pending cattle to avoid sequential N-query round-trip bottlenecks.
-    await Promise.all(
-      pending.map((entry) =>
-        this.aqrService.applyEvent(
-          farmId,
-          entry.cattleId,
-          'milk_session_logged',
-          {
-            actorId: userId,
-          },
-        ),
-      ),
-    );
-
     // Activity Log: session summary (PRD §10.5.4).
     await this.activityLog.record({
       farmId,
@@ -723,6 +713,10 @@ export class MilkService {
       actorId: userId,
     });
 
+    await this.ratings.refreshAnimals(
+      farmId,
+      pending.map((e) => e.cattleId),
+    );
     await this.invalidateDashboardBatch(farmId);
 
     this.log.info('Milk session submitted', {

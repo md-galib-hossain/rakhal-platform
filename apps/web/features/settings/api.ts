@@ -1,6 +1,6 @@
 "use client";
 
-import { apiFetch } from "@/lib/api/client";
+import { apiUpload, apiFetch } from "@/lib/api/client";
 import type {
   CreateRoleInput,
   InviteTeamMemberInput,
@@ -11,7 +11,6 @@ import type {
 } from "./schemas";
 import type {
   FarmSettings,
-  ModuleSettings,
   PermissionCatalogueResult,
   RoleListResult,
   RoleOption,
@@ -22,8 +21,6 @@ import type {
   Supplier,
   SupplierListResult,
   TeamListResult,
-  UpdateMilkSessionsInput,
-  UpdateMilkSessionsResponse,
 } from "./types";
 
 /** Team & Roles (`settings/team`, `settings/roles`) — RAKHAL-030/031, no bespoke cookie logic
@@ -77,6 +74,12 @@ export const settingsApi = {
   updateFarm(input: UpdateFarmInput): Promise<FarmSettings> {
     return apiFetch<FarmSettings>("/settings/farm", { method: "PATCH", body: input });
   },
+  setFarmImage(kind: "logo" | "cover", file: File) {
+    return apiUpload(`/settings/farm/${kind}`, file);
+  },
+  removeFarmImage(kind: "logo" | "cover") {
+    return apiFetch(`/settings/farm/${kind}`, { method: "DELETE" });
+  },
   listSheds(): Promise<ShedListResult> {
     return apiFetch<ShedListResult>("/settings/sheds");
   },
@@ -112,15 +115,6 @@ export const settingsApi = {
   },
   deleteServiceProvider(id: string): Promise<{ id: string; deleted_at: string }> {
     return apiFetch(`/settings/service-providers/${id}`, { method: "DELETE" });
-  },
-  getModules(): Promise<ModuleSettings> {
-    return apiFetch<ModuleSettings>("/settings/modules");
-  },
-  updateMilkSessions(input: UpdateMilkSessionsInput): Promise<UpdateMilkSessionsResponse> {
-    return apiFetch<UpdateMilkSessionsResponse>("/settings/modules/milk-sessions", {
-      method: "PATCH",
-      body: input,
-    });
   },
 };
 

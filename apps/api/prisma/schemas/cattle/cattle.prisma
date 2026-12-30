@@ -5,6 +5,8 @@ model Cattle {
 
   name      String?
   tagNumber String
+  /// Rakhal ID shown to people (e.g. "A-7K4M2X"). Same rules as `Farm.publicId`; the tag is only unique in its farm.
+  publicId  String  @unique @default(dbgenerated("rakhal_public_id('A'::text)"))
   image     String?
 
   breedId     String?
@@ -37,9 +39,12 @@ model Cattle {
   /// after the new upload is processed + READY; the previous asset is soft-deleted.
   profilePhotoAssetId String?
 
-  /// Animal Quality Rating (0–100), event-driven via the AQR engine (PRD §19.2,
-  /// §25.7). Null = nullified (e.g. on mortality); excluded from the herd mean.
-  aqrScore Float? @default(0)
+  /// Earned badge codes the farm chose not to show for this animal. Empty, so a new badge shows by default.
+  hiddenBadgeCodes String[] @default([])
+
+  /// Animal Quality Rating (0-100), computed from records by `AqrRatingService` (ADR-009). Never written by anything
+  /// else. Null = not enough records to rate, or not in the herd; excluded from the herd mean.
+  aqrScore Float?
 
   /// RAKHAL-397 (ADR-024): record-level soft delete, independent of
   /// `herdStatus`. An animal leaves the active herd via a `CattleDisposition`
@@ -104,6 +109,8 @@ model Cattle {
   dispositions           CattleDisposition[]         @relation("CattleToCattleDisposition")
   disposition            CattleDisposition?          @relation("CattleDispositionRecord", fields: [dispositionId], references: [id])
   requirementOverrides   CattleRequirementOverride[]
+  ratingMonths           AnimalRatingMonth[]
+  ratingBadges           RatingBadge[]
 
   @@unique([farmId, tagNumber])
   @@index([farmId])

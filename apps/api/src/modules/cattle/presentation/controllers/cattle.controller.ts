@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -26,6 +27,7 @@ import { FarmContextGuard } from 'src/modules/tenant-access/presentation/guards/
 import { PermissionGuard } from 'src/modules/permission/presentation/guards/permission.guard';
 import { RequirePermission } from 'src/modules/permission/presentation/decorators/require-permission.decorator';
 import { SubscriptionGuard } from 'src/modules/subscription/presentation/guards/subscription.guard';
+import { CattleBadgeService } from '../../application/services/cattle-badge.service';
 import { BcsService } from '../../application/services/bcs.service';
 import { CattleDetailService } from '../../application/services/cattle-detail.service';
 import { CattleImportService } from '../../application/services/cattle-import.service';
@@ -41,6 +43,7 @@ import { ImportConfirmDto, ImportPreviewDto } from '../dto/import-cattle.dto';
 import { ListCattleQueryDto } from '../dto/list-cattle-query.dto';
 import { UpcomingEventsQueryDto } from '../dto/upcoming-events-query.dto';
 import { UpdateCattleDto } from '../dto/update-cattle.dto';
+import { UpdateCattleBadgesDto } from '../dto/update-cattle-badges.dto';
 import { WeightHistoryQueryDto } from '../dto/weight-history-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
@@ -68,6 +71,7 @@ export class CattleController {
     private readonly weightService: WeightService,
     private readonly detailService: CattleDetailService,
     private readonly importService: CattleImportService,
+    private readonly badgeService: CattleBadgeService,
   ) {}
 
   @Post()
@@ -154,6 +158,22 @@ export class CattleController {
   @RequirePermission('cattle.read')
   profile(@CurrentFarmId() farmId: string, @Param('id') id: string) {
     return this.cattleService.profile(farmId, id);
+  }
+
+  @Get(':id/badges')
+  @RequirePermission('cattle.read')
+  badges(@CurrentFarmId() farmId: string, @Param('id') id: string) {
+    return this.badgeService.list(farmId, id);
+  }
+
+  @Put(':id/badges')
+  @RequirePermission('cattle.update')
+  setBadges(
+    @CurrentFarmId() farmId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateCattleBadgesDto,
+  ) {
+    return this.badgeService.setHidden(farmId, id, dto.hiddenCodes);
   }
 
   @Get(':id/ancestry')

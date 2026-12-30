@@ -11,9 +11,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn<() => Promise<{ granted: boolean }>>().mockResolvedValue({ granted: true }),
-  launchImageLibraryAsync: jest.fn<() => Promise<{ canceled: boolean; assets: Array<{ uri: string }> }>>().mockResolvedValue({
+  launchImageLibraryAsync: jest.fn<() => Promise<{ canceled: boolean; assets: Array<{ uri: string; width: number; height: number }> }>>().mockResolvedValue({
     canceled: false,
-    assets: [{ uri: 'file://test-image.jpg' }],
+    assets: [{ uri: 'file://test-image.jpg', width: 800, height: 800 }],
   }),
 }));
 
@@ -61,6 +61,7 @@ describe('AddAnimalModal', () => {
 
     // Pick photo
     await fireEvent.press(screen.getByTestId('add-animal-photo-box'));
+    await fireEvent.press(screen.getByTestId('photo-source-gallery'));
     await waitFor(() => expect(screen.getByTestId('add-animal-photo-preview')).toBeTruthy());
     expect(screen.getByTestId('add-animal-photo-remove')).toBeTruthy();
 

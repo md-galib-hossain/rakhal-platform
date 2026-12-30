@@ -1,6 +1,5 @@
-/** Settings tab-rail (Figma `1039:51236`). `billing` (RFE-036) and `team` (this pass) have real
- * content; `workspace`/`modules` are the rest of RFE-045 and render a placeholder for now. */
-export const SETTINGS_TABS = ["workspace", "team", "modules", "billing", "notifications", "followUps"] as const;
+/** Settings sections, in nav order. The key is the `?tab=` value, so renaming one breaks saved links. */
+export const SETTINGS_TABS = ["workspace", "sheds", "team", "followUps", "appearance", "notifications", "billing"] as const;
 
 export type SettingsTabKey = (typeof SETTINGS_TABS)[number];
 
@@ -67,7 +66,19 @@ export type RoleBase = "owner" | "manager" | "worker";
 /** `GET/PATCH /settings/farm` (`SettingsService#getFarm`/`mapFarm` — verified against backend source,
  * not the (stale) API doc sample: also returns `farm_slug`/`status`/`phone`/`address`, the latter two
  * read-only here since their mutation path is `PATCH /billing/profile`). */
+export interface FarmImage {
+  asset_id: string;
+  thumb_url: string;
+  full_url: string | null;
+}
+
 export interface FarmSettings {
+  /** Rakhal ID, e.g. F-7K4M2. */
+  public_id: string;
+  /** Only the owner may change details and pictures. */
+  can_edit: boolean;
+  logo: FarmImage | null;
+  cover: FarmImage | null;
   farm_id: string;
   farm_slug: string;
   farm_name: string;
@@ -133,22 +144,4 @@ export interface ServiceProvider {
 
 export interface ServiceProviderListResult {
   service_providers: ServiceProvider[];
-}
-
-export const MILK_SESSION_KEYS = ["morning", "noon", "evening", "night"] as const;
-export type MilkSessionKey = (typeof MILK_SESSION_KEYS)[number];
-
-/** `GET /settings/modules` (`WorkspaceSettingsService#mapModules`). */
-export interface ModuleSettings {
-  milk: {
-    active_sessions: MilkSessionKey[];
-  };
-}
-
-export interface UpdateMilkSessionsInput {
-  active_sessions: MilkSessionKey[];
-}
-
-export interface UpdateMilkSessionsResponse {
-  active_sessions: MilkSessionKey[];
 }

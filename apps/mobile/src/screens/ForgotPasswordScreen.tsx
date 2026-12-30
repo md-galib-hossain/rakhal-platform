@@ -8,9 +8,10 @@
  * - Zero shadows (ADR-007 compliant).
  */
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardRoom } from '../components/internal/KeyboardRoom.tsx';
 import type { Locale } from '@rakhal/domain';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
@@ -22,6 +23,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const LOCALES: readonly Locale[] = ['bn', 'en'];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -65,11 +67,10 @@ export function ForgotPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardRoom
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
+      <KeyboardScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,
@@ -173,7 +174,7 @@ export function ForgotPasswordScreen() {
             </View>
           </View>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardScrollView>
+    </KeyboardRoom>
   );
 }

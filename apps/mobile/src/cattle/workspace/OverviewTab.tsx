@@ -208,7 +208,8 @@ export function OverviewTab({
 
   // 2. Milk Figures & 7-Day Trend
   const milkData = milkFigures(detail.overview?.recent_milk_records ?? [], today);
-  const avgYield = detail.avgDailyYield7d ?? (milkData.weekTotal > 0 ? milkData.weekTotal / 7 : null);
+  // With no record, an average of 0 means nothing was recorded, not 0 litres.
+  const avgYield = detail.avgDailyYield7d || (milkData.weekTotal > 0 ? milkData.weekTotal / 7 : null);
 
   // 3. Health Summary
   const health = detail.health;
@@ -483,7 +484,7 @@ export function OverviewTab({
                 <Text role="h1" style={{ fontWeight: '700' }}>
                   {milkData.today != null
                     ? `${format.numberSafe(milkData.today, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
-                    : '0.0 L'}
+                    : '—'}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
@@ -508,11 +509,13 @@ export function OverviewTab({
               testID="milk-trend-chart"
             />
 
-            <Text role="caption" style={{ color: colors.mutedForeground }}>
-              {t('cattle.workspace.overview.weekTotal', {
-                value: format.numberSafe(milkData.weekTotal, { fractionDigits: 1 }),
-              })}
-            </Text>
+            {milkData.weekTotal > 0 ? (
+              <Text role="caption" style={{ color: colors.mutedForeground }}>
+                {t('cattle.workspace.overview.weekTotal', {
+                  value: format.numberSafe(milkData.weekTotal, { fractionDigits: 1 }),
+                })}
+              </Text>
+            ) : null}
           </View>
         </Card>
       ) : null}
@@ -648,7 +651,7 @@ export function OverviewTab({
                 {t('cattle.workspace.overview.weight')}
               </Text>
               <Text role="h2" style={{ fontWeight: '700', marginTop: 2 }}>
-                {lastWeightVal != null ? `${format.numberSafe(lastWeightVal)} ${t('cattle.unit.kg')}` : '—'}
+                {lastWeightVal != null ? `${format.numberSafe(lastWeightVal, { fractionDigits: 1 })} ${t('cattle.unit.kg')}` : '—'}
               </Text>
             </View>
 
@@ -672,7 +675,7 @@ export function OverviewTab({
                   ? '—'
                   : weightData.delta30 === 0
                     ? `${format.numberSafe(0)} ${t('cattle.unit.kg')}`
-                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30))} ${t('cattle.unit.kg')}`}
+                    : `${weightData.delta30 > 0 ? '↑' : '↓'} ${format.numberSafe(Math.abs(weightData.delta30), { fractionDigits: 1 })} ${t('cattle.unit.kg')}`}
               </Text>
             </View>
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Text as RNText } from 'react-native';
+import { AccessibilityInfo, Keyboard, Text as RNText, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { ReactElement } from 'react';
 import { mount, restoreMount, type MountOptions } from '../../test-utils/mount.tsx';
@@ -248,6 +248,24 @@ describe('Toast accessibility', () => {
 
 describe('Toast placement and motion', () => {
   const host = () => flatStyle(screen.getByTestId('toast-host'));
+
+  it('rides above the keyboard and drops back when it closes', async () => {
+    const listeners: Record<string, ((e: unknown) => void)[]> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: (e: unknown) => void) => {
+      (listeners[name] ??= []).push(fn);
+      return { remove: () => {} };
+    }) as never);
+    // The app's bottom edge at y=800, keyboard top at 500: 300 covered.
+    jest
+      .spyOn(View.prototype as unknown as { measure: (cb: (...n: number[]) => void) => void }, 'measure')
+      .mockImplementation((cb) => cb(0, 0, 0, 0, 0, 800));
+    await setup({ inset: 24 });
+    await act(async () => listeners.keyboardDidShow!.forEach((fn) => fn({ endCoordinates: { screenY: 500 } })));
+    await show({ message: 'Saved', bottomOffset: 90 });
+    expect(host().bottom).toBe(300 + 16 + 90);
+    await act(async () => listeners.keyboardDidHide!.forEach((fn) => fn({})));
+    expect(host().bottom).toBe(24 + 16 + 90);
+  });
 
   it('sits insets.bottom + 16 above the bottom, with 16dp side margins', async () => {
     await setup({ inset: 24 });

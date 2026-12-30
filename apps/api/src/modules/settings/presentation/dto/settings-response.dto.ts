@@ -42,7 +42,22 @@ class FarmSettingsBaseDto {
   @ApiProperty(NULLABLE_STRING) address!: string | null;
 }
 
+export class FarmImageDto {
+  @ApiProperty() asset_id!: string;
+  @ApiProperty() thumb_url!: string;
+  @ApiProperty(NULLABLE_STRING) full_url!: string | null;
+  @ApiProperty(NULLABLE_NUMBER) width!: number | null;
+  @ApiProperty(NULLABLE_NUMBER) height!: number | null;
+  @ApiProperty(DATE_TIME) expires_at!: string;
+}
+
 export class FarmSettingsResponseDto extends FarmSettingsBaseDto {
+  @ApiProperty({ description: 'Rakhal ID, e.g. F-7K4M2.' }) public_id!: string;
+  @ApiProperty() can_edit!: boolean;
+  @ApiProperty({ type: () => FarmImageDto, nullable: true })
+  logo!: FarmImageDto | null;
+  @ApiProperty({ type: () => FarmImageDto, nullable: true })
+  cover!: FarmImageDto | null;
   @ApiProperty({ enum: FarmStatus, enumName: 'FarmStatus' })
   status!: FarmStatus;
 }
@@ -194,10 +209,20 @@ export class RoleResponseDto {
   matrix!: Record<string, Record<string, boolean>>;
 }
 
+export class RoleTemplateDto {
+  @ApiProperty({ enum: ['manager', 'worker'] }) base!: 'manager' | 'worker';
+  @ApiProperty({ type: [String] }) permission_keys!: string[];
+}
+
 export class RoleListResponseDto {
   @ApiProperty({ type: () => [RoleResponseDto] }) roles!: RoleResponseDto[];
   @ApiProperty({ type: () => [ResourcePermissionsDto] })
   catalogue!: ResourcePermissionsDto[];
+  @ApiProperty({
+    type: () => [RoleTemplateDto],
+    description: 'Default grants a custom role can be reset to.',
+  })
+  templates!: RoleTemplateDto[];
 }
 
 export class DeleteRoleResponseDto {

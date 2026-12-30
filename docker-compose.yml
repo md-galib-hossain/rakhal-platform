@@ -95,6 +95,7 @@ services:
         APP_PORT: "3005"
         NEXT_PUBLIC_APP_URL: ${WEB_PUBLIC_URL:-http://localhost:3005}
         NEXT_PUBLIC_FARM_URL: ${FARM_PUBLIC_URL:-http://localhost:3005}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
     image: rakhal-web
     restart: unless-stopped
     environment:

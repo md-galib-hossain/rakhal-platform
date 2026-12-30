@@ -1,25 +1,15 @@
 "use client";
 
-import { apiFetch, apiFetchPage } from "@/lib/api/client";
+import { apiFetch } from "@/lib/api/client";
 import { unwrapEnvelope } from "@/lib/api/envelope";
 import { NetworkError } from "@/lib/api/errors";
-import type { ApiEnvelope, CursorPage } from "@/types/api";
+import type { ApiEnvelope } from "@/types/api";
 import { toReportApiError } from "./lib/errors";
 import { fallbackReportFilename, parseContentDispositionFilename } from "./lib/filename";
-import type {
-  CreateReportRequest,
-  CreateReportResponse,
-  PreviewReportRequest,
-  ReportDetail,
-  ReportDownload,
-  ReportListFilters,
-  ReportSnapshotPayload,
-  ReportSummary,
-  ReportTemplatesResponse,
-} from "./types";
+import type { MonthlyReportResponse, ReportDetail, ReportDownload, ReportMonth } from "./types";
 
 /**
- * `/reports*` (customer-api, Reports v2). Everything goes through the generic `/api/backend` proxy
+ * `/reports*` (customer-api, monthly reports). Everything goes through the generic `/api/backend` proxy
  * (tokens attached server-side) EXCEPT the PDF, which is binary: the proxy always `res.json()`s the backend
  * body, so the PDF goes through the bespoke same-origin route {@link reportDownloadPath} (the same pattern as the
  * billing receipt). The browser never holds a token and no token is ever placed in a URL.
@@ -39,53 +29,24 @@ async function guarded<T>(run: () => Promise<T>): Promise<T> {
 }
 
 export const reportsApi = {
-  /** `GET /reports/templates` (`reports.read`). Finance metrics are already filtered out server-side without `finance.read`. */
-  templates(): Promise<ReportTemplatesResponse> {
-    return guarded(() => apiFetch<ReportTemplatesResponse>("/reports/templates"));
-  },
-
-  /** `POST /reports/preview` (`reports.read` + plan feature `reports.generate`; throttled 3/min, one at a time per farm). */
-  preview(request: PreviewReportRequest): Promise<ReportSnapshotPayload> {
-    return guarded(() => apiFetch<ReportSnapshotPayload>("/reports/preview", { method: "POST", body: request }));
+  /** `GET /reports/months` (`reports.read`): finished months, newest first, each with its report if one exists. */
+  months(): Promise<{ items: ReportMonth[] }> {
+    return guarded(() => apiFetch<{ items: ReportMonth[] }>("/reports/months"));
   },
 
   /**
-   * `POST /reports` (`reports.create` + plan feature `reports.generate`). Returns the raw body: 201
-   * `{duplicate:false, replayed, report}` or 200 `{duplicate:true, existing}` (use `toCreateResult`).
-   * `idempotencyKey` is sent as the `Idempotency-Key` header.
+   * `POST /reports/monthly` (`reports.create` + plan feature `reports.generate`): get or create one month.
+   * `refresh` builds a new snapshot (a report already building is returned instead).
    */
-  create(request: CreateReportRequest, idempotencyKey: string): Promise<CreateReportResponse> {
+  makeMonthly(month: string, refresh?: boolean): Promise<MonthlyReportResponse> {
     return guarded(() =>
-      apiFetch<CreateReportResponse>("/reports", {
-        method: "POST",
-        body: request,
-        headers: { "Idempotency-Key": idempotencyKey },
-      }),
-    );
-  },
-
-  /** `GET /reports` (cursor, newest first). */
-  list(filters: ReportListFilters, cursor?: string, limit?: number): Promise<CursorPage<ReportSummary>> {
-    return guarded(() =>
-      apiFetchPage<ReportSummary>("/reports", {
-        searchParams: { type: filters.type, origin: filters.origin, status: filters.status, cursor, limit },
-      }),
+      apiFetch<MonthlyReportResponse>("/reports/monthly", { method: "POST", body: refresh ? { month, refresh } : { month } }),
     );
   },
 
   /** `GET /reports/:id` — `payload` is present only when COMPLETED. Unknown / other-farm / finance-hidden = 404. */
   get(id: string): Promise<ReportDetail> {
     return guarded(() => apiFetch<ReportDetail>(`/reports/${encodeURIComponent(id)}`));
-  },
-
-  /** `POST /reports/:id/retry` (`reports.create`) — FAILED -> QUEUED, max 3 manual retries. Returns the fresh summary. */
-  retry(id: string): Promise<ReportSummary> {
-    return guarded(() => apiFetch<ReportSummary>(`/reports/${encodeURIComponent(id)}/retry`, { method: "POST", body: {} }));
-  },
-
-  /** `DELETE /reports/:id` (`reports.delete`, farm owner only). */
-  remove(id: string): Promise<{ deleted: true }> {
-    return guarded(() => apiFetch<{ deleted: true }>(`/reports/${encodeURIComponent(id)}`, { method: "DELETE" }));
   },
 
   /** `GET /reports/:id/download` as a Blob + filename (from Content-Disposition). Non-2xx responses carry the JSON error envelope. */

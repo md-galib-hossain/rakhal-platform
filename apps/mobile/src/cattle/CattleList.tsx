@@ -34,6 +34,7 @@ import { CattleCard } from './CattleCard.tsx';
 import { CattleFilterSheet } from './CattleFilterSheet.tsx';
 import { CattleHighlightsBar, CattleCategoryChips } from './CattleHighlightsBar.tsx';
 import { FilterIcon, SearchIcon } from './CattleIcons.tsx';
+import { AqrSheet } from '../scoreboard/AqrSheet.tsx';
 import { UpcomingEventsSheet } from './UpcomingEventsSheet.tsx';
 import {
   computeCategoryCounts,
@@ -80,6 +81,8 @@ export function CattleList({
     () => parseCategoryFilter(initialFilter) ?? 'ALL',
   );
   const [sheetItem, setSheetItem] = useState<CattleListItem | null>(null);
+  const [aqrAnimal, setAqrAnimal] = useState<{ id: string; name: string } | null>(null);
+  const openAqr = useCallback((item: CattleListItem) => setAqrAnimal({ id: item.id, name: item.name || item.tagNumber }), []);
 
   useEffect(() => {
     const parsed = parseCategoryFilter(initialFilter);
@@ -227,6 +230,7 @@ export function CattleList({
           disabled={isDisabled?.(item) ?? false}
           onSelect={onSelect}
           onOpenUpcomingEvents={setSheetItem}
+          onOpenAqr={openAqr}
           testID={`cattle-row-${item.id}`}
           isSelectionMode={isSelectionMode}
           isSelected={selectedIds.has(item.id)}
@@ -235,7 +239,7 @@ export function CattleList({
         />
       </View>
     ),
-    [isDisabled, onSelect, isSelectionMode, selectedIds, toggleSelectItem, handleLongPressItem, tokens.spacing.md],
+    [isDisabled, onSelect, openAqr, isSelectionMode, selectedIds, toggleSelectItem, handleLongPressItem, tokens.spacing.md],
   );
 
   const renderHeader = useCallback(
@@ -271,27 +275,15 @@ export function CattleList({
           backgroundColor: colors.card,
         }}
       >
-        {/* 1. All Animals Section Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-          {status === 'ready' && displayedItems.length > 0 ? (
-            <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }} testID="cattle-count" accessibilityLiveRegion="polite">
-              {t('cattle.count', { count: format.numberSafe(displayedItems.length) })}
-            </Text>
-          ) : (
-            <Text role="title" color="foreground" style={{ fontWeight: '700', fontSize: 18 }}>
-              {t('cattle.highlights.allAnimals')}
-            </Text>
-          )}
-        </View>
 
-        {/* 2. Horizontal Category Filter Chips */}
+        {/* 1. Horizontal Category Filter Chips */}
         <CattleCategoryChips
           categoryCounts={categoryCounts}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
         />
 
-        {/* 3. Single Row: Search + Filters + Groups + Add. At large font the buttons wrap instead of squeezing the search box. */}
+        {/* 2. Single Row: Search + Filters + Groups + Add. At large font the buttons wrap instead of squeezing the search box. */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
           {/* Search Input Bar */}
           <View
@@ -852,6 +844,8 @@ export function CattleList({
         onClose={() => setSheetItem(null)}
         onView={handleViewAnimalFromUpcoming}
       />
+
+      <AqrSheet animal={aqrAnimal} onClose={() => setAqrAnimal(null)} />
 
       {/* Sheet 2: Multi-dimensional Filters Sheet */}
       <CattleFilterSheet

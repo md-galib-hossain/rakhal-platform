@@ -56,18 +56,19 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
     return t('cattle.workspace.stats.daysAgo', { days: format.numberSafe(days) });
   };
 
+  // A value with no date gets no hint: "Not recorded" under a number reads as a contradiction.
+  const weightHint = !lastWeight?.date && weightKg != null ? '' : agoHint(lastWeight?.date);
+
   const calvedDate = dim != null ? format.dateSafe(Date.parse(addDaysIso(today, -dim))) : null;
 
   const cells: StatCell[] = [];
 
-  const milkValue =
-    lastMilk?.total_l != null
-      ? `${format.numberSafe(lastMilk.total_l, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
-      : detail.avgDailyYield7d != null
-        ? `${format.numberSafe(detail.avgDailyYield7d, { fractionDigits: 1 })} ${t('cattle.unit.litre')}`
-        : '—';
+  // With no record, an average of 0 means nothing was recorded, not 0 litres.
+  const average = lastMilk?.total_l == null && detail.avgDailyYield7d ? detail.avgDailyYield7d : null;
+  const litres = lastMilk?.total_l ?? average;
+  const milkValue = litres != null ? `${format.numberSafe(litres, { fractionDigits: 1 })} ${t('cattle.unit.litre')}` : '—';
 
-  const weightValue = weightKg != null ? `${format.numberSafe(weightKg)} ${t('cattle.unit.kg')}` : '—';
+  const weightValue = weightKg != null ? `${format.numberSafe(weightKg, { fractionDigits: 1 })} ${t('cattle.unit.kg')}` : '—';
 
   if (isFemale && dim != null) {
     cells.push({
@@ -100,14 +101,14 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
       key: 'milk',
       label: t('cattle.workspace.stats.lastMilk'),
       value: milkValue,
-      hint: agoHint(lastMilk?.date),
+      hint: average != null ? t('cattle.workspace.stats.average7d') : agoHint(lastMilk?.date),
     });
 
     cells.push({
       key: 'weight',
       label: t('cattle.workspace.stats.lastWeight'),
       value: weightValue,
-      hint: agoHint(lastWeight?.date),
+      hint: weightHint,
     });
   } else {
     // Non-lactating / young heifer / male
@@ -116,7 +117,11 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
     cells.push({
       key: 'age',
       label: t('cattle.workspace.stats.age'),
-      value: detail.age ? t('cattle.age', { years: format.numberSafe(ageYears), months: format.numberSafe(ageMonths) }) : '—',
+      value: !detail.age
+        ? '—'
+        : ageYears === 0
+          ? t('cattle.card.months', { count: format.numberSafe(ageMonths) })
+          : t('cattle.age', { years: format.numberSafe(ageYears), months: format.numberSafe(ageMonths) }),
       hint: detail.dateOfBirth ? format.dateSafe(Date.parse(detail.dateOfBirth)) : t('cattle.workspace.stats.notRecorded'),
     });
 
@@ -131,7 +136,7 @@ export function WorkspaceStats({ detail, testID = 'workspace-stats' }: Workspace
       key: 'weight',
       label: t('cattle.workspace.stats.lastWeight'),
       value: weightValue,
-      hint: agoHint(lastWeight?.date),
+      hint: weightHint,
     });
 
     cells.push({

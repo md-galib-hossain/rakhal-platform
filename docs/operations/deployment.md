@@ -43,6 +43,8 @@ alias dc='docker compose --env-file .env.prod -f docker-compose.yml -f docker-co
 5. **GitHub**: a classic personal access token with `read:packages` (needed to pull private GHCR images).
 6. Optional repo variables for the web build: `WEB_PUBLIC_URL`, `FARM_PUBLIC_URL` (default
    `https://farm.rakhal.app`). They are baked into the web image at build time.
+   `GOOGLE_WEB_CLIENT_ID` (ADR-011) is the Google OAuth web client ID, also baked in at build time; unset
+   hides "Continue with Google". After setting it, rebuild the images.
 
 ### 1.2 Server (Hostinger KVM 2, Ubuntu LTS)
 Pick Singapore or India by pinging each datacenter from a Dhaka connection.
@@ -66,7 +68,8 @@ cp .env.prod.example .env.prod && cp .env.api.example .env.api && chmod 600 .env
 ```
 - `.env.prod`: domains, `ACME_EMAIL`, `POSTGRES_PASSWORD`, `R2_ACCOUNT_ID`, `R2_BACKUP_*`, `AGE_PUBLIC_KEY`
   (public key only), `BACKUP_HEALTHCHECK_URL`, image registry/tag.
-- `.env.api`: JWT/CSRF/session secrets, `EMAIL_FROM`, `RESEND_API_KEY`, image-upload R2 keys, Sentry.
+- `.env.api`: JWT/CSRF/session secrets, `EMAIL_FROM`, `RESEND_API_KEY`, image-upload R2 keys, Sentry,
+  `GOOGLE_OAUTH_CLIENT_IDS` (comma list; must include `GOOGLE_WEB_CLIENT_ID`; unset turns Google sign-in off).
 - `EMAIL_FROM` must be a plain address (`no-reply@rakhal.app`), not `Name <addr>`.
 - `.env.api` and `.env.prod` stay separate: the API must never receive the backup bucket keys.
 

@@ -35,7 +35,7 @@ function server(onDelete?: (id: string) => void): Handler {
 }
 
 describe('AnimalGroupsSheet', () => {
-  it('renders groups, shows delete button, and handles deletion flow with confirmation', async () => {
+  it('renders groups, shows archive button, and handles the archive flow with confirmation', async () => {
     const deletedIds: string[] = [];
     const h = syncHarness({ handler: server((id) => deletedIds.push(id)) });
     const onRefreshGroups = jest.fn();
@@ -68,7 +68,7 @@ describe('AnimalGroupsSheet', () => {
     // Tapping delete opens confirmation sheet
     fireEvent.press(deleteBtn);
     await waitFor(() => expect(screen.getByTestId('confirm-sheet')).toBeTruthy());
-    expect(screen.getByText('Delete group?')).toBeTruthy();
+    expect(screen.getByText('Archive group?')).toBeTruthy();
 
     // Confirm deletion
     const confirmBtn = screen.getByTestId('confirm-sheet-confirm');

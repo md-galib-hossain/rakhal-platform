@@ -1,90 +1,124 @@
-"use client";
+"use client"; // cursor-paginated invoice history
 
 import { useTranslations } from "next-intl";
 import { Download } from "lucide-react";
-import { Badge, type BadgeProps } from "@rakhal/ui/ui/badge";
 import { Button } from "@rakhal/ui/ui/button";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
-import { DateText } from "@/components/shared/date-text";
 import { MoneyText } from "@rakhal/ui/shared/money-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@rakhal/ui/ui/table";
-import { useInvoices } from "../../hooks/use-billing";
+import { DateText } from "@/components/shared/date-text";
+import { useMounted } from "@/lib/hooks/use-mounted";
+import { cn } from "@/lib/utils";
+import { SettingsCard } from "@/features/settings/components/settings-ui";
+import { useInvoices, usePlans } from "../../hooks/use-billing";
 import type { InvoiceStatus } from "../../types";
 
-const STATUS_VARIANT: Record<InvoiceStatus, BadgeProps["variant"]> = {
-  PAID: "success",
-  REFUNDED: "info",
-  PENDING: "warning",
-  DRAFT: "secondary",
-  FAILED: "destructive",
-  VOID: "outline",
+/** The dot only repeats what the label says. */
+const STATUS_DOT: Record<InvoiceStatus, string> = {
+  PAID: "bg-success",
+  REFUNDED: "bg-info",
+  PENDING: "bg-warning",
+  DRAFT: "bg-muted-foreground",
+  FAILED: "bg-destructive",
+  VOID: "bg-muted-foreground",
 };
 
 /** A receipt PDF only exists for a settled invoice. */
 const DOWNLOADABLE = new Set<InvoiceStatus>(["PAID", "REFUNDED"]);
 
+function Status({ status }: { status: InvoiceStatus }) {
+  const t = useTranslations("billing");
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[status])} aria-hidden />
+      {t(`status.${status}`)}
+    </span>
+  );
+}
+
 /**
- * Figma "Invoice History" table (node `1039:51263`). Reads the real cursor-paginated
- * `GET /billing/invoices` (`subscription.read`). Download links to the bespoke same-origin
- * `/api/billing/invoices/[id]/receipt` route (the binary PDF can't go through the JSON proxy);
- * only settled invoices are downloadable.
+ * Cursor-paginated `GET /billing/invoices` (`subscription.read`). The receipt is the bespoke same-origin
+ * `/api/billing/invoices/[id]/receipt` route (a binary PDF can't go through the JSON proxy).
  */
 export function InvoiceHistoryTable() {
   const t = useTranslations("billing");
   const { items, isLoading, isError, refetch, page, totalPages, goToPage } = useInvoices();
+  const { data: plans } = usePlans();
+  const mounted = useMounted();
 
   return (
-    <section className="flex flex-col gap-4">
-      <h3 className="text-lg font-semibold text-foreground">{t("invoices.title")}</h3>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        {isError ? (
-          <ErrorState description={t("invoices.error")} onRetry={() => void refetch()} />
-        ) : isLoading ? (
-          <div className="flex flex-col gap-2 p-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded bg-muted" />
+    <SettingsCard title={t("invoices.title")}>
+      <div>
+        {!mounted || isLoading ? (
+          <div className="flex flex-col gap-2 p-4" aria-busy="true">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-10 animate-pulse rounded bg-muted" />
             ))}
           </div>
+        ) : isError ? (
+          <ErrorState description={t("invoices.error")} onRetry={() => void refetch()} />
         ) : items.length === 0 ? (
-          <EmptyState title={t("invoices.empty")} description={t("invoices.emptyDescription")} />
+          <EmptyState title={t("invoices.empty")} description={t("invoices.emptyDescription")} className="py-10" />
         ) : (
           <>
-            <Table>
+            {/* In a narrow card the date and status move under the plan name, so nothing scrolls sideways. */}
+            <Table className="[&_td]:px-3 [&_th]:px-3 @lg:[&_td]:px-4 @lg:[&_th]:px-4">
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("invoices.columns.date")}</TableHead>
+                  <TableHead>{t("invoices.columns.plan")}</TableHead>
                   <TableHead>{t("invoices.columns.amount")}</TableHead>
-                  <TableHead>{t("invoices.columns.status")}</TableHead>
-                  <TableHead className="text-right">{t("invoices.columns.action")}</TableHead>
+                  <TableHead className="hidden @lg:table-cell">{t("invoices.columns.date")}</TableHead>
+                  <TableHead className="hidden @lg:table-cell">{t("invoices.columns.status")}</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">{t("invoices.columns.action")}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((inv) => (
-                  <TableRow key={inv.id}>
-                    <TableCell className="font-medium text-foreground">
-                      <DateText date={inv.paid_at ?? inv.created_at} />
-                    </TableCell>
-                    <TableCell>
-                      <MoneyText amount={inv.total} />
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS_VARIANT[inv.status]}>{t(`status.${inv.status}`)}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {DOWNLOADABLE.has(inv.status) ? (
-                        <Button asChild variant="outline" size="sm" className="gap-1.5">
-                          <a href={`/api/billing/invoices/${inv.id}/receipt`} download>
-                            <Download className="size-4" aria-hidden />
-                            {t("invoices.download")}
-                          </a>
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {items.map((inv) => {
+                  const name = plans?.find((p) => p.id === inv.plan_id)?.name ?? inv.invoice_number ?? "—";
+                  const date = inv.paid_at ?? inv.created_at;
+                  return (
+                    <TableRow key={inv.id}>
+                      <TableCell>
+                        <p className="font-medium text-foreground">{name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t(inv.billing_period === "YEARLY" ? "planPicker.yearly" : "planPicker.monthly")}
+                        </p>
+                        <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground @lg:hidden">
+                          <DateText date={date} />
+                          <Status status={inv.status} />
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        <MoneyText amount={inv.total} />
+                      </TableCell>
+                      <TableCell className="hidden whitespace-nowrap @lg:table-cell">
+                        <DateText date={date} />
+                      </TableCell>
+                      <TableCell className="hidden @lg:table-cell">
+                        <Status status={inv.status} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {DOWNLOADABLE.has(inv.status) ? (
+                          <Button asChild variant="outline" size="icon">
+                            <a
+                              href={`/api/billing/invoices/${inv.id}/receipt`}
+                              download
+                              aria-label={`${t("invoices.download")}: ${inv.invoice_number ?? name}`}
+                              title={t("invoices.download")}
+                            >
+                              <Download aria-hidden />
+                            </a>
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             {totalPages > 1 ? (
@@ -101,6 +135,6 @@ export function InvoiceHistoryTable() {
           </>
         )}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

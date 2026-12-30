@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
-import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
+import { SheetDragArea, SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
@@ -22,6 +22,7 @@ import {
 import { NotificationPreferencesView } from './NotificationPreferencesView.tsx';
 import type { AnimalScope } from './notification-types.ts';
 import { UpcomingTab } from './UpcomingTab.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export type NotificationTabKey = 'inbox' | 'upcoming' | 'new';
 
@@ -183,77 +184,80 @@ export const NotificationSheet = memo(function NotificationSheet({
       testID={testID}
       scrollable={false}
       heightFraction={0.78}
+      expandable={{ expandLabel: t('notif.sheet.expand'), collapseLabel: t('notif.sheet.collapse') }}
     >
-      {/* 1. Header (Always fixed at top) */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingBottom: tokens.spacing.sm,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-          marginBottom: tokens.spacing.xs,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flex: 1 }}>
-          {view === 'preferences' ? (
-            <PressableSurface
-              accessibilityRole="button"
-              accessibilityLabel={t('notif.back')}
-              pressedStyle="overlay"
-              onPress={() => setView('tabs')}
-              testID="notif-back-btn"
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: tokens.radius.md,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <ArrowLeftIcon size={18} color={colors.foreground} />
-            </PressableSurface>
-          ) : null}
+      {/* 1. Header (Always fixed at top; drags the sheet) */}
+      <SheetDragArea>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: tokens.spacing.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+            marginBottom: tokens.spacing.xs,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flex: 1 }}>
+            {view === 'preferences' ? (
+              <PressableSurface
+                accessibilityRole="button"
+                accessibilityLabel={t('notif.back')}
+                pressedStyle="overlay"
+                onPress={() => setView('tabs')}
+                testID="notif-back-btn"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: tokens.radius.md,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <ArrowLeftIcon size={18} color={colors.foreground} />
+              </PressableSurface>
+            ) : null}
 
-          <SheetTitle>
-            {view === 'preferences' ? t('notif.preferences') : t('notif.title')}
-          </SheetTitle>
+            <SheetTitle>
+              {view === 'preferences' ? t('notif.preferences') : t('notif.title')}
+            </SheetTitle>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+            {view === 'tabs' ? (
+              <PressableSurface
+                accessibilityRole="button"
+                accessibilityLabel={t('notif.preferences')}
+                pressedStyle="overlay"
+                onPress={() => setView('preferences')}
+                testID="notif-settings-btn"
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: tokens.radius.md,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                }}
+              >
+                <SettingsSlidersIcon size={18} color={colors.foreground} />
+              </PressableSurface>
+            ) : null}
+
+            <IconButton
+              icon="close"
+              accessibilityLabel={t('common.close')}
+              variant="ghost"
+              size="md"
+              onPress={handleClose}
+              testID="notif-sheet-close"
+            />
+          </View>
         </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
-          {view === 'tabs' ? (
-            <PressableSurface
-              accessibilityRole="button"
-              accessibilityLabel={t('notif.preferences')}
-              pressedStyle="overlay"
-              onPress={() => setView('preferences')}
-              testID="notif-settings-btn"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: tokens.radius.md,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.card,
-              }}
-            >
-              <SettingsSlidersIcon size={18} color={colors.foreground} />
-            </PressableSurface>
-          ) : null}
-
-          <IconButton
-            icon="close"
-            accessibilityLabel={t('common.close')}
-            variant="ghost"
-            size="md"
-            onPress={handleClose}
-            testID="notif-sheet-close"
-          />
-        </View>
-      </View>
+      </SheetDragArea>
 
       {/* 2. Content */}
       {view === 'preferences' ? (
@@ -379,7 +383,7 @@ export const NotificationSheet = memo(function NotificationSheet({
           />
         </View>
 
-        <ScrollView
+        <KeyboardScrollView
           showsVerticalScrollIndicator={false}
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.md }}
@@ -562,7 +566,7 @@ export const NotificationSheet = memo(function NotificationSheet({
               </PressableSurface>
             )}
           </View>
-        </ScrollView>
+        </KeyboardScrollView>
 
         {/* Action Buttons */}
         <View
@@ -644,7 +648,7 @@ export const NotificationSheet = memo(function NotificationSheet({
           />
         </View>
 
-        <ScrollView
+        <KeyboardScrollView
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ gap: 4, paddingBottom: tokens.spacing.sm }}
@@ -693,7 +697,7 @@ export const NotificationSheet = memo(function NotificationSheet({
               </PressableSurface>
             );
           })}
-        </ScrollView>
+        </KeyboardScrollView>
 
         <View style={{ paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
           <Button

@@ -12,6 +12,8 @@ import {
   AuthedUser,
   bearer,
   createTestApp,
+  createThrowawayOwner,
+  deleteThrowawayOwner,
   loginAs,
   TestContext,
 } from './utils/e2e';
@@ -329,34 +331,41 @@ describe('Sales — SellInventoryItem (e2e, RAKHAL-346)', () => {
   });
 
   it('rejects a foreign-farm item id (cross-tenant guard)', async () => {
-    const otherFarm = await prisma.farm.findFirstOrThrow({
-      where: { id: { not: owner.farmId } },
-      select: { id: true, ownerId: true },
-    });
-    const now = new Date();
-    const foreignMedicine = await prisma.medicine.create({
-      data: {
-        farmId: otherFarm.id,
-        name: `Foreign ${uniqueTag()}`,
-        type: 'INJECTABLE',
-        category: 'ANTIBIOTIC',
-        unitId: 'unit_ml',
-        currentStock: 100,
-        costPerUnit: 10,
-        purchaseDate: now,
-        expiryDate: new Date(now.getTime() + 90 * 86_400_000),
-        createdBy: otherFarm.ownerId,
-      },
-    });
+    // Its own farm: never write into a farm this spec did not create.
+    const other = await createThrowawayOwner(
+      ctx,
+      prisma,
+      'RAKHAL346 foreign farm',
+    );
+    try {
+      const now = new Date();
+      const foreignMedicine = await prisma.medicine.create({
+        data: {
+          farmId: other.farmId,
+          name: `Foreign ${uniqueTag()}`,
+          type: 'INJECTABLE',
+          category: 'ANTIBIOTIC',
+          unitId: 'unit_ml',
+          currentStock: 100,
+          costPerUnit: 10,
+          purchaseDate: now,
+          expiryDate: new Date(now.getTime() + 90 * 86_400_000),
+          createdBy: other.userId,
+        },
+      });
 
-    await expect(
-      useCase.execute(owner.farmId, ownerUserId, {
-        itemType: 'MEDICINE',
-        itemId: foreignMedicine.id,
-        quantity: 1,
-        unitPrice: 10,
-        saleDate: new Date().toISOString(),
-      }),
-    ).rejects.toThrow(/not found/i);
+      await expect(
+        useCase.execute(owner.farmId, ownerUserId, {
+          itemType: 'MEDICINE',
+          itemId: foreignMedicine.id,
+          quantity: 1,
+          unitPrice: 10,
+          saleDate: new Date().toISOString(),
+        }),
+      ).rejects.toThrow(/not found/i);
+    } finally {
+      await prisma.medicine.deleteMany({ where: { farmId: other.farmId } });
+      await deleteThrowawayOwner(prisma, other);
+    }
   });
 });

@@ -8,7 +8,7 @@
  * typed. Assignee needs `team.read`; one animal = `relatedCattleId`, several = `cattleIds`.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
@@ -42,6 +42,7 @@ import {
   type CreateTaskValues,
   type TeamMemberOption,
 } from './tasks-model.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const RECURRENCE_KEY: Record<CreateRecurrence, MessageKey> = {
   NONE: 'tasks.create.repeat.none',
@@ -203,7 +204,7 @@ export function CreateTaskSheet({ visible, onClose, onCreated, testID = 'tasks-c
           </View>
 
           {/* Scrolling body. */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}
             keyboardShouldPersistTaps="handled"
@@ -359,7 +360,7 @@ export function CreateTaskSheet({ visible, onClose, onCreated, testID = 'tasks-c
               multiline
               testID="tasks-create-details"
             />
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Pinned footer: outside the ScrollView, so it never scrolls away (LESSONS 2026-12-16). */}
           <View

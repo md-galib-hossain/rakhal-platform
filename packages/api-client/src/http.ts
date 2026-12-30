@@ -8,7 +8,8 @@
  * - a 401 on an authenticated call triggers exactly one refresh (single-flight across concurrent calls) and one retry;
  * - a 401 from the refresh itself means the session is gone (revoked, expired, or reuse detected): the store is cleared and
  *   `onSessionExpired` fires. A network failure during refresh does NOT end the session (the phone may simply be offline);
- * - requests never carry a `farmId` in the body: the farm is part of the token, switched with `switchFarm`.
+ * - requests never carry a `farmId` in the body: the farm is part of the token, switched with `switchFarm`;
+ * - a `FormData` body (file upload) is sent as is, without `Content-Type`, so `fetch` writes the multipart boundary.
  */
 import {
   ApiError,
@@ -77,7 +78,10 @@ export interface ApiClientOptions {
 }
 
 export interface RequestOptions {
+  /** JSON by default; a `FormData` instance is sent as multipart. */
   body?: unknown;
+  /** Overrides the timeout for this request (uploads already get a longer one). */
+  timeoutMs?: number;
   query?: Record<string, string | number | boolean | null | undefined>;
   /**
    * Extra request headers, e.g. `Idempotency-Key` for a write that may be retried (ADR-006). They are added first, so
@@ -87,6 +91,12 @@ export interface RequestOptions {
   /** Default true. Set false for public routes. */
   auth?: boolean;
   signal?: AbortSignal;
+}
+
+/** A binary answer (a PDF). `filename` comes from `Content-Disposition` when the server names the file. */
+export interface ApiFile {
+  bytes: ArrayBuffer;
+  filename: string | null;
 }
 
 export interface ApiResult<T> {
@@ -105,6 +115,22 @@ type AuthPayload = {
 };
 
 const DEFAULT_TIMEOUT_MS = 20_000;
+/** A photo of a few MB on a weak rural connection takes far longer than a JSON call. */
+const UPLOAD_TIMEOUT_MS = 90_000;
+
+function isFormData(body: unknown): body is FormData {
+  return typeof FormData !== "undefined" && body instanceof FormData;
+}
+
+/** `fetch` on a phone does not always fail a body read on abort, so the abort also ends the wait itself. */
+function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new Error("aborted"));
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
 
 export class ApiClient {
   private readonly baseUrl: string;
@@ -163,6 +189,15 @@ export class ApiClient {
     return this.adoptSession(data, params.farmId);
   }
 
+  /** Sign in, or create the account, with a Google ID token (ADR-011). Same session handling as `login`. */
+  async loginWithGoogle(idToken: string): Promise<SessionInfo> {
+    const { data } = await this.send<AuthPayload>("POST", "/auth/google", {
+      body: { idToken },
+      auth: false,
+    });
+    return this.adoptSession(data);
+  }
+
   /** Mint a fresh access token (rotating the refresh token), optionally switching farm. Single-flight. */
   refresh(farmId?: string): Promise<SessionInfo> {
     if (this.refreshInFlight) return this.refreshInFlight;
@@ -211,8 +246,17 @@ export class ApiClient {
     return this.send<T>("GET", path, options ?? {});
   }
 
+  /** GET a file through the same auth, refresh and timeout path. Errors are the usual `ApiError` / `NetworkError`. */
+  async download(path: string, options: Omit<RequestOptions, "body"> = {}): Promise<ApiFile> {
+    return (await this.send<ApiFile>("GET", path, { ...options, binary: true })).data;
+  }
+
   post<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "body">): Promise<ApiResult<T>> {
     return this.send<T>("POST", path, { ...options, body });
+  }
+
+  put<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "body">): Promise<ApiResult<T>> {
+    return this.send<T>("PUT", path, { ...options, body });
   }
 
   patch<T>(path: string, body?: unknown, options?: Omit<RequestOptions, "body">): Promise<ApiResult<T>> {
@@ -288,7 +332,7 @@ export class ApiClient {
   private async send<T>(
     method: string,
     path: string,
-    options: RequestOptions & { skipRefresh?: boolean },
+    options: RequestOptions & { skipRefresh?: boolean; binary?: boolean },
   ): Promise<ApiResult<T>> {
     const wantsAuth = options.auth !== false;
 
@@ -315,39 +359,63 @@ export class ApiClient {
   private async attempt<T>(
     method: string,
     path: string,
-    options: RequestOptions,
+    options: RequestOptions & { binary?: boolean },
     wantsAuth: boolean,
   ): Promise<ApiResult<T>> {
     const headers: Record<string, string> = {
       ...options.headers,
-      Accept: "application/json",
+      Accept: options.binary ? "*/*" : "application/json",
       "X-Client": "mobile",
     };
     if (this.deviceName) headers["X-Device-Name"] = this.deviceName;
-    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    const form = isFormData(options.body) ? options.body : null;
+    if (options.body !== undefined && !form) headers["Content-Type"] = "application/json";
     if (wantsAuth && this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    // A file in either direction gets the long limit.
+    const long = form !== null || options.binary === true;
+    const timeoutMs = options.timeoutMs ?? (long ? Math.max(this.timeoutMs, UPLOAD_TIMEOUT_MS) : this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onCallerAbort = () => controller.abort();
     options.signal?.addEventListener("abort", onCallerAbort);
+
+    const done = () => {
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onCallerAbort);
+    };
+    const failure = (error: unknown) =>
+      new NetworkError(
+        controller.signal.aborted && !options.signal?.aborted ? "Request timed out" : "Network request failed",
+        error,
+      );
 
     let response: Response;
     try {
       response = await this.fetchImpl(this.buildUrl(path, options.query), {
         method,
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
         signal: controller.signal,
       });
     } catch (error) {
-      throw new NetworkError(
-        controller.signal.aborted && !options.signal?.aborted ? "Request timed out" : "Network request failed",
-        error,
-      );
-    } finally {
-      clearTimeout(timer);
-      options.signal?.removeEventListener("abort", onCallerAbort);
+      done();
+      throw failure(error);
+    }
+    // For a JSON answer the limit ends with the headers. A file's body is the slow part, so it stays under it.
+    if (!(options.binary && response.ok)) done();
+
+    if (options.binary && response.ok) {
+      let bytes: ArrayBuffer;
+      try {
+        bytes = await abortable(response.arrayBuffer(), controller.signal);
+      } catch (error) {
+        throw failure(error);
+      } finally {
+        done();
+      }
+      const filename = /filename="?([^";]+)"?/i.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? null;
+      return { data: { bytes, filename } as T };
     }
 
     const json: unknown = await response.json().catch(() => null);

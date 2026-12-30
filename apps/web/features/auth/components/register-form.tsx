@@ -5,15 +5,23 @@ import { Mail } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ApiError } from "@/lib/api/errors";
 import { Button } from "@rakhal/ui/ui/button";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
+import { useGoogleLogin } from "../hooks/use-google-login";
 import { useRegister } from "../hooks/use-register";
 import { registerSchema, type RegisterInput } from "../schemas";
+import type { FarmOption } from "../types";
+import { FarmPicker } from "./farm-picker";
+import { GoogleButton } from "./google-button";
 
 export function RegisterForm() {
+  const router = useRouter();
   const register = useRegister();
+  const google = useGoogleLogin();
+  const [farms, setFarms] = useState<FarmOption[] | null>(null);
   const t = useTranslations("auth");
   const [formError, setFormError] = useState<string | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
@@ -28,6 +36,31 @@ export function RegisterForm() {
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : t("register.genericError"));
     }
+  }
+
+  async function onGoogle(idToken: string) {
+    setFormError(null);
+    try {
+      const result = await google.mutateAsync(idToken);
+      if (result.status === "ok") {
+        router.push("/dashboard");
+      } else if (result.status === "select-farm") {
+        setFarms(result.farms);
+      } else {
+        router.push("/onboarding");
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        // 409: the account exists and cannot be linked (ADR-011).
+        setFormError(err.status === 409 ? t("google.linkRefused") : err.message);
+      } else {
+        setFormError(t("register.genericError"));
+      }
+    }
+  }
+
+  if (farms) {
+    return <FarmPicker farms={farms} onBack={() => setFarms(null)} />;
   }
 
   if (registeredEmail) {
@@ -100,9 +133,10 @@ export function RegisterForm() {
         </div>
 
         <div className="flex w-full flex-col items-center gap-4">
-          <Button type="submit" disabled={register.isPending} className="h-[52px] w-full rounded-xl">
+          <Button type="submit" disabled={register.isPending || google.isPending} className="h-[52px] w-full rounded-xl">
             {register.isPending ? t("register.submitting") : t("register.submit")}
           </Button>
+          <GoogleButton onCredential={onGoogle} />
         </div>
       </div>
     </form>

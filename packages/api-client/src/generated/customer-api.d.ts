@@ -227,6 +227,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_google"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -963,6 +979,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cattle/{cattleId}/aqr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AqrController_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cattle/{cattleId}/holds": {
         parameters: {
             query?: never;
@@ -1041,6 +1073,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["CattleController_archive"];
+        trace?: never;
+    };
+    "/api/v1/cattle/{id}/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CattleController_badges"];
+        put: operations["CattleController_setBadges"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/cattle/{id}/bcs": {
@@ -1715,6 +1763,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/farm-profiles/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FarmProfilesController_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/farm-profiles/{publicId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["FarmProfilesController_follow"];
+        post?: never;
+        delete: operations["FarmProfilesController_unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/farm-profiles/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FarmProfilesController_following"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/farm-profiles/mine/followers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MyFarmProfileController_followers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/farm-profiles/mine/followers/{id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MyFarmProfileController_block"];
+        post?: never;
+        delete: operations["MyFarmProfileController_unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/farm-profiles/mine/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MyFarmProfileController_get"];
+        put: operations["MyFarmProfileController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/farms": {
         parameters: {
             query?: never;
@@ -1901,6 +2045,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["FeedController_saveVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feed/concentrations/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FeedController_concentrationUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4899,6 +5059,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReportsController_createMonthly"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_months"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/preview": {
         parameters: {
             query?: never;
@@ -5459,14 +5651,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/scoreboard/highlights": {
+    "/api/v1/scoreboard/animals": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ScoreboardController_highlights"];
+        get: operations["ScoreboardController_animals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoreboard/animals/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScoreboardController_animalProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoreboard/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScoreboardController_badges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoreboard/farms/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScoreboardController_farmProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5499,6 +5739,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ScoreboardController_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scoreboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScoreboardController_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5553,6 +5809,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SettingsController_updateFarm"];
+        trace?: never;
+    };
+    "/api/v1/settings/farm/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettingsController_setCover"];
+        delete: operations["SettingsController_removeCover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/farm/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettingsController_setLogo"];
+        delete: operations["SettingsController_removeLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/settings/follow-up-rules": {
@@ -7183,12 +7471,12 @@ export interface components {
             careType?: "CURATIVE" | "PREVENTIVE";
             cattleIds: string[];
             /** @enum {string} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
             expectedRecoveryDate?: string;
             note?: string;
             notes?: string;
             /** @enum {string} */
-            priority: "HIGH" | "MEDIUM" | "LOW" | "CRITICAL";
+            priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
             startDate?: string;
             symptoms?: string[];
         };
@@ -7494,6 +7782,20 @@ export interface components {
             tdn_kg: number;
             total_cost_tk: number;
         };
+        ConcentrationUsagePlanDto: {
+            /** @description True while the plan is applied to animals, a group or the herd. */
+            applied: boolean;
+            id: string;
+            name: string;
+        };
+        ConcentrationUsageRecipeDto: {
+            id: string;
+            name: string;
+        };
+        ConcentrationUsageResponseDto: {
+            plans: components["schemas"]["ConcentrationUsagePlanDto"][];
+            recipes: components["schemas"]["ConcentrationUsageRecipeDto"][];
+        };
         ConcentrationVersionDetailDto: {
             /** Format: date-time */
             created_at: string;
@@ -7695,7 +7997,7 @@ export interface components {
             name: string;
             openingBalance?: number;
             /** @enum {string} */
-            type: "MFS" | "CASH" | "BANK";
+            type: "CASH" | "MFS" | "BANK";
         };
         CreateFixedAssetDto: {
             /** @enum {string} */
@@ -7722,13 +8024,13 @@ export interface components {
             careType: "CURATIVE" | "PREVENTIVE";
             cattleId: string;
             /** @enum {string} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
             expectedRecoveryDate?: string;
             note?: string;
             notes?: string;
             photoUrl?: string;
             /** @enum {string} */
-            priority: "HIGH" | "MEDIUM" | "LOW" | "CRITICAL";
+            priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
             reportedBy?: string;
             shedId?: string;
             shedName?: string;
@@ -7739,9 +8041,9 @@ export interface components {
         };
         CreateHealthPlanDto: {
             /** @enum {string} */
-            category: "BREEDING" | "TREATMENT" | "VACCINATION" | "DEWORMING" | "PREVENTION" | "ROUTINE";
+            category: "VACCINATION" | "DEWORMING" | "BREEDING" | "TREATMENT" | "PREVENTION" | "ROUTINE";
             /** @enum {string} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
             cycleLengthDays?: number;
             description?: string;
             diagnosis?: string;
@@ -7797,7 +8099,7 @@ export interface components {
             accountType?: string;
             phoneNumber: string;
             /** @enum {string} */
-            provider: "BKASH" | "NAGAD" | "ROCKET" | "UPAY" | "OTHER";
+            provider: "OTHER" | "BKASH" | "NAGAD" | "ROCKET" | "UPAY";
         };
         CreateMilkQualityTestDto: {
             cattleId: string;
@@ -7826,6 +8128,10 @@ export interface components {
             targetTempC?: number;
             totalCapacityL: number;
         };
+        CreateMonthlyReportDto: {
+            month: string;
+            refresh?: boolean;
+        };
         CreateNotificationScheduleDto: {
             anchor?: components["schemas"]["ScheduleAnchorDto"];
             animal_ids?: string[];
@@ -7846,7 +8152,7 @@ export interface components {
             direction: "INCOMING" | "OUTGOING";
             financialAccountId?: string;
             /** @enum {string} */
-            method: "MFS" | "CASH" | "BANK_TRANSFER";
+            method: "CASH" | "BANK_TRANSFER" | "MFS";
             notes?: string;
             referenceNumber?: string;
             transactionDate: string;
@@ -7981,13 +8287,13 @@ export interface components {
         CreateTaskDto: {
             assignedToId?: string;
             /** @enum {string} */
-            category?: "GENERAL" | "HEALTHCARE" | "BREEDING" | "MILKING" | "FEEDING" | "MAINTENANCE" | "CALF_CARE";
+            category?: "GENERAL" | "HEALTHCARE" | "MILKING" | "BREEDING" | "FEEDING" | "MAINTENANCE" | "CALF_CARE";
             cattleIds?: string[];
             details?: string;
             dueAt: string;
             name: string;
             /** @enum {string} */
-            priority?: "HIGH" | "MEDIUM" | "LOW";
+            priority?: "LOW" | "MEDIUM" | "HIGH";
             recurrenceEndDate?: string;
             /** @enum {string} */
             recurrenceType?: "MONTHLY" | "WEEKLY" | "DAILY";
@@ -8168,7 +8474,7 @@ export interface components {
             price?: number;
             reason?: string;
             /** @enum {string} */
-            type: "SALE" | "TRANSFER" | "DEATH" | "CULL";
+            type: "DEATH" | "SALE" | "TRANSFER" | "CULL";
         };
         DistributionItemDto: {
             actualKg?: number;
@@ -8220,16 +8526,30 @@ export interface components {
             days: number;
             reason: string;
         };
+        FarmImageDto: {
+            asset_id: string;
+            /** Format: date-time */
+            expires_at: string;
+            full_url: string | null;
+            height: number | null;
+            thumb_url: string;
+            width: number | null;
+        };
         FarmSettingsResponseDto: {
             address: string | null;
+            can_edit: boolean;
+            cover: components["schemas"]["FarmImageDto"] | null;
             description: string | null;
             district: string | null;
             division: string | null;
             farm_id: string;
             farm_name: string;
             farm_slug: string;
+            logo: components["schemas"]["FarmImageDto"] | null;
             operational_purpose: string | null;
             phone: string | null;
+            /** @description Rakhal ID, e.g. F-7K4M2. */
+            public_id: string;
             status: components["schemas"]["FarmStatus"];
             timezone: string;
             upazila: string | null;
@@ -9124,7 +9444,7 @@ export interface components {
             batchQuantityKg?: number;
             financialAccountId?: string;
             /** @enum {string} */
-            paymentMethod?: "MFS" | "CASH" | "BANK_TRANSFER";
+            paymentMethod?: "CASH" | "BANK_TRANSFER" | "MFS";
         };
         FinanceModuleDto: {
             currency?: string;
@@ -9168,6 +9488,10 @@ export interface components {
         ForgotPasswordDto: {
             /** Format: email */
             email: string;
+        };
+        GoogleLoginDto: {
+            farmId?: string;
+            idToken: string;
         };
         /** @enum {string} */
         HealthActionType: "MEDICINE" | "OBSERVATION" | "VACCINATION" | "DEWORMING" | "CHECKUP" | "LAB_TEST" | "OTHER";
@@ -10100,11 +10424,11 @@ export interface components {
             /** @enum {string} */
             careType: "CURATIVE" | "PREVENTIVE";
             /** @enum {string} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
             note?: string;
             notes?: string;
             /** @enum {string} */
-            priority: "HIGH" | "MEDIUM" | "LOW" | "CRITICAL";
+            priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
         };
         IntakeHeatDto: {
             heatDateTime: string;
@@ -11015,7 +11339,7 @@ export interface components {
             amount: number;
             financialAccountId?: string;
             /** @enum {string} */
-            method: "MFS" | "CASH" | "BANK_TRANSFER";
+            method: "CASH" | "BANK_TRANSFER" | "MFS";
             notes?: string;
             referenceNumber?: string;
             transactionDate: string;
@@ -11101,7 +11425,7 @@ export interface components {
         RecordExpenseDto: {
             amount: number;
             /** @enum {string} */
-            category: "BREEDING" | "OTHER" | "SALARY" | "UTILITIES" | "TRANSFER_FEE" | "DEPRECIATION" | "HEALTH";
+            category: "OTHER" | "HEALTH" | "BREEDING" | "SALARY" | "UTILITIES" | "TRANSFER_FEE" | "DEPRECIATION";
             cattleId?: string;
             description: string;
             dueDate?: string;
@@ -11146,7 +11470,7 @@ export interface components {
             careType?: "CURATIVE" | "PREVENTIVE";
             cattleIds: string[];
             /** @enum {string} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
             doseAmount: number;
             doseUnit: string;
             doseUnitId?: string;
@@ -11508,6 +11832,8 @@ export interface components {
         RoleListResponseDto: {
             catalogue: components["schemas"]["ResourcePermissionsDto"][];
             roles: components["schemas"]["RoleResponseDto"][];
+            /** @description Default grants a custom role can be reset to. */
+            templates: components["schemas"]["RoleTemplateDto"][];
         };
         RoleResponseDto: {
             description: string | null;
@@ -11523,6 +11849,11 @@ export interface components {
             };
             member_count: number;
             name: string;
+            permission_keys: string[];
+        };
+        RoleTemplateDto: {
+            /** @enum {string} */
+            base: "manager" | "worker";
             permission_keys: string[];
         };
         RoutingEventDto: {
@@ -11708,7 +12039,7 @@ export interface components {
             buyerName?: string;
             financialAccountId?: string;
             /** @enum {string} */
-            paymentMethod?: "MFS" | "CASH" | "BANK_TRANSFER";
+            paymentMethod?: "CASH" | "BANK_TRANSFER" | "MFS";
             saleDate: string;
             salePrice: number;
         };
@@ -12142,6 +12473,9 @@ export interface components {
             sccPenaltyPer100k?: number;
             sccThreshold?: number;
         };
+        UpdateCattleBadgesDto: {
+            hiddenCodes: ("TOP_MILKER" | "MOST_IMPROVED" | "HEALTHY_90" | "HEALTHY_CALVING")[];
+        };
         UpdateCattleDto: {
             /** @enum {number} */
             bcs?: 1 | 1.25 | 1.5 | 1.75 | 2 | 2.25 | 2.5 | 2.75 | 3 | 3.25 | 3.5 | 3.75 | 4 | 4.25 | 4.5 | 4.75 | 5;
@@ -12204,7 +12538,7 @@ export interface components {
         UpdateFeedbackDto: {
             adminNote?: string;
             /** @enum {string} */
-            status: "OPEN" | "CLOSED" | "RESOLVED" | "IN_REVIEW";
+            status: "CLOSED" | "OPEN" | "RESOLVED" | "IN_REVIEW";
         };
         UpdateFeedBatchNutritionDto: {
             expectedUpdatedAt?: string;
@@ -12255,21 +12589,21 @@ export interface components {
             /** @enum {string} */
             careType?: "CURATIVE" | "PREVENTIVE";
             /** @enum {string} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
             expectedRecoveryDate?: string;
             note?: string;
             notes?: string;
             /** @enum {string} */
-            priority?: "HIGH" | "MEDIUM" | "LOW" | "CRITICAL";
+            priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
             /** @enum {string} */
             status?: "ACTIVE" | "IMPROVING" | "WORSENING" | "STABLE" | "RECOVERED" | "MORTALITY" | "CLOSED";
             symptoms?: string[];
         };
         UpdateHealthPlanDto: {
             /** @enum {string} */
-            category?: "BREEDING" | "TREATMENT" | "VACCINATION" | "DEWORMING" | "PREVENTION" | "ROUTINE";
+            category?: "VACCINATION" | "DEWORMING" | "BREEDING" | "TREATMENT" | "PREVENTION" | "ROUTINE";
             /** @enum {string|null} */
-            condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY" | null;
+            condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY" | null;
             cycleLengthDays?: number;
             description?: string;
             diagnosis?: string;
@@ -12305,7 +12639,7 @@ export interface components {
             accountType?: string;
             phoneNumber?: string;
             /** @enum {string} */
-            provider?: "BKASH" | "NAGAD" | "ROCKET" | "UPAY" | "OTHER";
+            provider?: "OTHER" | "BKASH" | "NAGAD" | "ROCKET" | "UPAY";
         };
         UpdateMilkSessionsDto: {
             active_sessions: ("morning" | "noon" | "evening" | "night")[];
@@ -12423,6 +12757,15 @@ export interface components {
             /** @enum {string} */
             type?: "OTHER" | "AI_TECHNICIAN" | "VETERINARIAN";
         };
+        UpdateSharingDto: {
+            accept_data_visibility_terms?: boolean;
+            published?: boolean;
+            share_achievements?: boolean;
+            share_animals?: boolean;
+            share_kpis?: boolean;
+            share_milk?: boolean;
+            share_rank?: boolean;
+        };
         UpdateShedDto: {
             capacity?: number;
             code?: string;
@@ -12460,12 +12803,12 @@ export interface components {
         UpdateTaskDto: {
             assignedToId?: string;
             /** @enum {string} */
-            category?: "GENERAL" | "HEALTHCARE" | "BREEDING" | "MILKING" | "FEEDING" | "MAINTENANCE" | "CALF_CARE";
+            category?: "GENERAL" | "HEALTHCARE" | "MILKING" | "BREEDING" | "FEEDING" | "MAINTENANCE" | "CALF_CARE";
             details?: string;
             dueAt?: string;
             name?: string;
             /** @enum {string} */
-            priority?: "HIGH" | "MEDIUM" | "LOW";
+            priority?: "LOW" | "MEDIUM" | "HIGH";
             recurrenceEndDate?: string;
             /** @enum {string} */
             recurrenceType?: "MONTHLY" | "WEEKLY" | "DAILY";
@@ -12473,7 +12816,7 @@ export interface components {
             safetyCritical?: boolean;
             scheduledAt?: string;
             /** @enum {string} */
-            status?: "CANCELLED" | "PENDING" | "IN_PROGRESS" | "COMPLETED" | "BLOCKED";
+            status?: "CANCELLED" | "PENDING" | "COMPLETED" | "IN_PROGRESS" | "BLOCKED";
         };
         UpdateUsernameDto: {
             username: string;
@@ -12936,6 +13279,27 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ForgotPasswordDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_google: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleLoginDto"];
             };
         };
         responses: {
@@ -14058,7 +14422,7 @@ export interface operations {
                 lifecycleSubStage?: "WEANED_HEIFER" | "GROWING_HEIFER" | "BREEDING_HEIFER" | "WEANER_BULL" | "GROWING_BULL" | "MATURE_BULL";
                 limit: components["schemas"]["Object"];
                 productionStatus?: "MILKING" | "DRY";
-                reproductiveStatus?: "PREGNANT" | "OPEN" | "POSTPARTUM_WAITING" | "NOT_ELIGIBLE" | "BRED_AWAITING_CONFIRMATION";
+                reproductiveStatus?: "PREGNANT" | "NOT_ELIGIBLE" | "POSTPARTUM_WAITING" | "OPEN" | "BRED_AWAITING_CONFIRMATION";
                 search?: string;
                 shedId?: string;
                 sortOrder: "asc" | "desc";
@@ -14092,6 +14456,27 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    AqrController_breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cattleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14283,6 +14668,48 @@ export interface operations {
                 content: {
                     "application/json": Record<string, never>;
                 };
+            };
+        };
+    };
+    CattleController_badges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CattleController_setBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCattleBadgesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -15203,6 +15630,184 @@ export interface operations {
             };
         };
     };
+    FarmProfilesController_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of a farm */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FarmProfilesController_follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of a farm */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FarmProfilesController_unfollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of a farm */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FarmProfilesController_following: {
+        parameters: {
+            query: {
+                cursor?: string;
+                limit: components["schemas"]["Object"];
+                sortOrder: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MyFarmProfileController_followers: {
+        parameters: {
+            query: {
+                cursor?: string;
+                limit: components["schemas"]["Object"];
+                sortOrder: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MyFarmProfileController_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MyFarmProfileController_unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MyFarmProfileController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MyFarmProfileController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSharingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FarmController_listMine: {
         parameters: {
             query?: never;
@@ -15678,6 +16283,31 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["ConcentrationVersionDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    FeedController_concentrationUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ConcentrationUsageResponseDto"];
                         /** @enum {boolean} */
                         success: true;
                     };
@@ -17859,9 +18489,9 @@ export interface operations {
     HealthController_getPlans: {
         parameters: {
             query: {
-                category?: "BREEDING" | "TREATMENT" | "VACCINATION" | "DEWORMING" | "PREVENTION" | "ROUTINE";
+                category?: "VACCINATION" | "DEWORMING" | "BREEDING" | "TREATMENT" | "PREVENTION" | "ROUTINE";
                 cattleId?: string;
-                condition?: "OTHER" | "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "FEVER" | "INJURY";
+                condition?: "MASTITIS" | "LAMENESS" | "METRITIS" | "KETOSIS" | "MILK_FEVER" | "OTHER" | "FEVER" | "INJURY";
                 cursor?: string;
                 fromDate?: string;
                 inUse?: boolean;
@@ -18290,7 +18920,7 @@ export interface operations {
                 diagnosis?: string;
                 fromDate?: string;
                 limit: components["schemas"]["Object"];
-                priority?: "HIGH" | "MEDIUM" | "LOW" | "CRITICAL";
+                priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
                 search?: string;
                 shed?: string;
                 sortOrder: "asc" | "desc";
@@ -18333,10 +18963,10 @@ export interface operations {
                 search?: string;
                 sortBy?: "created" | "due";
                 sortOrder: "asc" | "desc";
-                status?: "PENDING" | "OVERDUE" | "SKIPPED" | "COMPLETED" | "MISSED" | "RESCHEDULED";
-                statuses?: ("PENDING" | "OVERDUE" | "SKIPPED" | "COMPLETED" | "MISSED" | "RESCHEDULED")[];
+                status?: "PENDING" | "COMPLETED" | "MISSED" | "OVERDUE" | "SKIPPED" | "RESCHEDULED";
+                statuses?: ("PENDING" | "COMPLETED" | "MISSED" | "OVERDUE" | "SKIPPED" | "RESCHEDULED")[];
                 toDate?: string;
-                type?: "OTHER" | "VACCINATION" | "DEWORMING" | "MEDICINE" | "OBSERVATION" | "CHECKUP" | "LAB_TEST";
+                type?: "OTHER" | "MEDICINE" | "OBSERVATION" | "VACCINATION" | "DEWORMING" | "CHECKUP" | "LAB_TEST";
             };
             header?: never;
             path?: never;
@@ -21426,7 +22056,7 @@ export interface operations {
     ExpenseController_findAll: {
         parameters: {
             query: {
-                category?: "BREEDING" | "OTHER" | "SALARY" | "UTILITIES" | "TRANSFER_FEE" | "DEPRECIATION" | "HEALTH";
+                category?: "OTHER" | "HEALTH" | "BREEDING" | "SALARY" | "UTILITIES" | "TRANSFER_FEE" | "DEPRECIATION";
                 cursor?: string;
                 from?: string;
                 limit: components["schemas"]["Object"];
@@ -21955,6 +22585,48 @@ export interface operations {
             };
         };
     };
+    ReportsController_createMonthly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMonthlyReportDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    ReportsController_months: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
     ReportsController_preview: {
         parameters: {
             query?: never;
@@ -22094,7 +22766,7 @@ export interface operations {
                 cursor?: string;
                 limit: components["schemas"]["Object"];
                 sortOrder: "asc" | "desc";
-                status?: "PREGNANT" | "OPEN" | "POSTPARTUM_WAITING" | "NOT_ELIGIBLE" | "BRED_AWAITING_CONFIRMATION";
+                status?: "PREGNANT" | "NOT_ELIGIBLE" | "POSTPARTUM_WAITING" | "OPEN" | "BRED_AWAITING_CONFIRMATION";
             };
             header?: never;
             path?: never;
@@ -22306,7 +22978,7 @@ export interface operations {
                 fromDate?: string;
                 limit: components["schemas"]["Object"];
                 sortOrder: "asc" | "desc";
-                status?: "ACTIVE" | "FAILED" | "ABORTED" | "CALVED" | "CANCELLED_CORRECTION";
+                status?: "ACTIVE" | "FAILED" | "CALVED" | "ABORTED" | "CANCELLED_CORRECTION";
                 toDate?: string;
             };
             header?: never;
@@ -22862,11 +23534,73 @@ export interface operations {
             };
         };
     };
-    ScoreboardController_highlights: {
+    ScoreboardController_animals: {
+        parameters: {
+            query: {
+                category: "COW" | "HEIFER" | "CALF";
+                month?: string;
+                page: components["schemas"]["Object"];
+                per_page: components["schemas"]["Object"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ScoreboardController_animalProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of an animal */
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ScoreboardController_badges: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ScoreboardController_farmProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Rakhal ID of a farm */
+                publicId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -22920,6 +23654,9 @@ export interface operations {
     ScoreboardController_leaderboard: {
         parameters: {
             query: {
+                category: "COW" | "HEIFER" | "CALF";
+                herd_size?: "1-10" | "11-50" | "51-200" | "201+";
+                month?: string;
                 page: components["schemas"]["Object"];
                 per_page: components["schemas"]["Object"];
                 scope: "national" | "district" | "division";
@@ -22938,6 +23675,23 @@ export interface operations {
                 content: {
                     "application/json": Record<string, never>;
                 };
+            };
+        };
+    };
+    ScoreboardController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -23031,6 +23785,78 @@ export interface operations {
                         success: true;
                     };
                 };
+            };
+        };
+    };
+    SettingsController_setCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    SettingsController_removeCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SettingsController_setLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    SettingsController_removeLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -23905,18 +24731,18 @@ export interface operations {
     TaskController_findAll: {
         parameters: {
             query: {
-                category?: "GENERAL" | "HEALTHCARE" | "BREEDING" | "MILKING" | "FEEDING" | "MAINTENANCE" | "CALF_CARE";
+                category?: "GENERAL" | "HEALTHCARE" | "MILKING" | "BREEDING" | "FEEDING" | "MAINTENANCE" | "CALF_CARE";
                 cattleId?: string;
                 cursor?: string;
                 dueFrom?: string;
                 dueTo?: string;
                 filter?: "my_tasks" | "all" | "overdue" | "upcoming" | "blocked";
                 limit: components["schemas"]["Object"];
-                priority?: "HIGH" | "MEDIUM" | "LOW";
+                priority?: "LOW" | "MEDIUM" | "HIGH";
                 recurring?: boolean;
                 search?: string;
                 sortOrder: "asc" | "desc";
-                status?: ("CANCELLED" | "PENDING" | "IN_PROGRESS" | "COMPLETED" | "BLOCKED")[];
+                status?: ("CANCELLED" | "PENDING" | "COMPLETED" | "IN_PROGRESS" | "BLOCKED")[];
             };
             header?: never;
             path?: never;

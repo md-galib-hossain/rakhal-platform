@@ -5,14 +5,17 @@
  * quick action buttons (Bell Remind Me, Edit), and More menu (Dispose, Delete).
  * Strictly zero drop shadows (ADR-007 compliant).
  */
-import { View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { StatusBadge } from '../../components/display/StatusBadge.tsx';
+import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { radius } from '../../theme/tokens.ts';
+import { AnimalAvatar } from '../AnimalAvatar.tsx';
 import { avatarTint } from '../avatar-tint.ts';
+import { PencilIcon } from '../CattleIcons.tsx';
 import type { CattleDetail } from '../cattle-detail-model.ts';
 import { categoryKey } from '../cattle-model.ts';
 
@@ -22,6 +25,10 @@ export interface WorkspaceHeaderProps {
   onEdit?: () => void;
   onDispose?: () => void;
   onDelete?: () => void;
+  /** Given only when the account may change the photo; without it the avatar is not a button. */
+  onPhotoPress?: () => void;
+  /** An upload or removal is running. */
+  photoBusy?: boolean;
   testID?: string;
 }
 
@@ -38,6 +45,8 @@ function normalizeLactationStage(stage?: string | null): 'FRESH' | 'EARLY' | 'MI
 
 export function WorkspaceHeader({
   detail,
+  onPhotoPress,
+  photoBusy = false,
   testID = 'workspace-header',
 }: WorkspaceHeaderProps) {
   const { colors } = useTheme();
@@ -50,7 +59,13 @@ export function WorkspaceHeader({
   // Subtitle: {age} · {category} · {lactationNumber}
   const parts: string[] = [];
   if (detail.age) {
-    parts.push(t('cattle.age', { years: format.numberSafe(detail.age.years), months: format.numberSafe(detail.age.months) }));
+    const { years, months } = detail.age;
+    // Under a year reads "4 mo", as on the list card, not "0 yr 4 mo".
+    parts.push(
+      years === 0
+        ? t('cattle.card.months', { count: format.numberSafe(months) })
+        : t('cattle.age', { years: format.numberSafe(years), months: format.numberSafe(months) }),
+    );
   }
   const catKey = categoryKey(detail.animalCategory);
   if (catKey) {
@@ -88,6 +103,19 @@ export function WorkspaceHeader({
               : null
     : null;
 
+  const avatar = (
+    <AnimalAvatar
+      photo={detail.photo}
+      initial={initial}
+      tint={tint}
+      size={48}
+      borderRadius={radius.md}
+      borderColor={colors.border}
+      fontSize={18}
+      testID="workspace-avatar"
+    />
+  );
+
   const isPregnant = detail.reproductiveStatus === 'PREGNANT';
   const pregnantLabel = isPregnant ? t('cattle.workspace.pregnant') : null;
 
@@ -107,23 +135,42 @@ export function WorkspaceHeader({
       {/* Identity row: Avatar + Name/Tag pill + Subtitle */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         {/* Avatar */}
-        <View
-          testID="workspace-avatar"
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: radius.md,
-            backgroundColor: tint.bg,
-            borderWidth: 1,
-            borderColor: colors.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text role="h2" style={{ color: tint.text, fontWeight: '700' }}>
-            {initial}
-          </Text>
-        </View>
+        {onPhotoPress ? (
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={t(photoBusy ? 'cattle.photo.title' : detail.photo ? 'cattle.photo.change' : 'cattle.photo.add')}
+            accessibilityState={{ busy: photoBusy, disabled: photoBusy }}
+            pressedStyle="overlay"
+            disabled={photoBusy}
+            onPress={onPhotoPress}
+            testID="header-btn-photo"
+            style={{ borderRadius: radius.md }}
+          >
+            {avatar}
+            {photoBusy ? (
+              <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderRadius: radius.md }]}>
+                <ActivityIndicator testID="photo-busy" color={colors.primary} />
+              </View>
+            ) : (
+              <View
+                style={{
+                  position: 'absolute',
+                  right: -4,
+                  bottom: -4,
+                  padding: 3,
+                  borderRadius: radius.full,
+                  backgroundColor: colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <PencilIcon size={11} color={colors.foreground} />
+              </View>
+            )}
+          </PressableSurface>
+        ) : (
+          avatar
+        )}
 
         {/* Name and Tag (Line 1) + Subtitle (Line 2) */}
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>

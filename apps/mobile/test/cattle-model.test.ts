@@ -77,11 +77,10 @@ test('every badge has a word and a mark (tone or herd state), so colour is never
   }
 });
 
-test('cattle strings exist in both languages and the count line has no plural noun', () => {
+test('cattle strings exist in both languages', () => {
   for (const key of Object.keys(en).filter((k) => k.startsWith('cattle.'))) {
     assert.ok(key in bn, `${key} in bn`);
   }
-  assert.equal(en['cattle.count'], 'Animals: {count}');
 });
 
 test('age in months counts whole months and rejects future or missing dates', () => {
@@ -342,4 +341,24 @@ test('matchesCattleFilters filters by production, lactation, reproduction, healt
 
   assert.equal(countActiveFilters({}), 0);
   assert.equal(countActiveFilters({ productionStatus: 'MILKING', animalGroupId: 'g1' }), 2);
+});
+
+test('toCattleItem keeps the photo thumbnail keyed by asset id, and ignores an incomplete one', () => {
+  const photo = { asset_id: 'a1', thumb_url: 'https://files.test/t', full_url: null };
+  assert.deepEqual(toCattleItem({ id: 'c1', profile_photo: photo })?.photo, { assetId: 'a1', url: 'https://files.test/t' });
+  assert.equal(toCattleItem({ id: 'c1', profile_photo: null })?.photo, null);
+  assert.equal(toCattleItem({ id: 'c1', profile_photo: { asset_id: 'a1' } })?.photo, null);
+});
+
+test('badge codes survive the list row, the profile and the offline fallback; unknown codes are left out', () => {
+  const row = { id: 'c1', badge_codes: ['TOP_MILKER', 'SOMETHING_NEW'], badge_times: { TOP_MILKER: 2, SOMETHING_NEW: 4 } };
+  const item = toCattleItem(row)!;
+  assert.deepEqual(item.badgeCodes, ['TOP_MILKER']);
+  assert.deepEqual(fromCacheItem(item, Date.now()).badgeCodes, ['TOP_MILKER']);
+  assert.deepEqual(parseProfile(row, Date.now())!.badgeCodes, ['TOP_MILKER']);
+  assert.deepEqual(item.badgeTimes, { TOP_MILKER: 2 });
+  assert.deepEqual(fromCacheItem(item, Date.now()).badgeTimes, { TOP_MILKER: 2 });
+  assert.deepEqual(parseProfile(row, Date.now())!.badgeTimes, { TOP_MILKER: 2 });
+  assert.deepEqual(toCattleItem({ id: 'c2' })!.badgeCodes, []);
+  assert.deepEqual(toCattleItem({ id: 'c2' })!.badgeTimes, {});
 });

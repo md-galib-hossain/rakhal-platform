@@ -12,7 +12,7 @@
  * assignedShedId is out of scope: no shed picker on mobile.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
@@ -36,6 +36,7 @@ import {
   type MilkErrors,
   type MilkFormValues,
 } from './milk-write-model.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface MilkFormSheetProps {
   visible: boolean;
@@ -131,7 +132,7 @@ export function MilkFormSheet({ visible, mode, initial, onClose, onSuccess }: Mi
             {formError}
           </Text>
         ) : null}
-        <ScrollView
+        <KeyboardScrollView
           ref={bodyRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
@@ -164,7 +165,7 @@ export function MilkFormSheet({ visible, mode, initial, onClose, onSuccess }: Mi
             value={values.totalCapacityL}
             onChange={(v) => set('totalCapacityL', v)}
             min={0}
-            step={50}
+            step={0.1}
             decimals={1}
             unit={litre}
             error={errors.totalCapacityL}
@@ -176,7 +177,7 @@ export function MilkFormSheet({ visible, mode, initial, onClose, onSuccess }: Mi
               value={values.currentVolumeL}
               onChange={(v) => set('currentVolumeL', v)}
               min={0}
-              step={10}
+              step={0.1}
               decimals={1}
               unit={litre}
               error={errors.currentVolumeL}
@@ -193,7 +194,7 @@ export function MilkFormSheet({ visible, mode, initial, onClose, onSuccess }: Mi
             <StepperField label={t('inventory.milk.form.agitationInterval')} value={values.agitationIntervalMin} onChange={(v) => set('agitationIntervalMin', v)} min={0} step={5} decimals={0} error={errors.agitationIntervalMin} testID="inventory-milk-field-agitation" />
             <TextField label={t('inventory.milk.form.sensorId')} value={values.smartSensorId} onChangeText={(v) => set('smartSensorId', v)} optional autoCapitalize="none" testID="inventory-milk-field-sensor" />
           </Fieldset>
-        </ScrollView>
+        </KeyboardScrollView>
         <View style={{ gap: tokens.spacing.sm }}>
           {offline ? (
             <Text role="caption" color="warningText" testID="inventory-milk-form-offline-note">

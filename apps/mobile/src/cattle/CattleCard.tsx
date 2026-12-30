@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import { BadgeStrip, useBadgeNames } from '../badges/BadgeStrip.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { useReduceMotion } from '../components/internal/useReduceMotion.ts';
@@ -7,6 +8,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { AnimalAvatar } from './AnimalAvatar.tsx';
 import { avatarTint } from './avatar-tint.ts';
 import {
   ageInMonths,
@@ -40,6 +42,8 @@ export interface CattleCardProps {
   item: CattleListItem;
   onSelect: (item: CattleListItem) => void;
   onOpenUpcomingEvents?: (item: CattleListItem) => void;
+  /** Tap on the AQR box: explains the score. Without it the box is part of the card. */
+  onOpenAqr?: (item: CattleListItem) => void;
   disabled?: boolean;
   testID?: string;
   isSelectionMode?: boolean;
@@ -52,6 +56,7 @@ export const CattleCard = memo(function CattleCard({
   item,
   onSelect,
   onOpenUpcomingEvents,
+  onOpenAqr,
   disabled = false,
   testID,
   isSelectionMode = false,
@@ -114,6 +119,7 @@ export const CattleCard = memo(function CattleCard({
     outputRange: ['0deg', '180deg'],
   });
 
+  const badgeNames = useBadgeNames(item.badgeCodes, item.badgeTimes);
   const cardTestID = testID ?? `cattle-row-${item.id}`;
   const initial = (item.name?.trim() || item.tagNumber || 'C').charAt(0).toUpperCase();
   const tint = avatarTint(item.id, colors);
@@ -135,7 +141,7 @@ export const CattleCard = memo(function CattleCard({
 
   // Weight formatting
   const weightText = item.lastWeightKg !== null
-    ? t('cattle.card.weightKg', { weight: format.numberSafe(item.lastWeightKg) })
+    ? t('cattle.card.weightKg', { weight: format.numberSafe(item.lastWeightKg, { fractionDigits: 1 }) })
     : '—';
 
   // Shed formatting
@@ -212,7 +218,7 @@ export const CattleCard = memo(function CattleCard({
   const isHealthy = item.healthStatus === 'HEALTHY' || item.healthStatus === null;
   const isMilking = item.productionStatus === 'MILKING';
 
-  const cardA11yLabel = [displayName, item.tagNumber, categoryLabel, item.breedName, hlthLabel, prodLabel].filter(Boolean).join(', ');
+  const cardA11yLabel = [displayName, item.tagNumber, categoryLabel, item.breedName, hlthLabel, prodLabel, badgeNames].filter(Boolean).join(', ');
 
   return (
     <View
@@ -275,20 +281,14 @@ export const CattleCard = memo(function CattleCard({
 
           {/* Left: Circular Avatar with Status Dot */}
           <View style={{ position: 'relative' }}>
-            <View
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: tokens.radius.full,
-                backgroundColor: tint.bg,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text role="title" style={{ color: tint.text, fontWeight: '800', fontSize: 20 }}>
-                {initial}
-              </Text>
-            </View>
+            <AnimalAvatar
+              photo={item.photo}
+              initial={initial}
+              tint={tint}
+              size={48}
+              borderRadius={tokens.radius.full}
+              testID={`${cardTestID}-avatar`}
+            />
             {/* Status Dot */}
             <View
               style={{
@@ -356,10 +356,18 @@ export const CattleCard = memo(function CattleCard({
                 </>
               ) : null}
             </View>
+            <BadgeStrip codes={item.badgeCodes} times={item.badgeTimes} testID={`${cardTestID}-badges`} />
           </View>
 
-          {/* Right: Prominent AQR Score Box */}
-          <View
+          {/* Right: Prominent AQR Score Box. Screen readers get the same sheet from the animal's page. */}
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={t('aqr.open')}
+            pressedStyle="overlay"
+            disabled={disabled || isSelectionMode || !onOpenAqr}
+            hitSlop={tokens.spacing.xs}
+            onPress={() => onOpenAqr?.(item)}
+            testID={`${cardTestID}-aqr`}
             style={{
               backgroundColor: colors.successTint,
               borderWidth: 1,
@@ -369,6 +377,8 @@ export const CattleCard = memo(function CattleCard({
               paddingVertical: 5,
               alignItems: 'center',
               minWidth: 64,
+              minHeight: tokens.touchTarget.min,
+              justifyContent: 'center',
               flexShrink: 0,
             }}
           >
@@ -389,7 +399,7 @@ export const CattleCard = memo(function CattleCard({
                 </Text>
               ) : null}
             </View>
-          </View>
+          </PressableSurface>
         </View>
 
         {/* Glanceable Horizontal Metadata Strip: Age · Weight · Shed */}

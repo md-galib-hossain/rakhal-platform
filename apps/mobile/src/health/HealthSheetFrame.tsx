@@ -1,10 +1,9 @@
 /**
- * The sheet shell for Healthcare: `PurchasingSheetFrame` plus a spacer of the keyboard height, so the pinned footer
- * stays above the Android keyboard (LESSONS 2026-12-24). A copy because `src/purchasing/**` is claimed by another task
- * (T-20261224-galib-06); fold the spacer into the shared frame once that claim is done.
+ * The sheet shell for Healthcare: a copy of `PurchasingSheetFrame`, to be folded back into it (T4-S3). `SheetModal`
+ * handles the Android keyboard, so there is no spacer here.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Keyboard, ScrollView, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
 import { FOCUS_RING_OFFSET, FOCUS_RING_WIDTH } from '../components/internal/focus-ring.ts';
@@ -13,6 +12,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import type { FooterAction } from '../purchasing/PurchasingSheetFrame.tsx';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const RING_ROOM = FOCUS_RING_OFFSET + FOCUS_RING_WIDTH;
 
@@ -52,18 +52,6 @@ export function HealthSheetFrame({
   const { t } = useLocale();
   const { colors, tokens } = useTheme();
   const showFooter = actions.length > 0;
-  // The sheet does not move for the Android keyboard (LESSONS 2026-12-24): a spacer of its height keeps the footer above.
-  const [keyboard, setKeyboard] = useState(0);
-  useEffect(() => {
-    if (!visible) return;
-    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
-    return () => {
-      shown.remove();
-      hidden.remove();
-      setKeyboard(0);
-    };
-  }, [visible]);
   return (
     <SheetModal
       visible={visible}
@@ -108,7 +96,7 @@ export function HealthSheetFrame({
 
         {/* The focus ring sits 4dp outside a control (2dp gap + 2dp ring) and a ScrollView clips at its edges: the
             scroller bleeds RING_ROOM past the sheet padding and the content is padded back in. */}
-        <ScrollView
+        <KeyboardScrollView
           style={{ flexShrink: 1, marginHorizontal: -RING_ROOM }}
           contentContainerStyle={{
             gap: tokens.spacing.md,
@@ -121,7 +109,7 @@ export function HealthSheetFrame({
           testID={`${testID}-body`}
         >
           {children}
-        </ScrollView>
+        </KeyboardScrollView>
 
         {showFooter ? (
           <View
@@ -163,7 +151,6 @@ export function HealthSheetFrame({
             ))}
           </View>
         ) : null}
-        {keyboard > 0 ? <View style={{ height: keyboard }} testID={`${testID}-keyboard`} /> : null}
       </View>
     </SheetModal>
   );

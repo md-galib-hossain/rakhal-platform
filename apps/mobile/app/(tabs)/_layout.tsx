@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/auth/AuthProvider.tsx';
+import { KeyboardRoom } from '../../src/components/internal/KeyboardRoom.tsx';
 import { AppHeader } from '../../src/navigation/AppHeader.tsx';
 import { BAR_TAB_KEYS, TABS, isMorePath, visibleTabs } from '../../src/navigation/nav-config.ts';
 import { MoreExpansion } from '../../src/navigation/MoreExpansion.tsx';
@@ -44,7 +45,9 @@ export default function TabsLayout() {
         testID="tabs-content"
       >
         <AppHeader />
-        <TabSlot style={{ flex: 1 }} />
+        <KeyboardRoom>
+          <TabSlot style={{ flex: 1 }} />
+        </KeyboardRoom>
       </View>
       <TabList
         accessibilityRole="tablist"

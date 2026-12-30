@@ -30,6 +30,7 @@ import {
 import { currentApiBaseUrl } from '../config/runtime-api-url.ts';
 import { asyncStoragePrefs } from '../storage/async-storage-prefs.ts';
 import type { PrefStorage } from '../storage/prefs.ts';
+import { clearReportFiles } from '../reports/report-files.ts';
 import { clearAccess, loadAccess, saveAccess } from './access-store.ts';
 import { secureTokenStore } from './secure-token-store.ts';
 
@@ -57,6 +58,7 @@ export interface AuthContextValue {
   /** Typed API access for screens and the sync engine. */
   client: ApiClient;
   signIn(identifier: string, password: string, farmId?: string): Promise<SessionInfo>;
+  signInWithGoogle(idToken: string): Promise<SessionInfo>;
   signOut(): Promise<void>;
   /**
    * Runs `hook` at the start of `signOut`, while the session is still valid (the push token is removed here: the
@@ -179,6 +181,8 @@ export function AuthProvider({
     if (state.status === 'signedOut') {
       setAccess(NO_ACCESS);
       void clearAccess(accessStorage);
+      // Here, not in `signOut`: an expired session ends up signed out without ever passing through it.
+      clearReportFiles();
       return;
     }
     if (state.status !== 'signedIn' || state.farmId === '') {
@@ -209,9 +213,8 @@ export function AuthProvider({
     };
   }, [state.status, state.farmId, client, accessStorage]);
 
-  const signIn = useCallback<AuthContextValue['signIn']>(
-    async (identifier, password, farmId) => {
-      const info = await client.login({ identifier, password, farmId });
+  const adoptLogin = useCallback(
+    (info: SessionInfo) => {
       setState({
         status: 'signedIn',
         user: info.user,
@@ -222,7 +225,17 @@ export function AuthProvider({
       });
       return info;
     },
-    [client],
+    [],
+  );
+
+  const signIn = useCallback<AuthContextValue['signIn']>(
+    async (identifier, password, farmId) => adoptLogin(await client.login({ identifier, password, farmId })),
+    [client, adoptLogin],
+  );
+
+  const signInWithGoogle = useCallback<AuthContextValue['signInWithGoogle']>(
+    async (idToken) => adoptLogin(await client.loginWithGoogle(idToken)),
+    [client, adoptLogin],
   );
 
   const beforeSignOut = useRef(new Set<() => Promise<void>>());
@@ -273,11 +286,12 @@ export function AuthProvider({
       accessSource: access.source,
       client,
       signIn,
+      signInWithGoogle,
       signOut,
       addBeforeSignOut,
       switchFarm,
     }),
-    [state, access, client, signIn, signOut, addBeforeSignOut, switchFarm],
+    [state, access, client, signIn, signInWithGoogle, signOut, addBeforeSignOut, switchFarm],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

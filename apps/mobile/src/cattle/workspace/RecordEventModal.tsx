@@ -5,7 +5,8 @@
  * Strictly ADR-007 compliant (zero drop shadows, 1px border separation, token fills).
  */
 import { useEffect, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Stepped } from '../../components/forms/Stepped.tsx';
 import { applyDigits, farmDayKey } from '@rakhal/domain';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
@@ -31,6 +32,7 @@ import {
   ChevronRightIcon,
   EventKindIcon,
 } from '../CattleIcons.tsx';
+import { KeyboardScrollView } from '../../components/internal/KeyboardRoom.tsx';
 
 export interface RecordEventModalProps {
   visible: boolean;
@@ -646,7 +648,7 @@ export function RecordEventModal({
           </View>
 
           {/* Event List */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
           >
@@ -692,7 +694,7 @@ export function RecordEventModal({
                 </View>
               </PressableSurface>
             ))}
-          </ScrollView>
+          </KeyboardScrollView>
         </View>
       ) : (
         /* 2. Specific Event Recording Form */
@@ -750,7 +752,7 @@ export function RecordEventModal({
           ) : null}
 
           {/* Form Scrollable Content */}
-          <ScrollView
+          <KeyboardScrollView
             style={{ flexGrow: 0, flexShrink: 1 }}
             contentContainerStyle={{ gap: 16, paddingBottom: 16, paddingHorizontal: 1 }}
             keyboardShouldPersistTaps="handled"
@@ -1333,25 +1335,27 @@ export function RecordEventModal({
                 <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                   {t('cattle.eventForm.weight.input')}
                 </Text>
-                <TextInput
-                  value={weightKg}
-                  onChangeText={setWeightKg}
-                  keyboardType="numeric"
-                  placeholder="e.g. 385"
-                  placeholderTextColor={colors.mutedForeground}
-                  testID="input-weight-kg"
-                  style={{
-                    minHeight: 46,
-                    borderWidth: 1,
-                    borderColor: colors.inputBorder,
-                    borderRadius: radius.md,
-                    paddingHorizontal: 12,
-                    backgroundColor: colors.card,
-                    color: colors.foreground,
-                    fontSize: 16,
-                    fontWeight: '600',
-                  }}
-                />
+                <Stepped value={weightKg} onChangeText={setWeightKg} label={t('cattle.eventForm.weight.input')} digits="latn" testID="input-weight-kg">
+                  <TextInput
+                    value={weightKg}
+                    onChangeText={setWeightKg}
+                    keyboardType="numeric"
+                    placeholder="e.g. 385"
+                    placeholderTextColor={colors.mutedForeground}
+                    testID="input-weight-kg"
+                    style={{
+                      minHeight: 46,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                      fontSize: 16,
+                      fontWeight: '600',
+                    }}
+                  />
+                </Stepped>
               </View>
             ) : null}
 
@@ -1916,22 +1920,24 @@ export function RecordEventModal({
                 <Text role="caption" style={{ fontWeight: '600', color: colors.mutedForeground }}>
                   {t('cattle.eventForm.weaning.weight')}
                 </Text>
-                <TextInput
-                  value={weaningWeightKg}
-                  onChangeText={setWeaningWeightKg}
-                  keyboardType="numeric"
-                  placeholder="e.g. 65"
-                  placeholderTextColor={colors.mutedForeground}
-                  style={{
-                    minHeight: 44,
-                    borderWidth: 1,
-                    borderColor: colors.inputBorder,
-                    borderRadius: radius.md,
-                    paddingHorizontal: 12,
-                    backgroundColor: colors.card,
-                    color: colors.foreground,
-                  }}
-                />
+                <Stepped value={weaningWeightKg} onChangeText={setWeaningWeightKg} label={t('cattle.eventForm.weaning.weight')} digits="latn" testID="input-weaning-weight">
+                  <TextInput
+                    value={weaningWeightKg}
+                    onChangeText={setWeaningWeightKg}
+                    keyboardType="numeric"
+                    placeholder="e.g. 65"
+                    placeholderTextColor={colors.mutedForeground}
+                    style={{
+                      minHeight: 44,
+                      borderWidth: 1,
+                      borderColor: colors.inputBorder,
+                      borderRadius: radius.md,
+                      paddingHorizontal: 12,
+                      backgroundColor: colors.card,
+                      color: colors.foreground,
+                    }}
+                  />
+                </Stepped>
               </View>
             ) : null}
 
@@ -2131,7 +2137,7 @@ export function RecordEventModal({
                 />
               </View>
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           {/* Sticky Action Footer */}
           <View

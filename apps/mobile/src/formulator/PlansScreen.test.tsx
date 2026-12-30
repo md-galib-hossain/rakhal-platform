@@ -307,4 +307,22 @@ describe('Feed plans segment', () => {
     expect(post?.body).toEqual({ name: 'Dry ration', lines: [{ lineType: 'FEED_ITEM', feedItemId: 'fi1', kgPerDay: 4 }] });
     await waitFor(() => expect(listLoads()).toBeGreaterThan(before));
   });
+
+  it('the filter button opens a sheet; archived plans load only after Apply, and Reset turns it off', async () => {
+    const { seen } = await open();
+    await waitFor(() => expect(screen.getByTestId('plans-row-p1')).toBeTruthy());
+    expect(screen.queryByTestId('plans-filter-count')).toBeNull();
+    await fireEvent.press(screen.getByTestId('plans-filter-button'));
+    await waitFor(() => expect(screen.getByTestId('plans-filter-archived')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('plans-filter-archived'));
+    expect(seen.urls.some((u) => /includeArchived=true/.test(u))).toBe(false);
+    await fireEvent.press(screen.getByTestId('plans-filter-apply'));
+    await waitFor(() => expect(seen.urls.some((u) => /includeArchived=true/.test(u))).toBe(true));
+    await waitFor(() => expect(screen.getByTestId('plans-filter-count')).toBeTruthy());
+    expect(String(screen.getByTestId('plans-filter-button').props.accessibilityLabel)).toContain('Active and archived');
+    await fireEvent.press(screen.getByTestId('plans-filter-button'));
+    await waitFor(() => expect(screen.getByTestId('plans-filter-reset')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('plans-filter-reset'));
+    await waitFor(() => expect(screen.queryByTestId('plans-filter-count')).toBeNull());
+  });
 });

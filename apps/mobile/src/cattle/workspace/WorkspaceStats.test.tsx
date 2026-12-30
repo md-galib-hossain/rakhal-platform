@@ -121,6 +121,23 @@ describe('WorkspaceStats LAST MILK KPI', () => {
 
     const milkCell = screen.getByTestId('stat-cell-milk');
     expect(within(milkCell).getByText('6.9 L')).toBeTruthy();
+    expect(within(milkCell).getByText('7-day average')).toBeTruthy();
+    // 420 kg has no dated history: no "Not recorded" under a number.
+    expect(within(screen.getByTestId('stat-cell-weight')).queryByText('Not recorded')).toBeNull();
+  });
+
+  it('treats a zero average with no records as not recorded', async () => {
+    const h = syncHarness();
+
+    await mount(
+      <h.Tree>
+        <WorkspaceStats detail={makeDetail({ avgDailyYield7d: 0 })} />
+      </h.Tree>,
+    );
+
+    const milkCell = screen.getByTestId('stat-cell-milk');
+    expect(within(milkCell).getByText('—')).toBeTruthy();
+    expect(within(milkCell).getByText('Not recorded')).toBeTruthy();
   });
 
   it('displays em-dash when neither recent_milk_records nor avgDailyYield7d is present', async () => {
@@ -145,5 +162,21 @@ describe('WorkspaceStats LAST MILK KPI', () => {
 
     const milkCell = screen.getByTestId('stat-cell-milk');
     expect(within(milkCell).getByText('—')).toBeTruthy();
+  });
+});
+
+describe('WorkspaceStats age', () => {
+  it('shows months only for an animal under a year', async () => {
+    const h = syncHarness();
+    const detail = makeDetail({ animalCategory: 'CALF', productionStatus: null, age: { years: 0, months: 4 }, dim: null });
+
+    await mount(
+      <h.Tree>
+        <WorkspaceStats detail={detail} />
+      </h.Tree>,
+    );
+
+    const ageCell = screen.getByTestId('stat-cell-age');
+    expect(within(ageCell).getByText('4 mo')).toBeTruthy();
   });
 });

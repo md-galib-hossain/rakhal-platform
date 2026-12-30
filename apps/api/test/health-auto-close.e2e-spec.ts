@@ -8,7 +8,7 @@ import { AuthedUser, createTestApp, loginAs, TestContext } from './utils/e2e';
  * `closeReason: 'protocol_completed'`. Only plan-originated cases auto-close;
  * a hand-opened case with no protocol is untouched. An active
  * `SafetyWithdrawal` survives the close. The completing user is recorded as
- * the AQR actor (+5 `recovered`, same trail a manual close fires).
+ * the actor (`Animal Recovered` in the Activity Log, same trail a manual close leaves).
  */
 describe('Health — auto-close on protocol completion (RAKHAL-417)', () => {
   let ctx: TestContext;
@@ -85,11 +85,6 @@ describe('Health — auto-close on protocol completion (RAKHAL-417)', () => {
     });
     expect(tasks).toHaveLength(2);
 
-    const scoreBefore = await prisma.cattle.findUniqueOrThrow({
-      where: { id: cattleId },
-      select: { aqrScore: true },
-    });
-
     const complete1 = await request(server())
       .post(api(`/health/tasks/${tasks[0].id}/complete`))
       .set(...auth(owner));
@@ -116,11 +111,12 @@ describe('Health — auto-close on protocol completion (RAKHAL-417)', () => {
     expect(caseRow.closedDate).not.toBeNull();
     expect(caseRow.deletedAt).not.toBeNull();
 
-    const scoreAfter = await prisma.cattle.findUniqueOrThrow({
-      where: { id: cattleId },
-      select: { aqrScore: true },
-    });
-    expect(scoreAfter.aqrScore).toBe((scoreBefore.aqrScore ?? 0) + 5);
+    // Same Activity Log trail a manual close leaves.
+    expect(
+      await prisma.activityLog.count({
+        where: { relatedCattleId: cattleId, eventTitle: 'Animal Recovered' },
+      }),
+    ).toBe(1);
   });
 
   it('a skipped task does not block auto-close — only non-skipped tasks must complete', async () => {

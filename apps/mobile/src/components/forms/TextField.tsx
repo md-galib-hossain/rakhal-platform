@@ -27,6 +27,7 @@ import { focusRingStyle } from '../internal/focus-ring.ts';
 import { shouldDropUnit } from '../internal/layout-rules.ts';
 import { Text } from '../primitives/Text.tsx';
 import { FieldLabel, FieldMessages, useInputTextProps } from './field-parts.tsx';
+import { Stepped } from './Stepped.tsx';
 
 export const MULTILINE_MIN_HEIGHT = 112;
 
@@ -69,6 +70,8 @@ export interface TextFieldProps {
   trailingAction?: TextFieldTrailingAction;
   /** Placed on the TextInput itself. */
   testID?: string;
+  /** Weight or litre amounts: minus and plus buttons (0.1) around the box. */
+  stepper?: { decimals?: number; max?: number };
 }
 
 function assignRef<T>(ref: Ref<T> | undefined, node: T | null): void {
@@ -104,6 +107,7 @@ export function TextField({
   onBlur,
   trailingAction,
   testID,
+  stepper,
 }: TextFieldProps) {
   const { colors } = useTheme();
   const { t } = useLocale();
@@ -126,9 +130,7 @@ export function TextField({
   const spokenLabel = accessibilityName ?? label;
   const accessibilityLabel = unit ? t('a11y.fieldWithUnit', { label: spokenLabel, unit }) : spokenLabel;
 
-  return (
-    <View style={{ marginHorizontal: 2 }}>
-      <FieldLabel label={label} optional={optional} />
+  const box = (
       <Pressable
         accessible={false}
         disabled={disabled}
@@ -137,7 +139,6 @@ export function TextField({
         testID="text-field-container"
         style={[
           {
-            marginTop: spacing.xs,
             minHeight: multiline ? MULTILINE_MIN_HEIGHT : touchTarget.primary,
             paddingHorizontal: spacing.md,
             borderWidth: 1,
@@ -238,6 +239,28 @@ export function TextField({
           </Pressable>
         ) : null}
       </Pressable>
+  );
+
+  return (
+    <View style={{ marginHorizontal: 2 }}>
+      <FieldLabel label={label} optional={optional} />
+      <View style={{ marginTop: spacing.xs }}>
+        {stepper ? (
+          <Stepped
+            value={value}
+            onChangeText={onChangeText}
+            label={spokenLabel}
+            max={stepper.max}
+            decimals={stepper.decimals}
+            disabled={disabled}
+            testID={testID}
+          >
+            {box}
+          </Stepped>
+        ) : (
+          box
+        )}
+      </View>
       <FieldMessages hint={hint} error={error} />
     </View>
   );

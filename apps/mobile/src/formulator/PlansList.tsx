@@ -1,21 +1,21 @@
 /**
  * Feed plans list (T-20261222-galib-11): the "Plans" segment of the Feed Formulator. Same list-page anatomy as Recipes /
- * Tasks / Animals / Milk (LESSONS): ONE sticky block (title + "New plan", search, filter chips) with a soft fog under it (an
+ * Tasks / Animals / Milk (LESSONS): ONE sticky block (title + "New plan", search + the icon-only filter button) with a soft fog under it (an
  * SVG gradient, never a shadow), then slim rows, infinite scroll over the cursor-paged `GET /feed/plans` (the name search
  * runs on the server), pull-to-refresh, no "Load more" button. A row opens `PlanDetailSheet`. Creating needs `feed.create`;
  * a worker (feed.read only) sees every plan read-only. Online only. ADR-007: no shadows.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
-import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
-import { shouldStack } from '../components/internal/layout-rules.ts';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -25,10 +25,10 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { PlanDetailSheet } from './PlanDetailSheet.tsx';
 import { PlanEditorSheet } from './PlanEditorSheet.tsx';
+import { PlanFilterSheet } from './PlanFilterSheet.tsx';
 import { buildPlanQuery, isApplied, toPlanRow, type PlanRow } from './plans-model.ts';
 import { usePagedList } from './usePagedList.ts';
 
-type Scope = 'active' | 'archived';
 type Row = { kind: 'controls'; key: 'controls' } | { kind: 'plan'; key: string; plan: PlanRow } | { kind: 'state'; key: 'state' };
 
 const FOG_HEIGHT = 16;
@@ -40,10 +40,9 @@ export function PlansList() {
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
   const canCreate = can(permissions, 'feed.create');
-  const { fontScale } = useWindowDimensions();
-  const stackHeader = shouldStack(fontScale);
 
-  const [scope, setScope] = useState<Scope>('active');
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -54,15 +53,15 @@ export function PlansList() {
     return () => clearTimeout(timer);
   }, [localSearch]);
 
-  const buildQuery = useCallback((cursor: string | null) => buildPlanQuery(search, scope === 'archived', cursor), [search, scope]);
+  const buildQuery = useCallback((cursor: string | null) => buildPlanQuery(search, includeArchived, cursor), [search, includeArchived]);
   const list = usePagedList<PlanRow>({ path: '/feed/plans', buildQuery, parse: parsePlans });
 
-  const hasQuery = search !== '' || scope !== 'active';
+  const hasQuery = search !== '' || includeArchived;
   const showItems = list.status === 'ready' && list.items.length > 0;
   const clearQuery = useCallback(() => {
     setLocalSearch('');
     setSearch('');
-    setScope('active');
+    setIncludeArchived(false);
   }, []);
 
   const rows = useMemo<Row[]>(() => {
@@ -76,40 +75,65 @@ export function PlansList() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="plans-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View
-          style={{
-            flexDirection: stackHeader ? 'column' : 'row',
-            alignItems: stackHeader ? 'stretch' : 'center',
-            justifyContent: 'space-between',
-            gap: tokens.spacing.sm,
-          }}
-        >
-          <Text role="title" color="foreground" style={stackHeader ? { fontWeight: '700' } : { flex: 1, fontWeight: '700' }} accessibilityRole="header">
-            {t('formulator.plans.title')}
-          </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <SearchField
+              value={localSearch}
+              onChangeText={(text) => {
+                setLocalSearch(text);
+                if (!text.trim()) setSearch('');
+              }}
+              placeholder={t('formulator.plans.search')}
+              testID="plans-search"
+            />
+          </View>
+          <PressableSurface
+            accessibilityRole="button"
+            accessibilityLabel={
+              includeArchived ? `${t('formulator.plans.filter.open')}. ${t('formulator.plans.filter.withArchived')}` : t('formulator.plans.filter.open')
+            }
+            pressedStyle="overlay"
+            onPress={() => setFilterOpen(true)}
+            testID="plans-filter-button"
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: tokens.touchTarget.min,
+              height: tokens.touchTarget.min,
+              borderRadius: tokens.radius.md,
+              borderWidth: 1,
+              borderColor: includeArchived ? colors.primaryEdge : colors.border,
+              backgroundColor: includeArchived ? colors.successTint : colors.card,
+              flexShrink: 0,
+            }}
+          >
+            <FilterIcon size={18} color={includeArchived ? colors.primary : colors.foreground} />
+            {includeArchived ? (
+              <View
+                testID="plans-filter-count"
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 6,
+                  backgroundColor: colors.primary,
+                  minWidth: 16,
+                  height: 16,
+                  borderRadius: tokens.radius.full,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 3,
+                }}
+              >
+                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
+                  {format.numberSafe(1)}
+                </Text>
+              </View>
+            ) : null}
+          </PressableSurface>
           {canCreate ? (
-            <Button label={t('formulator.plans.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={stackHeader} onPress={() => setEditorOpen(true)} testID="plans-new" />
+            <Button label={t('formulator.plans.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setEditorOpen(true)} testID="plans-new" />
           ) : null}
         </View>
-        <SearchField
-          value={localSearch}
-          onChangeText={(text) => {
-            setLocalSearch(text);
-            if (!text.trim()) setSearch('');
-          }}
-          placeholder={t('formulator.plans.search')}
-          testID="plans-search"
-        />
-        <FilterChips
-          options={[
-            { key: 'active', label: t('formulator.plans.filter.active'), testID: 'plans-scope-active' },
-            { key: 'archived', label: t('formulator.plans.filter.withArchived'), testID: 'plans-scope-archived' },
-          ]}
-          selected={scope}
-          onSelect={setScope}
-          accessibilityLabel={t('formulator.plans.filters.label')}
-          testID="plans-scopes"
-        />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
         <Svg width="100%" height={FOG_HEIGHT}>
@@ -224,7 +248,7 @@ export function PlansList() {
         testID="plans-list"
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={renderRow}
+        renderItem={({ item, index }) => <FirstRowGap index={index}>{renderRow({ item })}</FirstRowGap>}
         stickyHeaderIndices={[0]}
         ListFooterComponent={footer}
         onEndReached={() => {
@@ -248,6 +272,7 @@ export function PlansList() {
           list.reload();
         }}
       />
+      <PlanFilterSheet visible={filterOpen} includeArchived={includeArchived} onApply={setIncludeArchived} onClose={() => setFilterOpen(false)} />
       <PlanDetailSheet plan={selected} onClose={() => setSelected(null)} onChanged={list.reload} />
     </View>
   );

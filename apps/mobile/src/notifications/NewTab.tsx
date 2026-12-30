@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
@@ -21,6 +21,7 @@ import type {
   ScheduleRepeatType,
 } from './notification-types.ts';
 import { useNotifications } from './useNotifications.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 interface NewTabProps {
   editingScheduleId?: string | null;
@@ -214,7 +215,7 @@ export const NewTab = memo(function NewTab({
   }, [availableAnimals, animalSearch]);
 
   return (
-    <ScrollView
+    <KeyboardScrollView
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
@@ -853,7 +854,7 @@ export const NewTab = memo(function NewTab({
         </View>
 
         {/* Scrollable Animal List */}
-        <ScrollView
+        <KeyboardScrollView
           style={{ flex: 1, marginTop: tokens.spacing.xs }}
           contentContainerStyle={{ paddingHorizontal: 2, paddingBottom: tokens.spacing.sm }}
           showsVerticalScrollIndicator={false}
@@ -911,7 +912,7 @@ export const NewTab = memo(function NewTab({
               </PressableSurface>
             );
           })}
-        </ScrollView>
+        </KeyboardScrollView>
 
         {/* Close / Done Button */}
         <View style={{ paddingTop: tokens.spacing.sm }}>
@@ -923,6 +924,6 @@ export const NewTab = memo(function NewTab({
           />
         </View>
       </SheetModal>
-    </ScrollView>
+    </KeyboardScrollView>
   );
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MetricValue } from "../types";
-import { formatMetricNumber, formatMetricValue, formatPercentChange, NOT_APPLICABLE_DASH, periodLabel, unitLabelKey } from "./format";
+import { comparableChange, formatFigure, formatMetricNumber, formatMetricValue, formatPercentChange, NOT_APPLICABLE_DASH, periodLabel, unitLabelKey } from "./format";
 
 // Stub translator: returns the key so the test asserts WHICH text is chosen, not its wording.
 const t = (key: string) => `«${key}»`;
@@ -92,5 +92,22 @@ describe("periodLabel / unitLabelKey", () => {
     expect(unitLabelKey("%")).toBeNull();
     expect(unitLabelKey("BDT")).toBeNull();
     expect(unitLabelKey("unknown")).toBeNull();
+  });
+});
+
+describe("formatFigure / comparableChange", () => {
+  const t = (k: string) => k;
+  const v = (value: number, unit: string) => ({ state: "value" as const, value, unit });
+  it("leaves out a unit the label already says", () => {
+    expect(formatFigure(v(1, "items"), "en", t)).toBe("1");
+    expect(formatFigure(v(2, "L"), "en", t)).toBe("2 reports.units.L");
+  });
+  it("puts the minus before the taka sign", () => {
+    expect(formatFigure(v(-11700, "BDT"), "en", t)).toBe("-৳11,700");
+  });
+  it("gives no percentage across zero", () => {
+    const base = { absoluteChange: null, previousState: "value" as const };
+    expect(comparableChange({ ...base, current: v(-5, "BDT"), previous: v(10, "BDT"), percentChange: -150 })).toBeNull();
+    expect(comparableChange({ ...base, current: v(15, "BDT"), previous: v(10, "BDT"), percentChange: 50 })).toBe(50);
   });
 });

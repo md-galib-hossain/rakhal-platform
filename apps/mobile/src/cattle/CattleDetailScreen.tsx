@@ -13,10 +13,12 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { useSafeFocusEffect, useSync, type RefreshDomain } from '../offline/SyncProvider.tsx';
+import { AnimalBadgeSheet } from '../badges/AnimalBadgeSheet.tsx';
+import { BadgesRow } from '../badges/BadgesRow.tsx';
 import { canReportSickness } from '../health/health-model.ts';
 import { can } from '../permissions/can.ts';
 import { Button } from '../components/actions/Button.tsx';
@@ -24,6 +26,7 @@ import { Card } from '../components/display/Card.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useOptionalToast } from '../components/feedback/Toast.tsx';
+import { useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
@@ -32,11 +35,17 @@ import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { radius } from '../theme/tokens.ts';
+import { photoErrorKey, removeCattlePhoto, uploadCattlePhoto } from './animal-photo.ts';
+import { PhotoSourceSheet } from './PhotoSourceSheet.tsx';
+import type { MessageKey } from '../i18n/messages.ts';
+import type { CattlePhoto } from './cattle-model.ts';
 import { ArrowLeftIcon, BellIcon, MoreVerticalIcon, PencilIcon, Trash2Icon, WifiOffIcon } from './CattleIcons.tsx';
 import { OfflineDetailsSheet } from './OfflineDetailsSheet.tsx';
 import { useNotificationContext } from '../notifications/NotificationContext.tsx';
 import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
+import { AqrRow } from '../scoreboard/AqrRow.tsx';
+import { AqrSheet } from '../scoreboard/AqrSheet.tsx';
 import { useCattleDetail } from './useCattleDetail.ts';
 import { isReproRecordKey } from '../reproduction/reproduction-model.ts';
 import { WorkspaceHeader } from './workspace/WorkspaceHeader.tsx';
@@ -75,11 +84,11 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const insets = useSafeAreaInsets();
   const toast = useOptionalToast();
   const notifications = useNotificationContext();
-  const { permissions } = useAuth();
-  const { versions: syncVersions } = useSync();
+  const { permissions, client } = useAuth();
+  const { versions: syncVersions, invalidate } = useSync();
   const canSeeMoney = can(permissions, 'finance.read');
 
-  const { state, lastSyncedAt, financeLoading, attempt, reload, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
+  const { state, lastSyncedAt, financeLoading, attempt, reload, patchPhoto, refreshTasks, refreshFeeding, ensureFinanceLoaded, refreshFinance } =
     useCattleDetail(id);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSectionKey>('overview');
@@ -90,9 +99,33 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [aqrOpen, setAqrOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineSheetOpen, setOfflineSheetOpen] = useState(false);
   const [outerScrollEnabled, setOuterScrollEnabled] = useState(true);
+  const [photoSheetOpen, setPhotoSheetOpen] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoBusyRef = useRef(false);
+
+  // Online-only (ADR-006): sent now or reported, never queued.
+  const changePhoto = async (action: () => Promise<CattlePhoto | null | undefined>, done: MessageKey, failed: MessageKey) => {
+    if (photoBusyRef.current) return;
+    photoBusyRef.current = true;
+    setPhotoBusy(true);
+    try {
+      const photo = await action();
+      if (photo !== undefined) patchPhoto(photo);
+      toast?.show({ message: t(done) });
+      // The version effect above reloads the screen.
+      invalidate(['cattle'], { pull: true });
+    } catch (error) {
+      toast?.show({ message: t(photoErrorKey(error, failed)), tone: 'error' });
+    } finally {
+      photoBusyRef.current = false;
+      setPhotoBusy(false);
+    }
+  };
 
   // The param stays on the route and Back remounts this screen, so clear it once used or the form reopens.
   useEffect(() => {
@@ -104,6 +137,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
     setOuterScrollEnabled(!active);
   }, []);
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToFocused(scrollRef);
   const lastSeenVersionsRef = useRef(syncVersions);
   useSafeFocusEffect(
     useCallback(() => {
@@ -336,6 +371,7 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
 
       {/* Main Scrollable Content */}
       <ScrollView
+        ref={scrollRef}
         scrollEnabled={outerScrollEnabled}
         nestedScrollEnabled
         style={{ flex: 1, backgroundColor: colors.card }}
@@ -358,6 +394,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
         {/* 1. Workspace Header */}
         <WorkspaceHeader
           detail={detail}
+          onPhotoPress={can(permissions, 'cattle.update') ? () => setPhotoSheetOpen(true) : undefined}
+          photoBusy={photoBusy}
           onRemindMe={() => {
             notifications?.openNotifications('inbox', {
               animal: {
@@ -375,6 +413,8 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
 
         {/* 2. Top 4-Stat Metric Row */}
         <WorkspaceStats detail={detail} />
+        <AqrRow score={detail.aqrScore} onPress={() => setAqrOpen(true)} />
+        <BadgesRow codes={detail.badgeCodes} times={detail.badgeTimes} onPress={() => setBadgesOpen(true)} />
 
         {/* 3. Section Switcher Tabs */}
         <SectionSwitcher
@@ -456,6 +496,19 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
       </View>
 
       {/* Modals */}
+      <PhotoSourceSheet
+        visible={photoSheetOpen}
+        onClose={() => setPhotoSheetOpen(false)}
+        onPicked={(uri) =>
+          void changePhoto(() => uploadCattlePhoto(client, detail.id, uri), 'cattle.photo.saved', 'cattle.photo.uploadFailed')
+        }
+        onRemove={
+          detail.photo
+            ? () => void changePhoto(() => removeCattlePhoto(client, detail.id), 'cattle.photo.removed', 'cattle.photo.removeFailed')
+            : undefined
+        }
+      />
+
       <RecordEventModal
         visible={recordEventOpen}
         onClose={() => {
@@ -470,6 +523,16 @@ function DetailContent({ id, initialRecord }: { id: string; initialRecord: strin
           toast?.show({ message: msg });
           reload();
         }}
+      />
+
+      <AqrSheet animal={aqrOpen ? { id: detail.id, name: detail.name || detail.tagNumber } : null} onClose={() => setAqrOpen(false)} />
+
+      <AnimalBadgeSheet
+        visible={badgesOpen}
+        animal={{ id: detail.id, name: detail.name || detail.tagNumber }}
+        onClose={() => setBadgesOpen(false)}
+        // The version effect above reloads the screen; the pull updates the list on this phone.
+        onChanged={() => invalidate(['cattle'], { pull: true })}
       />
 
       <LogMilkModal

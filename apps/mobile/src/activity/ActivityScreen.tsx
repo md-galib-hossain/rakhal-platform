@@ -1,13 +1,14 @@
 /**
  * Activity Log (T-20261224-galib-04): the mobile version of the web `/activity` page. Read only and online only.
  * Module chips and one farm day are server filters; the search box narrows the loaded rows (no server search exists).
+ * A hidden tab reached from More, so the app header and bottom bar come from the tab shell. Pages load on scroll.
  */
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { ArrowLeftIcon } from '../cattle/CattleIcons.tsx';
+import { ChevronDownIcon, ChevronRightIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -17,7 +18,7 @@ import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../components/picker/index.ts';
-import { Heading, Text } from '../components/primitives/Text.tsx';
+import { Text } from '../components/primitives/Text.tsx';
 import { usePagedList } from '../formulator/usePagedList.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { can } from '../permissions/can.ts';
@@ -46,14 +47,18 @@ export function ActivityScreen() {
   );
 }
 
-type Row = { kind: 'day'; day: string } | { kind: 'entry'; entry: ActivityEntry };
+const FOG_HEIGHT = 16;
+/** One page of `activityQuery`. */
+const PAGE_SIZE = 20;
+
+type Row = { kind: 'day'; day: string; key: string } | { kind: 'entry'; entry: ActivityEntry };
 
 function ActivityLog() {
   const { client, permissions } = useAuth();
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
-  const insets = useSafeAreaInsets();
+  const stacked = useWindowDimensions().fontScale >= 1.3;
 
   const [module, setModule] = useState<ModuleFilter>('ALL');
   const [day, setDay] = useState<string | null>(null);
@@ -82,18 +87,55 @@ function ActivityLog() {
     };
   }, [client, chainAttempt]);
 
+  // Folded dates. Everything starts expanded.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleDay = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  const groups = useMemo(() => groupByDay(searchEntries(list.items, search)), [list.items, search]);
   const rows = useMemo<Row[]>(
     () =>
-      groupByDay(searchEntries(list.items, search)).flatMap((group) => [
-        { kind: 'day' as const, day: group.day },
-        ...group.entries.map((entry) => ({ kind: 'entry' as const, entry })),
+      groups.flatMap((group) => [
+        { kind: 'day' as const, day: group.day, key: `${group.day}-${group.entries[0]?.id}` },
+        ...(collapsed.has(group.day) ? [] : group.entries.map((entry) => ({ kind: 'entry' as const, entry }))),
       ]),
-    [list.items, search],
+    [groups, collapsed],
   );
 
-  const openAnimal = can(permissions, 'cattle.read')
-    ? (id: string) => router.push({ pathname: '/cattle/[id]', params: { id } })
-    : undefined;
+  const canOpenAnimal = can(permissions, 'cattle.read');
+  const openAnimal = useCallback((id: string) => router.push({ pathname: '/cattle/[id]', params: { id } }), []);
+
+  // A tab stays mounted, so coming back refreshes the log. Not after scrolling past page one: a refresh would drop
+  // the loaded pages and the user's place (for example on return from an animal).
+  const { refresh } = list;
+  const loaded = useRef(0);
+  loaded.current = list.items.length;
+  useFocusEffect(
+    useCallback(() => {
+      if (loaded.current === 0 || loaded.current > PAGE_SIZE) return;
+      refresh();
+      setChainAttempt((n) => n + 1);
+    }, [refresh]),
+  );
+
+  // The search only narrows loaded rows, so it must not pull the whole log while it hides them.
+  const loadOnScroll = () => {
+    if (list.status !== 'ready' || !list.hasMore || list.moreFailed || list.refreshing || search.trim()) return;
+    list.loadMore();
+  };
+
+  // Rows loaded into a folded last date add no height, so scrolling would never ask for the next page and older
+  // dates would be unreachable. Keep loading until an older date shows.
+  const lastDay = groups[groups.length - 1]?.day;
+  const lastFolded = lastDay !== undefined && collapsed.has(lastDay);
+  useEffect(() => {
+    if (lastFolded) loadOnScroll();
+    // loadOnScroll is rebuilt each render; these are the values that can make it act.
+  }, [lastFolded, list.items.length, list.status, list.refreshing]);
 
   const dayLabel = (key: string) => format.dateSafe(Date.parse(`${key}T12:00:00+06:00`));
 
@@ -109,87 +151,77 @@ function ActivityLog() {
       />
     );
 
+  const footer =
+    list.status === 'ready' && (list.loadingMore || list.moreFailed) ? (
+      <View style={{ paddingVertical: tokens.spacing.md, alignItems: 'center', gap: tokens.spacing.xs }}>
+        {list.loadingMore ? (
+          <ActivityIndicator
+            color={colors.primary}
+            testID="activity-loading-more"
+            accessibilityLabel={t('inventory.loading')}
+          />
+        ) : (
+          <>
+            <Text role="caption" color="destructiveText" testID="activity-more-failed">
+              {t('activity.moreFailed')}
+            </Text>
+            <Button
+              label={t('common.retry')}
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              onPress={list.loadMore}
+              testID="activity-load-more-retry"
+            />
+          </>
+        )}
+      </View>
+    ) : undefined;
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing.xs,
-          padding: tokens.spacing.sm,
-        }}
-      >
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-          pressedStyle="overlay"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/more'))}
-          testID="activity-back"
+    <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-activity">
+      {/* Fixed above the list, with the same fog as the other list pages instead of a border. */}
+      <View style={{ backgroundColor: colors.card, zIndex: 10 }}>
+        <View
           style={{
-            width: tokens.touchTarget.min,
-            height: tokens.touchTarget.min,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: tokens.radius.full,
+            gap: tokens.spacing.sm,
+            paddingHorizontal: tokens.spacing.md,
+            paddingTop: tokens.spacing.xs,
+            paddingBottom: tokens.spacing.sm,
           }}
         >
-          <ArrowLeftIcon color={colors.foreground} />
-        </PressableSurface>
-        <Heading role="h2" style={{ flex: 1 }}>
-          {t('activity.title')}
-        </Heading>
-      </View>
-      {/* On its own line: beside the title it squeezed the title to a few letters per line at 200% Bangla. */}
-      {chain ? (
-        <View style={{ alignItems: 'flex-start', paddingHorizontal: tokens.spacing.lg, paddingBottom: tokens.spacing.xs }}>
-          <StatusBadge
-            tone={chain.valid ? 'success' : 'destructive'}
-            label={t(chain.valid ? 'activity.chain.verified' : 'activity.chain.broken')}
-            testID="activity-chain"
-          />
-        </View>
-      ) : null}
-
-      <FlatList
-        data={rows}
-        keyExtractor={(row, index) => (row.kind === 'day' ? `${row.day}-${index}` : row.entry.id)}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingHorizontal: tokens.spacing.lg,
-          paddingBottom: insets.bottom + tokens.spacing.lg,
-          gap: tokens.spacing.sm,
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={list.refreshing}
-            onRefresh={() => {
-              list.refresh();
-              setChainAttempt((n) => n + 1);
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: tokens.spacing.xs,
             }}
-            tintColor={colors.primary}
-          />
-        }
-        ListHeaderComponent={
-          <View style={{ gap: tokens.spacing.xs }}>
-            <SearchField
-              value={search}
-              onChangeText={setSearch}
-              placeholder={t('activity.search')}
-              testID="activity-search"
-            />
-            <FilterChips<ModuleFilter>
-              accessibilityLabel={t('activity.moduleFilter')}
-              selected={module}
-              onSelect={setModule}
-              options={[
-                { key: 'ALL', label: t('activity.allModules'), testID: 'activity-module-ALL' },
-                ...ACTIVITY_MODULES.map((m) => ({
-                  key: m,
-                  label: t(moduleLabelKey(m)),
-                  testID: `activity-module-${m}`,
-                })),
-              ]}
-            />
+          >
+            {chain ? (
+              <StatusBadge
+                tone={chain.valid ? 'success' : 'destructive'}
+                label={t(chain.valid ? 'activity.chain.verified' : 'activity.chain.broken')}
+                testID="activity-chain"
+                singleLine
+              />
+            ) : null}
+          </View>
+          <View
+            style={{
+              flexDirection: stacked ? 'column' : 'row',
+              alignItems: stacked ? 'stretch' : 'center',
+              gap: tokens.spacing.xs,
+            }}
+          >
+            <View style={stacked ? undefined : { flex: 1, minWidth: 0 }}>
+              <SearchField
+                value={search}
+                onChangeText={setSearch}
+                placeholder={t('activity.search')}
+                testID="activity-search"
+              />
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
               <DatePill
                 label={day ? dayLabel(day) : t('activity.allDates')}
@@ -202,40 +234,101 @@ function ActivityLog() {
                   label={t('common.clear')}
                   variant="ghost"
                   size="md"
+                  fullWidth={false}
                   onPress={() => setDay(null)}
                   testID="activity-date-clear"
                 />
               ) : null}
             </View>
           </View>
+          <FilterChips<ModuleFilter>
+            accessibilityLabel={t('activity.moduleFilter')}
+            selected={module}
+            onSelect={setModule}
+            options={[
+              { key: 'ALL', label: t('activity.allModules'), testID: 'activity-module-ALL' },
+              ...ACTIVITY_MODULES.map((m) => ({
+                key: m,
+                label: t(moduleLabelKey(m)),
+                testID: `activity-module-${m}`,
+              })),
+            ]}
+          />
+        </View>
+        {/* Soft fog under the fixed block (ADR-007: a gradient, never a shadow). */}
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT }}
+        >
+          <Svg width="100%" height={FOG_HEIGHT}>
+            <Defs>
+              <LinearGradient id="activityStickyFog" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
+                <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height={FOG_HEIGHT} fill="url(#activityStickyFog)" />
+          </Svg>
+        </View>
+      </View>
+
+      <FlatList
+        testID="activity-list"
+        data={rows}
+        keyExtractor={(row) => (row.kind === 'day' ? row.key : row.entry.id)}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: tokens.spacing.md,
+          paddingTop: tokens.spacing.sm,
+          paddingBottom: tokens.spacing.md,
+          gap: tokens.spacing.sm,
+          flexGrow: 1,
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={list.refreshing}
+            onRefresh={() => {
+              list.refresh();
+              setChainAttempt((n) => n + 1);
+            }}
+            tintColor={colors.primary}
+          />
         }
         ListEmptyComponent={empty}
-        ListFooterComponent={
-          list.status === 'ready' && list.hasMore ? (
-            <View style={{ gap: tokens.spacing.xs }}>
-              {list.moreFailed ? (
-                <Text role="caption" color="destructiveText">
-                  {t('activity.moreFailed')}
-                </Text>
-              ) : null}
-              <Button
-                label={t('activity.loadMore')}
-                variant="secondary"
-                size="md"
-                loading={list.loadingMore}
-                onPress={list.loadMore}
-                testID="activity-load-more"
-              />
-            </View>
-          ) : undefined
-        }
+        ListFooterComponent={footer}
+        onEndReached={loadOnScroll}
+        onEndReachedThreshold={0.6}
+        initialNumToRender={8}
+        windowSize={9}
+        removeClippedSubviews
         renderItem={({ item }) =>
           item.kind === 'day' ? (
-            <Text role="caption" weight="semibold" color="foreground" style={{ marginTop: tokens.spacing.xs }}>
-              {dayLabel(item.day)}
-            </Text>
+            <PressableSurface
+              accessibilityRole="button"
+              accessibilityLabel={dayLabel(item.day)}
+              accessibilityState={{ expanded: !collapsed.has(item.day) }}
+              pressedStyle="overlay"
+              onPress={() => toggleDay(item.day)}
+              testID={`activity-day-${item.day}`}
+              style={{
+                minHeight: tokens.touchTarget.min,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: tokens.spacing.xs,
+                borderRadius: tokens.radius.md,
+              }}
+            >
+              {collapsed.has(item.day) ? (
+                <ChevronRightIcon size={18} color={colors.foreground} />
+              ) : (
+                <ChevronDownIcon size={18} color={colors.foreground} />
+              )}
+              <Text role="label" color="foreground" style={{ flex: 1 }}>
+                {dayLabel(item.day)}
+              </Text>
+            </PressableSurface>
           ) : (
-            <ActivityCard entry={item.entry} onOpenAnimal={openAnimal} />
+            <ActivityCard entry={item.entry} onOpenAnimal={canOpenAnimal ? openAnimal : undefined} />
           )
         }
       />
@@ -245,7 +338,10 @@ function ActivityLog() {
         onClose={() => setPicking(false)}
         mode="single"
         value={day}
-        onConfirmSingle={setDay}
+        onConfirmSingle={(value) => {
+          setCollapsed(new Set());
+          setDay(value);
+        }}
         maxDate={format.farmDay(Date.now())}
         title={t('activity.dateFilter')}
       />

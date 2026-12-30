@@ -1,4 +1,5 @@
 /** One Activity Log entry: time, module, title, details, who did it, and the AQR / money effect. */
+import { memo } from 'react';
 import { View } from 'react-native';
 import {
   ChevronRightIcon,
@@ -34,7 +35,8 @@ export interface ActivityCardProps {
   onOpenAnimal?: (cattleId: string) => void;
 }
 
-export function ActivityCard({ entry, onOpenAnimal }: ActivityCardProps) {
+/** Memoised: the list grows on scroll, and typing in the search box must not redraw every row. */
+export const ActivityCard = memo(function ActivityCard({ entry, onOpenAnimal }: ActivityCardProps) {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
@@ -98,7 +100,7 @@ export function ActivityCard({ entry, onOpenAnimal }: ActivityCardProps) {
           testID={`activity-animal-${entry.id}`}
           style={{ minHeight: tokens.touchTarget.min, flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}
         >
-          <Text role="label" color="primary">
+          <Text role="label" color="primary" numberOfLines={1}>
             {t('activity.viewAnimal')}
           </Text>
           <ChevronRightIcon size={16} color={colors.primary} />
@@ -106,4 +108,4 @@ export function ActivityCard({ entry, onOpenAnimal }: ActivityCardProps) {
       ) : null}
     </Card>
   );
-}
+});

@@ -34,9 +34,6 @@ describe('Health — void / delete / mortality stay in sync with AQR, Activity L
         },
       })
       .then((c) => c.id);
-  const aqr = async (cattleId: string) =>
-    (await prisma.cattle.findUniqueOrThrow({ where: { id: cattleId } }))
-      .aqrScore;
   const stock = async () =>
     Number(
       (await prisma.medicine.findUniqueOrThrow({ where: { id: medicineId } }))
@@ -81,7 +78,7 @@ describe('Health — void / delete / mortality stay in sync with AQR, Activity L
     await ctx.app.close();
   });
 
-  it('voiding a quick treatment takes back its AQR +3 and writes an Activity Log entry', async () => {
+  it('voiding a quick treatment is written to the Activity Log', async () => {
     const cattleId = await makeCow(`E2E-SYNC-A-${Date.now()}`);
     const res = await request(server())
       .post(api('/health/treatments'))
@@ -96,7 +93,6 @@ describe('Health — void / delete / mortality stay in sync with AQR, Activity L
       });
     expect(res.status).toBe(201);
     const logId = res.body.data.results[0].treatmentLogId as string;
-    expect(await aqr(cattleId)).toBe(3);
 
     const voidRes = await request(server())
       .post(api(`/health/treatments/${logId}/void`))
@@ -104,7 +100,6 @@ describe('Health — void / delete / mortality stay in sync with AQR, Activity L
       .send({ reason: 'wrong cow' });
     expect(voidRes.status).toBe(200);
 
-    expect(await aqr(cattleId)).toBe(0);
     const titles = (
       await prisma.activityLog.findMany({
         where: { farmId: owner.farmId, relatedCattleId: cattleId },

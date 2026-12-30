@@ -27,7 +27,7 @@ function setup(handler: Handler, stored: StoredSession | null = { refreshToken: 
       url: String(input),
       method: String(init.method),
       headers: (init.headers ?? {}) as Record<string, string>,
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      body: init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : undefined,
     };
     calls.push(call);
     const result = await handler(call);
@@ -257,4 +257,109 @@ test("request headers (Idempotency-Key) are sent, and can never override auth or
   assert.equal(sent.headers["Idempotency-Key"], "key-1234567890");
   assert.equal(sent.headers.Authorization, "Bearer access-1");
   assert.equal(sent.headers["X-Client"], "mobile");
+});
+
+function photoForm(): FormData {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" }), "cow.jpg");
+  return form;
+}
+
+test("a FormData body is sent as is, with no Content-Type, so fetch can write the multipart boundary", async () => {
+  const { client, calls } = setup((call) => (call.url.endsWith("/auth/refresh") ? auth(1) : ok({ asset_id: "a1" })));
+  const form = photoForm();
+  const { data } = await client.post<{ asset_id: string }>("/cattle/c1/photo", form);
+
+  assert.equal(data.asset_id, "a1");
+  const upload = calls.at(-1);
+  assert.equal(upload?.method, "POST");
+  assert.equal(upload?.body, form);
+  assert.equal(upload?.headers["Content-Type"], undefined);
+  assert.equal(upload?.headers.Authorization, "Bearer access-1");
+});
+
+test("an upload that gets a 401 refreshes once and sends the same FormData again", async () => {
+  let uploads = 0;
+  let refreshes = 0;
+  const { client, calls } = setup((call) => {
+    if (call.url.endsWith("/auth/refresh")) return auth((refreshes += 1));
+    uploads += 1;
+    return uploads === 1 ? fail(401) : ok({ asset_id: "a1" });
+  });
+  const form = photoForm();
+  await client.post("/cattle/c1/photo", form);
+
+  const sent = calls.filter((c) => c.url.endsWith("/photo"));
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1]?.body, form);
+  assert.equal(sent[1]?.headers.Authorization, "Bearer access-2");
+});
+
+test("an upload outlives the normal request timeout", async () => {
+  const fetchImpl = ((input: string, init: RequestInit) => {
+    if (String(input).endsWith("/auth/refresh")) {
+      return Promise.resolve(new Response(JSON.stringify(auth(1).json), { status: 200 }));
+    }
+    return new Promise<Response>((resolve, reject) => {
+      const done = setTimeout(() => resolve(new Response(JSON.stringify(ok({}).json), { status: 200 })), 60);
+      init.signal?.addEventListener("abort", () => {
+        clearTimeout(done);
+        reject(new Error("aborted"));
+      });
+    });
+  }) as unknown as typeof fetch;
+  const client = createApiClient({
+    baseUrl: "https://api.test/api/v1",
+    store: createMemoryTokenStore({ refreshToken: "refresh-0", farmId: "farm-1" }),
+    fetch: fetchImpl,
+    timeoutMs: 20,
+  });
+
+  await assert.rejects(client.post("/cattle", { tagNumber: "1" }), NetworkError);
+  await client.post("/cattle/c1/photo", photoForm());
+});
+
+test("download returns the bytes and the server's file name, with auth, and keeps errors as ApiError", async () => {
+  const seen: Record<string, string>[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    if (url.endsWith("/auth/refresh")) {
+      return Response.json({ success: true, data: { accessToken: "a1", refreshToken: "r1", sessionId: "s", farmId: "farm-1", user: { id: "u" } } });
+    }
+    seen.push(init.headers as Record<string, string>);
+    if (url.endsWith("/missing")) return Response.json({ success: false, message: "Not found" }, { status: 404 });
+    return new Response(new Uint8Array([37, 80, 68, 70]), { headers: { "content-disposition": 'attachment; filename="report.pdf"' } });
+  }) as unknown as typeof fetch;
+  const client = createApiClient({ baseUrl: "http://x/api/v1", store: createMemoryTokenStore({ refreshToken: "r0", farmId: "farm-1" }), fetch: fetchImpl });
+
+  const file = await client.download("/reports/1/download");
+  assert.deepEqual([...new Uint8Array(file.bytes)], [37, 80, 68, 70]);
+  assert.equal(file.filename, "report.pdf");
+  assert.equal(seen[0]?.Authorization, "Bearer a1");
+  await assert.rejects(client.download("/missing"), (error) => error instanceof ApiError && error.status === 404);
+});
+
+test("download gives up when the body never arrives, and follows the caller's abort", async () => {
+  const fetchImpl = (async (url: string) => {
+    if (url.endsWith("/auth/refresh")) return new Response(JSON.stringify(auth(1).json), { status: 200 });
+    // Headers arrive, the body never does, and the stream ignores the abort signal.
+    return new Response(new ReadableStream({ start() {} }));
+  }) as unknown as typeof fetch;
+  const client = createApiClient({ baseUrl: "http://x/api/v1", store: createMemoryTokenStore({ refreshToken: "r0", farmId: "farm-1" }), fetch: fetchImpl, timeoutMs: 20 });
+
+  await assert.rejects(client.download("/reports/1/download", { timeoutMs: 30 }), (error) => error instanceof NetworkError && error.message === "Request timed out");
+  const caller = new AbortController();
+  setTimeout(() => caller.abort(), 10);
+  await assert.rejects(client.download("/reports/1/download", { signal: caller.signal }), NetworkError);
+});
+
+test("loginWithGoogle posts only the ID token, without a bearer, and stores the rotated token", async () => {
+  const { client, calls, store } = setup(() => auth(1, ""), null);
+  const info = await client.loginWithGoogle("google-id-token");
+
+  assert.equal(info.needsFarm, true);
+  assert.equal(calls[0]?.url, "https://api.test/api/v1/auth/google");
+  assert.deepEqual(calls[0]?.body, { idToken: "google-id-token" });
+  assert.equal(calls[0]?.headers["X-Client"], "mobile");
+  assert.equal(calls[0]?.headers.Authorization, undefined);
+  assert.deepEqual(store.peek(), { refreshToken: "refresh-1", farmId: "" });
 });

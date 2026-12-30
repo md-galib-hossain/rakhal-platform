@@ -112,7 +112,10 @@ describe.skip('Reproduction — edit calving (e2e)', () => {
     );
   });
 
-  it('adding a calf creates Cattle + CalfBirth and applies AQR +50', async () => {
+  const logged = (relatedCattleId: string, eventTitle: string) =>
+    prisma.activityLog.count({ where: { relatedCattleId, eventTitle } });
+
+  it('adding a calf creates Cattle + CalfBirth and logs the registration', async () => {
     const cow = await createCow('ADD-CALF');
     const calvingRes = await request(server())
       .post(api('/reproduction/calving-events'))
@@ -139,10 +142,10 @@ describe.skip('Reproduction — edit calving (e2e)', () => {
       where: { tagNumber: newCalfTag },
     });
     expect(calf.motherId).toBe(cow.id);
-    expect(calf.aqrScore).toBe(50);
+    expect(await logged(calf.id, 'Animal Registered')).toBe(1);
   });
 
-  it('removing a calf archives its Cattle row (never deletes) and reverses AQR', async () => {
+  it('removing a calf archives its Cattle row (never deletes) and logs the reversal', async () => {
     const cow = await createCow('REMOVE-CALF');
     const calfTag = tag('REMOVED');
     const calvingRes = await request(server())
@@ -159,11 +162,6 @@ describe.skip('Reproduction — edit calving (e2e)', () => {
     const calfBirthId = calvingRes.body.data.calfBirths[0].id as string;
     const calfId = calvingRes.body.data.calfBirths[0].calfId as string;
 
-    const beforeRemove = await prisma.cattle.findUniqueOrThrow({
-      where: { id: calfId },
-    });
-    expect(beforeRemove.aqrScore).toBe(50);
-
     const res = await request(server())
       .patch(api(`/reproduction/calving-events/${calvingEventId}`))
       .set(...auth(owner))
@@ -176,7 +174,7 @@ describe.skip('Reproduction — edit calving (e2e)', () => {
     });
     expect(calf.deletedAt).not.toBeNull();
     expect(calf.herdStatus).toBe('ACTIVE');
-    expect(calf.aqrScore).toBe(0);
+    expect(await logged(calfId, 'Reversal: Animal Registered')).toBe(1);
 
     const stillExists = await prisma.calfBirth.findUnique({
       where: { id: calfBirthId },

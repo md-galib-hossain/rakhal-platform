@@ -179,9 +179,10 @@ test('filter count: the default period is not a filter', () => {
   assert.equal(activeFilterCount({ period: 'year', payment: 'PAID' }), 2);
 });
 
-test('summary KPIs read the real shape (plain numbers, orders.current)', () => {
+test('summary KPIs read the real shape ({ current, previous, changePct } for every figure)', () => {
+  const metric = (current: number) => ({ current, previous: 2, changePct: 100 });
   assert.deepEqual(
-    parseSummary({ kpis: { totalPurchases: 5000, paidAmount: 3000, payable: 2000, purchaseOrders: { current: 4, previous: 2, changePct: 100 } } }),
+    parseSummary({ kpis: { totalPurchases: metric(5000), paidAmount: metric(3000), payable: metric(2000), purchaseOrders: metric(4) } }),
     { totalPurchases: 5000, paid: 3000, payable: 2000, orders: 4 },
   );
   assert.equal(parseSummary({}), null);

@@ -11,6 +11,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
+import { AMOUNT_STEP, isWeightOrLitre } from '../components/forms/Stepped.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -143,7 +144,7 @@ export function AdjustStockSheet({ visible, category = 'medicine', row, onClose,
           value={values.amount}
           onChange={(v) => set('amount', v)}
           min={0}
-          step={1}
+          step={isWeightOrLitre(row?.unitSymbol) ? AMOUNT_STEP : 1}
           decimals={2}
           unit={row?.unitSymbol || undefined}
           error={errors.amount ?? errors.negative}

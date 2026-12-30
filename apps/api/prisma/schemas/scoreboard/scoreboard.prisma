@@ -16,3 +16,75 @@ model ScoreboardParticipation {
 
   farm Farm @relation("FarmToScoreboardParticipation", fields: [farmId], references: [id])
 }
+
+/// One row per animal per season (calendar month, Asia/Dhaka), rewritten at every refresh (ADR-009). The row of the
+/// running month is the current rating; when the month ends it simply stops changing, so past seasons, winners and
+/// "vs last month" need no snapshot job.
+model AnimalRatingMonth {
+  cattleId String
+  /// `YYYY-MM`
+  month    String
+  farmId   String
+  /// COW | HEIFER | CALF (`RatingCategory`)
+  category String
+  /// Null = was rated earlier this month but has no score now (sold, too few records).
+  score        Float?
+  /// Litres/day behind the score; milking cows only.
+  litresPerDay Float?
+  /// Decides between equal scores: milk or weight as a share of what is usual, without the ceiling the points have.
+  tieMerit     Float?
+  /// Next decider: days of milk logged, or the date of the weight (days since 1970).
+  tieRecords   Int?
+  ratedOn      DateTime @db.Date
+
+  cattle Cattle @relation(fields: [cattleId], references: [id], onDelete: Cascade)
+  farm   Farm   @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@id([cattleId, month])
+  @@index([month, category, score])
+  @@index([farmId, month, category, score])
+}
+
+/// One row per farm per season, same life cycle as `AnimalRatingMonth`.
+model FarmRatingMonth {
+  farmId String
+  month  String
+
+  /// Null = below the minimum records, not ranked.
+  score          Float?
+  milkPoints     Float
+  healthPoints   Float
+  breedingPoints Float
+  recordPoints   Float
+  litresPerCow   Float?
+  loggedDays     Int
+  streakDays     Int
+  animals        Int
+  /// `HerdSize` bracket; farms only compete inside it.
+  herdSize       String
+  ratedOn        DateTime @db.Date
+
+  farm Farm @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@id([farmId, month])
+  @@index([month, herdSize, score])
+}
+
+/// Earned once, kept forever.
+model RatingBadge {
+  id         String  @id @default(cuid())
+  farmId     String
+  /// Null = the farm itself earned it.
+  cattleId   String?
+  code       String
+  /// What makes it unique: the month, the calving, or the subject itself.
+  subjectKey String
+  earnedAt   DateTime @default(now())
+
+  farm   Farm    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  cattle Cattle? @relation(fields: [cattleId], references: [id], onDelete: Cascade)
+
+  @@unique([farmId, code, subjectKey])
+  @@index([farmId, earnedAt])
+  @@index([cattleId])
+}

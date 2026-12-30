@@ -5,7 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ShedPurpose } from '@prisma/client';
+import {
+  MediaCategory,
+  MediaStatus,
+  MediaUsage,
+  Prisma,
+  ShedPurpose,
+} from '@prisma/client';
+import { MediaService } from 'src/modules/media/application/services/media.service';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { isValidTimezone } from 'src/common/farm-time/farm-time';
@@ -14,12 +21,15 @@ import { UpdateFarmSettingsDto } from '../../presentation/dto/update-farm-settin
 import { CreateShedDto } from '../../presentation/dto/create-shed.dto';
 import { UpdateShedDto } from '../../presentation/dto/update-shed.dto';
 
+export type FarmImageKind = 'logo' | 'cover';
+
 @Injectable()
 export class SettingsService {
   private readonly log: LoggerService;
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly media: MediaService,
     logger: LoggerService,
   ) {
     this.log = logger.setContext(SettingsService.name);
@@ -27,7 +37,7 @@ export class SettingsService {
 
   // ── Farm workspace ──────────────────────────────────────────────────────────
 
-  async getFarm(farmId: string) {
+  async getFarm(farmId: string, userId: string) {
     const farm = await this.prisma.farm.findUniqueOrThrow({
       where: { id: farmId },
       select: {
@@ -43,9 +53,22 @@ export class SettingsService {
         phone: true,
         address: true,
         timezone: true,
+        publicId: true,
+        ownerId: true,
+        logoAssetId: true,
+        coverAssetId: true,
       },
     });
+    const [logo, cover] = await Promise.all([
+      this.imageUrls(farmId, farm.logoAssetId),
+      this.imageUrls(farmId, farm.coverAssetId),
+    ]);
     return {
+      public_id: farm.publicId,
+      /** Details and pictures are the owner's to change (`updateFarm` rule). */
+      can_edit: farm.ownerId === userId,
+      logo,
+      cover,
       timezone: farm.timezone,
       farm_id: farm.id,
       farm_slug: farm.slug,
@@ -65,16 +88,7 @@ export class SettingsService {
   }
 
   async updateFarm(farmId: string, userId: string, dto: UpdateFarmSettingsDto) {
-    const farm = await this.prisma.farm.findUniqueOrThrow({
-      where: { id: farmId },
-      select: { ownerId: true },
-    });
-
-    if (farm.ownerId !== userId) {
-      throw new ForbiddenException(
-        'Only the farm owner can update farm settings',
-      );
-    }
+    await this.assertOwner(farmId, userId);
 
     if (dto.timezone !== undefined && !isValidTimezone(dto.timezone)) {
       throw new BadRequestException(
@@ -115,6 +129,89 @@ export class SettingsService {
 
     this.log.info('Farm settings updated', { farmId });
     return this.mapFarm(updated);
+  }
+
+  // ── Profile pictures ────────────────────────────────────────────────────────
+
+  async setImage(
+    farmId: string,
+    userId: string,
+    kind: FarmImageKind,
+    file: { buffer: Buffer; originalname?: string; size?: number },
+  ) {
+    await this.assertOwner(farmId, userId);
+    const asset = await this.media.uploadImage({
+      farmId,
+      uploadedByUserId: userId,
+      category: MediaCategory.FARM,
+      usage: kind === 'logo' ? MediaUsage.FARM_LOGO : MediaUsage.FARM_COVER,
+      file,
+    });
+    const key = (asset.variants as { full: { key: string } }).full.key;
+    await this.repointImage(
+      farmId,
+      userId,
+      kind,
+      kind === 'logo'
+        ? { logoAssetId: asset.id, logo: key }
+        : { coverAssetId: asset.id },
+    );
+    this.log.info('Farm image set', { farmId, kind, assetId: asset.id });
+    return this.media.signUrls(asset, true);
+  }
+
+  async removeImage(farmId: string, userId: string, kind: FarmImageKind) {
+    await this.assertOwner(farmId, userId);
+    await this.repointImage(
+      farmId,
+      userId,
+      kind,
+      kind === 'logo'
+        ? { logoAssetId: null, logo: null }
+        : { coverAssetId: null },
+    );
+    return { removed: true };
+  }
+
+  /** Points the farm at the new picture and drops the one it replaced. */
+  private async repointImage(
+    farmId: string,
+    userId: string,
+    kind: FarmImageKind,
+    data: Prisma.FarmUpdateInput,
+  ) {
+    const before = await this.prisma.farm.findUniqueOrThrow({
+      where: { id: farmId },
+      select: { logoAssetId: true, coverAssetId: true },
+    });
+    await this.prisma.farm.update({ where: { id: farmId }, data });
+    const previousId =
+      kind === 'logo' ? before.logoAssetId : before.coverAssetId;
+    if (previousId) {
+      await this.media
+        .softDeleteById(farmId, previousId, userId)
+        .catch(() => undefined);
+    }
+  }
+
+  private async imageUrls(farmId: string, assetId: string | null) {
+    if (!assetId) return null;
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id: assetId, farmId, status: MediaStatus.READY },
+    });
+    return asset ? this.media.signUrls(asset, true) : null;
+  }
+
+  private async assertOwner(farmId: string, userId: string) {
+    const farm = await this.prisma.farm.findUniqueOrThrow({
+      where: { id: farmId },
+      select: { ownerId: true },
+    });
+    if (farm.ownerId !== userId) {
+      throw new ForbiddenException(
+        'Only the farm owner can update farm settings',
+      );
+    }
   }
 
   // ── Sheds ───────────────────────────────────────────────────────────────────

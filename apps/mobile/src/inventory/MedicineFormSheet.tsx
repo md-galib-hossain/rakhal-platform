@@ -9,10 +9,11 @@
  * the Save button is disabled with an explicit message; nothing is ever enqueued.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StepperField } from '../components/forms/StepperField.tsx';
+import { AMOUNT_STEP, isWeightOrLitre } from '../components/forms/Stepped.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { DatePickerSheet } from '../components/picker/DatePickerSheet.tsx';
@@ -37,6 +38,7 @@ import {
   type MedicineFormValues,
   type UnitOption,
 } from './medicine-write-model.ts';
+import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 export interface MedicineFormSheetProps {
   visible: boolean;
@@ -155,7 +157,7 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
               {formError}
             </Text>
           ) : null}
-          <ScrollView
+          <KeyboardScrollView
             ref={bodyRef}
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: tokens.spacing.lg, gap: tokens.spacing.md }}
@@ -198,7 +200,7 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
               value={values.currentStock}
               onChange={(v) => set('currentStock', v)}
               min={0}
-              step={1}
+              step={isWeightOrLitre(selectedUnit?.symbol) ? AMOUNT_STEP : 1}
               decimals={2}
               unit={selectedUnit?.symbol}
               error={errors.currentStock}
@@ -283,7 +285,7 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
               autoCapitalize="none"
               testID="inventory-field-notes"
             />
-          </ScrollView>
+          </KeyboardScrollView>
           <View style={{ gap: tokens.spacing.sm }}>
             {offline ? (
               <Text role="caption" color="warningText" testID="inventory-form-offline-note">

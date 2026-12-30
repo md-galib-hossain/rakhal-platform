@@ -4087,12 +4087,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -4109,9 +4109,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -5430,6 +5430,62 @@
         ],
         "type": "object"
       },
+      "ConcentrationUsagePlanDto": {
+        "properties": {
+          "applied": {
+            "description": "True while the plan is applied to animals, a group or the herd.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "applied"
+        ],
+        "type": "object"
+      },
+      "ConcentrationUsageRecipeDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ConcentrationUsageResponseDto": {
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationUsagePlanDto"
+            },
+            "type": "array"
+          },
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/ConcentrationUsageRecipeDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "recipes"
+        ],
+        "type": "object"
+      },
       "ConcentrationVersionDetailDto": {
         "properties": {
           "created_at": {
@@ -6246,8 +6302,8 @@
           },
           "type": {
             "enum": [
-              "MFS",
               "CASH",
+              "MFS",
               "BANK"
             ],
             "type": "string"
@@ -6359,12 +6415,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -6384,9 +6440,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -6429,10 +6485,10 @@
         "properties": {
           "category": {
             "enum": [
-              "BREEDING",
-              "TREATMENT",
               "VACCINATION",
               "DEWORMING",
+              "BREEDING",
+              "TREATMENT",
               "PREVENTION",
               "ROUTINE"
             ],
@@ -6440,12 +6496,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -6677,11 +6733,11 @@
           },
           "provider": {
             "enum": [
+              "OTHER",
               "BKASH",
               "NAGAD",
               "ROCKET",
-              "UPAY",
-              "OTHER"
+              "UPAY"
             ],
             "type": "string"
           }
@@ -6804,6 +6860,22 @@
         ],
         "type": "object"
       },
+      "CreateMonthlyReportDto": {
+        "properties": {
+          "month": {
+            "maxLength": 16,
+            "minLength": 1,
+            "type": "string"
+          },
+          "refresh": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
       "CreateNotificationScheduleDto": {
         "properties": {
           "anchor": {
@@ -6882,9 +6954,9 @@
           },
           "method": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -7386,8 +7458,8 @@
             "enum": [
               "GENERAL",
               "HEALTHCARE",
-              "BREEDING",
               "MILKING",
+              "BREEDING",
               "FEEDING",
               "MAINTENANCE",
               "CALF_CARE"
@@ -7413,9 +7485,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
+              "LOW",
               "MEDIUM",
-              "LOW"
+              "HIGH"
             ],
             "type": "string"
           },
@@ -8089,9 +8161,9 @@
           },
           "type": {
             "enum": [
+              "DEATH",
               "SALE",
               "TRANSFER",
-              "DEATH",
               "CULL"
             ],
             "type": "string"
@@ -8320,11 +8392,58 @@
         ],
         "type": "object"
       },
+      "FarmImageDto": {
+        "properties": {
+          "asset_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "full_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "height": {
+            "nullable": true,
+            "type": "number"
+          },
+          "thumb_url": {
+            "type": "string"
+          },
+          "width": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "asset_id",
+          "thumb_url",
+          "full_url",
+          "width",
+          "height",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "FarmSettingsResponseDto": {
         "properties": {
           "address": {
             "nullable": true,
             "type": "string"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "cover": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FarmImageDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
           },
           "description": {
             "nullable": true,
@@ -8347,12 +8466,25 @@
           "farm_slug": {
             "type": "string"
           },
+          "logo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FarmImageDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
           "operational_purpose": {
             "nullable": true,
             "type": "string"
           },
           "phone": {
             "nullable": true,
+            "type": "string"
+          },
+          "public_id": {
+            "description": "Rakhal ID, e.g. F-7K4M2.",
             "type": "string"
           },
           "status": {
@@ -8382,6 +8514,10 @@
           "operational_purpose",
           "phone",
           "address",
+          "public_id",
+          "can_edit",
+          "logo",
+          "cover",
           "status"
         ],
         "type": "object"
@@ -12116,9 +12252,9 @@
           },
           "paymentMethod": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           }
@@ -12295,6 +12431,21 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "GoogleLoginDto": {
+        "properties": {
+          "farmId": {
+            "type": "string"
+          },
+          "idToken": {
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "idToken"
         ],
         "type": "object"
       },
@@ -16152,12 +16303,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -16171,9 +16322,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -19729,9 +19880,9 @@
           },
           "method": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -20102,13 +20253,13 @@
           },
           "category": {
             "enum": [
-              "BREEDING",
               "OTHER",
+              "HEALTH",
+              "BREEDING",
               "SALARY",
               "UTILITIES",
               "TRANSFER_FEE",
-              "DEPRECIATION",
-              "HEALTH"
+              "DEPRECIATION"
             ],
             "type": "string"
           },
@@ -20277,12 +20428,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -21650,11 +21801,19 @@
               "$ref": "#/components/schemas/RoleResponseDto"
             },
             "type": "array"
+          },
+          "templates": {
+            "description": "Default grants a custom role can be reset to.",
+            "items": {
+              "$ref": "#/components/schemas/RoleTemplateDto"
+            },
+            "type": "array"
           }
         },
         "required": [
           "roles",
-          "catalogue"
+          "catalogue",
+          "templates"
         ],
         "type": "object"
       },
@@ -21706,6 +21865,28 @@
           "member_count",
           "permission_keys",
           "matrix"
+        ],
+        "type": "object"
+      },
+      "RoleTemplateDto": {
+        "properties": {
+          "base": {
+            "enum": [
+              "manager",
+              "worker"
+            ],
+            "type": "string"
+          },
+          "permission_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "permission_keys"
         ],
         "type": "object"
       },
@@ -22454,9 +22635,9 @@
           },
           "paymentMethod": {
             "enum": [
-              "MFS",
               "CASH",
-              "BANK_TRANSFER"
+              "BANK_TRANSFER",
+              "MFS"
             ],
             "type": "string"
           },
@@ -24174,6 +24355,27 @@
         },
         "type": "object"
       },
+      "UpdateCattleBadgesDto": {
+        "properties": {
+          "hiddenCodes": {
+            "items": {
+              "enum": [
+                "TOP_MILKER",
+                "MOST_IMPROVED",
+                "HEALTHY_90",
+                "HEALTHY_CALVING"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "hiddenCodes"
+        ],
+        "type": "object"
+      },
       "UpdateCattleDto": {
         "properties": {
           "bcs": {
@@ -24533,8 +24735,8 @@
           },
           "status": {
             "enum": [
-              "OPEN",
               "CLOSED",
+              "OPEN",
               "RESOLVED",
               "IN_REVIEW"
             ],
@@ -24606,12 +24808,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -24628,9 +24830,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
-              "MEDIUM",
               "LOW",
+              "MEDIUM",
+              "HIGH",
               "CRITICAL"
             ],
             "type": "string"
@@ -24660,10 +24862,10 @@
         "properties": {
           "category": {
             "enum": [
-              "BREEDING",
-              "TREATMENT",
               "VACCINATION",
               "DEWORMING",
+              "BREEDING",
+              "TREATMENT",
               "PREVENTION",
               "ROUTINE"
             ],
@@ -24671,12 +24873,12 @@
           },
           "condition": {
             "enum": [
-              "OTHER",
               "MASTITIS",
               "LAMENESS",
               "METRITIS",
               "KETOSIS",
               "MILK_FEVER",
+              "OTHER",
               "FEVER",
               "INJURY"
             ],
@@ -24813,11 +25015,11 @@
           },
           "provider": {
             "enum": [
+              "OTHER",
               "BKASH",
               "NAGAD",
               "ROCKET",
-              "UPAY",
-              "OTHER"
+              "UPAY"
             ],
             "type": "string"
           }
@@ -25216,6 +25418,32 @@
         },
         "type": "object"
       },
+      "UpdateSharingDto": {
+        "properties": {
+          "accept_data_visibility_terms": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "share_achievements": {
+            "type": "boolean"
+          },
+          "share_animals": {
+            "type": "boolean"
+          },
+          "share_kpis": {
+            "type": "boolean"
+          },
+          "share_milk": {
+            "type": "boolean"
+          },
+          "share_rank": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "UpdateShedDto": {
         "properties": {
           "capacity": {
@@ -25361,8 +25589,8 @@
             "enum": [
               "GENERAL",
               "HEALTHCARE",
-              "BREEDING",
               "MILKING",
+              "BREEDING",
               "FEEDING",
               "MAINTENANCE",
               "CALF_CARE"
@@ -25380,9 +25608,9 @@
           },
           "priority": {
             "enum": [
-              "HIGH",
+              "LOW",
               "MEDIUM",
-              "LOW"
+              "HIGH"
             ],
             "type": "string"
           },
@@ -25410,8 +25638,8 @@
             "enum": [
               "CANCELLED",
               "PENDING",
-              "IN_PROGRESS",
               "COMPLETED",
+              "IN_PROGRESS",
               "BLOCKED"
             ],
             "type": "string"
@@ -26334,6 +26562,30 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "operationId": "AuthController_google",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginDto"
               }
             }
           },
@@ -28291,9 +28543,9 @@
             "schema": {
               "enum": [
                 "PREGNANT",
-                "OPEN",
-                "POSTPARTUM_WAITING",
                 "NOT_ELIGIBLE",
+                "POSTPARTUM_WAITING",
+                "OPEN",
                 "BRED_AWAITING_CONFIRMATION"
               ],
               "type": "string"
@@ -28491,6 +28743,13 @@
         },
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
             "description": ""
           }
         },
@@ -28621,6 +28880,34 @@
       "get": {
         "operationId": "CattleController_downloadImportTemplate",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Cattle"
+        ]
+      }
+    },
+    "/api/v1/cattle/{cattleId}/aqr": {
+      "get": {
+        "operationId": "AqrController_breakdown",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cattleId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -29002,6 +29289,70 @@
                 }
               }
             },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Cattle"
+        ]
+      }
+    },
+    "/api/v1/cattle/{id}/badges": {
+      "get": {
+        "operationId": "CattleController_badges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Cattle"
+        ]
+      },
+      "put": {
+        "operationId": "CattleController_setBadges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCattleBadgesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -30372,6 +30723,313 @@
         ]
       }
     },
+    "/api/v1/farm-profiles/following": {
+      "get": {
+        "operationId": "FarmProfilesController_following",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "required": true,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      }
+    },
+    "/api/v1/farm-profiles/mine/followers": {
+      "get": {
+        "operationId": "MyFarmProfileController_followers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "required": true,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      }
+    },
+    "/api/v1/farm-profiles/mine/followers/{id}/block": {
+      "delete": {
+        "operationId": "MyFarmProfileController_unblock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      },
+      "put": {
+        "operationId": "MyFarmProfileController_block",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      }
+    },
+    "/api/v1/farm-profiles/mine/sharing": {
+      "get": {
+        "operationId": "MyFarmProfileController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      },
+      "put": {
+        "operationId": "MyFarmProfileController_update",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSharingDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      }
+    },
+    "/api/v1/farm-profiles/{publicId}": {
+      "get": {
+        "operationId": "FarmProfilesController_view",
+        "parameters": [
+          {
+            "description": "Rakhal ID of a farm",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "F-7K4M2",
+              "pattern": "^F-[0-9A-Z]{5}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      }
+    },
+    "/api/v1/farm-profiles/{publicId}/follow": {
+      "delete": {
+        "operationId": "FarmProfilesController_unfollow",
+        "parameters": [
+          {
+            "description": "Rakhal ID of a farm",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "F-7K4M2",
+              "pattern": "^F-[0-9A-Z]{5}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      },
+      "put": {
+        "operationId": "FarmProfilesController_follow",
+        "parameters": [
+          {
+            "description": "Rakhal ID of a farm",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "F-7K4M2",
+              "pattern": "^F-[0-9A-Z]{5}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Farm profiles"
+        ]
+      }
+    },
     "/api/v1/farms": {
       "delete": {
         "operationId": "FarmController_softDelete",
@@ -31538,6 +32196,56 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/ConcentrationVersionDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Feed"
+        ]
+      }
+    },
+    "/api/v1/feed/concentrations/{id}/usage": {
+      "get": {
+        "operationId": "FeedController_concentrationUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConcentrationUsageResponseDto"
                     },
                     "success": {
                       "enum": [
@@ -36113,10 +36821,10 @@
             "required": false,
             "schema": {
               "enum": [
-                "BREEDING",
-                "TREATMENT",
                 "VACCINATION",
                 "DEWORMING",
+                "BREEDING",
+                "TREATMENT",
                 "PREVENTION",
                 "ROUTINE"
               ],
@@ -36129,12 +36837,12 @@
             "required": false,
             "schema": {
               "enum": [
-                "OTHER",
                 "MASTITIS",
                 "LAMENESS",
                 "METRITIS",
                 "KETOSIS",
                 "MILK_FEVER",
+                "OTHER",
                 "FEVER",
                 "INJURY"
               ],
@@ -37296,9 +38004,9 @@
             "required": false,
             "schema": {
               "enum": [
-                "HIGH",
-                "MEDIUM",
                 "LOW",
+                "MEDIUM",
+                "HIGH",
                 "CRITICAL"
               ],
               "type": "string"
@@ -37453,10 +38161,10 @@
             "schema": {
               "enum": [
                 "PENDING",
-                "OVERDUE",
-                "SKIPPED",
                 "COMPLETED",
                 "MISSED",
+                "OVERDUE",
+                "SKIPPED",
                 "RESCHEDULED"
               ],
               "type": "string"
@@ -37470,10 +38178,10 @@
               "items": {
                 "enum": [
                   "PENDING",
-                  "OVERDUE",
-                  "SKIPPED",
                   "COMPLETED",
                   "MISSED",
+                  "OVERDUE",
+                  "SKIPPED",
                   "RESCHEDULED"
                 ],
                 "type": "string"
@@ -37525,10 +38233,10 @@
             "schema": {
               "enum": [
                 "OTHER",
-                "VACCINATION",
-                "DEWORMING",
                 "MEDICINE",
                 "OBSERVATION",
+                "VACCINATION",
+                "DEWORMING",
                 "CHECKUP",
                 "LAB_TEST"
               ],
@@ -44313,13 +45021,13 @@
             "required": false,
             "schema": {
               "enum": [
-                "BREEDING",
                 "OTHER",
+                "HEALTH",
+                "BREEDING",
                 "SALARY",
                 "UTILITIES",
                 "TRANSFER_FEE",
-                "DEPRECIATION",
-                "HEALTH"
+                "DEPRECIATION"
               ],
               "type": "string"
             }
@@ -45248,6 +45956,68 @@
         ]
       }
     },
+    "/api/v1/reports/monthly": {
+      "post": {
+        "operationId": "ReportsController_createMonthly",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMonthlyReportDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/reports/months": {
+      "get": {
+        "operationId": "ReportsController_months",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
     "/api/v1/reports/preview": {
       "post": {
         "operationId": "ReportsController_preview",
@@ -45721,9 +46491,9 @@
             "schema": {
               "enum": [
                 "PREGNANT",
-                "OPEN",
-                "POSTPARTUM_WAITING",
                 "NOT_ELIGIBLE",
+                "POSTPARTUM_WAITING",
+                "OPEN",
                 "BRED_AWAITING_CONFIRMATION"
               ],
               "type": "string"
@@ -46241,8 +47011,8 @@
               "enum": [
                 "ACTIVE",
                 "FAILED",
-                "ABORTED",
                 "CALVED",
+                "ABORTED",
                 "CANCELLED_CORRECTION"
               ],
               "type": "string"
@@ -47373,10 +48143,144 @@
         ]
       }
     },
-    "/api/v1/scoreboard/highlights": {
+    "/api/v1/scoreboard/animals": {
       "get": {
-        "operationId": "ScoreboardController_highlights",
+        "operationId": "ScoreboardController_animals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "default": "COW",
+              "enum": [
+                "COW",
+                "HEIFER",
+                "CALF"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 1,
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/animals/{publicId}": {
+      "get": {
+        "operationId": "ScoreboardController_animalProfile",
+        "parameters": [
+          {
+            "description": "Rakhal ID of an animal",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "A-7K4M2X",
+              "pattern": "^A-[0-9A-Z]{6}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/badges": {
+      "get": {
+        "operationId": "ScoreboardController_badges",
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/farms/{publicId}": {
+      "get": {
+        "operationId": "ScoreboardController_farmProfile",
+        "parameters": [
+          {
+            "description": "Rakhal ID of a farm",
+            "in": "path",
+            "name": "publicId",
+            "required": true,
+            "schema": {
+              "example": "F-7K4M2",
+              "pattern": "^F-[0-9A-Z]{5}$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -47444,28 +48348,24 @@
         "parameters": [
           {
             "in": "query",
-            "name": "scope",
+            "name": "category",
             "required": true,
             "schema": {
-              "default": "national",
+              "default": "COW",
               "enum": [
-                "national",
-                "district",
-                "division"
+                "COW",
+                "HEIFER",
+                "CALF"
               ],
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "view",
-            "required": true,
+            "name": "month",
+            "required": false,
             "schema": {
-              "default": "star_cows",
-              "enum": [
-                "star_cows",
-                "top_firms"
-              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
               "type": "string"
             }
           },
@@ -47497,6 +48397,47 @@
               "maximum": 50,
               "minimum": 1
             }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "default": "national",
+              "enum": [
+                "national",
+                "district",
+                "division"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": true,
+            "schema": {
+              "default": "star_cows",
+              "enum": [
+                "star_cows",
+                "top_firms"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "herd_size",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1-10",
+                "11-50",
+                "51-200",
+                "201+"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -47508,6 +48449,25 @@
                 }
               }
             },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Scoreboard"
+        ]
+      }
+    },
+    "/api/v1/scoreboard/summary": {
+      "get": {
+        "operationId": "ScoreboardController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -47673,6 +48633,92 @@
                     "success",
                     "data"
                   ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/api/v1/settings/farm/cover": {
+      "delete": {
+        "operationId": "SettingsController_removeCover",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
+      "post": {
+        "operationId": "SettingsController_setCover",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/api/v1/settings/farm/logo": {
+      "delete": {
+        "operationId": "SettingsController_removeLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
+      "post": {
+        "operationId": "SettingsController_setLogo",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
                   "type": "object"
                 }
               }
@@ -49314,8 +50360,8 @@
                 "enum": [
                   "CANCELLED",
                   "PENDING",
-                  "IN_PROGRESS",
                   "COMPLETED",
+                  "IN_PROGRESS",
                   "BLOCKED"
                 ],
                 "type": "string"
@@ -49340,8 +50386,8 @@
               "enum": [
                 "GENERAL",
                 "HEALTHCARE",
-                "BREEDING",
                 "MILKING",
+                "BREEDING",
                 "FEEDING",
                 "MAINTENANCE",
                 "CALF_CARE"
@@ -49355,9 +50401,9 @@
             "required": false,
             "schema": {
               "enum": [
-                "HIGH",
+                "LOW",
                 "MEDIUM",
-                "LOW"
+                "HIGH"
               ],
               "type": "string"
             }

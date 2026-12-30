@@ -5,6 +5,7 @@
  * `CattleListItem`, and decides which ONE status the list badge shows. The server sends enum strings; an unknown
  * value is kept as text (shown humanized) so a new server status never hides an animal or crashes a screen.
  */
+import { toBadgeCodes, toBadgeTimes, type AnimalBadgeCode, type BadgeTimes } from '../badges/badge-model.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import type { HerdState, StatusTone } from '../components/display/status-style.ts';
 
@@ -18,6 +19,12 @@ export interface CattleNextEvent {
   labelKey: string | null;
   labelParams?: Record<string, unknown> | null;
   upcomingEventCount?: number;
+}
+
+/** The animal's photo: a short-lived signed URL plus the stable asset id the image cache is keyed by. */
+export interface CattlePhoto {
+  assetId: string;
+  url: string;
 }
 
 export interface CattleListItem {
@@ -38,6 +45,10 @@ export interface CattleListItem {
   lastWeightKg: number | null;
   lactationStage: string | null;
   groupIds?: string[];
+  photo?: CattlePhoto | null;
+  /** Earned badges the farm shows. */
+  badgeCodes?: AnimalBadgeCode[];
+  badgeTimes?: BadgeTimes;
   nextEvent: CattleNextEvent | null;
   updatedAt: string | null;
 }
@@ -48,6 +59,15 @@ function text(value: unknown): string | null {
 
 function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** The server's `profile_photo` (or its cached copy); null when there is none or it is incomplete. */
+export function toPhoto(value: unknown): CattlePhoto | null {
+  if (!value || typeof value !== 'object') return null;
+  const photo = value as Record<string, unknown>;
+  const assetId = text(photo.asset_id);
+  const url = text(photo.thumb_url);
+  return assetId && url ? { assetId, url } : null;
 }
 
 function parseNextEvent(value: unknown): CattleNextEvent | null {
@@ -103,6 +123,9 @@ export function toCattleItem(row: Record<string, unknown>): CattleListItem | nul
       : Array.isArray(row.animalGroupMemberships)
         ? (row.animalGroupMemberships as Array<{ groupId?: unknown }>).map((m) => text(m.groupId)).filter((g): g is string => g !== null)
         : [],
+    photo: toPhoto(row.profile_photo),
+    badgeCodes: toBadgeCodes(row.badge_codes),
+    badgeTimes: toBadgeTimes(row.badge_times),
     nextEvent,
     updatedAt: text(row.updatedAt),
   };

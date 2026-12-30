@@ -63,8 +63,40 @@
     "taskHub": "Task Hub",
     "reports": "Reports",
     "activityLog": "Activity Log",
+    "farmProfile": "Farm profile",
     "settings": "Settings",
     "premiumLocked": "Requires a Pro plan — click to upgrade"
+  },
+  "farmProfile": {
+    "title": "Farm profile",
+    "cover": "Cover picture",
+    "logo": "Farm picture",
+    "changeCover": "Change cover picture",
+    "changeLogo": "Change farm picture",
+    "removeCover": "Remove cover picture",
+    "removeLogo": "Remove farm picture",
+    "uploading": "Uploading…",
+    "saved": "Picture saved",
+    "removed": "Picture removed",
+    "saveFailed": "Could not save the picture. Please try again.",
+    "editDetails": "Edit farm details",
+    "loadError": "Could not load the farm profile.",
+    "score": "Farm score",
+    "noScore": "No score yet. Log milk on at least {days} days.",
+    "streak": "Milk logged in a row",
+    "days": "{count} days",
+    "badges": "Badges",
+    "noBadges": "No badges yet.",
+    "badge": {
+      "STREAK_7": "7 days of records",
+      "STREAK_30": "30 days of records",
+      "STREAK_100": "100 days of records",
+      "HEALTHY_90": "90 days healthy",
+      "HEALTHY_CALVING": "Healthy calving",
+      "TOP_MILKER": "Top milker",
+      "MOST_IMPROVED": "Most improved",
+      "SEASON_TOP3": "Top 3 farm"
+    }
   },
   "topbar": {
     "searchPlaceholder": "Search cattle, records, buyers, or reports…",
@@ -137,6 +169,10 @@
       "noAccount": "Don't have an account?",
       "createAccount": "Create one",
       "genericError": "Something went wrong. Please try again."
+    },
+    "google": {
+      "or": "or",
+      "linkRefused": "This email already has an account. Sign in with your password, or use \"Forgot password\"."
     },
     "farmPicker": {
       "title": "Choose a farm",
@@ -244,15 +280,27 @@
     },
     "upcoming": {
       "rangeLabel": "Time range",
-      "ranges": { "today": "Today", "week": "7 days", "fortnight": "14 days" },
+      "ranges": {
+        "today": "Today",
+        "week": "7 days",
+        "fortnight": "14 days"
+      },
       "today": "Today",
       "tomorrow": "Tomorrow",
       "errorTitle": "Something went wrong",
       "loadError": "Could not load upcoming notifications.",
       "empty": "Nothing coming up",
       "emptyDescription": "No notifications are scheduled for this period.",
-      "source": { "system": "Automatic", "mine": "Yours", "shared": "Shared with you" },
-      "repeat": { "EVERY_N_DAYS": "Repeats every few days", "WEEKLY": "Repeats weekly", "MONTHLY": "Repeats monthly" },
+      "source": {
+        "system": "Automatic",
+        "mine": "Yours",
+        "shared": "Shared with you"
+      },
+      "repeat": {
+        "EVERY_N_DAYS": "Repeats every few days",
+        "WEEKLY": "Repeats weekly",
+        "MONTHLY": "Repeats monthly"
+      },
       "animals": "{count, plural, one {# animal} other {# animals}}",
       "edit": "Edit {title}",
       "pause": "Pause {title}",
@@ -276,26 +324,51 @@
       "notesLabel": "Notes (optional)",
       "notesPlaceholder": "Anything you want to remember",
       "whenLabel": "When",
-      "when": { "date": "On a date", "before": "Before the event", "after": "After the event" },
+      "when": {
+        "date": "On a date",
+        "before": "Before the event",
+        "after": "After the event"
+      },
       "dateLabel": "Date",
       "daysBefore": "Days before",
       "daysAfter": "Days after",
       "anchorAbout": "About: {label}",
       "anchorLinked": "Linked to a record",
       "timeModeLabel": "Time of day",
-      "timeMode": { "at": "At a time", "allDay": "All day" },
+      "timeMode": {
+        "at": "At a time",
+        "allDay": "All day"
+      },
       "timeLabel": "Time",
       "allDayHint": "All-day notices are sent at 08:00 farm time.",
       "leadLabel": "Notify me",
-      "lead": { "0": "At the time", "60": "1 hour before", "1440": "1 day before", "10080": "1 week before" },
+      "lead": {
+        "0": "At the time",
+        "60": "1 hour before",
+        "1440": "1 day before",
+        "10080": "1 week before"
+      },
       "repeatLabel": "Repeat",
-      "repeat": { "NEVER": "Never", "EVERY_N_DAYS": "Every N days", "WEEKLY": "Weekly", "MONTHLY": "Monthly" },
+      "repeat": {
+        "NEVER": "Never",
+        "EVERY_N_DAYS": "Every N days",
+        "WEEKLY": "Weekly",
+        "MONTHLY": "Monthly"
+      },
       "everyN": "Every how many days",
       "endsOn": "Stop repeating on",
       "audienceLabel": "Who gets it",
-      "audience": { "me": "Me", "roles": "Roles", "people": "People" },
+      "audience": {
+        "me": "Me",
+        "roles": "Roles",
+        "people": "People"
+      },
       "onlyYou": "This notification will be sent to you.",
-      "roles": { "Owner": "Owner", "Manager": "Manager", "Worker": "Worker" },
+      "roles": {
+        "Owner": "Owner",
+        "Manager": "Manager",
+        "Worker": "Worker"
+      },
       "peopleLoading": "Loading team…",
       "peopleError": "Could not load the team.",
       "peopleEmpty": "No team members yet.",
@@ -6142,7 +6215,11 @@
       "removed": "This group was removed. Choose a group before saving or feeding.",
       "mixed": "Mixed group: the average ration may underfeed some animals. The hungriest needs {pct}% more {nutrient} than the average ({count} of {total} animals are above the farm's tolerance). Consider splitting the group. You can still save and feed.",
       "label": "Group: {name}",
-      "nutrient": { "dm": "Dry matter", "cp": "protein", "me": "energy" }
+      "nutrient": {
+        "dm": "Dry matter",
+        "cp": "protein",
+        "me": "energy"
+      }
     },
     "concentrationTemplate": "Concentrate Mixer",
     "noRecipesFound": "No recipes match this search.",
@@ -6290,15 +6367,19 @@
     },
     "table": {
       "fitTitle": "Against the requirement",
-      "fit": {"dm": "Dry matter",
-      "cp": "Protein",
-      "me": "Energy",
-      "ndf": "Fibre (NDF)",
-      "fat": "Fat"},
-      "fitState": {"ok": "on target",
-      "warn": "a bit off",
-      "bad": "far off",
-      "unknown": "not measured"},
+      "fit": {
+        "dm": "Dry matter",
+        "cp": "Protein",
+        "me": "Energy",
+        "ndf": "Fibre (NDF)",
+        "fat": "Fat"
+      },
+      "fitState": {
+        "ok": "on target",
+        "warn": "a bit off",
+        "bad": "far off",
+        "unknown": "not measured"
+      },
       "fitNote": "+ is over the requirement, - is under. The score above caps each nutrient at 100%, so it can hide an excess.",
       "amount": "Amount",
       "dmKg": "DM (kg)",
@@ -7135,15 +7216,14 @@
   "settings": {
     "title": "Settings",
     "tabs": {
-      "workspace": "Farm Workspace",
-      "team": "Team, Roles & Permissions",
-      "modules": "Module Settings",
-      "billing": "Billing & Subscription",
+      "workspace": "General",
+      "sheds": "Sheds",
+      "team": "Team & roles",
+      "followUps": "Follow-up reminders",
+      "appearance": "Appearance",
       "notifications": "Notifications",
-      "followUps": "Follow-up reminders"
+      "billing": "Billing & subscription"
     },
-    "comingSoon": "Coming soon",
-    "comingSoonDescription": "This settings tab isn't built yet — check back soon.",
     "notifications": {
       "loadError": "Could not load notification preferences.",
       "saveError": "Could not save. Try again.",
@@ -7276,11 +7356,7 @@
       "addItem": "Add"
     },
     "team": {
-      "memberHeader": "Member",
-      "roleHeader": "Role",
-      "statusHeader": "Status",
       "lastActiveHeader": "Last active",
-      "actionsHeader": "",
       "statusValues": {
         "active": "Active",
         "pending": "Pending",
@@ -7317,7 +7393,11 @@
       "removedToast": "Member removed.",
       "roleChangedToast": "Role updated.",
       "loadError": "Could not load your team.",
-      "empty": "No team members yet."
+      "empty": "No team members yet.",
+      "title": "Members",
+      "intro": "People with access to this farm, including pending invites.",
+      "actionsFor": "Actions for {name}",
+      "genericError": "Something went wrong. Please try again."
     },
     "workspace": {
       "cancel": "Cancel",
@@ -7337,19 +7417,19 @@
         "saving": "Saving…",
         "savedToast": "Farm profile updated.",
         "loadError": "Could not load farm settings.",
-        "genericError": "Something went wrong. Please try again."
+        "genericError": "Something went wrong. Please try again.",
+        "intro": "Your farm's name, location and local time.",
+        "detailsTitle": "Farm details",
+        "locationTitle": "Location",
+        "regionalTitle": "Date and time",
+        "farmIdHint": "Cannot be changed."
       },
       "sheds": {
         "title": "Sheds",
         "add": "Add shed",
         "empty": "No sheds yet.",
-        "nameHeader": "Name",
-        "purposeHeader": "Purpose",
         "capacityHeader": "Capacity",
         "occupancyHeader": "Occupancy",
-        "actionsHeader": "",
-        "edit": "Edit",
-        "deactivate": "Deactivate",
         "addTitle": "Add shed",
         "editTitle": "Edit shed",
         "dialogDescription": "Sheds group cattle by housing and purpose.",
@@ -7373,55 +7453,10 @@
           "CALF": "Calf",
           "QUARANTINE": "Quarantine",
           "GENERAL": "General"
-        }
-      }
-    },
-    "modules": {
-      "suppliers": {
-        "title": "Suppliers",
-        "add": "Add supplier",
-        "empty": "No suppliers yet.",
-        "nameHeader": "Name",
-        "contactHeader": "Contact",
-        "categoryHeader": "Category",
-        "paymentTermsHeader": "Payment terms",
-        "actionsHeader": "",
-        "edit": "Edit",
-        "deactivate": "Deactivate",
-        "cancel": "Cancel",
-        "confirm": "Confirm",
-        "addTitle": "Add supplier",
-        "editTitle": "Edit supplier",
-        "dialogDescription": "Suppliers you buy feed, medicine, or equipment from.",
-        "nameLabel": "Name",
-        "contactLabel": "Contact person (optional)",
-        "phoneLabel": "Phone (optional)",
-        "categoryLabel": "Category (optional)",
-        "paymentTermsLabel": "Payment terms (optional)",
-        "notesLabel": "Notes (optional)",
-        "save": "Save",
-        "saving": "Saving…",
-        "createdToast": "Supplier added.",
-        "updatedToast": "Supplier updated.",
-        "deactivatedToast": "Supplier deactivated.",
-        "deactivateConfirmTitle": "Deactivate {name}?",
-        "deactivateConfirmBody": "This supplier will be hidden from new records but existing history is kept.",
-        "loadError": "Could not load suppliers.",
-        "genericError": "Something went wrong. Please try again."
-      },
-      "milkSessions": {
-        "title": "Milking Sessions",
-        "description": "Choose which milking sessions are active for your farm. At least one session must remain active.",
-        "morning": "Morning",
-        "noon": "Noon",
-        "evening": "Evening",
-        "night": "Night",
-        "minOneHint": "At least one milking session must stay active.",
-        "save": "Save changes",
-        "saving": "Saving…",
-        "savedToast": "Milking sessions updated.",
-        "saveError": "Could not update milking sessions.",
-        "loadError": "Could not load milking session settings."
+        },
+        "intro": "Where your animals are housed, and how full each shed is.",
+        "editNamed": "Edit {name}",
+        "deactivateNamed": "Deactivate {name}"
       }
     },
     "roles": {
@@ -7480,14 +7515,26 @@
         "PREG_POSITIVE_TO_DRY_OFF": "Dry-off reminder",
         "PREG_POSITIVE_TO_CALVING_WATCH": "Calving watch reminder"
       }
+    },
+    "description": "Manage your farm, your team and how Rakhal looks.",
+    "common": {
+      "unsavedChanges": "You have unsaved changes.",
+      "noChanges": "No changes to save.",
+      "discard": "Discard",
+      "readOnly": "You can view these settings but not change them."
+    },
+    "appearance": {
+      "themeTitle": "Theme",
+      "themeDescription": "Saved on this device. System follows your device setting.",
+      "languageTitle": "Language",
+      "languageDescription": "Used on screen and in the messages we send you.",
+      "languages": {
+        "bn": "বাংলা",
+        "en": "English"
+      }
     }
   },
   "billing": {
-    "stepper": {
-      "plan": "Plan",
-      "details": "Details",
-      "confirm": "Confirm"
-    },
     "header": {
       "title": "Billing & Subscription",
       "description": "Manage your subscription, view invoices, and update payment methods."
@@ -7496,9 +7543,6 @@
       "title": "Current Plan",
       "perMonth": "/month",
       "validUntil": "Valid until",
-      "manage": "Manage Subscription",
-      "upgrade": "Upgrade Plan",
-      "choosePlan": "Choose a Plan",
       "none": "No active plan",
       "noneDescription": "Choose a plan to unlock the full farm workspace.",
       "error": "Could not load your subscription.",
@@ -7512,12 +7556,13 @@
       "description": "Payments are made securely through bKash at checkout."
     },
     "invoices": {
-      "title": "Invoice History",
+      "title": "Billing History",
       "columns": {
         "date": "Date",
         "amount": "Amount",
         "status": "Status",
-        "action": "Action"
+        "action": "Action",
+        "plan": "Plan"
       },
       "download": "Download",
       "empty": "No invoices yet",
@@ -7536,26 +7581,18 @@
       "REFUNDED": "Refunded"
     },
     "planPicker": {
-      "title": "Upgrade Plan",
-      "manageTitle": "Manage Subscription",
-      "description": "Choose a plan — you'll pay securely with bKash.",
       "monthly": "Monthly",
       "yearly": "Yearly",
       "perMonth": "/month",
       "perYear": "/year",
       "currentBadge": "Current",
-      "unlimited": "Unlimited",
       "unlimitedCattle": "Unlimited cattle",
       "unlimitedMembers": "Unlimited team members",
       "maxCattle": "Up to {n} cattle",
       "maxMembers": "Up to {n} team members",
-      "billedMonthly": "Billed monthly",
-      "billedYearly": "Billed yearly",
       "featureCount": "{n} features included",
       "coupon": "Coupon code (optional)",
       "consent": "I agree to Rakhal's Terms of Service and Privacy Policy.",
-      "cancel": "Cancel",
-      "continue": "Continue",
       "submit": "Continue to bKash",
       "submitFree": "Activate Plan",
       "redirecting": "Redirecting to bKash…",
@@ -7569,10 +7606,17 @@
         "keepCurrent": "You'll keep {plan} until",
         "switchThen": "{plan} starts automatically then.",
         "noChargeToday": "No charge today.",
-        "back": "Back",
         "confirm": "Schedule switch",
         "scheduledToast": "Switch to {plan} scheduled."
-      }
+      },
+      "periodLabel": "Billing period",
+      "recommendedBadge": "Recommended",
+      "currentButton": "Current plan",
+      "upgradeTo": "Upgrade to {plan}",
+      "switchTo": "Switch to {plan}",
+      "choose": "Choose {plan}",
+      "renew": "Pay for this plan",
+      "renewEarly": "Renew or change period"
     },
     "return": {
       "polling": "Confirming your payment…",
@@ -7594,11 +7638,10 @@
       "farmNameRequired": "Enter your farm's name",
       "addressLabel": "Address",
       "addressPlaceholder": "Farm address",
-      "editableNote": "You can update this again anytime by reopening Upgrade Plan.",
-      "back": "Back"
+      "editableNote": "You can update this again anytime by choosing a plan here.",
+      "addressError": "Enter the farm address"
     },
     "coupon": {
-      "title": "Apply a coupon",
       "placeholder": "Coupon code",
       "apply": "Apply",
       "applying": "Applying…",
@@ -7606,78 +7649,14 @@
       "subtotal": "Subtotal",
       "discount": "Discount",
       "tax": "Tax",
-      "total": "Total",
-      "back": "Back"
+      "total": "Total"
+    },
+    "checkout": {
+      "title": "Checkout",
+      "back": "Back to plans"
     }
   },
   "reports": {
-    "status": {
-      "QUEUED": "Queued",
-      "PROCESSING": "Generating",
-      "COMPLETED": "Ready",
-      "FAILED": "Failed"
-    },
-    "type": {
-      "WEEKLY": "Weekly",
-      "MONTHLY": "Monthly",
-      "ON_DEMAND": "On demand"
-    },
-    "origin": {
-      "SCHEDULED": "Scheduled",
-      "ON_DEMAND": "Created by you"
-    },
-    "scopeKind": {
-      "SINGLE_COW": "One animal",
-      "GROUP": "A group",
-      "ALL_ELIGIBLE": "All eligible animals"
-    },
-    "preset": {
-      "today": "Today",
-      "this_week": "This week",
-      "this_month": "This month",
-      "this_year": "This year",
-      "custom": "Custom range"
-    },
-    "domain": {
-      "milk": "Milk",
-      "health": "Health",
-      "reproduction": "Breeding",
-      "finance": "Cash",
-      "feed": "Feed",
-      "cow_profile": "Animal profile"
-    },
-    "actions": {
-      "download": "Download PDF",
-      "retry": "Try again",
-      "delete": "Delete",
-      "preview": "Preview",
-      "generate": "Generate report",
-      "generateAgain": "Generate a new one",
-      "openExisting": "Open existing report",
-      "refresh": "Refresh",
-      "back": "Back",
-      "cancel": "Cancel",
-      "close": "Close"
-    },
-    "generation": {
-      "queued": "Your report is in the queue.",
-      "processing": "Your report is being generated. This usually takes a few seconds.",
-      "timedOut": "This is taking longer than usual. Refresh to check again.",
-      "failed": "This report could not be generated."
-    },
-    "duplicate": {
-      "title": "You already have this report",
-      "body": "A report with the same period, animals and figures already exists. Open it, or generate a new one."
-    },
-    "comparison": {
-      "previous": "Previous period",
-      "change": "Change"
-    },
-    "access": {
-      "featureRequired": "Reports are not included in your current plan.",
-      "noPermission": "You do not have permission to use reports.",
-      "ownerOnlyDelete": "Only the farm owner can delete reports."
-    },
     "states": {
       "missing": "Not recorded",
       "not_calculated": "Not calculated",
@@ -7740,19 +7719,6 @@
         "kindMismatch": "This period does not match the report type.",
         "invalidPreset": "Choose a valid period."
       }
-    },
-    "validation": {
-      "noMetrics": "Select at least one figure.",
-      "tooManyMetrics": "You can select at most 60 figures.",
-      "invalidDate": "Enter a real date.",
-      "customDatesRequired": "Choose both a start and an end date.",
-      "customDatesNotAllowed": "Dates are only used with a custom range.",
-      "rangeInverted": "The start date must be on or before the end date.",
-      "rangeTooLong": "A custom range can be at most 366 days.",
-      "cattleRequired": "Choose an animal.",
-      "groupRequired": "Choose a group.",
-      "scopeExtraId": "Choose only the animal or group that matches your selection.",
-      "templateRequired": "Choose a report template."
     },
     "sources": {
       "recordedActual": "Recorded actual",
@@ -7821,304 +7787,236 @@
     "metrics": {
       "milk": {
         "total_yield": {
-          "label": "Milk collected",
-          "definition": "Total litres from submitted milk records in the period."
+          "label": "Milk collected"
         },
         "avg_daily_yield": {
-          "label": "Mean yield per recorded cow-day",
-          "definition": "Total milk divided by the cow-days that have a record."
+          "label": "Mean yield per recorded cow-day"
         },
         "cows_with_data": {
-          "label": "Cows with milk records",
-          "definition": "Cows with at least one submitted milk record."
+          "label": "Cows with milk records"
         },
         "expected_cow_days": {
-          "label": "Expected cow-days",
-          "definition": "Cows multiplied by the days they were on the farm in the period."
+          "label": "Expected cow-days"
         },
         "recorded_cow_days": {
-          "label": "Recorded cow-days",
-          "definition": "Cow and day pairs that have at least one milk record."
+          "label": "Recorded cow-days"
         },
         "daily_yield": {
-          "label": "Daily milk collected",
-          "definition": "Milk collected on each day of the period."
+          "label": "Daily milk collected"
         },
         "cow_total_yield": {
-          "label": "Milk total per cow",
-          "definition": "Total milk of each cow in the period."
+          "label": "Milk total per cow"
         },
         "cow_avg_daily_yield": {
-          "label": "Average per recorded day",
-          "definition": "Each cow's milk divided by her recorded days."
+          "label": "Average per recorded day"
         },
         "cow_recorded_days": {
-          "label": "Recorded days",
-          "definition": "Days on which each cow has a milk record."
+          "label": "Recorded days"
         },
         "cow_expected_days": {
-          "label": "Expected days",
-          "definition": "Days on which each cow was expected to have a record."
+          "label": "Expected days"
         },
         "top_cow_avg_yield": {
-          "label": "Highest average per recorded day",
-          "definition": "Up to 5 cows with the highest average per recorded day."
+          "label": "Highest average per recorded day"
         },
         "bottom_cow_avg_yield": {
-          "label": "Lowest average per recorded day",
-          "definition": "Up to 5 cows with the lowest average per recorded day."
+          "label": "Lowest average per recorded day"
         },
         "disposition_yield": {
-          "label": "Milk by destination",
-          "definition": "Milk split by where it went."
+          "label": "Milk by destination"
         },
         "sudden_drop_cows": {
-          "label": "Cows with a sudden milk drop",
-          "definition": "Cows whose last day is well below their average of the 7 days before."
+          "label": "Cows with a sudden milk drop"
         }
       },
       "health": {
         "cases_opened": {
-          "label": "Cases opened",
-          "definition": "Treatment cases that started in the period."
+          "label": "Cases opened"
         },
         "cows_with_cases_opened": {
-          "label": "Unique animals with cases",
-          "definition": "Animals counted once, however many cases they had."
+          "label": "Unique animals with cases"
         },
         "treatments_given": {
-          "label": "Treatments given",
-          "definition": "Treatments administered in the period."
+          "label": "Treatments given"
         },
         "cows_treated": {
-          "label": "Animals treated",
-          "definition": "Animals that received at least one treatment."
+          "label": "Animals treated"
         },
         "cases_closed": {
-          "label": "Cases closed",
-          "definition": "Cases closed in the period."
+          "label": "Cases closed"
         },
         "cases_recovered": {
-          "label": "Recoveries recorded",
-          "definition": "Cases closed as recovered."
+          "label": "Recoveries recorded"
         },
         "cases_mortality": {
-          "label": "Deaths recorded",
-          "definition": "Cases closed because the animal died."
+          "label": "Deaths recorded"
         },
         "cases_open_at_period_end": {
-          "label": "Unresolved at period end",
-          "definition": "Cases still open on the last day of the period."
+          "label": "Unresolved at period end"
         },
         "preventive_tasks_completed": {
-          "label": "Preventive tasks completed",
-          "definition": "Preventive health tasks done in the period."
+          "label": "Preventive tasks completed"
         },
         "preventive_tasks_missed": {
-          "label": "Preventive tasks missed",
-          "definition": "Preventive health tasks that were due but not done."
+          "label": "Preventive tasks missed"
         },
         "tasks_overdue": {
-          "label": "Health follow-ups overdue",
-          "definition": "Health follow-up tasks past their due date."
+          "label": "Health follow-ups overdue"
         },
         "cases_repeated": {
-          "label": "Repeated cases",
-          "definition": "Cases that came back within the repeat window."
+          "label": "Repeated cases"
         },
         "withdrawals_active": {
-          "label": "Active withdrawal periods",
-          "definition": "Withdrawal periods still running at report time."
+          "label": "Active withdrawal periods"
         },
         "treatment_cost": {
-          "label": "Treatment cost",
-          "definition": "Cost of treatments given in the period. Vet fees are separate."
+          "label": "Treatment cost"
         },
         "vet_fees": {
-          "label": "Vet fees",
-          "definition": "Vet fees paid for treatments in the period."
+          "label": "Vet fees"
         }
       },
       "reproduction": {
         "services_total": {
-          "label": "Services logged",
-          "definition": "All breeding services recorded in the period."
+          "label": "Services logged"
         },
         "services_ai": {
-          "label": "AI services",
-          "definition": "Artificial insemination services."
+          "label": "AI services"
         },
         "services_natural": {
-          "label": "Natural services",
-          "definition": "Natural mating services."
+          "label": "Natural services"
         },
         "services_embryo_transfer": {
-          "label": "Embryo transfers",
-          "definition": "Embryo transfer services."
+          "label": "Embryo transfers"
         },
         "services_unique_cows": {
-          "label": "Animals served",
-          "definition": "Animals that had at least one service."
+          "label": "Animals served"
         },
         "outcomes_confirmed": {
-          "label": "Confirmed pregnancies",
-          "definition": "Services confirmed pregnant."
+          "label": "Confirmed pregnancies"
         },
         "outcomes_pending": {
-          "label": "Outcomes pending",
-          "definition": "Services still waiting for a result."
+          "label": "Outcomes pending"
         },
         "outcomes_failed": {
-          "label": "Failed services",
-          "definition": "Services that did not result in pregnancy."
+          "label": "Failed services"
         },
         "outcomes_other": {
-          "label": "Other outcomes",
-          "definition": "Services with another recorded outcome."
+          "label": "Other outcomes"
         },
         "services_decided": {
-          "label": "Services decided",
-          "definition": "Services with a confirmed or failed result."
+          "label": "Services decided"
         },
         "conception_rate": {
-          "label": "Conception rate",
-          "definition": "Confirmed pregnancies as a share of decided services."
+          "label": "Conception rate"
         },
         "pregnancy_checks_overdue": {
-          "label": "Pregnancy checks overdue",
-          "definition": "Pregnancy checks past their due date."
+          "label": "Pregnancy checks overdue"
         },
         "calvings": {
-          "label": "Calvings recorded",
-          "definition": "Calvings recorded in the period."
+          "label": "Calvings recorded"
         },
         "calves_born": {
-          "label": "Calves born",
-          "definition": "Calves born in the period."
+          "label": "Calves born"
         },
         "abortions": {
-          "label": "Abortions recorded",
-          "definition": "Abortions recorded in the period."
+          "label": "Abortions recorded"
         },
         "expected_calvings_30d": {
-          "label": "Expected calvings (30 days)",
-          "definition": "Calvings expected in the 30 days after the report."
+          "label": "Expected calvings (30 days)"
         },
         "ai_cost_total": {
-          "label": "AI cost",
-          "definition": "Cost of AI services linked to expenses."
+          "label": "AI cost"
         }
       },
       "feed": {
         "recorded_actual_kg": {
-          "label": "Recorded actual feed",
-          "definition": "Feed actually recorded as given, for the whole farm."
+          "label": "Recorded actual feed"
         },
         "refusal_kg": {
-          "label": "Recorded refusal",
-          "definition": "Feed left over and recorded as refused, for the whole farm."
+          "label": "Recorded refusal"
         },
         "offered_minus_refusal_kg": {
-          "label": "Offered minus refusal",
-          "definition": "Feed offered minus feed refused. This is not measured intake."
+          "label": "Offered minus refusal"
         },
         "tmr_fed_kg": {
-          "label": "TMR fed",
-          "definition": "TMR taken out of stock for feeding."
+          "label": "TMR fed"
         },
         "fit_off_target_share": {
-          "label": "Share of cow-days off target",
-          "definition": "Cow-days where feed did not match the plan, as a share of all measured cow-days."
+          "label": "Share of cow-days off target"
         },
         "fit_estimated_cow_days": {
-          "label": "Cow-days with estimated fit",
-          "definition": "Cow-days whose plan fit is estimated, not measured."
+          "label": "Cow-days with estimated fit"
         },
         "low_stock_items": {
-          "label": "Low-stock feed items",
-          "definition": "Feed items at or below their low-stock level now."
+          "label": "Low-stock feed items"
         },
         "distribution_cost": {
-          "label": "Feed distribution cost",
-          "definition": "Cost of feed given to animals. Shown only when every cost is known."
+          "label": "Feed distribution cost"
         },
         "distribution_cost_known_only": {
-          "label": "Feed distribution cost (known only)",
-          "definition": "Feed cost counting only the entries whose cost is known."
+          "label": "Feed distribution cost (known only)"
         },
         "distribution_cost_coverage": {
-          "label": "Feed cost coverage",
-          "definition": "Share of feeding entries that have a known cost."
+          "label": "Feed cost coverage"
         },
         "cost_per_cow_day": {
-          "label": "Feed cost per cow-day",
-          "definition": "Feed distribution cost divided by cow-days fed."
+          "label": "Feed cost per cow-day"
         },
         "cost_per_litre": {
-          "label": "Feed cost per litre",
-          "definition": "Feed distribution cost divided by litres of milk."
+          "label": "Feed cost per litre"
         },
         "ledger_feed_spend": {
-          "label": "Feed spend (ledger)",
-          "definition": "Net spend on the feed account in the ledger. Separate from distribution cost."
+          "label": "Feed spend (ledger)"
         }
       },
       "finance": {
         "cash_received": {
-          "label": "Cash received",
-          "definition": "Money that came into your cash and bank accounts."
+          "label": "Cash received"
         },
         "cash_paid": {
-          "label": "Cash paid",
-          "definition": "Money that went out of your cash and bank accounts."
+          "label": "Cash paid"
         },
         "net_cash_flow": {
-          "label": "Net cash flow",
-          "definition": "Cash received minus cash paid."
+          "label": "Net cash flow"
         },
         "opening_cash_balance": {
-          "label": "Opening cash balance",
-          "definition": "Cash and bank balance at the start of the period."
+          "label": "Opening cash balance"
         },
         "closing_cash_balance": {
-          "label": "Closing cash balance",
-          "definition": "Cash and bank balance at the end of the period."
+          "label": "Closing cash balance"
         },
         "expenses_total": {
-          "label": "Expenses recorded",
-          "definition": "Expenses dated in the period, whether paid or not. Not a cash figure."
+          "label": "Expenses recorded"
         },
         "expenses_by_category": {
           "SALARY": {
-            "label": "Salary expenses",
-            "definition": "Expenses in the \"Salary\" category dated in the period. Not a cash figure."
+            "label": "Salary expenses"
           },
           "UTILITIES": {
-            "label": "Utilities expenses",
-            "definition": "Expenses in the \"Utilities\" category dated in the period. Not a cash figure."
+            "label": "Utilities expenses"
           },
           "BREEDING": {
-            "label": "Breeding expenses",
-            "definition": "Expenses in the \"Breeding\" category dated in the period. Not a cash figure."
+            "label": "Breeding expenses"
           },
           "TRANSFER_FEE": {
-            "label": "Transfer fee expenses",
-            "definition": "Expenses in the \"Transfer fees\" category dated in the period. Not a cash figure."
+            "label": "Transfer fee expenses"
           },
           "DEPRECIATION": {
-            "label": "Depreciation expenses",
-            "definition": "Expenses in the \"Depreciation\" category dated in the period. Not a cash figure."
+            "label": "Depreciation expenses"
           },
           "OTHER": {
-            "label": "Other expenses",
-            "definition": "Expenses in the \"Other\" category dated in the period. Not a cash figure."
+            "label": "Other expenses"
           },
           "HEALTH": {
-            "label": "Health expenses",
-            "definition": "Expenses in the \"Health\" category dated in the period. Not a cash figure."
+            "label": "Health expenses"
           }
         }
       }
+    },
+    "actions": {
+      "download": "Download PDF",
+      "retry": "Try again"
     }
   },
   "purchasing": {
@@ -8768,296 +8666,93 @@
       "genericError": "Could not send your feedback. Please try again."
     }
   },
-  "reportsLanding": {
-    "title": "Reports",
-    "subtitle": "Weekly and monthly reports are created for you. You can also make your own.",
-    "newReport": "New report",
-    "retry": "Try again",
-    "noAccess": {
-      "description": "Ask the farm owner to give you access to reports."
+  "reportsMonthly": {
+    "title": "Monthly report",
+    "month": {
+      "label": "Month",
+      "previous": "Previous month",
+      "next": "Next month"
     },
-    "planBlocked": {
-      "tooltip": "Creating reports is not in your current plan.",
-      "body": "You can still open reports you already have. Upgrade your plan to create new ones.",
-      "cta": "See plans"
-    },
-    "scheduled": {
-      "title": "Automatic reports"
-    },
-    "card": {
-      "title": {
-        "WEEKLY": "Weekly report",
-        "MONTHLY": "Monthly report"
-      },
-      "generated": "Ready {when}",
-      "error": "Could not load this report.",
-      "empty": {
-        "WEEKLY": "Created automatically after each week closes.",
-        "MONTHLY": "Created automatically after each month closes."
-      },
-      "requested": "Requested {when}"
-    },
-    "actions": {
-      "open": "Open"
-    },
-    "download": {
-      "notReady": "The PDF is not ready yet.",
-      "failed": "This report failed, so there is no PDF.",
-      "noPdf": "No PDF is available for this report."
-    },
-    "toast": {
-      "retried": "Trying again. The report is back in the queue.",
-      "deleted": "Report deleted."
-    },
-    "delete": {
-      "title": "Delete this report?",
-      "description": "The report and its PDF will be removed. This cannot be undone."
-    },
-    "filters": {
-      "label": "Filter reports",
-      "type": "Report type",
-      "origin": "Created by",
-      "status": "Status",
-      "allTypes": "All types",
-      "allOrigins": "All reports",
-      "allStatuses": "All statuses",
-      "clear": "Clear filters"
-    },
-    "history": {
-      "title": "All reports",
-      "columns": {
-        "report": "Report",
-        "origin": "Source",
-        "status": "Status",
-        "generated": "When",
-        "actions": "Actions"
-      },
-      "empty": {
-        "title": "No reports yet",
-        "description": "Your first weekly report appears here once a week closes. You can make one any time."
-      },
-      "noMatch": {
-        "title": "No reports match",
-        "description": "Try a different type or status."
-      },
-      "error": {
-        "title": "Could not load reports",
-        "description": "Check your connection and try again."
-      }
-    }
-  },
-  "reportsWizard": {
-    "title": "New report",
-    "subtitle": "Choose the figures, the period and the animals. You can preview before you generate.",
-    "back": "All reports",
-    "stepOf": "Step {step} of {total}",
-    "stepAnnounce": "Step {step} of {total}: {title}",
-    "next": "Continue",
-    "previous": "Back",
-    "cancel": "Cancel",
-    "generate": "Generate report",
-    "steps": {
-      "report": {
-        "title": "What to include",
-        "subtitle": "Tick the sections you need. Open a section to remove single figures."
-      },
-      "period": {
-        "title": "Period",
-        "subtitle": "Pick the days the report covers."
-      },
-      "scope": {
-        "title": "Animals",
-        "subtitle": "Choose which animals the report is about."
-      },
-      "review": {
-        "title": "Review",
-        "subtitle": "Check your choices. Preview is optional and nothing is saved."
-      }
-    },
-    "access": {
-      "loading": "Checking your plan…",
-      "noPermission": "You do not have permission to create reports. Ask the farm owner or a manager.",
-      "upgradeTitle": "Reports are not in your plan",
-      "upgradeBody": "Creating reports needs a plan that includes reports. You can still open reports you already have.",
-      "upgradeCta": "See plans",
-      "backToReports": "Back to reports"
-    },
-    "catalogue": {
-      "loadError": "The list of figures could not be loaded.",
-      "retry": "Try again",
-      "empty": "No figures are available for your account.",
-      "selectedCount": "{selected} of {total} selected",
-      "totalSelected": "{selected} figures selected",
-      "showFigures": "Choose figures",
-      "hideFigures": "Hide figures",
-      "sectionLabel": "Include {section}",
-      "figureCount": "{count} figures",
-      "limitHint": "At most {max} figures per report."
-    },
-    "period": {
-      "presets": "Period",
-      "resolved": "Covers",
-      "comparedWith": "Compared with {period}",
-      "comparedPartial": "Compared with {period}, the same number of days so far.",
-      "weekNote": "Weeks run Monday to Sunday.",
-      "customRange": "Pick start and end date",
-      "customApply": "Apply",
-      "customTooLong": "A custom range can be at most {max} days.",
-      "customDays": "{count} days",
-      "customLabel": "Dates",
-      "pickDates": "Choose dates"
-    },
-    "scope": {
-      "legend": "Animals in this report",
-      "allDesc": "Every animal that was on the farm during the period.",
-      "groupDesc": "Animals in one group you made.",
-      "cowDesc": "One animal only.",
-      "presentRule": "Only animals that were on the farm during the period are counted, for the days they were there.",
-      "groupAsOf": "Group members are taken as of the day you generate the report, not as of the period.",
-      "groupPlaceholder": "Choose a group",
-      "groupSearchLabel": "Group",
-      "groupEmpty": "You have no animal groups yet. Create one in Cattle, or pick another option.",
-      "groupLoadError": "Groups could not be loaded.",
-      "groupMembers": "{count} animals",
-      "cowLabel": "Animal",
-      "cowPlaceholder": "Search by tag or name"
-    },
-    "review": {
-      "figures": "Figures",
-      "period": "Period",
-      "compared": "Compared with",
-      "animals": "Animals",
-      "figuresValue": "{count} figures in {sections} sections",
-      "groupValue": "Group: {name}",
-      "cowValue": "One animal",
-      "preview": "Preview",
-      "previewing": "Calculating…",
-      "previewHint": "A preview calculates the figures now without saving a report.",
-      "previewTitle": "Preview",
-      "previewStale": "You changed your choices. Preview again to see the new figures.",
-      "previewMore": "+ {count} more figures in the full report",
-      "previewNoFigures": "No headline figures to show.",
-      "coverage": "{recorded} of {expected} expected records entered",
-      "previewChange": "{change} vs previous period",
-      "previewReadOnly": "Not saved. Generate the report to keep it.",
-      "generateError": "Report not created",
-      "generating": "Creating your report…",
-      "qualityTitle": "Data notes"
-    },
-    "duplicate": {
-      "title": "A matching report already exists",
-      "body": "You already have a report with the same period, animals and figures.",
-      "period": "Period",
-      "generatedAt": "Generated",
-      "status": "Status",
-      "openExisting": "Open existing",
-      "generateNew": "Generate a new snapshot",
-      "working": "Working…"
-    }
-  },
-  "reportsDetail": {
-    "pageTitle": "Report",
-    "back": "Back to reports",
-    "type": {
-      "WEEKLY": "Weekly report",
-      "MONTHLY": "Monthly report",
-      "ON_DEMAND": "Custom report"
-    },
-    "meta": {
-      "period": "Period",
-      "comparedWith": "Compared with",
-      "farm": "Farm",
-      "generatedAt": "Generated",
-      "scope": "Covers",
-      "origin": "Created",
-      "scopeAll": "All eligible animals",
-      "scopeCow": "One animal",
-      "scopeGroup": "A group, as it was on {date}"
-    },
+    "meta": "{farm}. Prepared {date}.",
     "actions": {
       "download": "Download PDF",
-      "downloading": "Preparing PDF…",
-      "noPdf": "The PDF is not available for this report.",
-      "delete": "Delete",
-      "deleteTitle": "Delete this report?",
-      "deleteDescription": "The report and its PDF will be removed. This cannot be undone.",
-      "deleteConfirm": "Delete report",
-      "deleted": "Report deleted.",
-      "downloadStarted": "Download started.",
+      "downloading": "Downloading...",
+      "downloadStarted": "Download started",
+      "make": "Prepare {month} report",
+      "making": "Preparing...",
       "retry": "Try again",
-      "retrying": "Trying again…",
       "refresh": "Refresh",
-      "ownerOnlyHint": "Only the farm owner can delete reports."
+      "downloadShort": "PDF",
+      "update": "Update report"
     },
-    "loading": "Loading report",
+    "headline": {
+      "label": "Key figures",
+      "change": "{change} vs {month}",
+      "noPrevious": "No {month} figure",
+      "previous": "{month}: {value}"
+    },
+    "table": {
+      "figure": "Figure",
+      "thisMonth": "This month",
+      "change": "Change",
+      "animal": "Animal",
+      "item": "Item",
+      "value": "Amount",
+      "perDay": "Litres a day"
+    },
+    "rows": {
+      "byAnimal": "By animal: {name}",
+      "byItem": "Details: {name}",
+      "removed": "Removed animal"
+    },
+    "milk": {
+      "daily": "Milk collected each day",
+      "gaps": "Days with no record (left empty): {count}",
+      "summary": "Highest day {max}, lowest day {min}. Days recorded: {recorded} of {total}.",
+      "none": "No milk was recorded this month.",
+      "top": "Highest daily average",
+      "bottom": "Lowest daily average"
+    },
+    "money": {
+      "missing": "This report has no money figures."
+    },
+    "attention": {
+      "title": "Needs attention",
+      "none": "Nothing flagged this month.",
+      "animals": "Animals: {count}",
+      "view": "View animal"
+    },
+    "quality": {
+      "title": "About these numbers",
+      "coverage": "Milk records entered for {recorded} of {expected} cow-days ({percent}%)."
+    },
+    "empty": {
+      "title": "No finished month yet",
+      "body": "Your first report is ready to open after this month ends."
+    },
+    "missing": {
+      "title": "No report for {month} yet",
+      "body": "It is made from the records already entered for that month.",
+      "noPermission": "You do not have permission to prepare reports. Ask the farm owner or a manager."
+    },
     "pending": {
-      "queuedTitle": "Your report is in the queue",
-      "processingTitle": "Your report is being generated",
-      "hint": "This usually takes under a minute. You can leave this page; the report will be in your list.",
-      "stepQueued": "Queued",
-      "stepProcessing": "Gathering figures",
-      "stepReady": "Ready",
-      "timedOutTitle": "This is taking longer than usual",
-      "timedOutBody": "Refresh to check again. If it stays stuck, go back to the list and try later."
+      "title": "Preparing the {month} report",
+      "hint": "This usually takes a few seconds. You can stay on this page.",
+      "timedOut": "This is taking longer than usual."
     },
     "failed": {
-      "title": "This report could not be generated",
-      "retriesHint": "You can try again. A report can be retried up to 3 times.",
-      "retryDone": "Trying again. This page will update on its own."
+      "title": "The {month} report could not be made"
     },
-    "notFound": {
-      "title": "Report not found",
-      "body": "It may have been deleted, or you may not have access to it."
+    "access": {
+      "title": "No access to reports",
+      "body": "Ask the farm owner to give you permission to see reports."
     },
-    "noAccess": {
-      "title": "You cannot open reports",
-      "body": "Your role or plan does not include reports."
+    "plan": {
+      "body": "Upgrade your plan to prepare new reports.",
+      "cta": "View plans"
     },
     "loadError": {
-      "title": "Could not load this report"
-    },
-    "section": {
-      "empty": "No figures in this section."
-    },
-    "metric": {
-      "previous": "Previous period",
-      "change": "Change",
-      "vsPrevious": "vs previous period",
-      "noRecordDays": "{count, plural, one {# day has} other {# days have}} no record",
-      "recordedDays": "{recorded} of {total} days recorded",
-      "chartSummary": "{name}: {recorded} of {total} days recorded, highest {max}, lowest {min}.",
-      "table": "Table",
-      "showAll": "Show all {count}",
-      "showFewer": "Show fewer",
-      "rows": "Breakdown",
-      "animalRemoved": "Animal (removed)",
-      "col": {
-        "name": "Name",
-        "value": "Value"
-      },
-      "noRows": "No breakdown for this period.",
-      "sourceLabel": "Basis"
-    },
-    "exceptions": {
-      "title": "Needs attention",
-      "animals": "{count, plural, one {# animal} other {# animals}}",
-      "none": "Nothing needs attention in this period.",
-      "viewAnimal": "Open animal"
-    },
-    "dq": {
-      "title": "How complete is this data",
-      "coverage": "{recorded} of {expected} expected records entered",
-      "noExpected": "No records were expected in this period.",
-      "flagsTitle": "Things to know",
-      "drafts": "Unsubmitted milk drafts are not counted.",
-      "estimated": "Some figures are estimates.",
-      "unknownCosts": "Some costs are unknown and not counted.",
-      "membership": "Group members are as of the day the report was generated.",
-      "incomplete": "Some expected records were not entered, so totals may be low."
-    },
-    "finance": {
-      "title": "Cash figures are not in this report",
-      "body": "This report was made without cash and cost figures, so none are shown here."
+      "title": "Could not load the report"
     }
   },
   "events": {

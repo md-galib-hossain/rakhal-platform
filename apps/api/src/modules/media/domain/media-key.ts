@@ -1,5 +1,7 @@
 import { MediaCategory } from '@prisma/client';
 
+export const PROFILE_KEY_PREFIX = 'profile/';
+
 export interface MediaKeys {
   full: string;
   thumb: string;
@@ -15,6 +17,10 @@ export function buildMediaKeys(
   category: MediaCategory,
   mediaId: string,
 ): MediaKeys {
-  const base = `farms/${farmId}/${category.toLowerCase()}/${mediaId}`;
+  // Farm profile pictures are shown to other farms (ADR-010): their signed URL must not carry the internal farm id.
+  const base =
+    category === MediaCategory.FARM
+      ? `${PROFILE_KEY_PREFIX}${mediaId}`
+      : `farms/${farmId}/${category.toLowerCase()}/${mediaId}`;
   return { full: `${base}/full.jpg`, thumb: `${base}/thumb.jpg` };
 }
