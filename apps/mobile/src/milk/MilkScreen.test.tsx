@@ -269,6 +269,31 @@ describe('MilkScreen', () => {
     });
   });
 
+  it('submits again when a cow is added after the session was submitted', async () => {
+    const h = syncHarness({
+      handler: serverHandler({ milkLog: { ...demoMilkLog, entries: [] } }),
+    });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    const save = async (input: string, litres: string) => {
+      await act(async () => {
+        fireEvent.changeText(screen.getByTestId(input), litres);
+      });
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('milk-submit-btn'));
+      });
+    };
+    const submits = () => h.writes().filter((w) => w.url.endsWith('/milk/submit'));
+
+    await save('milk-stepper-c1-input', '2.0');
+    await waitFor(() => expect(submits()).toHaveLength(1));
+
+    // Without a submit of its own the second cow stays a draft and never reaches the tank.
+    await save('milk-stepper-c2-input', '3.0');
+    await waitFor(() => expect(submits()).toHaveLength(2));
+  });
+
   it('queues nothing when there is no milk to save or submit', async () => {
     const h = syncHarness({
       handler: serverHandler({ milkLog: { ...demoMilkLog, entries: [] } }),

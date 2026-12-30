@@ -178,10 +178,12 @@ describe('LogMilkModal', () => {
 
   it('enqueues milk.saveLog payload via sync and calls onSuccess and onClose', async () => {
     const capturedPosts: Array<{ url: string; body: unknown }> = [];
+    const submits: unknown[] = [];
     const handler: Handler = (url, body, method) => {
       if (url.endsWith('/auth/refresh')) return sessionReply(1);
       if (url.endsWith('/auth/me')) return ok({ permissions: ['*'] });
       if (url.endsWith('/farms')) return ok([{ id: 'farm-1', name: 'Green Valley', slug: 'gv', role: 'OWNER' }]);
+      if (method === 'POST' && url.endsWith('/milk/submit')) submits.push(body);
       if (method === 'GET' && url.includes('/milk/log')) {
         return ok({
           sessionConfig: { morning: true, noon: true, evening: true, night: true },
@@ -232,6 +234,7 @@ describe('LogMilkModal', () => {
         },
       ],
     });
+    await waitFor(() => expect(submits).toEqual([{ date: expect.any(String), session: 'MORNING' }]));
   });
 
   it('switches tank via TankSelectorSheet and submits the newly selected tankId', async () => {

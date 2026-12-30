@@ -917,15 +917,18 @@ export function useMilkScreen() {
         );
       });
 
-    // Also submit current session if not already submitted
-    if (!isSessionSubmitted && sessionHasMilk) {
+    // Every saved session needs its own submit, even one submitted before: a cow added later stays a draft and
+    // never reaches the tank. The server collects only drafts, and a queued repeat answers 200.
+    const sessionsToSubmit = new Set(batchToQueue.map((item) => item.body.session as MilkSession));
+    if (!isSessionSubmitted && sessionHasMilk) sessionsToSubmit.add(session);
+    for (const s of sessionsToSubmit) {
       batchToQueue.push({
         endpoint: 'milk.submit',
         method: 'POST',
         path: '/milk/submit',
         body: {
           date,
-          session,
+          session: s,
         },
       });
     }
