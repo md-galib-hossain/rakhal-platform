@@ -60,12 +60,14 @@ export function CattleToolbar({
       focusRequested.current = false;
       inputRef.current?.focus();
     }
-    Animated.timing(progress, {
+    const animation = Animated.timing(progress, {
       toValue: searchOpen ? 1 : 0,
       duration: reduceMotion ? 0 : EXPAND_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false, // width cannot run on the native driver
-    }).start();
+    });
+    animation.start();
+    return () => animation.stop();
   }, [searchOpen, progress, reduceMotion]);
 
   const open = () => {
