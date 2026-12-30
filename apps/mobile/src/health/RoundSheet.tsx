@@ -138,7 +138,8 @@ export function RoundSheet({ roundKey, onClose, onChanged, onNotice }: RoundShee
         title={grid?.round.planName ?? t('health.rounds.title')}
         onClose={onClose}
         busy={busy}
-        error={error}
+        // A failed next page or reload keeps the rows on screen, so it is said in the header.
+        error={error ?? (failed && grid ? t('health.loadMoreFailed') : null)}
         notice={offline ? t('health.action.offline') : null}
         testID="health-round"
       >

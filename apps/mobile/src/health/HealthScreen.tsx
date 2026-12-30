@@ -1,6 +1,6 @@
 /**
  * Healthcare page (T4). Page format of Animals / Milk / Tasks: the KPI tiles (the web stat strip figures) scroll away
- * with the list; below them ONE sticky block holds the title row with "Report sickness", search + priority filter and
+ * with the list; below them ONE sticky block holds search + priority filter + "Report sickness" and
  * the status chips, with the soft fog under it. Offline is the header pill's job; a first load with no connection
  * says so and reporting still works (queued). ADR-007: no shadows.
  */
@@ -16,6 +16,7 @@ import { useToast } from '../components/feedback/Toast.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
+import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -102,25 +103,9 @@ function HealthContent() {
           paddingBottom: tokens.spacing.sm,
         }}
       >
-        {/* Wraps so the button drops under the title at large font instead of breaking the word. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm }}>
-          <Text role="title" weight="semibold" accessibilityRole="header" style={{ flexShrink: 0, maxWidth: '100%' }}>
-            {t('health.list.title')}
-          </Text>
-          {canReport ? (
-            <Button
-              label={t('health.report.open')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setReportOpen(true)}
-              testID="health-add"
-            />
-          ) : null}
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        {/* Wraps so "Report sickness" drops under the search at large font or in Bangla. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
             <SearchField
               value={localSearch}
               onChangeText={(text) => {
@@ -152,6 +137,17 @@ function HealthContent() {
           >
             <FilterIcon size={18} color={priority ? colors.primary : colors.foreground} />
           </PressableSurface>
+          {canReport ? (
+            <Button
+              label={t('health.report.open')}
+              leadingIcon="plus"
+              variant="primary"
+              size="md"
+              fullWidth={false}
+              onPress={() => setReportOpen(true)}
+              testID="health-add"
+            />
+          ) : null}
         </View>
         <FilterChips
           options={STATUS_FILTERS.map((key) => ({ key, label: t(STATUS_FILTER_KEYS[key]), testID: `health-status-${key}` }))}
@@ -207,13 +203,15 @@ function HealthContent() {
         testID="health-list"
         data={[null, ...(showItems ? data.items : [])]}
         keyExtractor={(item) => item?.id ?? 'controls'}
-        renderItem={({ item }) =>
+        renderItem={({ item, index }) =>
           item === null ? (
             controls
           ) : (
-            <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
-              <SickBayCard item={item} onOpen={setOpenCase} />
-            </View>
+            <FirstRowGap index={index}>
+              <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
+                <SickBayCard item={item} onOpen={setOpenCase} />
+              </View>
+            </FirstRowGap>
           )
         }
         ListHeaderComponent={
