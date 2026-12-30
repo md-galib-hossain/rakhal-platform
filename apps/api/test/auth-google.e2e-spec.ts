@@ -359,6 +359,19 @@ describe('Auth with Google (e2e)', () => {
     expect(data(res).user.email).toBe(address.toLowerCase());
   });
 
+  it('matches nothing for a wildcard-only address, and escapes `_` in a real one', async () => {
+    const repo = ctx.app.get(AuthRepository);
+    const stored = await createUser(email('under_score'), {
+      isEmailVerified: true,
+    });
+
+    await expect(repo.findUserByEmailForSignIn('%@%')).resolves.toBeNull();
+    await expect(repo.isEmailTaken('%@e2e.rakhal.test')).resolves.toBe(false);
+    await expect(
+      repo.findUserByEmailForSignIn(stored.email.toUpperCase()),
+    ).resolves.toMatchObject({ id: stored.id });
+  });
+
   it.each([
     ['blocked', { isBlocked: true }],
     ['deleted', { deletedAt: new Date() }],

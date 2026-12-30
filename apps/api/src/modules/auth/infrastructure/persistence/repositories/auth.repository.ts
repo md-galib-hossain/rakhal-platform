@@ -68,12 +68,13 @@ export class AuthRepository implements EmailVerificationTokenPort {
   /** Register stores the email as typed, so lookups also have to match it ignoring case. */
   private async findUsersByEmailIgnoringCase(email: string): Promise<User[]> {
     const wanted = email.toLowerCase();
+    // Prisma runs this as ILIKE and passes `_`, `%` and `\` through as pattern characters, so escape
+    // them: otherwise `%@%` on a public route would load every user row.
+    const pattern = email.replace(/[\\%_]/g, '\\$&');
     const candidates = await this.prisma.user.findMany({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: { email: { equals: pattern, mode: 'insensitive' } },
       orderBy: { createdAt: 'asc' },
     });
-    // Prisma runs this as ILIKE without escaping `_` and `%`, so compare again here: without this,
-    // `a_b@x.com` would match the account `axb@x.com`.
     return candidates.filter((u) => u.email.toLowerCase() === wanted);
   }
 
