@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { useEffect } from "react";
 import en from "@/i18n/messages/en.json";
 import { GoogleButton } from "./google-button";
 
+const script = vi.hoisted(() => ({ fires: true }));
 vi.mock("next/script", () => ({
   default: function Script({ onReady }: { onReady: () => void }) {
-    useEffect(() => onReady(), [onReady]);
+    useEffect(() => {
+      if (script.fires) onReady();
+    }, [onReady]);
     return null;
   },
 }));
@@ -22,6 +25,7 @@ const renderButton = (onCredential = vi.fn()) =>
 afterEach(() => {
   vi.unstubAllEnvs();
   delete window.google;
+  script.fires = true;
 });
 
 describe("GoogleButton", () => {
@@ -29,6 +33,17 @@ describe("GoogleButton", () => {
     vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "");
     const { container } = renderButton();
     expect(container.innerHTML).toBe("");
+  });
+
+  it("draws the button when the script was already loaded and fires nothing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "web-client-id");
+    script.fires = false;
+    const draw = vi.fn();
+    window.google = { accounts: { id: { initialize: vi.fn(), renderButton: draw } } };
+
+    renderButton();
+
+    await waitFor(() => expect(draw).toHaveBeenCalled());
   });
 
   it("asks Google to draw the button and passes the ID token on", () => {

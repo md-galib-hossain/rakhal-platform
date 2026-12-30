@@ -57,21 +57,24 @@ async function acceptInvite(token: string): Promise<{ farmId: string }> {
 export function InviteAcceptView({ token, preview, notFound, hasSession, sessionEmail }: Props) {
   const router = useRouter();
   const t = useTranslations("invite");
+  const tGoogle = useTranslations("auth.google");
   const [mode, setMode] = useState<"login" | "register">("login");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const form = useForm<CredentialsInput>({ resolver: zodResolver(credentialsSchema) });
 
-  async function finishAccept() {
+  async function finishAccept(): Promise<boolean> {
     setPending(true);
     setError(null);
     try {
       await acceptInvite(token);
       router.push("/dashboard");
+      return true;
     } catch (err) {
       setPending(false);
       setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
+      return false;
     }
   }
 
@@ -81,10 +84,15 @@ export function InviteAcceptView({ token, preview, notFound, hasSession, session
     try {
       // "bootstrap" like loginBootstrap above: acceptInvite moves the session onto the farm.
       await authApi.loginWithGoogle({ idToken, farmId: "bootstrap" });
-      await finishAccept();
     } catch (err) {
       setPending(false);
-      setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
+      if (err instanceof ApiError && err.status === 409) setError(tGoogle("linkRefused"));
+      else setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
+      return;
+    }
+    // The Google account picked may not be the invited one: don't leave it signed in.
+    if (!(await finishAccept())) {
+      await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     }
   }
 

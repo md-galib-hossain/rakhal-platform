@@ -28,6 +28,7 @@ describe('GoogleIdTokenVerifier', () => {
       email: 'a@b.com',
       email_verified: true,
       name: 'A',
+      hd: 'b.com',
     });
 
     await expect(make(['web', 'android']).verify('jwt')).resolves.toEqual({
@@ -35,6 +36,7 @@ describe('GoogleIdTokenVerifier', () => {
       email: 'a@b.com',
       emailVerified: true,
       name: 'A',
+      hostedDomain: 'b.com',
     });
     expect(verifyIdToken).toHaveBeenCalledWith({
       idToken: 'jwt',

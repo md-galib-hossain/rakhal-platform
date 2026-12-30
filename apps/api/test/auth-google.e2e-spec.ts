@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import request from 'supertest';
 import { authConfig } from '../src/core/config/env';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
@@ -7,6 +7,10 @@ import {
   GOOGLE_TOKEN_VERIFIER,
   type GoogleIdentity,
 } from '../src/modules/auth/application/ports/google-token-verifier.port';
+import {
+  AuthRepository,
+  PasswordChangedError,
+} from '../src/modules/auth/infrastructure/persistence/repositories/auth.repository';
 import { GoogleIdTokenVerifier } from '../src/modules/auth/infrastructure/google/google-id-token-verifier';
 import { createTestApp, TestContext } from './utils/e2e';
 
@@ -36,6 +40,8 @@ describe('Auth with Google (e2e)', () => {
       email: address,
       emailVerified: true,
       name: 'Google Person',
+      // A Workspace account: Google is authoritative for the address, so it may be linked.
+      hostedDomain: 'e2e.rakhal.test',
       ...overrides,
     });
     return idToken;
@@ -219,6 +225,128 @@ describe('Auth with Google (e2e)', () => {
       .get(`${ctx.prefix}/auth/me`)
       .set('Authorization', `Bearer ${data(res).accessToken}`)
       .expect(200);
+  });
+
+  it.each([true, false])(
+    'refuses to link an address Google does not host (verified: %s) and changes nothing',
+    async (isEmailVerified) => {
+      const address = email(`unhosted-${String(isEmailVerified)}`);
+      const user = await createUser(address, { isEmailVerified });
+
+      const res = await google(
+        token(address, { hostedDomain: undefined }),
+      ).expect(409);
+
+      expect((res.body as { message: string }).message).toContain(
+        'Forgot password',
+      );
+      const after = await prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+        include: { oauthAccounts: true },
+      });
+      expect(after.oauthAccounts).toHaveLength(0);
+      expect(after.passwordHash).toBe(user.passwordHash);
+    },
+  );
+
+  it('still creates a new account for an address Google does not host', async () => {
+    await google(
+      token(email('new-unhosted'), { hostedDomain: undefined }),
+    ).expect(201);
+  });
+
+  it('links a gmail.com address without `hd`', async () => {
+    const address = `google-gmail-${run}@gmail.com`;
+    emails.push(address);
+    const user = await createUser(address, { isEmailVerified: true });
+
+    const res = await google(
+      token(address, { hostedDomain: undefined }),
+    ).expect(201);
+
+    expect(data(res).user.id).toBe(user.id);
+  });
+
+  it('refuses a second Google account on an already linked user', async () => {
+    const address = email('second-sub');
+    const first = data(await google(token(address)).expect(201));
+
+    await google(token(address, { sub: `other-${run}` })).expect(409);
+
+    expect(
+      await prisma.oAuthAccount.count({ where: { userId: first.user.id } }),
+    ).toBe(1);
+  });
+
+  it('a password reset removes the Google link', async () => {
+    const address = email('reset');
+    const { user } = data(await google(token(address)).expect(201));
+    const resetToken = `reset-${randomUUID()}`;
+    await prisma.authToken.create({
+      data: {
+        userId: user.id,
+        type: 'PASSWORD_RESET',
+        tokenHash: createHash('sha256').update(resetToken).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    await request(ctx.app.getHttpServer())
+      .post(`${ctx.prefix}/auth/reset-password`)
+      .send({ token: resetToken, newPassword: PASSWORD })
+      .expect(201);
+
+    expect(
+      await prisma.oAuthAccount.count({ where: { userId: user.id } }),
+    ).toBe(0);
+    await passwordLogin(address).expect(201);
+  });
+
+  it('writes no session and no password for a stale hash', async () => {
+    const user = await createUser(email('stale'), { isEmailVerified: true });
+    const repository = ctx.app.get(AuthRepository);
+
+    await expect(
+      repository.completeSuccessfulLogin({
+        userId: user.id,
+        sessionExpiresAt: new Date(Date.now() + 60_000),
+        refreshTokenHash: `hash-${run}`,
+        tokenFamily: `family-${run}`,
+        refreshTokenExpiresAt: new Date(Date.now() + 60_000),
+        expectedPasswordHash: 'no-longer-stored',
+      }),
+    ).rejects.toBeInstanceOf(PasswordChangedError);
+    await expect(
+      repository.replacePasswordHash({
+        userId: user.id,
+        currentHash: 'no-longer-stored',
+        nextHash: 'never-written',
+      }),
+    ).resolves.toBe(false);
+
+    expect(await prisma.session.count({ where: { userId: user.id } })).toBe(0);
+    const after = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(after.passwordHash).toBe(user.passwordHash);
+  });
+
+  it('password login and register treat the email case-insensitively', async () => {
+    const address = email('case');
+    await google(token(address)).expect(201);
+    const mixed = address.replace('google-', 'GOOGLE-');
+    emails.push(mixed);
+
+    await request(ctx.app.getHttpServer())
+      .post(`${ctx.prefix}/auth/register`)
+      .send({ email: mixed, name: 'Twin', password: PASSWORD })
+      .expect(409);
+
+    const upper = await createUser(email('Only-Upper'), {
+      isEmailVerified: true,
+    });
+    const res = await passwordLogin(upper.email.toLowerCase()).expect(201);
+    expect(data(res).user.id).toBe(upper.id);
   });
 
   it('does not treat `_` in the email as a wildcard', async () => {

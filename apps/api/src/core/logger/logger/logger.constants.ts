@@ -10,6 +10,7 @@ export const SENSITIVE_PATHS = [
   'req.body.token',
   'req.body.accessToken',
   'req.body.refreshToken',
+  'req.body.idToken',
   'req.body.authorization',
   'req.body.otp',
   'req.body.nid',

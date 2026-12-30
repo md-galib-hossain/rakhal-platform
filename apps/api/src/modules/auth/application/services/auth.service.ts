@@ -46,6 +46,8 @@ import { RegisteredUser } from '../../domain/registered-user.type';
 import { AuthTokenPayload } from '../../domain/auth-token-payload.type';
 import {
   AuthRepository,
+  OAuthLinkConflictError,
+  PasswordChangedError,
   RefreshTokenAlreadyRotatedError,
 } from '../../infrastructure/persistence/repositories/auth.repository';
 import { PermissionService } from 'src/modules/permission/application/services/permission.service';
@@ -91,6 +93,10 @@ export class AuthService {
   }
 
   async register(dto: RegisterInput): Promise<RegisterResult> {
+    // The unique index is case-sensitive; an account may exist under another spelling.
+    if (await this.authRepository.isEmailTaken(dto.email)) {
+      throw new ConflictException('Email already exists');
+    }
     const passwordHash = await this.passwordService.hashPassword(dto.password);
 
     try {
@@ -534,7 +540,9 @@ export class AuthService {
 
   async forgotPassword(email: string): Promise<{ success: true }> {
     const input: ForgotPasswordInput = { email };
-    const user = await this.authRepository.findUserByEmail(input.email);
+    const user = await this.authRepository.findUserByEmailForSignIn(
+      input.email,
+    );
 
     if (user) {
       const resetToken = randomBytes(48).toString('hex');
@@ -582,7 +590,7 @@ export class AuthService {
       input.newPassword,
     );
 
-    await this.authRepository.updateUserPassword(
+    await this.authRepository.resetUserPassword(
       resetToken.user.id,
       nextPasswordHash,
     );
@@ -629,7 +637,14 @@ export class AuthService {
       input.newPassword,
     );
 
-    await this.authRepository.updateUserPassword(user.id, nextPasswordHash);
+    const replaced = await this.authRepository.replacePasswordHash({
+      userId: user.id,
+      currentHash: user.passwordHash,
+      nextHash: nextPasswordHash,
+    });
+    if (!replaced) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
     await this.revokeAccessAfterPasswordUpdate(user.id);
 
     this.eventBus.emit(PASSWORD_CHANGED_EVENT, {
@@ -657,7 +672,7 @@ export class AuthService {
     // it contains `@`; usernames can never contain one.
     const identifier = dto.email ?? dto.identifier ?? '';
     const user = isEmailIdentifier(identifier)
-      ? await this.authRepository.findUserByEmail(identifier)
+      ? await this.authRepository.findUserByEmailForSignIn(identifier)
       : await this.authRepository.findUserByUsername(
           normalizeUsername(identifier),
         );
@@ -692,7 +707,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.issueSession(user, dto.farmId, context);
+    return this.issueSession(user, dto.farmId, context, user.passwordHash);
   }
 
   /**
@@ -747,12 +762,24 @@ export class AuthService {
     );
     if (existing) {
       await this.assertCanSignIn(existing, context);
-      const { user, passwordRemoved } =
-        await this.authRepository.linkOAuthAccount({
+      // Google vouches for who holds an address now only for its own domains and Workspace ones.
+      if (!this.isGoogleAuthoritative(identity)) {
+        throw this.googleLinkRefused(existing.id, 'email-not-google-hosted');
+      }
+      let linkResult: { user: User; passwordRemoved: boolean };
+      try {
+        linkResult = await this.authRepository.linkOAuthAccount({
           userId: existing.id,
           provider: AuthProvider.GOOGLE,
           providerAccountId: identity.sub,
         });
+      } catch (error) {
+        if (error instanceof OAuthLinkConflictError) {
+          throw this.googleLinkRefused(existing.id, 'other-google-account');
+        }
+        throw error;
+      }
+      const { user, passwordRemoved } = linkResult;
       if (passwordRemoved) {
         await this.permissionsVersionCache.invalidate(user.id);
       }
@@ -782,6 +809,21 @@ export class AuthService {
       provider: AuthProvider.GOOGLE,
     });
     return user;
+  }
+
+  private isGoogleAuthoritative(identity: GoogleIdentity): boolean {
+    return (
+      Boolean(identity.hostedDomain) ||
+      /@(gmail|googlemail)\.com$/i.test(identity.email)
+    );
+  }
+
+  /** 409 is what tells the web app to show its own translated version of this. */
+  private googleLinkRefused(userId: string, reason: string) {
+    this.log.warn('Refused to link a Google account', { userId, reason });
+    return new ConflictException(
+      'This email already has an account. Sign in with your password, or use "Forgot password".',
+    );
   }
 
   private async assertCanSignIn(
@@ -820,6 +862,7 @@ export class AuthService {
     user: User,
     requestedFarmId: string | undefined,
     context: LoginContext,
+    expectedPasswordHash?: string,
   ): Promise<LoginResult> {
     // Resolve the token's farmId. Explicit `dto.farmId` is passed through
     // verbatim (unchanged behavior — includes the historical `"bootstrap"`
@@ -851,16 +894,25 @@ export class AuthService {
     const tokenFamily = randomBytes(16).toString('hex');
     const refreshTokenHash = this.refreshTokenService.hashToken(refreshToken);
 
-    const { session } = await this.authRepository.completeSuccessfulLogin({
-      userId: user.id,
-      sessionExpiresAt,
-      refreshTokenHash,
-      tokenFamily,
-      refreshTokenExpiresAt,
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-      deviceName: context.deviceName,
-    });
+    let session: { id: string };
+    try {
+      ({ session } = await this.authRepository.completeSuccessfulLogin({
+        userId: user.id,
+        sessionExpiresAt,
+        refreshTokenHash,
+        tokenFamily,
+        refreshTokenExpiresAt,
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+        deviceName: context.deviceName,
+        expectedPasswordHash,
+      }));
+    } catch (error) {
+      if (error instanceof PasswordChangedError) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+      throw error;
+    }
 
     const accessToken = await this.tokenService.signAccessToken(
       this.buildAccessTokenPayload({

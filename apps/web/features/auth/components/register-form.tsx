@@ -50,7 +50,12 @@ export function RegisterForm() {
         router.push("/onboarding");
       }
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : t("register.genericError"));
+      if (err instanceof ApiError) {
+        // 409: the account exists and cannot be linked (ADR-011).
+        setFormError(err.status === 409 ? t("google.linkRefused") : err.message);
+      } else {
+        setFormError(t("register.genericError"));
+      }
     }
   }
 
@@ -128,7 +133,7 @@ export function RegisterForm() {
         </div>
 
         <div className="flex w-full flex-col items-center gap-4">
-          <Button type="submit" disabled={register.isPending} className="h-[52px] w-full rounded-xl">
+          <Button type="submit" disabled={register.isPending || google.isPending} className="h-[52px] w-full rounded-xl">
             {register.isPending ? t("register.submitting") : t("register.submit")}
           </Button>
           <GoogleButton onCredential={onGoogle} />

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError, NetworkError } from "@/lib/api/errors";
+import { rejectCrossSite } from "@/lib/auth/same-origin";
 import { loginWithGoogle } from "@/lib/auth/session";
 
 const bodySchema = z.object({
@@ -10,6 +11,9 @@ const bodySchema = z.object({
 
 /** POST body: {idToken, farmId?}. Mirrors /api/auth/login, with a Google ID token for the password. */
 export async function POST(req: NextRequest) {
+  const rejected = rejectCrossSite(req);
+  if (rejected) return rejected;
+
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(

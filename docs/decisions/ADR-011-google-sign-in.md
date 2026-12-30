@@ -14,23 +14,39 @@ Date: 2026-12-30. Status: accepted (WP6). Scope: API and web. The mobile app is 
 - Web uses the Google Identity Services script; `NEXT_PUBLIC_GOOGLE_CLIENT_ID` unset hides the button.
 
 ## Linking rule
+An existing account is linked only when Google is authoritative for the address: it ends in `@gmail.com` or
+`@googlemail.com`, or the token carries `hd` (Workspace). Otherwise, and when the account is already linked
+to a different Google account, the answer is 409 "sign in with your password, or use Forgot password".
+Creating a new account is allowed for any verified Google email.
+
 - **Verified account:** link; password and sessions stay.
 - **Unverified account:** link, and in the same transaction remove the password, revoke all sessions and
   refresh tokens, delete push device tokens, mark the email verified.
 
 Why: anyone can register someone else's address. Without this, that person keeps a password into the
-account after the real owner signs in with Google (pre-hijacking).
+account after the real owner signs in with Google (pre-hijacking). For the same reason a password login and
+a password change write only if the hash they verified is still stored.
 
-Trade-off: a real user who never clicked the verification link loses their password on their first Google
-sign-in. They can keep using Google, or set a new password with "Forgot password".
+A password reset removes every Google link: it proves control of the mailbox, and is the way out if the
+wrong person is linked.
+
+Trade-offs: a real user who never clicked the verification link loses their password on their first Google
+sign-in (they can keep using Google, or set a new password with "Forgot password"). A user on a domain
+Google does not host cannot add Google to an existing password account.
+
+Email matching ignores case everywhere (register, login, forgot password, Google), because register stores
+the address as typed. Password login uses another spelling only when exactly one exists.
 
 ## Known limits
-- An unverified account that is taken over keeps whatever its first holder put in it (name, username,
-  farms and members they invited).
-- Google is authoritative for `@gmail.com` and Workspace addresses. For other domains `email_verified`
-  means Google checked the address once; we accept that, as a password reset by email would.
+- **Pre-hijack verified by the victim:** someone registers another person's address, and that person clicks
+  the verification mail. The account is now verified, so linking keeps the first holder's password.
+- **A taken-over account keeps its farms, members and pending invitations.** Whoever pre-created it, and
+  anyone they invited, stays a member and can read whatever the real owner later enters in that farm. This
+  is a data disclosure; whether to remove members and cancel invitations on takeover is an **open owner
+  decision**.
 - No nonce: a stolen ID token works until it expires (about an hour).
-- No way yet to unlink Google, or to see which sign-in methods an account has.
+- No email or in-app notice when Google is linked, and no way to unlink it or to see which sign-in methods
+  an account has (a password reset unlinks).
 
 ## Setup (owner)
 In Google Cloud Console create an OAuth client of type "Web application". Authorized JavaScript origins:

@@ -6,6 +6,8 @@ export interface GoogleIdentity {
   email: string;
   emailVerified: boolean;
   name?: string;
+  /** The `hd` claim: set only for Google Workspace accounts. */
+  hostedDomain?: string;
 }
 
 /** ADR-011: verifies a Google ID token. A port so tests need no real Google credentials. */

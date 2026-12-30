@@ -41,7 +41,12 @@ export function LoginForm() {
     try {
       goOn(await signIn());
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : t("login.genericError"));
+      if (err instanceof ApiError) {
+        // 409 comes only from Google sign-in: the account cannot be linked (ADR-011).
+        setFormError(err.status === 409 ? t("google.linkRefused") : err.message);
+      } else {
+        setFormError(t("login.genericError"));
+      }
     }
   }
 
@@ -95,7 +100,7 @@ export function LoginForm() {
           </Link>
         </div>
 
-        <Button type="submit" disabled={login.isPending} className="h-[52px] w-full rounded-xl">
+        <Button type="submit" disabled={login.isPending || google.isPending} className="h-[52px] w-full rounded-xl">
           {login.isPending ? t("login.submitting") : t("login.submit")}
         </Button>
 

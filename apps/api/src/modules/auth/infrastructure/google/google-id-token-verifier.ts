@@ -39,6 +39,7 @@ export class GoogleIdTokenVerifier implements GoogleTokenVerifierPort {
         email: payload.email,
         emailVerified: payload.email_verified === true,
         name: payload.name,
+        hostedDomain: payload.hd,
       };
     } catch (error) {
       // Name only: the library's messages can contain the token itself.

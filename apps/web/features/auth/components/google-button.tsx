@@ -27,6 +27,10 @@ export function GoogleButton({ onCredential }: { onCredential: (idToken: string)
   const { resolvedTheme } = useTheme();
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  // The script may already be on the page (client navigation from another form), with no new load event.
+  useEffect(() => {
+    if (window.google) queueMicrotask(() => setReady(true));
+  }, []);
   // Google keeps the callback it was initialised with; read the latest handler through a ref.
   const handler = useRef(onCredential);
   useEffect(() => {
