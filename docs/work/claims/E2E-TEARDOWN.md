@@ -1,7 +1,7 @@
 ---
 id: E2E-TEARDOWN
 title: API e2e specs delete every farm and user they create
-status: review
+status: done
 agent: claude-e2e-teardown
 harness: claude-code
 branch: test/e2e-farm-teardown
