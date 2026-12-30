@@ -40,7 +40,7 @@ export interface ToolbarSearch {
 }
 
 export interface ToolbarAction {
-  icon: 'filter' | 'groups' | 'add';
+  icon: 'filter' | 'groups' | 'add' | 'info';
   label: string;
   testID: string;
   onPress: () => void;
@@ -269,6 +269,8 @@ export function ListToolbar({ search, actions = [], trailing }: ListToolbarProps
               <>
                 {action.icon === 'add' ? (
                   <Glyph name="plus" size={24} color="foreground" />
+                ) : action.icon === 'info' ? (
+                  <Glyph name="info" size={20} color="foreground" />
                 ) : action.icon === 'filter' ? (
                   <FilterIcon size={ICON_SIZE} color={color} />
                 ) : (

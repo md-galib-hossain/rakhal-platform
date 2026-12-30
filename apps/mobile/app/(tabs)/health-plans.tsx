@@ -1,6 +1,6 @@
-import { HealthPlansScreen } from '../../src/health/plans/HealthPlansScreen.tsx';
+import { Redirect } from 'expo-router';
 
-/** Hidden tab reached from More > Health plans: inside the tab shell, so the Rakhal header and the bottom bar stay. */
+/** Health plans moved into Healthcare: old links and a stored last tab land on its Plans tab. */
 export default function HealthPlansRoute() {
-  return <HealthPlansScreen />;
+  return <Redirect href={{ pathname: '/health', params: { tab: 'plans' } }} />;
 }

@@ -5,7 +5,7 @@ import { ToastProvider } from '../../components/feedback/Toast.tsx';
 import { ok, sessionReply, type Handler } from '../../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../../test-utils/mount.tsx';
 import { syncHarness } from '../../test-utils/sync-harness.tsx';
-import { HealthPlansScreen } from './HealthPlansScreen.tsx';
+import { HealthScreen } from '../HealthScreen.tsx';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -50,7 +50,7 @@ async function open(handler: Handler) {
   await mount(
     <h.Tree>
       <ToastProvider>
-        <HealthPlansScreen />
+        <HealthScreen requestedTab="plans" />
       </ToastProvider>
     </h.Tree>,
   );
@@ -61,7 +61,7 @@ const press = async (id: string) => {
   await fireEvent.press(screen.getByTestId(id));
 };
 
-describe('health plans', () => {
+describe('plans tab', () => {
   it('read only: the plan opens with no apply, edit, delete or new', async () => {
     const { handler } = server(['healthcare.read']);
     await open(handler);

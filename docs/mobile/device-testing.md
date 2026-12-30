@@ -214,10 +214,10 @@ NOT run on a device: re-apply skip message, type chips and search, a worker logi
 
 Use prefixed test rows: applying a plan creates cases or rounds.
 
-1. More > Health plans. The list, search and the type chips load; a worker without `healthcare.create` sees no "New plan".
+1. Healthcare > Plans. The list, search and the type filter load; a worker without `healthcare.create` sees no "New plan".
 2. New plan: pick a medicine for each step, check the unit chips, save with a missing dose first (nothing is sent).
-3. Open the plan, Apply to animals: choose two animals and a date. The dated steps show; with little stock the shortfall shows and Apply is disabled.
-4. Apply, then check the animals on the web (Healthcare > Protocols). Apply again: they are reported as skipped.
+3. Open the plan, Start course: choose two animals and a date. The dated steps show; with little stock the shortfall shows and Apply is disabled.
+4. Start, then check the animals on the web (Healthcare > Protocols). Start again: they are reported as skipped.
 5. Edit and delete the plan.
 6. Bangla, dark theme, 200% font, keyboard over the lower fields, TalkBack (new controls).
 
@@ -317,18 +317,23 @@ Pixel 8 emulator, Expo Go, API and Metro from the branch (5105, 8083), owner acc
 7. Stop the API and open an action: the offline notice shows and Save is disabled.
 8. Bangla, dark theme, 200% font on the three sheets; TalkBack once (new buttons and chips).
 
-## Protocol rounds (T4-S3)
+## Healthcare: three tabs (T-20261231-galib-03)
 
-Healthcare, "Protocol rounds". Use a demo farm and a protocol applied to test animals only.
+Healthcare. Use a demo farm, test animals and a plan you made yourself. NOT yet run on a device.
 
-1. "Needs work" lists rounds with late or due steps, "Upcoming" the rest, "Finished" the closed ones.
-2. Open a round: one card per animal, each step with its state as text and colour.
-3. Tap a due step, Record: the step turns Done and stock drops by the step's dose. A future step offers only Move and Skip.
-4. "Record all due" (shown when 2 or more animals are due on a step) asks first, then records them one by one.
-5. Move to another day and Skip, each with an optional reason.
-6. Cancel round asks first. Only cancel a round you applied yourself.
-7. Offline: a notice shows and Save, Record all and Cancel round are disabled.
-8. Repeat in Bangla, dark theme and 200% font.
+1. Sick animals is the first tab; badges show open cases and medicine work late plus today. No figure tiles or title.
+2. Filter: status and priority in one sheet, applied by Apply. Info opens "Herd health". + reports a sickness.
+3. With a held animal the "Do not sell milk/meat" line shows and opens the list; with none there is no line.
+4. A card shows a priority badge only for High or Critical; day of illness and plan progress are in the case detail.
+5. Medicine work: Late, Today, Later. Finished is under the filter. A step added by hand (no course) is listed and opens the step sheet.
+6. Open a course: due days with their animals and "Record all (N)", other days closed; open and close one.
+7. Record all asks first. With too little stock for some animals the sheet shows recorded, still due and why.
+8. Cancel course asks first and warns about stock. Only cancel a course you started.
+9. Plans: search, kind filter, New, open a plan, Start course, edit, archive. More has no "Health plans"; `/health-plans` lands on this tab.
+10. Offline: one error with one retry per tab; Record all, Save and Cancel course are disabled in an open course.
+11. Bangla, dark theme and 200% font: the three tabs scroll sideways and the last one is reachable.
+
+### Before the redesign: protocol rounds (T4-S3)
 
 Checked on the Pixel 8 emulator 2026-12-30 (Demo Farm, API built from the branch), on a test plan with no medicine: lists, round grid, Skip with a reason (keyboard under the field), Record all due, Move with the date picker, Cancel round; dark at 200% font and Bangla (read only). Card labels read from `uiautomator dump`.
 NOT run on a device: recording a dose that draws stock, a single Record from the step sheet, the Finished tab, offline, a worker login, the next page of a large round, TalkBack with swipes, iOS.

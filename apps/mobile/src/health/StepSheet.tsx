@@ -13,7 +13,8 @@ import { dayToIso, isDue, type Cell } from './rounds-model.ts';
 import { useRecordSteps } from './useRecordSteps.ts';
 
 export interface StepTarget {
-  planId: string;
+  /** `null` = a step that belongs to no course. */
+  planId: string | null;
   cell: Cell;
   animal: string;
 }
