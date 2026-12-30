@@ -10,6 +10,7 @@ import { ApiError, NetworkError } from "@/lib/api/errors";
 import { Button } from "@rakhal/ui/ui/button";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { authApi } from "@/features/auth/api";
+import { GoogleButton } from "@/features/auth/components/google-button";
 import type { InvitePreview } from "../types";
 
 const credentialsSchema = z.object({
@@ -68,6 +69,19 @@ export function InviteAcceptView({ token, preview, notFound, hasSession, session
     try {
       await acceptInvite(token);
       router.push("/dashboard");
+    } catch (err) {
+      setPending(false);
+      setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
+    }
+  }
+
+  async function onGoogle(idToken: string) {
+    setPending(true);
+    setError(null);
+    try {
+      // "bootstrap" like loginBootstrap above: acceptInvite moves the session onto the farm.
+      await authApi.loginWithGoogle({ idToken, farmId: "bootstrap" });
+      await finishAccept();
     } catch (err) {
       setPending(false);
       setError(err instanceof ApiError ? err.message : err instanceof NetworkError ? t("networkError") : t("genericError"));
@@ -181,6 +195,8 @@ export function InviteAcceptView({ token, preview, notFound, hasSession, session
                 {pending ? t("accepting") : mode === "register" ? t("registerAndAccept") : t("loginAndAccept")}
               </Button>
             </form>
+
+            <GoogleButton onCredential={onGoogle} />
           </>
         )}
       </div>

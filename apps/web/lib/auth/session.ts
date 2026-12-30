@@ -105,9 +105,18 @@ export type LoginResult =
   | { status: "no-farms" };
 
 export async function loginWithBackend(email: string, password: string, farmId?: string): Promise<LoginResult> {
-  const { envelope, setCookies } = await backendFetch<BackendLoginData>("/auth/login", {
+  return startSession("/auth/login", farmId ? { email, password, farmId } : { email, password });
+}
+
+/** `POST /auth/google` (ADR-011): same response and cookie handling as password login. */
+export async function loginWithGoogle(idToken: string, farmId?: string): Promise<LoginResult> {
+  return startSession("/auth/google", farmId ? { idToken, farmId } : { idToken });
+}
+
+async function startSession(path: "/auth/login" | "/auth/google", body: object): Promise<LoginResult> {
+  const { envelope, setCookies } = await backendFetch<BackendLoginData>(path, {
     method: "POST",
-    body: JSON.stringify(farmId ? { email, password, farmId } : { email, password }),
+    body: JSON.stringify(body),
   });
   if (!envelope.success) throw new ApiError(envelope.code, envelope.message, 401);
 
