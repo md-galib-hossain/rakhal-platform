@@ -15,8 +15,8 @@ afterEach(restoreMount);
 const glyph = (id: string) => screen.getByTestId(id, { includeHiddenElements: true });
 
 describe('Glyph', () => {
-  it('draws all 8 spec glyphs, each with at least one part', async () => {
-    expect(GLYPH_NAMES).toHaveLength(8);
+  it('draws every glyph, each with at least one part', async () => {
+    expect(GLYPH_NAMES).toHaveLength(9);
     for (const name of GLYPH_NAMES) {
       const view = await mount(<Glyph name={name} color="foreground" />);
       expect(glyph(`glyph-${name}`).children.length).toBeGreaterThan(0);

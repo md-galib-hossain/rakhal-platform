@@ -1,5 +1,5 @@
 /**
- * Glyph (spec 2.0): the 8 icons WP5 needs, drawn with plain Views so no icon library or SVG dependency is added.
+ * Glyph (spec 2.0): the few icons the app needs, drawn with plain Views so no icon library or SVG dependency is added.
  * 2dp stroke, fixed square box (a non-text, non-interactive box, so a fixed width/height is allowed here), always
  * decorative (hidden from accessibility: a word or the parent's label carries the meaning), colour = token name only.
  */
@@ -7,7 +7,7 @@ import { View, type ViewStyle } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import type { AnyColorName } from '../../theme/tokens.ts';
 
-export type GlyphName = 'plus' | 'minus' | 'check' | 'close' | 'chevronRight' | 'exclamation' | 'info' | 'dot';
+export type GlyphName = 'plus' | 'minus' | 'check' | 'close' | 'chevronRight' | 'exclamation' | 'info' | 'dot' | 'camera';
 export type GlyphSize = 16 | 20 | 24;
 
 export const GLYPH_NAMES: readonly GlyphName[] = [
@@ -19,6 +19,7 @@ export const GLYPH_NAMES: readonly GlyphName[] = [
   'exclamation',
   'info',
   'dot',
+  'camera',
 ];
 
 const STROKE = 2;
@@ -102,6 +103,16 @@ function parts(name: GlyphName, size: number, c: string): ViewStyle[] {
     case 'info': {
       const stem = Math.round(size * 0.4);
       return [point(size, c, -size * 0.28), bar(size, stem, c, { horizontal: false, dy: size * 0.12 })];
+    }
+    case 'camera': {
+      const lens = Math.round(size * 0.35);
+      const bodyTop = Math.round(size * 0.24);
+      const bodyHeight = Math.round(size * 0.62);
+      return [
+        { position: 'absolute', left: size * 0.32, top: bodyTop - STROKE, width: size * 0.36, height: STROKE, backgroundColor: c },
+        { position: 'absolute', left: size * 0.05, top: bodyTop, width: size * 0.9, height: bodyHeight, borderWidth: STROKE, borderRadius: STROKE * 2, borderColor: c },
+        { position: 'absolute', left: (size - lens) / 2, top: bodyTop + (bodyHeight - lens) / 2, width: lens, height: lens, borderWidth: STROKE, borderRadius: lens / 2, borderColor: c },
+      ];
     }
     case 'dot': {
       const d = Math.round((size * 5) / 8); // 10dp in the 16dp box
