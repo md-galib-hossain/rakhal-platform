@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { PlatformAdminRole } from '@prisma/client';
-import { createTestApp, TestContext } from './utils/e2e';
+import { createTestApp, TestContext, purgeTestAccounts } from './utils/e2e';
 import { currentTotpCode } from './utils/totp';
 import { purgeAdminAudit } from './utils/admin-audit';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
@@ -80,8 +80,7 @@ describe('Admin analytics + exports (e2e)', () => {
     await prisma.farmSubscription
       .deleteMany({ where: { farmId } })
       .catch(() => undefined);
-    await prisma.farm.delete({ where: { id: farmId } }).catch(() => undefined);
-    await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
+    await purgeTestAccounts(prisma, { userIds: [userId], farmIds: [farmId] });
     for (const id of adminIds) {
       await purgeAdminAudit(prisma, id);
       await prisma.platformAdmin

@@ -101,37 +101,46 @@ async function deleteTree(
      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace`);
 
   const doomed = new Map<string, Set<string>>();
-  const collect = async (table: string, where: string, ids: string[]) => {
-    const rows = await tx.$queryRawUnsafe<{ ctid: string }[]>(
+  // Rows found but not yet searched for children.
+  const pending = new Map<string, string[]>();
+  const add = (table: string, rows: { ctid: string }[]) => {
+    const set = doomed.get(table) ?? new Set<string>();
+    doomed.set(table, set);
+    for (const { ctid } of rows) {
+      if (set.has(ctid)) continue;
+      set.add(ctid);
+      pending.set(table, [...(pending.get(table) ?? []), ctid]);
+    }
+  };
+  const find = (table: string, where: string, ids: string[]) =>
+    tx.$queryRawUnsafe<{ ctid: string }[]>(
       `SELECT ctid::text AS ctid FROM ${table} WHERE ${where}`,
       ids,
     );
-    const set = doomed.get(table) ?? new Set<string>();
-    const before = set.size;
-    rows.forEach((r) => set.add(r.ctid));
-    doomed.set(table, set);
-    return set.size > before;
-  };
 
-  await collect('"Farm"', `id = ANY($1::text[])`, roots.farms);
-  await collect('"User"', `id = ANY($1::text[])`, roots.users);
+  add('"Farm"', await find('"Farm"', `id = ANY($1::text[])`, roots.farms));
+  add('"User"', await find('"User"', `id = ANY($1::text[])`, roots.users));
 
-  // Columns that carry a farm id without a foreign key.
-  const loose = await tx.$queryRawUnsafe<{ table: string }[]>(`
-    SELECT format('%I', table_name) AS "table" FROM information_schema.columns
+  // Columns that carry a farm id without a foreign key, found in one query.
+  const [{ sql }] = await tx.$queryRawUnsafe<{ sql: string }[]>(`
+    SELECT string_agg(format(
+             'SELECT %L AS "table", ctid::text AS ctid FROM %I WHERE "farmId"::text = ANY($1::text[])',
+             format('%I', table_name), table_name), ' UNION ALL ') AS "sql"
+      FROM information_schema.columns
      WHERE table_schema = 'public' AND column_name = 'farmId'`);
-  for (const { table } of loose) {
-    await collect(table, `"farmId"::text = ANY($1::text[])`, roots.farms);
-  }
+  const loose = await tx.$queryRawUnsafe<{ table: string; ctid: string }[]>(
+    sql,
+    roots.farms,
+  );
+  loose.forEach((row) => add(row.table, [row]));
 
-  for (let grew = true; grew; ) {
-    grew = false;
+  while (pending.size) {
+    const [parent, ctids] = pending.entries().next().value!;
+    pending.delete(parent);
     for (const key of keys) {
-      const parents = doomed.get(key.parent);
       // SET NULL children are kept: they are cleared below.
-      if (!parents?.size || key.onDelete === 'n') continue;
-      const added = await collect(key.child, matches(key), [...parents]);
-      grew = grew || added;
+      if (key.parent !== parent || key.onDelete === 'n') continue;
+      add(key.child, await find(key.child, matches(key), ctids));
     }
   }
 

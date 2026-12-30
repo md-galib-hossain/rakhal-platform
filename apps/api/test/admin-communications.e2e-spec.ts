@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { PlatformAdminRole } from '@prisma/client';
-import { createTestApp, TestContext } from './utils/e2e';
+import { createTestApp, TestContext, purgeTestAccounts } from './utils/e2e';
 import { currentTotpCode } from './utils/totp';
 import { purgeAdminAudit } from './utils/admin-audit';
 import { PrismaService } from '../src/core/database/prisma/prisma.service';
@@ -89,6 +89,7 @@ describe('Admin communications (e2e)', () => {
       await prisma.deviceToken.deleteMany({ where: { userId: id } });
       await prisma.user.delete({ where: { id } }).catch(() => undefined);
     }
+    await purgeTestAccounts(prisma, { userIds, farmIds });
     await ctx.app.close();
   });
 
