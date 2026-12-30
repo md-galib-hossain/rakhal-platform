@@ -4,16 +4,14 @@
  * - Clean white canvas (colors.card) with 1px border separation and zero drop shadows (ADR-007 compliant).
  * - Highlights KPI Bar: Total Animals, Avg Herd AQR, Breeding Ready, Milking Cows.
  * - Horizontal Category Filter Chips: All, Cows, Heifers, Calves, Milking, Dry, Pregnant, Sick, etc.
- * - Modern search bar with loupe icon and clear button.
- * - Actions bar: "+ Add Animal" button, "Filters" drilldown modal with badge, "Groups" drawer modal.
+ * - Actions row (CattleToolbar): expanding search, filters (with badge), groups and add, as icon buttons.
  * - Active dismissible filter pills strip with "Clear all".
  * - Rich Animal Cards with avatar tint, metadata grid, AQR score box, next event banner, and animated accordion.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, ScrollView, SectionList, TextInput, View } from 'react-native';
+import { Alert, Animated, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
@@ -33,7 +31,7 @@ import { CattleBulkDock } from './CattleBulkDock.tsx';
 import { CattleCard } from './CattleCard.tsx';
 import { CattleFilterSheet } from './CattleFilterSheet.tsx';
 import { CattleHighlightsBar, CattleCategoryChips } from './CattleHighlightsBar.tsx';
-import { FilterIcon, SearchIcon } from './CattleIcons.tsx';
+import { CattleToolbar } from './CattleToolbar.tsx';
 import { AqrSheet } from '../scoreboard/AqrSheet.tsx';
 import { UpcomingEventsSheet } from './UpcomingEventsSheet.tsx';
 import {
@@ -77,6 +75,8 @@ export function CattleList({
 
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchProgress] = useState(() => new Animated.Value(0));
   const [selectedCategory, setSelectedCategory] = useState<CattleCategoryChipKey>(
     () => parseCategoryFilter(initialFilter) ?? 'ALL',
   );
@@ -291,156 +291,21 @@ export function CattleList({
           onSelectCategory={setSelectedCategory}
         />
 
-        {/* 2. Single Row: Search + Filters + Groups + Add. At large font the buttons wrap instead of squeezing the search box. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          {/* Search Input Bar */}
-          <View
-            style={{
-              flex: 1,
-              minWidth: 100,
-              flexDirection: 'row',
-              alignItems: 'center',
-              minHeight: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              paddingLeft: tokens.spacing.sm,
-              paddingRight: tokens.spacing.xs,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: tokens.radius.md,
-              gap: tokens.spacing.xs,
-            }}
-          >
-            <SearchIcon size={16} color={colors.mutedForeground} />
-            <TextInput
-              testID="cattle-search"
-              value={localSearch}
-              onChangeText={onSearchChange}
-              placeholder={t('cattle.search.placeholder')}
-              placeholderTextColor={colors.mutedForeground}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              style={{
-                flex: 1,
-                color: colors.foreground,
-                fontSize: 13,
-                paddingVertical: tokens.spacing.xs,
-                paddingRight: localSearch.length > 0 ? 28 : 4,
-              }}
-            />
-            {localSearch.length > 0 ? (
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                pressedStyle="overlay"
-                onPress={clearSearch}
-                testID="cattle-search-clear"
-                hitSlop={tokens.spacing.xs}
-                style={{
-                  position: 'absolute',
-                  right: 8,
-                  width: 28,
-                  height: 28,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Glyph name="close" size={16} color="mutedForeground" />
-              </PressableSurface>
-            ) : null}
-          </View>
-
-          {/* Filters Button */}
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('cattle.actions.openFilters')}
-            pressedStyle="overlay"
-            onPress={() => setFilterSheetOpen(true)}
-            testID="cattle-filters-button"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: tokens.touchTarget.min,
-              minHeight: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              paddingHorizontal: tokens.spacing.xs + 2,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: activeFilterCount > 0 ? colors.primaryEdge : colors.border,
-              backgroundColor: activeFilterCount > 0 ? colors.successTint : colors.card,
-              position: 'relative',
-              flexShrink: 0,
-            }}
-          >
-            <FilterIcon size={18} color={activeFilterCount > 0 ? colors.primary : colors.foreground} />
-            {activeFilterCount > 0 ? (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  backgroundColor: colors.primary,
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 3,
-                }}
-              >
-                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                  {activeFilterCount}
-                </Text>
-              </View>
-            ) : null}
-          </PressableSurface>
-
-          {/* Animal Groups Button */}
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('cattle.actions.openGroups')}
-            pressedStyle="overlay"
-            onPress={() => setGroupsSheetOpen(true)}
-            testID="cattle-groups-button"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minHeight: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              paddingHorizontal: tokens.spacing.sm,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: filterState.animalGroupId ? colors.primaryEdge : colors.border,
-              backgroundColor: filterState.animalGroupId ? colors.successTint : colors.card,
-              gap: 4,
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              role="body"
-              color={filterState.animalGroupId ? 'primary' : 'foreground'}
-              style={{ fontSize: 13, fontWeight: filterState.animalGroupId ? '700' : '600' }}
-              numberOfLines={1}
-            >
-              {t('cattle.actions.openGroups')}
-            </Text>
-          </PressableSurface>
-
-          <Button
-            label={t('cattle.actions.addAnimalShort')}
-            accessibilityLabel={t('cattle.actions.addAnimal')}
-            leadingIcon="plus"
-            variant="primary"
-            size="md"
-            fullWidth={false}
-            onPress={handleAddAnimalPress}
-            testID="cattle-add-animal-btn"
-          />
-        </View>
+        {/* 2. Search, Filters, Groups and Add as equal icon buttons */}
+        <CattleToolbar
+          searchOpen={searchOpen}
+          progress={searchProgress}
+          search={localSearch}
+          onOpenSearch={() => setSearchOpen(true)}
+          onCloseSearch={() => setSearchOpen(false)}
+          onSearchChange={onSearchChange}
+          onClearSearch={clearSearch}
+          activeFilterCount={activeFilterCount}
+          onOpenFilters={() => setFilterSheetOpen(true)}
+          groupActive={Boolean(filterState.animalGroupId)}
+          onOpenGroups={() => setGroupsSheetOpen(true)}
+          onAddAnimal={handleAddAnimalPress}
+        />
 
         {/* Active Filter Dismissible Chips Row */}
         {activeFilterCount > 0 ? (
@@ -659,6 +524,8 @@ export function CattleList({
       displayedItems.length,
       status,
       localSearch,
+      searchOpen,
+      searchProgress,
       onSearchChange,
       clearSearch,
       activeFilterCount,
@@ -743,6 +610,8 @@ export function CattleList({
         }
         renderSectionHeader={renderStickyControls}
         stickySectionHeadersEnabled={true}
+        // A button next to the open search must work on the first tap, with the keyboard up.
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingBottom: selectedIds.size > 0 ? 80 + insets.bottom : tokens.spacing.md,
           backgroundColor: colors.card,
