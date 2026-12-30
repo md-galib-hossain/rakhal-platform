@@ -91,6 +91,15 @@ export const en = {
   'auth.field.password': 'Password',
   'auth.password.show': 'Show password',
   'auth.password.hide': 'Hide password',
+  'auth.google.continue': 'Continue with Google',
+  'auth.google.error.usePassword':
+    'For this email, sign in with your password. If you do not remember it, use "Forgot password?".',
+  'auth.google.error.unavailable':
+    'Google sign-in is not available right now. Sign in with your password.',
+  'auth.google.error.failed':
+    'Google sign-in did not work. Try again, or sign in with your password.',
+  'auth.google.error.playServices':
+    'Google Play services is missing or out of date on this phone. Sign in with your password.',
   'auth.submit': 'Sign in',
   'auth.forgotPassword.submit': 'Send reset link',
   'auth.forgotPassword.backToLogin': 'Back to sign in',
@@ -3932,6 +3941,15 @@ export const bn: Record<MessageKey, string> = {
   'auth.field.password': 'পাসওয়ার্ড',
   'auth.password.show': 'পাসওয়ার্ড দেখান',
   'auth.password.hide': 'পাসওয়ার্ড লুকান',
+  'auth.google.continue': 'Google দিয়ে চালিয়ে যান',
+  'auth.google.error.usePassword':
+    'এই ইমেইলের জন্য পাসওয়ার্ড দিয়ে সাইন ইন করুন। মনে না থাকলে "পাসওয়ার্ড ভুলে গেছেন?" ব্যবহার করুন।',
+  'auth.google.error.unavailable':
+    'এখন Google দিয়ে সাইন ইন করা যাচ্ছে না। পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
+  'auth.google.error.failed':
+    'Google দিয়ে সাইন ইন হয়নি। আবার চেষ্টা করুন, অথবা পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
+  'auth.google.error.playServices':
+    'এই ফোনে Google Play services নেই বা পুরোনো। পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
   'auth.submit': 'সাইন ইন করুন',
   'auth.forgotPassword.submit': 'রিসেট লিংক পাঠান',
   'auth.forgotPassword.backToLogin': 'লগইনে ফিরে যান',

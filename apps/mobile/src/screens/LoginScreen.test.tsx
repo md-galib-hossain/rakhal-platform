@@ -1,9 +1,19 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { fail, fakeApi, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { LoginScreen } from './LoginScreen.tsx';
+import type { GoogleTokenResult } from '../auth/google-native.ts';
+
+const mockGoogle = {
+  available: false,
+  request: jest.fn<() => Promise<GoogleTokenResult>>(),
+};
+jest.mock('../auth/google-native.ts', () => ({
+  isGoogleSignInAvailable: () => mockGoogle.available,
+  requestGoogleIdToken: () => mockGoogle.request(),
+}));
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -153,5 +163,82 @@ describe('LoginScreen', () => {
     await open(() => ok({}), null, 'bn');
     expect(screen.getByText('পাসওয়ার্ড', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('আপনার ইমেইল বা ইউজারনেম দিন।')).toBeTruthy();
+  });
+});
+
+describe('LoginScreen: Continue with Google', () => {
+  beforeEach(() => {
+    mockGoogle.available = true;
+    mockGoogle.request.mockReset().mockResolvedValue({ type: 'token', idToken: 'id-token' });
+  });
+  afterEach(() => {
+    mockGoogle.available = false;
+  });
+
+  const google = () => screen.getByTestId('login-google');
+  const press = () =>
+    act(async () => {
+      fireEvent.press(google());
+    });
+  const posts = (api: Awaited<ReturnType<typeof open>>) => api.requests.filter((r) => r.url.endsWith('/auth/google'));
+
+  it('is hidden where Google sign-in cannot work', async () => {
+    mockGoogle.available = false;
+    await open(() => ok({}));
+    expect(screen.queryByTestId('login-google')).toBeNull();
+  });
+
+  it.each([
+    ['en', 'Continue with Google'],
+    ['bn', 'Google দিয়ে চালিয়ে যান'],
+  ] as const)('screen-reader label (%s): a button named after its text', async (locale, label) => {
+    await open(() => ok({}), null, locale);
+    expect(screen.getByRole('button', { name: label })).toBeTruthy();
+  });
+
+  it('posts the ID token as a mobile client and stores the refresh token', async () => {
+    const api = await open((url) => (url.endsWith('/auth/google') ? sessionReply(1, '') : ok({})));
+    await press();
+    await waitFor(() => expect(api.store.peek()).toEqual({ refreshToken: 'refresh-1', farmId: '' }));
+    expect(posts(api)[0]?.body).toEqual({ idToken: 'id-token' });
+    expect(posts(api)[0]?.headers['X-Client']).toBe('mobile');
+  });
+
+  it('says nothing and calls nothing when the chooser is dismissed', async () => {
+    mockGoogle.request.mockResolvedValue({ type: 'cancelled' });
+    const api = await open(() => ok({}));
+    await press();
+    expect(posts(api)).toHaveLength(0);
+    expect(screen.queryByTestId('login-form-error')).toBeNull();
+  });
+
+  it.each([
+    ['noPlayServices', /Google Play services is missing/],
+    ['network', /No internet connection/],
+    ['failed', /Google sign-in did not work/],
+  ] as const)('explains a %s failure from the phone', async (type, pattern) => {
+    mockGoogle.request.mockResolvedValue({ type });
+    await open(() => ok({}));
+    await press();
+    expect(await screen.findByTestId('login-form-error')).toHaveTextContent(pattern);
+  });
+
+  it.each([
+    ['409', fail(409, 'use password'), /sign in with your password/],
+    ['404', fail(404, 'not configured'), /not available right now/],
+    ['401', fail(401, 'Invalid credentials'), /Google sign-in did not work/],
+    ['offline', 'network' as const, /No internet connection/],
+  ])('explains a server %s', async (_name, reply, pattern) => {
+    await open((url) => (url.endsWith('/auth/google') ? reply : ok({})));
+    await press();
+    expect(await screen.findByTestId('login-form-error')).toHaveTextContent(pattern);
+  });
+
+  it('opens one chooser for two quick taps', async () => {
+    mockGoogle.request.mockReturnValue(new Promise(() => undefined));
+    await open(() => ok({}));
+    await press();
+    await press();
+    expect(mockGoogle.request).toHaveBeenCalledTimes(1);
   });
 });

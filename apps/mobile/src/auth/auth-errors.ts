@@ -32,3 +32,16 @@ const KEYS: Readonly<Record<AuthErrorKind, MessageKey>> = {
 export function authErrorMessageKey(error: unknown): MessageKey {
   return KEYS[authErrorKind(error)];
 }
+
+/**
+ * `POST /auth/google` failures (ADR-011). Never the password wording: 409 means Google does not host this address, so
+ * the password is the way in; 404 means the server has no Google client configured.
+ */
+export function googleAuthErrorMessageKey(error: unknown): MessageKey {
+  if (error instanceof ApiError) {
+    if (error.status === 409) return 'auth.google.error.usePassword';
+    if (error.status === 404) return 'auth.google.error.unavailable';
+    if (error.status === 401 || error.status === 400) return 'auth.google.error.failed';
+  }
+  return authErrorMessageKey(error);
+}

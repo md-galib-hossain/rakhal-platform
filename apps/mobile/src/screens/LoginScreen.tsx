@@ -4,6 +4,8 @@
  * - Validation before the request: identifier required, password >= 8 (the API's minimum) with inline field errors.
  * - Server failures map to distinct plain messages (wrong credentials / locked, too many tries, no network, server
  *   problem); a session the server ended shows "You were signed out" above the form.
+ * - "Continue with Google" (ADR-011) only where the native module and the web client id exist. A cancelled chooser is
+ *   silent; other failures use the same single error line as the password form.
  * - Success needs no navigation code: the AuthGate sees `signedIn` and moves to the farm picker or home.
  * - Language chips on the screen itself: a worker may not have the right language yet when first opening the app.
  */
@@ -19,8 +21,9 @@ import { Button } from '../components/actions/Button.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
 import { Heading, Text } from '../components/primitives/Text.tsx';
-import { authErrorMessageKey } from '../auth/auth-errors.ts';
+import { authErrorMessageKey, googleAuthErrorMessageKey } from '../auth/auth-errors.ts';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { isGoogleSignInAvailable, requestGoogleIdToken } from '../auth/google-native.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -28,9 +31,14 @@ import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 
 const MIN_PASSWORD_LENGTH = 8;
 const LOCALES: readonly Locale[] = ['bn', 'en'];
+const GOOGLE_FAILURES = {
+  noPlayServices: 'auth.google.error.playServices',
+  network: 'auth.error.network',
+  failed: 'auth.google.error.failed',
+} as const;
 
 export function LoginScreen() {
-  const { signIn, expired } = useAuth();
+  const { signIn, signInWithGoogle, expired } = useAuth();
   const { t, locale, setLocale } = useLocale();
   const { tokens, colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -39,6 +47,9 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  // A ref, not the state: a second tap can arrive before the re-render.
+  const googleRunning = useRef(false);
   // Errors are kept as message KEYS and translated when rendered, so they follow a language switch on the same screen.
   const [identifierError, setIdentifierError] = useState<MessageKey | undefined>();
   const [passwordError, setPasswordError] = useState<MessageKey | undefined>();
@@ -46,7 +57,7 @@ export function LoginScreen() {
   const passwordRef = useRef<TextInputInstance | null>(null);
 
   async function submit() {
-    if (submitting) return;
+    if (submitting || googleRunning.current) return;
     const trimmed = identifier.trim();
     const idError = trimmed === '' ? 'auth.error.identifierRequired' : undefined;
     const pwError = password.length < MIN_PASSWORD_LENGTH ? 'auth.error.passwordShort' : undefined;
@@ -61,6 +72,23 @@ export function LoginScreen() {
     } catch (error) {
       setFormError(authErrorMessageKey(error));
       setSubmitting(false);
+    }
+  }
+
+  async function continueWithGoogle() {
+    if (submitting || googleRunning.current) return;
+    googleRunning.current = true;
+    setGoogleBusy(true);
+    setFormError(undefined);
+    try {
+      const result = await requestGoogleIdToken();
+      if (result.type === 'token') await signInWithGoogle(result.idToken);
+      else if (result.type !== 'cancelled') setFormError(GOOGLE_FAILURES[result.type]);
+    } catch (error) {
+      setFormError(googleAuthErrorMessageKey(error));
+    } finally {
+      googleRunning.current = false;
+      setGoogleBusy(false);
     }
   }
 
@@ -163,7 +191,19 @@ export function LoginScreen() {
           </View>
         ) : null}
 
-        <Button label={t('auth.submit')} onPress={() => void submit()} loading={submitting} testID="login-submit" />
+        <Button label={t('auth.submit')} onPress={() => void submit()} loading={submitting} disabled={googleBusy} testID="login-submit" />
+
+        {isGoogleSignInAvailable() ? (
+          <Button
+            label={t('auth.google.continue')}
+            variant="secondary"
+            size="lg"
+            onPress={() => void continueWithGoogle()}
+            loading={googleBusy}
+            disabled={submitting}
+            testID="login-google"
+          />
+        ) : null}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: tokens.spacing.xs, marginTop: tokens.spacing.xs }}>
           <Text role="caption" color="mutedForeground">
