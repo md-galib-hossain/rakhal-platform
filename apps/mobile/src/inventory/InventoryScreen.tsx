@@ -12,7 +12,7 @@
  * link cannot reach the screen without it. ADR-007: no shadows; rows are bordered `card` surfaces.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
+import { RefreshControl, SectionList, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -20,10 +20,8 @@ import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
-import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
-import { FilterIcon, SearchIcon } from '../cattle/CattleIcons.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import type { Formatters } from '../i18n/formatters.ts';
 import { TABS } from '../navigation/nav-config.ts';
@@ -71,6 +69,7 @@ import { InventoryDetailSheet, InventoryFilterSheet } from './InventorySheets.ts
 import { EMPTY_FILTERS, activeFilterCount, type InventoryFilters } from './inventory-query.ts';
 import { shouldStack } from '../components/internal/layout-rules.ts';
 import { useInventoryScreen } from './useInventoryScreen.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 const INVENTORY_PERMISSION = TABS.find((tab) => tab.key === 'inventory')?.permission ?? 'inventory.read';
 type Translate = TranslateFn;
@@ -351,6 +350,7 @@ function InventoryContent() {
   const [category, setCategory] = useState<InventoryCategoryKey>(DEFAULT_CATEGORY);
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [filters, setFilters] = useState<InventoryFilters>(EMPTY_FILTERS);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [detail, setDetail] = useState<SheetContent | null>(null);
@@ -513,6 +513,7 @@ function InventoryContent() {
     // term, or a hidden leftover leaks into the next list's query (and Milk's whitelist DTO 400s
     // on `search`). Clear both the input and the debounced value.
     setCategory(key);
+    searchState.setOpen(false);
     setLocalSearch('');
     setSearch('');
     setDetail(null);
@@ -548,178 +549,63 @@ function InventoryContent() {
         zIndex: 10,
       }}
     >
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: tokens.spacing.xs + 2,
-          justifyContent: 'flex-end',
-        }}
-      >
-        {cfg.searchable ? (
-          <View
-            style={{
-              flex: 1,
-              minWidth: 140,
-              flexDirection: 'row',
-              alignItems: 'center',
-              minHeight: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              paddingLeft: tokens.spacing.sm,
-              paddingRight: tokens.spacing.xs,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: tokens.radius.md,
-              gap: tokens.spacing.xs,
-            }}
-          >
-            <SearchIcon size={16} color={colors.mutedForeground} />
-            <TextInput
-              testID="inventory-search"
-              value={localSearch}
-              onChangeText={onSearchChange}
-              placeholder={t('inventory.search.placeholder', { category: t(cfg.labelKey) })}
-              placeholderTextColor={colors.mutedForeground}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              style={{
-                flex: 1,
-                color: colors.foreground,
-                fontSize: 13,
-                paddingVertical: tokens.spacing.xs,
-                paddingRight: localSearch.length > 0 ? 28 : 4,
-              }}
-            />
-            {localSearch.length > 0 ? (
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel={t('inventory.a11y.clearSearch')}
-                pressedStyle="overlay"
-                onPress={clearSearch}
-                testID="inventory-search-clear"
-                hitSlop={tokens.spacing.xs}
-                style={{
-                  position: 'absolute',
-                  right: 8,
-                  width: 28,
-                  height: 28,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Glyph name="close" size={16} color="mutedForeground" />
-              </PressableSurface>
-            ) : null}
-          </View>
-        ) : null}
-        {cfg.filterable ? (
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('inventory.filters.open')}
-            pressedStyle="overlay"
-            onPress={() => setFilterSheetOpen(true)}
-            testID="inventory-filters-button"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: tokens.touchTarget.min,
-              minHeight: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              paddingHorizontal: tokens.spacing.xs + 2,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-              backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
-              position: 'relative',
-              flexShrink: 0,
-            }}
-          >
-            <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
-            {filterCount > 0 ? (
-              <View
-                testID="inventory-filter-count"
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  backgroundColor: colors.primary,
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 3,
-                }}
-              >
-                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                  {filterCount}
-                </Text>
-              </View>
-            ) : null}
-          </PressableSurface>
-        ) : null}
-        {canCreate && (category === 'medicine' || category === 'feed' || category === 'equipment') ? (
-          <Button
-            label={t(
-              category === 'medicine'
-                ? 'inventory.form.addTitle'
-                : category === 'feed'
-                  ? 'inventory.form.addFeedTitle'
-                  : 'inventory.form.addEquipmentTitle',
-            )}
-            leadingIcon="plus"
-            variant="primary"
-            size="md"
-            fullWidth={false}
-            onPress={() => {
-              if (category === 'medicine') setFormTarget({ mode: 'create' });
-              else if (category === 'feed') setFeedFormTarget({ mode: 'create' });
-              else setEquipmentFormTarget({ mode: 'create' });
-            }}
-            testID={
-              category === 'medicine'
-                ? 'inventory-add-medicine'
-                : category === 'feed'
-                  ? 'inventory-add-feed'
-                  : 'inventory-add-equipment'
-            }
-          />
-        ) : null}
-        {/* Milk tab has no search field (its list DTO rejects one) — the gated Add-tank button
-            sits right of the filter button in this row (T-20261207-galib-07). */}
-        {cfg.key === 'milk' && canCreate ? (
-          <Button
-            label={t('inventory.milk.form.addTitle')}
-            leadingIcon="plus"
-            variant="secondary"
-            size="md"
-            fullWidth={false}
-            onPress={() => setMilkFormTarget({ mode: 'create' })}
-            testID="inventory-milk-add-tank"
-          />
-        ) : null}
-        {/* Semen empty-tanks control (owner bug 2026-12-08): the Add-tank action lived on the
-            TANKS heading, which only renders when tanks exist — with 0 tanks (with or without
-            batches) there was no Add-tank anywhere. The controls row takes it while the tanks
-            list is empty (same TankFormSheet `mode: 'create'` the heading uses); when tanks
-            exist the heading Add stays and this row button is NOT duplicated. */}
-        {cfg.key === 'semen' && canCreate && data.semenTanks.length === 0 ? (
-          <Button
-            label={t('inventory.semen.form.addTankTitle')}
-            leadingIcon="plus"
-            variant="secondary"
-            size="md"
-            fullWidth={false}
-            onPress={() => setTankFormTarget({ mode: 'create' })}
-            testID="inventory-add-tank"
-          />
-        ) : null}
-      </View>
+      {/* Semen: the row carries Add tank only while there are no tanks; otherwise the Tanks heading has it. */}
+      <ListToolbar
+        search={
+          cfg.searchable
+            ? {
+              state: searchState,
+              value: localSearch,
+              onChange: onSearchChange,
+              onClear: clearSearch,
+              placeholder: t('inventory.search.placeholder', { category: t(cfg.labelKey) }),
+              label: t('inventory.search.placeholder', { category: t(cfg.labelKey) }),
+              testID: 'inventory-search',
+              }
+            : null
+        }
+        actions={[
+          cfg.filterable && {
+            icon: 'filter',
+            label: t('inventory.filters.open'),
+            testID: 'inventory-filters-button',
+            onPress: () => setFilterSheetOpen(true),
+            active: filterCount > 0,
+            badge: filterCount > 0 ? String(filterCount) : null,
+            badgeTestID: 'inventory-filter-count',
+          },
+          canCreate && category === 'medicine' && {
+            icon: 'add',
+            label: t('inventory.form.addTitle'),
+            testID: 'inventory-add-medicine',
+            onPress: () => setFormTarget({ mode: 'create' }),
+          },
+          canCreate && category === 'feed' && {
+            icon: 'add',
+            label: t('inventory.form.addFeedTitle'),
+            testID: 'inventory-add-feed',
+            onPress: () => setFeedFormTarget({ mode: 'create' }),
+          },
+          canCreate && category === 'equipment' && {
+            icon: 'add',
+            label: t('inventory.form.addEquipmentTitle'),
+            testID: 'inventory-add-equipment',
+            onPress: () => setEquipmentFormTarget({ mode: 'create' }),
+          },
+          cfg.key === 'milk' && canCreate && {
+            icon: 'add',
+            label: t('inventory.milk.form.addTitle'),
+            testID: 'inventory-milk-add-tank',
+            onPress: () => setMilkFormTarget({ mode: 'create' }),
+          },
+          cfg.key === 'semen' && canCreate && data.semenTanks.length === 0 && {
+            icon: 'add',
+            label: t('inventory.semen.form.addTankTitle'),
+            testID: 'inventory-add-tank',
+            onPress: () => setTankFormTarget({ mode: 'create' }),
+          },
+        ]}
+      />
       {extra ?? null}
       {/* Soft foggy vignette under the sticky block (ADR-007 compliant: zero drop shadows) —
           same SVG gradient as CattleList.tsx:644-665, canvas colour. */}
@@ -1009,59 +895,49 @@ function InventoryContent() {
         : category === 'feed'
           ? data.feed
           : data.equipment;
-    if (rows.length === 0) {
-      // Empty tab (owner bug 2026-12-08): the controls lived only on the SectionList header,
-      // so with 0 rows the EmptyState rendered alone — no search, filter or Add. They render
-      // in-flow above the empty state instead (sticky only matters with content to scroll).
-      body = (
-        <View style={{ flex: 1 }}>
-          {renderStickyControls()}
-          {emptyBody}
-        </View>
-      );
-    } else {
-      body = (
-        <SectionList<MedicineRow | FeedRow | EquipmentRow, { key: string; data: (MedicineRow | FeedRow | EquipmentRow)[] }>
-          testID={`inventory-list-${category}`}
-          sections={[{ key: 'items', data: rows }]}
-          renderSectionHeader={() => renderStickyControls()}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
-          ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
-          stickySectionHeadersEnabled
-          SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
-          refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
-          ListFooterComponent={loadMoreFooter}
-          renderItem={({ item }) => {
-            if (category === 'medicine') {
-              const row = item as MedicineRow;
-              return (
-                <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                  <MedicineCard
-                    row={row}
-                    onOpen={(m) => openDetailSheet(buildMedicineDetail(m, t, format), { medicine: m })}
-                  />
-                </View>
-              );
-            }
-            if (category === 'feed') {
-              const row = item as FeedRow;
-              return (
-                <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                  <FeedCard row={row} onOpen={(f) => openDetailSheet(buildFeedDetail(f, t, format), { feed: f })} />
-                </View>
-              );
-            }
-            const row = item as EquipmentRow;
+    body = (
+      <SectionList<MedicineRow | FeedRow | EquipmentRow, { key: string; data: (MedicineRow | FeedRow | EquipmentRow)[] }>
+        testID={`inventory-list-${category}`}
+        sections={[{ key: 'items', data: rows }]}
+        renderSectionHeader={() => renderStickyControls()}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ paddingBottom: tokens.spacing.md, backgroundColor: colors.card }}
+        ItemSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+        stickySectionHeadersEnabled
+        SectionSeparatorComponent={() => <View style={{ height: tokens.spacing.sm }} />}
+        refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
+        // Empty stays inside the list: swapping the list out would remount the search box and drop its focus.
+        ListFooterComponent={rows.length === 0 ? <>{emptyBody}</> : loadMoreFooter}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => {
+          if (category === 'medicine') {
+            const row = item as MedicineRow;
             return (
               <View style={{ paddingHorizontal: tokens.spacing.md }}>
-                <EquipmentCard row={row} onOpen={(e) => openDetailSheet(buildEquipmentDetail(e, t, format), { equipment: e })} />
+                <MedicineCard
+                  row={row}
+                  onOpen={(m) => openDetailSheet(buildMedicineDetail(m, t, format), { medicine: m })}
+                />
               </View>
             );
-          }}
-        />
-      );
-    }
+          }
+          if (category === 'feed') {
+            const row = item as FeedRow;
+            return (
+              <View style={{ paddingHorizontal: tokens.spacing.md }}>
+                <FeedCard row={row} onOpen={(f) => openDetailSheet(buildFeedDetail(f, t, format), { feed: f })} />
+              </View>
+            );
+          }
+          const row = item as EquipmentRow;
+          return (
+            <View style={{ paddingHorizontal: tokens.spacing.md }}>
+              <EquipmentCard row={row} onOpen={(e) => openDetailSheet(buildEquipmentDetail(e, t, format), { equipment: e })} />
+            </View>
+          );
+        }}
+      />
+    );
   }
 
   return (

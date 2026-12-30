@@ -13,7 +13,6 @@ import { ConfirmSheet } from '../../components/feedback/ConfirmSheet.tsx';
 import { EmptyState, ErrorState } from '../../components/feedback/StateMessage.tsx';
 import { useToast } from '../../components/feedback/Toast.tsx';
 import { FilterChips } from '../../components/forms/FilterChips.tsx';
-import { SearchField } from '../../components/forms/SearchField.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
@@ -28,6 +27,7 @@ import { PlanDetailSheet } from './PlanDetailSheet.tsx';
 import { PlanFormSheet } from './PlanFormSheet.tsx';
 import { CATEGORY_KEYS, KIND_KEYS, PLAN_KINDS, type HealthPlan, type PlanKindFilter } from './plans-model.ts';
 import { useHealthPlans } from './useHealthPlans.ts';
+import { ListToolbar, useToolbarSearch } from '../../components/actions/ListToolbar.tsx';
 
 const FOG_HEIGHT = 16;
 const PERMISSION = TABS.find((tab) => tab.key === 'healthPlans')?.permission ?? 'healthcare.read';
@@ -54,6 +54,7 @@ function HealthPlansContent() {
   const [kind, setKind] = useState<PlanKindFilter>('ALL');
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [open, setOpen] = useState<Open>(null);
   const [deleting, setDeleting] = useState(false);
   const deletingRef = useRef(false);
@@ -95,30 +96,31 @@ function HealthPlansContent() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="plans-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <SearchField
-              value={localSearch}
-              onChangeText={(text) => {
-                setLocalSearch(text);
-                if (!text.trim()) setSearch('');
-              }}
-              placeholder={t('healthPlans.search')}
-              testID="plans-search"
-            />
-          </View>
-          {canCreate ? (
-            <Button
-              label={t('healthPlans.new')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setOpen({ mode: 'create' })}
-              testID="plans-add"
-            />
-          ) : null}
-        </View>
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+            onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+            placeholder: t('healthPlans.search'),
+            label: t('healthPlans.search'),
+            testID: 'plans-search',
+          }}
+          actions={[
+            canCreate && {
+              icon: 'add',
+              label: t('healthPlans.new'),
+              testID: 'plans-add',
+              onPress: () => setOpen({ mode: 'create' }),
+            },
+          ]}
+        />
         <FilterChips
           options={PLAN_KINDS.map((key) => ({ key, label: t(KIND_KEYS[key]), testID: `plans-kind-${key}` }))}
           selected={kind}

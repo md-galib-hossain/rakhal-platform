@@ -28,13 +28,12 @@
  * 6. ADR-007 compliant: strictly zero drop shadows, 1px border and token fills only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, SectionList, TextInput, useWindowDimensions, View } from 'react-native';
+import { PanResponder, SectionList, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { EmptyState } from '../components/feedback/StateMessage.tsx';
-import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../components/picker/DatePickerSheet.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -45,7 +44,6 @@ import { can } from '../permissions/can.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useScrollToFocused } from '../components/internal/KeyboardRoom.tsx';
 import { CalendarIcon } from './CalendarIcon.tsx';
-import { FilterIcon } from './FilterIcon.tsx';
 import { MilkAnalyticsView } from './MilkAnalyticsView.tsx';
 import { MilkCowCard } from './MilkCowCard.tsx';
 import {
@@ -61,10 +59,10 @@ import {
   type MilkCowRow,
   type MilkSession,
 } from './milk-model.ts';
-import { SearchIcon } from './SearchIcon.tsx';
 import { SessionConfigSheet } from './SessionConfigSheet.tsx';
 import { TankSelectorSheet } from './TankSelectorSheet.tsx';
 import { useMilkScreen } from './useMilkScreen.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 export function MilkScreenContent() {
   const { colors, tokens } = useTheme();
@@ -115,6 +113,7 @@ export function MilkScreenContent() {
 
   // Local search state with 200ms debounce
   const [localSearch, setLocalSearch] = useState(search);
+  const searchState = useToolbarSearch(search);
 
   useEffect(() => {
     setLocalSearch(search);
@@ -573,99 +572,28 @@ export function MilkScreenContent() {
           })}
         </View>
 
-        {/* 4. Search Input + Filter Button */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-          {/* Search Input */}
-          <View
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              minHeight: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              paddingLeft: tokens.spacing.sm,
-              paddingRight: tokens.spacing.xs,
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: tokens.radius.md,
-              gap: tokens.spacing.xs,
-              position: 'relative',
-            }}
-          >
-            <SearchIcon size={16} color={colors.mutedForeground} />
-            <TextInput
-              testID="milk-search"
-              value={localSearch}
-              onChangeText={setLocalSearch}
-              placeholder={t('cattle.search.placeholder')}
-              placeholderTextColor={colors.mutedForeground}
-              style={{
-                flex: 1,
-                color: colors.foreground,
-                fontSize: 13,
-                paddingVertical: tokens.spacing.xs,
-                paddingRight: 28,
-              }}
-            />
-            {localSearch.length > 0 ? (
-              <PressableSurface
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                pressedStyle="overlay"
-                onPress={clearSearch}
-                style={{
-                  position: 'absolute',
-                  right: 8,
-                  width: 28,
-                  height: 28,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Glyph name="close" size={16} color="mutedForeground" />
-              </PressableSurface>
-            ) : null}
-          </View>
-
-          {/* Dedicated Filter Button [ 🎚️ ] */}
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('milk.filterTitle')}
-            pressedStyle="overlay"
-            onPress={() => setFilterSheetVisible(true)}
-            testID="milk-filter-button"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: tokens.touchTarget.min,
-              minHeight: tokens.touchTarget.min,
-              paddingHorizontal: tokens.spacing.xs + 2,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: hasActiveFilters ? colors.primary : colors.border,
-              backgroundColor: colors.card,
-              position: 'relative',
-            }}
-          >
-            <FilterIcon size={18} color={hasActiveFilters ? colors.primary : colors.mutedForeground} />
-            {hasActiveFilters ? (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  right: 8,
-                  width: 6,
-                  height: 6,
-                  borderRadius: tokens.radius.full,
-                  backgroundColor: colors.primary,
-                }}
-              />
-            ) : null}
-          </PressableSurface>
-        </View>
+        {/* 4. Search and filter */}
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: setLocalSearch,
+            onClear: clearSearch,
+            placeholder: t('cattle.search.placeholder'),
+            label: t('cattle.search.placeholder'),
+            testID: 'milk-search',
+          }}
+          actions={[
+            {
+              icon: 'filter',
+              label: t('milk.filterTitle'),
+              testID: 'milk-filter-button',
+              onPress: () => setFilterSheetVisible(true),
+              active: hasActiveFilters,
+              badge: hasActiveFilters ? true : null,
+            },
+          ]}
+        />
 
         {/* Hidden test-accessible trigger */}
         {canManageSessions ? (
@@ -690,6 +618,7 @@ export function MilkScreenContent() {
       sessionHasYield,
       t,
       localSearch,
+      searchState,
       clearSearch,
       hasActiveFilters,
       renderSessionIcon,

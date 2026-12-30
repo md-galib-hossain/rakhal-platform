@@ -8,16 +8,13 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
 import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
-import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { TABS } from '../navigation/nav-config.ts';
@@ -32,6 +29,7 @@ import { ReportSicknessSheet } from './ReportSicknessSheet.tsx';
 import { RoundsSheet } from './RoundsSheet.tsx';
 import { SickBayCard } from './SickBayCard.tsx';
 import { useHealthScreen } from './useHealthScreen.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 const FOG_HEIGHT = 16;
 const HEALTH_PERMISSION = TABS.find((tab) => tab.key === 'health')?.permission ?? 'healthcare.read';
@@ -55,6 +53,7 @@ function HealthContent() {
   const [priority, setPriority] = useState<HealthPriority | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [filterOpen, setFilterOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [openCase, setOpenCase] = useState<string | null>(null);
@@ -104,51 +103,38 @@ function HealthContent() {
         }}
       >
         {/* Wraps so "Report sickness" drops under the search at large font or in Bangla. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <SearchField
-              value={localSearch}
-              onChangeText={(text) => {
-                setLocalSearch(text);
-                if (!text.trim()) setSearch('');
-              }}
-              placeholder={t('health.search')}
-              testID="health-search"
-            />
-          </View>
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={
-              priority ? t('health.filter.openWith', { priority: t(PRIORITY_KEYS[priority]) }) : t('health.filter.open')
-            }
-            pressedStyle="overlay"
-            onPress={() => setFilterOpen(true)}
-            testID="health-filter-button"
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: priority ? colors.primaryEdge : colors.border,
-              backgroundColor: priority ? colors.successTint : colors.card,
-            }}
-          >
-            <FilterIcon size={18} color={priority ? colors.primary : colors.foreground} />
-          </PressableSurface>
-          {canReport ? (
-            <Button
-              label={t('health.report.open')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setReportOpen(true)}
-              testID="health-add"
-            />
-          ) : null}
-        </View>
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+            onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+            placeholder: t('health.search'),
+            label: t('health.search'),
+            testID: 'health-search',
+          }}
+          actions={[
+            {
+              icon: 'filter',
+              label: priority ? t('health.filter.openWith', { priority: t(PRIORITY_KEYS[priority]) }) : t('health.filter.open'),
+              testID: 'health-filter-button',
+              onPress: () => setFilterOpen(true),
+              active: Boolean(priority),
+            },
+            canReport && {
+              icon: 'add',
+              label: t('health.report.open'),
+              testID: 'health-add',
+              onPress: () => setReportOpen(true),
+            },
+          ]}
+        />
         <FilterChips
           options={STATUS_FILTERS.map((key) => ({ key, label: t(STATUS_FILTER_KEYS[key]), testID: `health-status-${key}` }))}
           selected={status}

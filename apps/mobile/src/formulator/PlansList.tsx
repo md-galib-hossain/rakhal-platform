@@ -10,12 +10,10 @@ import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { FirstRowGap } from '../components/internal/FirstRowGap.tsx';
 import { useAuth } from '../auth/AuthProvider.tsx';
-import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -28,6 +26,7 @@ import { PlanEditorSheet } from './PlanEditorSheet.tsx';
 import { PlanFilterSheet } from './PlanFilterSheet.tsx';
 import { buildPlanQuery, isApplied, toPlanRow, type PlanRow } from './plans-model.ts';
 import { usePagedList } from './usePagedList.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 type Row = { kind: 'controls'; key: 'controls' } | { kind: 'plan'; key: string; plan: PlanRow } | { kind: 'state'; key: 'state' };
 
@@ -45,6 +44,7 @@ export function PlansList() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [editorOpen, setEditorOpen] = useState(false);
   const [selected, setSelected] = useState<PlanRow | null>(null);
 
@@ -75,65 +75,40 @@ export function PlansList() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="plans-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <SearchField
-              value={localSearch}
-              onChangeText={(text) => {
-                setLocalSearch(text);
-                if (!text.trim()) setSearch('');
-              }}
-              placeholder={t('formulator.plans.search')}
-              testID="plans-search"
-            />
-          </View>
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={
-              includeArchived ? `${t('formulator.plans.filter.open')}. ${t('formulator.plans.filter.withArchived')}` : t('formulator.plans.filter.open')
-            }
-            pressedStyle="overlay"
-            onPress={() => setFilterOpen(true)}
-            testID="plans-filter-button"
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: includeArchived ? colors.primaryEdge : colors.border,
-              backgroundColor: includeArchived ? colors.successTint : colors.card,
-              flexShrink: 0,
-            }}
-          >
-            <FilterIcon size={18} color={includeArchived ? colors.primary : colors.foreground} />
-            {includeArchived ? (
-              <View
-                testID="plans-filter-count"
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  backgroundColor: colors.primary,
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 3,
-                }}
-              >
-                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                  {format.numberSafe(1)}
-                </Text>
-              </View>
-            ) : null}
-          </PressableSurface>
-          {canCreate ? (
-            <Button label={t('formulator.plans.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setEditorOpen(true)} testID="plans-new" />
-          ) : null}
-        </View>
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+            onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+            placeholder: t('formulator.plans.search'),
+            label: t('formulator.plans.search'),
+            testID: 'plans-search',
+          }}
+          actions={[
+            {
+              icon: 'filter',
+              label: includeArchived ? `${t('formulator.plans.filter.open')}. ${t('formulator.plans.filter.withArchived')}` : t('formulator.plans.filter.open'),
+              testID: 'plans-filter-button',
+              onPress: () => setFilterOpen(true),
+              active: includeArchived,
+              badge: includeArchived ? format.numberSafe(1) : null,
+              badgeTestID: 'plans-filter-count',
+            },
+            canCreate && {
+              icon: 'add',
+              label: t('formulator.plans.new'),
+              testID: 'plans-new',
+              onPress: () => setEditorOpen(true),
+            },
+          ]}
+        />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
         <Svg width="100%" height={FOG_HEIGHT}>

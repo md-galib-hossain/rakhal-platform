@@ -138,6 +138,12 @@ async function tapUntil(tap: () => void, check: () => void, tries = 4): Promise<
   throw lastError;
 }
 
+/** The search box is closed until its button is pressed. */
+async function openSearch(id: string) {
+  if (!screen.queryByTestId(`${id}-search`)) await fireEvent.press(screen.getByTestId(`${id}-search-open`));
+  return screen.findByTestId(`${id}-search`);
+}
+
 describe('InventoryScreen', () => {
   it('shows the five web categories, medicine first, with the verified list', async () => {
     await open();
@@ -189,7 +195,7 @@ describe('InventoryScreen', () => {
   it('search hits the server search param after the debounce', async () => {
     const { urls } = await open();
     await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
-    fireEvent.changeText(screen.getByTestId('inventory-search'), 'oxy');
+    fireEvent.changeText(await openSearch('inventory'), 'oxy');
     await waitFor(() =>
       expect(urls.some((u) => /\/inventory\/medicines\?.*limit=50/.test(u) && /search=oxy/.test(u))).toBe(true),
       { timeout: 3000 },
@@ -244,7 +250,7 @@ describe('InventoryScreen', () => {
   it('switching category clears the search term (no leaked search param in the next list)', async () => {
     const { urls } = await open();
     await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
-    fireEvent.changeText(screen.getByTestId('inventory-search'), 'oxy');
+    fireEvent.changeText(await openSearch('inventory'), 'oxy');
     await waitFor(
       () => expect(urls.some((u) => /\/inventory\/medicines\?.*search=oxy/.test(u))).toBe(true),
       { timeout: 3000 },
@@ -255,7 +261,7 @@ describe('InventoryScreen', () => {
     expect(feedCall).toBeTruthy();
     expect(feedCall).not.toMatch(/search=/);
     // And the search input itself is empty on the new category (nothing hidden to clear on Milk).
-    expect(screen.getByTestId('inventory-search').props.value ?? '').toBe('');
+    expect((await openSearch('inventory')).props.value ?? '').toBe('');
   });
 
   it('icon-only filter button opens the sheet; picking a status re-queries with it', async () => {
@@ -594,7 +600,7 @@ describe('inventory empty-state controls (T-20261208-galib-06)', () => {
     await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>);
     await waitFor(() => expect(screen.getByTestId('inventory-empty')).toBeTruthy());
     expect(screen.getByTestId('inventory-sticky-controls')).toBeTruthy();
-    expect(screen.getByTestId('inventory-search')).toBeTruthy();
+    expect(screen.getByTestId('inventory-search-open')).toBeTruthy();
     expect(screen.getByTestId('inventory-filters-button')).toBeTruthy();
     expect(screen.getByTestId('inventory-add-medicine')).toBeTruthy();
   });
@@ -619,7 +625,7 @@ describe('inventory empty-state controls (T-20261208-galib-06)', () => {
     expect(screen.getByTestId('inventory-empty')).toBeTruthy();
     expect(screen.getByTestId('inventory-sticky-controls')).toBeTruthy();
     // Semen is searchable but NOT filterable (inventory-model.ts) — search must be there.
-    expect(screen.getByTestId('inventory-search')).toBeTruthy();
+    expect(screen.getByTestId('inventory-search-open')).toBeTruthy();
     // Add batch stays reachable (controls' extra slot), never two Add-tank buttons.
     expect(screen.getByTestId('inventory-add-batch')).toBeTruthy();
     expect(screen.getAllByTestId('inventory-add-tank')).toHaveLength(1);
@@ -658,6 +664,6 @@ describe('inventory empty-state controls (T-20261208-galib-06)', () => {
     expect(screen.getByTestId('inventory-sticky-controls')).toBeTruthy();
     expect(screen.getByTestId('inventory-filters-button')).toBeTruthy();
     // Milk's list DTO rejects `search` — the tab keeps having no search field.
-    expect(screen.queryByTestId('inventory-search')).toBeNull();
+    expect(screen.queryByTestId('inventory-search-open')).toBeNull();
   });
 });
