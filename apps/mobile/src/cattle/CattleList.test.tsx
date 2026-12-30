@@ -69,8 +69,11 @@ describe('CattleList', () => {
     expect(screen.queryByTestId('cattle-row-c2')).toBeNull();
 
     fireEvent.changeText(screen.getByTestId('cattle-search'), 'zzz');
+    const input = screen.getByTestId('cattle-search');
     await waitFor(() => expect(screen.getByTestId('cattle-no-match')).toBeTruthy());
     expect(screen.getByText('Nothing matches "zzz". Check the tag number.')).toBeTruthy();
+    // Same input as before the list emptied: a remount would have dropped focus and the keyboard.
+    expect(screen.getByTestId('cattle-search')).toBe(input);
   });
 
   it('labels the icon buttons, clears the search, then closes it', async () => {

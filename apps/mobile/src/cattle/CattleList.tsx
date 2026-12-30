@@ -554,23 +554,7 @@ export function CattleList({
     content = <ErrorState title={t('cattle.error.title')} message={t('cattle.error.message')} onRetry={reload} testID="cattle-error" />;
   } else if (status === 'loading' || (items.length === 0 && !hasSynced && syncState === 'syncing')) {
     content = <SkeletonList rows={7} />;
-  } else if (items.length === 0 && searching) {
-    content = (
-      <View style={{ gap: tokens.spacing.md }}>
-        <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md }}>
-          {renderHeader()}
-        </View>
-        {renderStickyControls()}
-        <View style={{ paddingHorizontal: tokens.spacing.md }}>
-          <EmptyState
-            testID="cattle-no-match"
-            title={t('cattle.noMatch.title')}
-            description={t('cattle.noMatch.message', { query: search.trim() })}
-          />
-        </View>
-      </View>
-    );
-  } else if (items.length === 0 && !hasSynced) {
+  } else if (items.length === 0 && !searching && !searchOpen && !hasSynced) {
     content = (
       <EmptyState
         testID="cattle-not-downloaded"
@@ -578,24 +562,8 @@ export function CattleList({
         description={t('cattle.notDownloaded.message')}
       />
     );
-  } else if (items.length === 0) {
+  } else if (items.length === 0 && !searching && !searchOpen) {
     content = <EmptyState testID="cattle-empty" title={t('cattle.empty.title')} description={t('cattle.empty.message')} />;
-  } else if (displayedItems.length === 0) {
-    content = (
-      <View style={{ gap: tokens.spacing.md }}>
-        <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.md }}>
-          {renderHeader()}
-        </View>
-        {renderStickyControls()}
-        <View style={{ paddingHorizontal: tokens.spacing.md }}>
-          <EmptyState
-            testID="cattle-no-match"
-            title={t('cattle.noMatch.title')}
-            description={t('cattle.noMatch.message', { query: search.trim() || selectedCategory })}
-          />
-        </View>
-      </View>
-    );
   } else {
     content = (
       <SectionList
@@ -609,6 +577,18 @@ export function CattleList({
           </View>
         }
         renderSectionHeader={renderStickyControls}
+        // "Nothing matches" stays inside the list: swapping the list out would remount the search box and drop its focus.
+        ListFooterComponent={
+          displayedItems.length === 0 ? (
+            <View style={{ paddingHorizontal: tokens.spacing.md }}>
+              <EmptyState
+                testID="cattle-no-match"
+                title={t('cattle.noMatch.title')}
+                description={t('cattle.noMatch.message', { query: search.trim() || selectedCategory })}
+              />
+            </View>
+          ) : undefined
+        }
         stickySectionHeadersEnabled={true}
         // A button next to the open search must work on the first tap, with the keyboard up.
         keyboardShouldPersistTaps="handled"

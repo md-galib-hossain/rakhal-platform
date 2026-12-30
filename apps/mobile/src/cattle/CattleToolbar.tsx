@@ -2,8 +2,7 @@
  * Animal list action row: search, filters, groups and add as equal icon buttons, right aligned.
  * Search opens leftwards into the free space, so the other three buttons never move.
  *
- * `progress` belongs to the parent: the list remounts its sticky header when it switches to the empty
- * state, and an animated value kept here would replay the opening on every such switch.
+ * `progress` belongs to the parent, so a header that remounts does not replay the opening.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, TextInput, View, type TextInputInstance } from 'react-native';
@@ -74,6 +73,11 @@ export function CattleToolbar({
     onOpenSearch();
   };
 
+  const close = () => {
+    inputRef.current?.blur(); // drop the keyboard before the input goes away
+    onCloseSearch();
+  };
+
   const square = (active: boolean) => ({
     width: size,
     height: size,
@@ -89,6 +93,7 @@ export function CattleToolbar({
     <PressableSurface
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
       pressedStyle="overlay"
       onPress={onPress}
       testID={testID}
@@ -114,13 +119,25 @@ export function CattleToolbar({
               alignItems: 'center',
               overflow: 'hidden',
               paddingLeft: tokens.spacing.sm,
-              borderWidth: 1,
-              borderColor: colors.border,
               borderRadius: tokens.radius.md,
               backgroundColor: colors.card,
               gap: tokens.spacing.xs,
             }}
           >
+            {/* The border is drawn on top, so the close button inside keeps the full 48dp. */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: tokens.radius.md,
+              }}
+            />
             <SearchIcon size={16} color={colors.mutedForeground} />
             <TextInput
               ref={inputRef}
@@ -142,9 +159,9 @@ export function CattleToolbar({
               accessibilityRole="button"
               accessibilityLabel={search.length > 0 ? t('cattle.search.clear') : t('cattle.search.close')}
               pressedStyle="overlay"
-              onPress={search.length > 0 ? onClearSearch : onCloseSearch}
+              onPress={search.length > 0 ? onClearSearch : close}
               testID={search.length > 0 ? 'cattle-search-clear' : 'cattle-search-close'}
-              style={{ width: size - 2, height: size - 2, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
             >
               <Glyph name="close" size={16} color="mutedForeground" />
             </PressableSurface>
