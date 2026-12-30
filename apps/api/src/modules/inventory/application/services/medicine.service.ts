@@ -61,6 +61,8 @@ type DecrementResult = {
   /** Protocols v2 — the `MedicineStockMovement` rows this draw wrote; the caller stamps its `TreatmentLog.id` on them so a
    * voided dose can be reversed batch-exactly (`restoreForTreatmentVoid`). */
   movementIds: string[];
+  /** Set when the alert was held back for a caller's transaction: call it after the commit. */
+  lowStockAlert?: () => Promise<void>;
   batchesUsed: {
     medicineId: string;
     batchId: string | null;
@@ -633,6 +635,8 @@ export class MedicineService {
       doseUnitId?: string;
       notes?: string;
     },
+    /** Folds the draw into the caller's transaction; the caller then runs `lowStockAlert` after it commits. */
+    tx?: Prisma.TransactionClient,
   ): Promise<DecrementResult> {
     if (!opts.quantity || opts.quantity <= 0) {
       throw new BadRequestException(
@@ -642,14 +646,16 @@ export class MedicineService {
 
     let medicines: Medicine[];
     if (opts.medicineId) {
-      medicines = [await this.getOrThrow(farmId, opts.medicineId)];
+      medicines = [
+        await this.getOrThrow(farmId, opts.medicineId, tx ?? this.prisma),
+      ];
     } else {
       if (!opts.medicineName) {
         throw new BadRequestException(
           'A medicineId or medicineName is required to deduct treatment stock',
         );
       }
-      medicines = await this.prisma.medicine.findMany({
+      medicines = await (tx ?? this.prisma).medicine.findMany({
         where: {
           farmId,
           deletedAt: null,
@@ -666,8 +672,12 @@ export class MedicineService {
     let quantity = opts.quantity;
     if (opts.doseUnitId) {
       const [doseUnit, medUnit] = await Promise.all([
-        this.prisma.unit.findUnique({ where: { id: opts.doseUnitId } }),
-        this.prisma.unit.findUnique({ where: { id: medicines[0].unitId } }),
+        (tx ?? this.prisma).unit.findUnique({
+          where: { id: opts.doseUnitId },
+        }),
+        (tx ?? this.prisma).unit.findUnique({
+          where: { id: medicines[0].unitId },
+        }),
       ]);
       if (doseUnit && medUnit) {
         try {
@@ -694,7 +704,9 @@ export class MedicineService {
           'Not enough medicine stock for this treatment',
         noBatchMessage:
           'No in-stock, non-expired batch found for this medicine',
+        deferLowStockAlert: Boolean(tx),
       },
+      tx,
     );
   }
 
@@ -1001,18 +1013,19 @@ export class MedicineService {
       insufficientStockMessage: string;
       noBatchMessage: string;
       saleLineId?: string;
+      deferLowStockAlert?: boolean;
     },
     tx?: Prisma.TransactionClient,
   ): Promise<DecrementResult> {
     const medicineById = new Map(medicines.map((m) => [m.id, m]));
 
-    // Self-heal is idempotent and independent of the caller's own tx — once
-    // committed here it's immediately visible to `tx`'s later reads too.
-    await this.prisma.$transaction(async (heal) => {
+    // Self-heal is idempotent. Inside a caller's tx it uses that tx, so no second connection is taken while it is open.
+    const heal = async (client: Prisma.TransactionClient) => {
       for (const medicine of medicines) {
-        await this.ensureBatchExists(heal, medicine);
+        await this.ensureBatchExists(client, medicine);
       }
-    });
+    };
+    await (tx ? heal(tx) : this.prisma.$transaction(heal));
 
     const readClient = tx ?? this.prisma;
     const batches = await readClient.medicineBatch.findMany({
@@ -1099,16 +1112,19 @@ export class MedicineService {
     const freshMedicines = await readClient.medicine.findMany({
       where: { id: { in: affectedMedicineIds } },
     });
-    for (const fresh of freshMedicines) {
-      const before = medicineById.get(fresh.id)!;
-      await this.maybeAlertLowStock(
-        farmId,
-        fresh.name,
-        fresh.lowStockThreshold,
-        before.currentStock,
-        fresh.currentStock,
-      );
-    }
+    const alertLowStock = async () => {
+      for (const fresh of freshMedicines) {
+        const before = medicineById.get(fresh.id)!;
+        await this.maybeAlertLowStock(
+          farmId,
+          fresh.name,
+          fresh.lowStockThreshold,
+          before.currentStock,
+          fresh.currentStock,
+        );
+      }
+    };
+    if (!opts.deferLowStockAlert) await alertLowStock();
 
     const primary = plan[0];
     const totalCost = plan.reduce(
@@ -1122,6 +1138,7 @@ export class MedicineService {
       costPerUnit: primary.batch.costPerUnit,
       totalCost,
       movementIds,
+      lowStockAlert: opts.deferLowStockAlert ? alertLowStock : undefined,
       batchesUsed: plan.map(({ batch, draw, balanceAfter }) => ({
         medicineId: batch.medicineId,
         batchId: batch.batchCode,

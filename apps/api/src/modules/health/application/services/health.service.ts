@@ -83,6 +83,16 @@ const ACTIVE_CASE_STATUSES = [
   HealthCaseStatus.STABLE,
 ];
 
+/** Steps still waiting to be done; a completed or skipped step is final. */
+const OPEN_TASK_STATUSES: HealthTaskStatus[] = [
+  HealthTaskStatus.PENDING,
+  HealthTaskStatus.RESCHEDULED,
+  HealthTaskStatus.OVERDUE,
+];
+
+/** A dose draws stock, writes the log and may close the case in one transaction: more than Prisma's 5s default. */
+const DOSE_TX_OPTIONS = { timeout: 15_000 };
+
 /** RAKHAL-418: only `TREATMENT` plans are curative — every other category (PREVENTION/BREEDING/
  * VACCINATION/DEWORMING/ROUTINE) is preventive care. Replaces the old 8-value
  * `PLAN_CATEGORY_TO_DIAGNOSIS_TYPE` map (`isPreventiveDiagnosisType` did the same yes/no reduction
@@ -153,6 +163,7 @@ export class HealthService {
     const [
       totalAnimalCount,
       sickBayCount,
+      sickAnimals,
       safetyWithdrawalCount,
       upcomingTasksCount,
       overdueTasksCount,
@@ -167,9 +178,21 @@ export class HealthService {
       this.prisma.healthCase.count({
         where: {
           farmId,
+          careType: HealthCareType.CURATIVE,
           status: { in: ACTIVE_CASE_STATUSES },
           deletedAt: null,
         },
+      }),
+      this.prisma.healthCase.findMany({
+        where: {
+          farmId,
+          careType: HealthCareType.CURATIVE,
+          status: { in: ACTIVE_CASE_STATUSES },
+          deletedAt: null,
+          cattle: activeHerd(farmId),
+        },
+        distinct: ['cattleId'],
+        select: { cattleId: true },
       }),
       this.prisma.safetyWithdrawal.count({
         where: { farmId, status: SafetyWithdrawalStatus.ACTIVE },
@@ -198,6 +221,7 @@ export class HealthService {
         by: ['condition'],
         where: {
           farmId,
+          careType: HealthCareType.CURATIVE,
           deletedAt: null,
           condition: { not: null },
         },
@@ -207,6 +231,7 @@ export class HealthService {
         by: ['shedName'],
         where: {
           farmId,
+          careType: HealthCareType.CURATIVE,
           deletedAt: null,
         },
         _count: { shedName: true },
@@ -214,6 +239,7 @@ export class HealthService {
       this.prisma.healthCase.findMany({
         where: {
           farmId,
+          careType: HealthCareType.CURATIVE,
           deletedAt: null,
         },
         select: { startDate: true },
@@ -222,7 +248,10 @@ export class HealthService {
       this.sumHealthExpense(farmId),
     ]);
 
-    const healthyAnimalCount = Math.max(totalAnimalCount - sickBayCount, 0);
+    const healthyAnimalCount = Math.max(
+      totalAnimalCount - sickAnimals.length,
+      0,
+    );
 
     return {
       herdHealthScore: this.calculateHerdHealthScore(
@@ -285,6 +314,7 @@ export class HealthService {
 
     const where: Prisma.HealthCaseWhereInput = {
       farmId,
+      careType: HealthCareType.CURATIVE,
       deletedAt: null,
       status: query.status ?? { in: ACTIVE_CASE_STATUSES },
       ...(query.shed
@@ -1732,18 +1762,75 @@ export class HealthService {
     );
   }
 
+  /** Completes a step only if it is still open; `false` means another request got there first. */
+  private async claimOpenTask(
+    tx: Prisma.TransactionClient,
+    farmId: string,
+    taskId: string,
+    completedAt: Date,
+    completedBy: string,
+  ): Promise<boolean> {
+    const { count } = await tx.healthTask.updateMany({
+      where: {
+        id: taskId,
+        farmId,
+        deletedAt: null,
+        status: { in: OPEN_TASK_STATUSES },
+      },
+      data: {
+        status: HealthTaskStatus.COMPLETED,
+        completedAt,
+        completedBy,
+      },
+    });
+    return count === 1;
+  }
+
+  /** The answer to a dose sent for a step that is no longer open: the record already made, or 409. */
+  private async recordedDose(farmId: string, taskId: string) {
+    const task = await this.getTaskOrThrow(farmId, taskId);
+    if (task.status === HealthTaskStatus.SKIPPED) {
+      throw new ConflictException('This step was skipped');
+    }
+    const treatmentLog = await this.prisma.treatmentLog.findFirst({
+      where: { farmId, healthTaskId: taskId, voidedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!treatmentLog) {
+      throw new ConflictException(
+        'This step was already completed without a recorded dose',
+      );
+    }
+    const withdrawal = await this.prisma.safetyWithdrawal.findFirst({
+      where: { farmId, treatmentLogId: treatmentLog.id },
+    });
+    return { treatmentLog, withdrawal, alreadyCompleted: true };
+  }
+
   async logTreatment(
     farmId: string,
     userId: string,
     id: string,
     dto: LogTreatmentDto,
   ) {
-    const healthCase = await this.getCaseOrThrow(farmId, id);
     const task = dto.healthTaskId
       ? await this.prisma.healthTask.findFirst({
-          where: { id: dto.healthTaskId, healthCaseId: id, deletedAt: null },
+          where: {
+            id: dto.healthTaskId,
+            farmId,
+            healthCaseId: id,
+            deletedAt: null,
+          },
         })
       : null;
+    // Before the case lookup: the last step's dose closes the case, and its retry must still find the record.
+    if (task && !OPEN_TASK_STATUSES.includes(task.status)) {
+      return {
+        ...(await this.recordedDose(farmId, task.id)),
+        autoClosed: null,
+      };
+    }
+    const healthCase = await this.getCaseOrThrow(farmId, id);
     if (dto.healthTaskId && !task)
       throw new BadRequestException('Health task must belong to case');
     if (dto.outsideInventory && !dto.medicineName?.trim()) {
@@ -1776,34 +1863,51 @@ export class HealthService {
           ? dto.doseUnitId
           : undefined;
 
-    // RAKHAL-419/RAKHAL-437 (`docs/EPIC_MEDICINE_BATCH_MODEL.md`): cost is
-    // priced from the actual batch(es) `decrementForTreatment` draws from —
-    // accurate even when a dose splits across two differently-priced lots —
-    // rather than a pre-read guess off the product-level `Medicine.
-    // costPerUnit`, which silently mispriced any split. `decrementForTreatment`
-    // is atomic (throws before writing anything on insufficient/expired
-    // stock), so resolving cost from its own return, after it settles, carries
-    // none of the "rejected call already consumed stock" risk RD-095 was
-    // guarding against — there's no DB read left here that could fail.
-    // RD-084: no `financialAccountId` guard here anymore — consumption never
-    // touches cash (see `recordInventoryConsumption`'s own doc comment).
-    const deduction =
-      !dto.outsideInventory &&
-      quantity &&
-      quantity > 0 &&
-      (medicineId || medicineName)
-        ? await this.medicineService.decrementForTreatment(farmId, userId, {
-            medicineId,
-            medicineName,
-            quantity,
-            doseUnitId,
-            notes: `Treatment for case ${healthCase.caseCode}`,
-          })
-        : null;
-    const resolvedCost = deduction?.totalCost ?? 0;
+    // RAKHAL-419/RAKHAL-437 (`docs/EPIC_MEDICINE_BATCH_MODEL.md`): cost is priced from the actual batch(es)
+    // `decrementForTreatment` draws from, so a dose split across differently-priced lots stays accurate.
+    // RD-084: no `financialAccountId` guard here: consumption never touches cash.
+    const administeredAt = dto.administeredAt
+      ? new Date(dto.administeredAt)
+      : new Date();
 
     let pendingNotices: string[] | null = null;
+    let resolvedCost = 0;
+    let lowStockAlert: (() => Promise<void>) | undefined;
     const log = await this.prisma.$transaction(async (tx) => {
+      // The claim comes first: it locks the step, so a second request waits here and then finds it taken.
+      if (
+        task &&
+        !(await this.claimOpenTask(
+          tx,
+          farmId,
+          task.id,
+          administeredAt,
+          dto.administeredBy ?? userId,
+        ))
+      ) {
+        return null;
+      }
+      const deduction =
+        !dto.outsideInventory &&
+        quantity &&
+        quantity > 0 &&
+        (medicineId || medicineName)
+          ? await this.medicineService.decrementForTreatment(
+              farmId,
+              userId,
+              {
+                medicineId,
+                medicineName,
+                quantity,
+                doseUnitId,
+                notes: `Treatment for case ${healthCase.caseCode}`,
+              },
+              tx,
+            )
+          : null;
+      resolvedCost = deduction?.totalCost ?? 0;
+      lowStockAlert = deduction?.lowStockAlert;
+
       const treatmentLog = await tx.treatmentLog.create({
         data: {
           farmId: healthCase.farmId,
@@ -1815,9 +1919,7 @@ export class HealthService {
           doseAmount: dto.doseAmount ?? task?.doseAmount,
           doseUnit: dto.doseUnit ?? task?.doseUnit,
           route: dto.route ?? task?.route,
-          administeredAt: dto.administeredAt
-            ? new Date(dto.administeredAt)
-            : new Date(),
+          administeredAt,
           administeredBy: dto.administeredBy ?? userId,
           stockDeducted: Boolean(deduction),
           stockDeductionQuantity: deduction
@@ -1828,16 +1930,6 @@ export class HealthService {
           vetCost,
         },
       });
-      if (task) {
-        await tx.healthTask.update({
-          where: { id: task.id },
-          data: {
-            status: HealthTaskStatus.COMPLETED,
-            completedAt: treatmentLog.administeredAt,
-            completedBy: dto.administeredBy ?? userId,
-          },
-        });
-      }
       await this.stampMovements(tx, deduction?.movementIds, treatmentLog.id);
       // The medicine decides the hold; no client types the days. Typed days, including 0, override.
       const medicine = treatmentLog.medicineId
@@ -1864,7 +1956,14 @@ export class HealthService {
           (await this.stepNotices?.syncTasks(tx, farmId, [task.id])) ?? null;
       }
       return { treatmentLog, withdrawal, autoClosed };
-    });
+    }, DOSE_TX_OPTIONS);
+    if (!log) {
+      return {
+        ...(await this.recordedDose(farmId, task!.id)),
+        autoClosed: null,
+      };
+    }
+    await lowStockAlert?.();
     await this.stepNotices?.enqueueAfterCommit(pendingNotices);
 
     // RAKHAL-419: post the treatment's cost to Finance after the log commits
@@ -2955,6 +3054,10 @@ export class HealthService {
       );
     }
 
+    if (!OPEN_TASK_STATUSES.includes(task.status)) {
+      return this.recordedDose(farmId, task.id);
+    }
+
     const cattle = await this.prisma.cattle.findFirst({
       where: { id: task.cattleId, farmId, deletedAt: null },
       select: { id: true, tagNumber: true, name: true, shedId: true },
@@ -2996,108 +3099,129 @@ export class HealthService {
       meatWithdrawalDays = medicine?.meatWithdrawalDays || undefined;
     }
 
-    const deduction =
-      quantity && quantity > 0 && (medicineId || medicineName)
-        ? await this.medicineService.decrementForTreatment(farmId, userId, {
-            medicineId,
-            medicineName,
-            quantity,
-            doseUnitId,
-            notes: `Preventive-round treatment for task ${task.taskCode}`,
-          })
-        : null;
-    const resolvedCost = deduction?.totalCost ?? 0;
-
-    // Rare fallback: only `medicineName` was given (no id resolvable upfront) — the real
-    // product/withdrawal-days aren't known until `decrementForTreatment` picks a batch. Never hit
-    // for a plan-derived task in practice.
-    if (!medicineId && deduction) {
-      const medicine = await this.prisma.medicine.findUnique({
-        where: { id: deduction.medicineId },
-        select: { milkWithdrawalDays: true, meatWithdrawalDays: true },
-      });
-      milkWithdrawalDays = medicine?.milkWithdrawalDays || undefined;
-      meatWithdrawalDays = medicine?.meatWithdrawalDays || undefined;
-    }
-
     const administeredAt = dto.administeredAt
       ? new Date(dto.administeredAt)
       : new Date();
 
     let pendingNotices: string[] | null = null;
-    const { treatmentLog, withdrawal } = await this.prisma.$transaction(
-      async (tx) => {
-        const backingCase =
-          (await tx.healthCase.findFirst({
-            where: {
+    let resolvedCost = 0;
+    let lowStockAlert: (() => Promise<void>) | undefined;
+    const result = await this.prisma.$transaction(async (tx) => {
+      if (
+        !(await this.claimOpenTask(
+          tx,
+          farmId,
+          task.id,
+          administeredAt,
+          dto.administeredBy ?? userId,
+        ))
+      ) {
+        return null;
+      }
+      const deduction =
+        quantity && quantity > 0 && (medicineId || medicineName)
+          ? await this.medicineService.decrementForTreatment(
               farmId,
-              cattleId: task.cattleId,
-              careType: HealthCareType.PREVENTIVE,
-              status: { in: ACTIVE_CASE_STATUSES },
-            },
-            orderBy: { startDate: 'desc' },
-          })) ??
-          (await tx.healthCase.create({
-            data: {
-              farmId,
-              cattleId: task.cattleId,
-              caseCode: await this.nextCaseCode(farmId, tx),
-              note: task.title || 'Preventive round treatment',
-              careType: HealthCareType.PREVENTIVE,
-              priority: HealthPriority.LOW,
-              shedId: cattle.shedId,
-              startDate: administeredAt,
-            },
-          }));
+              userId,
+              {
+                medicineId,
+                medicineName,
+                quantity,
+                doseUnitId,
+                notes: `Preventive-round treatment for task ${task.taskCode}`,
+              },
+              tx,
+            )
+          : null;
+      resolvedCost = deduction?.totalCost ?? 0;
+      lowStockAlert = deduction?.lowStockAlert;
 
-        const treatmentLog = await tx.treatmentLog.create({
+      // Rare fallback: only `medicineName` was given, so the product (and its withdrawal days) is known only
+      // once a batch is picked. Never hit for a plan-derived task in practice.
+      if (!medicineId && deduction) {
+        const medicine = await tx.medicine.findUnique({
+          where: { id: deduction.medicineId },
+          select: { milkWithdrawalDays: true, meatWithdrawalDays: true },
+        });
+        milkWithdrawalDays = medicine?.milkWithdrawalDays || undefined;
+        meatWithdrawalDays = medicine?.meatWithdrawalDays || undefined;
+      }
+
+      // A routine dose needs a case row for its log, but it is not sickness: the case is born closed.
+      const backingCase =
+        (await tx.healthCase.findFirst({
+          where: {
+            farmId,
+            cattleId: task.cattleId,
+            careType: HealthCareType.PREVENTIVE,
+            status: HealthCaseStatus.CLOSED,
+            deletedAt: null,
+            // Only a case made for earlier round doses, never a Quick Treat or hand-made one.
+            treatmentLogs: { some: { healthTaskId: { not: null } } },
+          },
+          orderBy: { startDate: 'desc' },
+        })) ??
+        (await tx.healthCase.create({
           data: {
             farmId,
             cattleId: task.cattleId,
-            healthCaseId: backingCase.id,
-            healthTaskId: task.id,
-            medicineId: deduction?.medicineId ?? medicineId,
-            medicineName: dto.medicineName ?? task.medicineName,
-            doseAmount: dto.doseAmount ?? task.doseAmount ?? undefined,
-            doseUnit: dto.doseUnit ?? task.doseUnit ?? undefined,
-            route: dto.route ?? task.route ?? undefined,
-            administeredAt,
-            administeredBy: dto.administeredBy ?? userId,
-            stockDeducted: Boolean(deduction),
-            stockDeductionQuantity: deduction
-              ? quantity
-              : dto.stockDeductionQuantity,
-            batchNo: deduction?.batchId ?? dto.batchNo,
-            notes: dto.notes,
+            caseCode: await this.nextCaseCode(farmId, tx),
+            note: task.title || 'Preventive round treatment',
+            careType: HealthCareType.PREVENTIVE,
+            priority: HealthPriority.LOW,
+            status: HealthCaseStatus.CLOSED,
+            closedDate: administeredAt,
+            closeReason: 'preventive_routine',
+            totalSteps: 1,
+            currentStep: 1,
+            progressPercentage: 100,
+            shedId: cattle.shedId,
+            startDate: administeredAt,
           },
-        });
+        }));
 
-        await this.stampMovements(tx, deduction?.movementIds, treatmentLog.id);
-        await tx.healthTask.update({
-          where: { id: task.id },
-          data: {
-            status: HealthTaskStatus.COMPLETED,
-            completedAt: treatmentLog.administeredAt,
-            completedBy: dto.administeredBy ?? userId,
-          },
-        });
-        await this.updateEnrollmentProgress(tx, task.planEnrollmentId!);
+      const treatmentLog = await tx.treatmentLog.create({
+        data: {
+          farmId,
+          cattleId: task.cattleId,
+          healthCaseId: backingCase.id,
+          healthTaskId: task.id,
+          medicineId: deduction?.medicineId ?? medicineId,
+          medicineName: dto.medicineName ?? task.medicineName,
+          doseAmount: dto.doseAmount ?? task.doseAmount ?? undefined,
+          doseUnit: dto.doseUnit ?? task.doseUnit ?? undefined,
+          route: dto.route ?? task.route ?? undefined,
+          administeredAt,
+          administeredBy: dto.administeredBy ?? userId,
+          stockDeducted: Boolean(deduction),
+          stockDeductionQuantity: deduction
+            ? quantity
+            : dto.stockDeductionQuantity,
+          batchNo: deduction?.batchId ?? dto.batchNo,
+          notes: dto.notes,
+        },
+      });
 
-        const withdrawal = await this.createSafetyWithdrawalIfNeeded(
-          tx,
-          backingCase,
-          treatmentLog,
-          {
-            milkWithdrawalDays: dto.milkWithdrawalDays ?? milkWithdrawalDays,
-            meatWithdrawalDays: dto.meatWithdrawalDays ?? meatWithdrawalDays,
-          },
-        );
+      await this.stampMovements(tx, deduction?.movementIds, treatmentLog.id);
+      await this.updateEnrollmentProgress(tx, task.planEnrollmentId!);
 
-        pendingNotices =
-          (await this.stepNotices?.syncTasks(tx, farmId, [task.id])) ?? null;
-        return { treatmentLog, withdrawal };
-      },
-    );
+      const withdrawal = await this.createSafetyWithdrawalIfNeeded(
+        tx,
+        backingCase,
+        treatmentLog,
+        {
+          milkWithdrawalDays: dto.milkWithdrawalDays ?? milkWithdrawalDays,
+          meatWithdrawalDays: dto.meatWithdrawalDays ?? meatWithdrawalDays,
+        },
+      );
+
+      pendingNotices =
+        (await this.stepNotices?.syncTasks(tx, farmId, [task.id])) ?? null;
+      return { treatmentLog, withdrawal };
+    }, DOSE_TX_OPTIONS);
+    if (!result) return this.recordedDose(farmId, task.id);
+    const { treatmentLog, withdrawal } = result;
+    await lowStockAlert?.();
     await this.stepNotices?.enqueueAfterCommit(pendingNotices);
 
     if (resolvedCost > 0) {
@@ -3161,6 +3285,28 @@ export class HealthService {
     return { treatmentLog, withdrawal };
   }
 
+  /** Changes a step only while it is open, so a dosed or skipped one is never brought back. */
+  private async updateOpenTask(
+    tx: Prisma.TransactionClient,
+    farmId: string,
+    id: string,
+    data: Prisma.HealthTaskUpdateManyMutationInput,
+  ) {
+    const { count } = await tx.healthTask.updateMany({
+      where: {
+        id,
+        farmId,
+        deletedAt: null,
+        status: { in: OPEN_TASK_STATUSES },
+      },
+      data,
+    });
+    if (count === 0) {
+      throw new ConflictException('This step is already completed or skipped');
+    }
+    return tx.healthTask.findUniqueOrThrow({ where: { id } });
+  }
+
   async rescheduleTask(
     farmId: string,
     id: string,
@@ -3172,16 +3318,13 @@ export class HealthService {
     const updated = await this.prisma.$transaction(async (tx) => {
       const oldKeys =
         (await this.stepNotices?.keysOfTasks(tx, farmId, [id])) ?? [];
-      const row = await tx.healthTask.update({
-        where: { id },
-        data: {
-          status: HealthTaskStatus.RESCHEDULED,
-          rescheduledFrom: task.dueDateTime,
-          rescheduledTo: new Date(dto.newDueDateTime),
-          dueDateTime: new Date(dto.newDueDateTime),
-          taskDate: new Date(dto.newDueDateTime),
-          notes: dto.reason,
-        },
+      const row = await this.updateOpenTask(tx, farmId, id, {
+        status: HealthTaskStatus.RESCHEDULED,
+        rescheduledFrom: task.dueDateTime,
+        rescheduledTo: new Date(dto.newDueDateTime),
+        dueDateTime: new Date(dto.newDueDateTime),
+        taskDate: new Date(dto.newDueDateTime),
+        notes: dto.reason,
       });
       pendingNotices =
         (await this.stepNotices?.syncTasks(tx, farmId, [id], oldKeys)) ?? null;
@@ -3195,9 +3338,9 @@ export class HealthService {
     await this.getTaskOrThrow(farmId, id);
     let pendingNotices: string[] | null = null;
     const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.healthTask.update({
-        where: { id },
-        data: { status: HealthTaskStatus.SKIPPED, notes: dto.reason },
+      const row = await this.updateOpenTask(tx, farmId, id, {
+        status: HealthTaskStatus.SKIPPED,
+        notes: dto.reason,
       });
       pendingNotices =
         (await this.stepNotices?.syncTasks(tx, farmId, [id])) ?? null;
