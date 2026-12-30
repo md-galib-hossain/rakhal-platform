@@ -3,6 +3,13 @@ import { logoObjectKey } from './report-compute.service';
 const F = 'cfarm1';
 
 describe('logoObjectKey', () => {
+  it("takes a profile key only for the farm's current logo", () => {
+    const key = 'profile/a1/full.jpg';
+    expect(logoObjectKey(key, 'cfarm1', 'a1')).toBe(key);
+    expect(logoObjectKey(key, 'cfarm1', 'a2')).toBeNull();
+    expect(logoObjectKey(key, 'cfarm1')).toBeNull();
+  });
+
   it('keeps keys under the farm own prefix', () => {
     expect(logoObjectKey('farms/cfarm1/logo/x/full.jpg', F)).toBe(
       'farms/cfarm1/logo/x/full.jpg',

@@ -17,6 +17,8 @@ export function isFarmOwnedKey(
     return false;
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9/_\-.]*$/.test(key)) return false;
+  // Farm profile pictures carry no farm id (ADR-010); only the server writes `Farm.logo`, from the farm's own upload.
+  if (/^profile\/[A-Za-z0-9_-]+\/full\.jpg$/.test(key)) return true;
   const prefix = `farms/${farmId}/`;
   return key.startsWith(prefix) && key.length > prefix.length;
 }

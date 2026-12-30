@@ -117,6 +117,8 @@ model Farm {
   animalRatingMonths        AnimalRatingMonth[]
   farmRatingMonths          FarmRatingMonth[]
   ratingBadges              RatingBadge[]
+  profile                   FarmProfile?
+  followers                 FarmFollow[]
 
   @@index([ownerId])
   @@index([slug])

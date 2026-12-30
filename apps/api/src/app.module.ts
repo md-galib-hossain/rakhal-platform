@@ -73,6 +73,7 @@ import { TaskModule } from './modules/task/task.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { ScoreboardModule } from './modules/scoreboard/scoreboard.module';
+import { FarmProfileModule } from './modules/farm-profile/farm-profile.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { BillingModule } from './modules/billing/billing.module';
@@ -194,6 +195,7 @@ type JwtDuration = `${number}${'ms' | 's' | 'm' | 'h' | 'd' | 'w' | 'y'}`;
     SettingsModule,
     OnboardingModule,
     ScoreboardModule,
+    FarmProfileModule,
     NotificationModule,
     SchedulerModule,
     BillingModule,

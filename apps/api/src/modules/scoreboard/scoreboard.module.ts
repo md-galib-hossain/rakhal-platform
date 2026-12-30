@@ -24,5 +24,6 @@ import { ScoreboardController } from './presentation/controllers/scoreboard.cont
   ],
   controllers: [ScoreboardController],
   providers: [ScoreboardService, ScoreboardProfileService],
+  exports: [ScoreboardProfileService],
 })
 export class ScoreboardModule {}
