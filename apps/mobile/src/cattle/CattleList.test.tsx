@@ -58,7 +58,9 @@ describe('CattleList', () => {
     await open(h);
     await waitFor(() => expect(screen.getByTestId('cattle-row-c1')).toBeTruthy());
 
-    fireEvent.changeText(screen.getByTestId('cattle-search'), 'bd-002');
+    expect(screen.queryByTestId('cattle-search')).toBeNull();
+    fireEvent.press(screen.getByTestId('cattle-search-open'));
+    fireEvent.changeText(await screen.findByTestId('cattle-search'), 'bd-002');
     await waitFor(() => expect(screen.queryByTestId('cattle-row-c1')).toBeNull());
     expect(screen.getByTestId('cattle-row-c2')).toBeTruthy();
 
@@ -67,8 +69,33 @@ describe('CattleList', () => {
     expect(screen.queryByTestId('cattle-row-c2')).toBeNull();
 
     fireEvent.changeText(screen.getByTestId('cattle-search'), 'zzz');
+    const input = screen.getByTestId('cattle-search');
     await waitFor(() => expect(screen.getByTestId('cattle-no-match')).toBeTruthy());
     expect(screen.getByText('Nothing matches "zzz". Check the tag number.')).toBeTruthy();
+    // Same input as before the list emptied: a remount would have dropped focus and the keyboard.
+    expect(screen.getByTestId('cattle-search')).toBe(input);
+  });
+
+  it('labels the icon buttons, clears the search, then closes it', async () => {
+    const h = syncHarness({ handler: server(cows) });
+    await open(h);
+    await waitFor(() => expect(screen.getByTestId('cattle-row-c1')).toBeTruthy());
+    for (const label of ['Search animals', 'Filters', 'Groups', 'Add Animal']) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    expect(screen.queryByText('Groups')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('cattle-search-open'));
+    fireEvent.changeText(await screen.findByTestId('cattle-search'), 'bd-002');
+    await waitFor(() => expect(screen.queryByTestId('cattle-row-c1')).toBeNull());
+
+    fireEvent.press(await screen.findByTestId('cattle-search-clear'));
+    await waitFor(() => expect(screen.getByTestId('cattle-row-c1')).toBeTruthy());
+    expect(screen.getByTestId('cattle-search')).toBeTruthy();
+
+    fireEvent.press(await screen.findByTestId('cattle-search-close'));
+    await waitFor(() => expect(screen.queryByTestId('cattle-search')).toBeNull());
+    expect(screen.getByTestId('cattle-search-open')).toBeTruthy();
   });
 
   it('hands the tapped animal to onSelect, and ignores a disabled row', async () => {
