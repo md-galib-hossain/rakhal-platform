@@ -38,7 +38,7 @@ Tasks are tracked as one file each in `docs/work/claims/<id>.md` (status, agent,
 
 ## Ground rules (violations are review blockers)
 1. **One task = one claim = one branch = one git worktree = one PR to `develop`.** Claim first (see "Claim protocol"), then branch from latest `origin/develop`: `git worktree add ../<name> -b <branch> origin/develop`. Never push directly to `develop` or `main`. PRs merge into `develop`; `develop` is merged to `main` for production releases. Never edit another agent's branch.
-2. **Do not merge.** Open the PR and stop. The owner merges by saying "Merge when green"; only then wait for all checks and squash-merge. Never enable auto-merge.
+2. **Do not merge**, with one exception. Open the PR and stop. The owner merges by saying "Merge when green"; only then wait for all checks and squash-merge. Never enable auto-merge. **Exception: before emulator or device testing** of a change, wait for all checks, squash-merge the PR into `develop` (never `main`), pull `develop`, and test that code. Do not delete the branch or worktree without the owner's yes. A bug found in testing is fixed in a new branch and PR.
 3. **Stay in your lane.** Touch only the files your task needs. Two agents must not edit the same files. If you need a change outside your task (backend, shared package, tokens), say so in the PR instead of doing it, unless the task says to.
 4. **Never decide an owner decision** (`D2, D3, D4, D5, D8, D9, D10` in the plan are open). If your task needs one, stop and report what is blocked.
 5. **Secrets.** Never commit `.env`, tokens, keys, or print them in logs, chat or PR text. `apps/api/.env` is gitignored: copy it from the owner's checkout (`D:\Projects\rakhal-platform\apps\api\.env`) into your worktree only to run locally, and delete it before you commit. The Firebase service-account key (owner decision D8) is not yours to touch.
@@ -71,7 +71,14 @@ Mobile done = tsc + eslint + node tests + jest green, and a run on the emulator 
 TalkBack is not run on every PR. What the feeding screen reads is pinned by the Jest test `FeedScreen screen-reader labels` (`apps/mobile/src/feed/FeedScreen.test.tsx`; en and bn, light and dark, font scale 1 and 2). Run TalkBack on the emulator only when your PR adds or changes a screen-reader label, role, grouping or focus order, or adds an interactive control, and update the label test in the same PR. A theme, font-scale or language change needs a visual check, not TalkBack. One TalkBack pass is also required before `develop` is merged into `main` (checklist in `docs/mobile/device-testing.md`, "When to run TalkBack").
 
 ## Run it locally (Windows, Pixel 8 emulator)
-Full steps in `docs/mobile/device-testing.md`. Short form:
+Full steps in `docs/mobile/device-testing.md`. **One emulator, one tester** (owner rule, every agent, session and subagent):
+- Never start a second emulator. If one is running (`adb devices`), use it. Start one only when none is running.
+- Take the lock before testing: `mkdir ~/.claude/emulator.lock`, then write your agent, session, project and start time to `~/.claude/emulator.lock/owner`. If `mkdir` fails, someone is testing: wait and retry, and do not touch the device. Never give emulator work to parallel subagents.
+- Refresh `owner` during long runs and remove the lock when your testing ends, even if it failed. If `owner` is over 60 minutes old, ask the owner before removing the lock.
+- Leave the emulator running when you finish. Never close or kill it.
+- Merge into `develop` before testing (ground rule 2).
+
+Short form:
 1. Docker Desktop up (Postgres + Redis), `pnpm seed` once. Copy `apps/api/.env` (see rule 5), `pnpm start:dev` in `apps/api`, check `http://localhost:<port>/health`.
 2. Demo accounts (seed, `apps/api/prisma/seed.ts:92-97`): `owner@demo.rakhal.test` / `DemoPass123`, `manager@demo.rakhal.test` / `ManagerPass123`, `worker@demo.rakhal.test` and `worker2@demo.rakhal.test` / `WorkerPass123`. Choose "Demo Farm" (the owner also has many leftover `E2E ...` farms). Repeated wrong passwords lock an account for 15 minutes (`lockedUntil`); use the other worker or wait.
 3. In `apps/mobile`: `EXPO_PUBLIC_API_PORT=<port> pnpm exec expo start --port 8081 --clear`. Open `exp://<your LAN IP>:8081` in Expo Go on the emulator (`adb shell am start -a android.intent.action.VIEW -d exp://<ip>:8081 host.exp.exponent`). The app derives the API address from Metro's host; do **not** use `10.0.2.2` (it hangs on this emulator image).
