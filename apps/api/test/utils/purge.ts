@@ -145,7 +145,7 @@ async function deleteTree(
   }
 
   // Delete first: clearing a column moves a row, which would stale its ctid.
-  const clears = [];
+  const clears: { key: ForeignKey; ids: string[] }[] = [];
   for (const key of keys.filter((k) => k.onDelete === 'n')) {
     const parents = doomed.get(key.parent);
     if (!parents?.size) continue;
