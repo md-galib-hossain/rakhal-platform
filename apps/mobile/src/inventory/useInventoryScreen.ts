@@ -187,10 +187,15 @@ export function useInventoryScreen(
 
   // Initial / re-query load whenever the category, the debounced search or the filters change;
   // `attempt` bumps re-run the same query (retry after an error).
+  // The skeleton is for a new category or a retry only. It replaces the list, search box included,
+  // so showing it for a search or filter change would drop the box's focus and the keyboard.
+  const loadedKey = useRef('');
   useEffect(() => {
-    setStatus('loading');
+    const key = `${category}:${attempt}`;
+    if (loadedKey.current !== key) setStatus('loading');
+    loadedKey.current = key;
     void fetchPage(null);
-  }, [fetchPage, attempt]);
+  }, [fetchPage, category, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
