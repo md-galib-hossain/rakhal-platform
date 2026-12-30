@@ -107,30 +107,65 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => (list.includes(v as T) ? (v as T) : null);
 const CASE_STATUSES = Object.keys(STATUS_KEYS) as CaseStatus[];
 
+/** `GET /health/summary`: the tab badges and the "do not sell" line. */
 export interface HealthSummary {
-  sick: number;
+  sickCases: number;
+  /** Late plus due today. */
+  workDue: number;
+  heldAnimals: number;
+}
+
+export function parseSummary(data: unknown): HealthSummary {
+  const d = obj(data);
+  const work = obj(d.work);
+  return {
+    sickCases: num(obj(d.sick).cases) ?? 0,
+    workDue: (num(work.late) ?? 0) + (num(work.today) ?? 0),
+    heldAnimals: num(obj(d.withholding).animals) ?? 0,
+  };
+}
+
+/** `GET /health/dashboard`, the "Herd health" sheet. */
+export interface HerdHealth {
   healthyPct: number;
   healthy: number;
   total: number;
-  withheld: number;
   medicineExpense: number;
 }
 
-export function parseDashboard(data: unknown): HealthSummary {
+export function parseHerdHealth(data: unknown): HerdHealth {
   const d = obj(data);
   return {
-    sick: num(d.sickBayCount) ?? 0,
     healthyPct: num(d.herdHealthScore) ?? 0,
     healthy: num(d.healthyAnimalCount) ?? 0,
     total: num(d.totalAnimalCount) ?? 0,
-    withheld: num(d.safetyWithdrawalCount) ?? 0,
     medicineExpense: num(d.medicineExpense) ?? 0,
   };
 }
 
-/** Protocol steps past their farm day, added up over the running rounds (the web "Late steps" tile). */
-export function lateSteps(rounds: unknown): number {
-  return arr(rounds).reduce<number>((sum, r) => sum + Math.max(0, num(obj(r).stepsOverdue) ?? 0), 0);
+export interface HeldAnimal {
+  cow: Cow;
+  /** `null` = that product is not held. */
+  milkUntil: string | null;
+  meatUntil: string | null;
+  releasable: boolean;
+}
+
+/** `GET /health/withholding`, one row per animal. */
+export function parseHeldPage(data: unknown, meta: unknown): { items: HeldAnimal[]; nextCursor: string | null } {
+  const m = obj(meta);
+  return {
+    items: arr(data).map((raw) => {
+      const r = obj(raw);
+      return {
+        cow: parseCow(r.cattle, ''),
+        milkUntil: r.milkHeld === true ? str(r.milkUntil) : null,
+        meatUntil: r.meatHeld === true ? str(r.meatUntil) : null,
+        releasable: r.releasable === true,
+      };
+    }),
+    nextCursor: m.hasNextPage === true ? str(m.endCursor) : null,
+  };
 }
 
 export interface Cow {

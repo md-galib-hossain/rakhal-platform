@@ -7,7 +7,8 @@ import { NetworkError } from '@rakhal/api-client';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { parsePlanPage, planQuery, type HealthPlan, type PlanKindFilter } from './plans-model.ts';
 
-export function useHealthPlans(kind: PlanKindFilter, search: string) {
+/** `enabled` false = the tab was never opened: nothing is asked for. */
+export function useHealthPlans(kind: PlanKindFilter, search: string, enabled = true) {
   const { client } = useAuth();
   const [load, setLoad] = useState<'loading' | 'ready' | 'offline' | 'error'>('loading');
   const [items, setItems] = useState<HealthPlan[]>([]);
@@ -54,8 +55,8 @@ export function useHealthPlans(kind: PlanKindFilter, search: string) {
   }, [fetchPage]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    if (enabled) reload();
+  }, [reload, enabled]);
 
   const refresh = useCallback(() => {
     setRefreshing(true);

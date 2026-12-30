@@ -14,7 +14,7 @@ export interface RecordResult {
 export function useRecordSteps() {
   const { client } = useAuth();
   return useCallback(
-    async (planId: string, taskIds: readonly string[]): Promise<RecordResult> => {
+    async (planId: string | null, taskIds: readonly string[]): Promise<RecordResult> => {
       const wanted = new Set(taskIds);
       const found: StepTask[] = [];
       let done = 0;
@@ -22,7 +22,7 @@ export function useRecordSteps() {
         let cursor: string | undefined;
         for (let page = 0; page < MAX_PAGES && found.length < wanted.size; page += 1) {
           const res = await client.get<unknown>('/health/tasks', {
-            query: { healthPlanId: planId, statuses: OPEN_STATUSES, sortBy: 'due', sortOrder: 'asc', limit: 100, ...(cursor ? { cursor } : {}) },
+            query: { ...(planId === null ? { noPlan: 'true' } : { healthPlanId: planId }), statuses: OPEN_STATUSES, sortBy: 'due', sortOrder: 'asc', limit: 100, ...(cursor ? { cursor } : {}) },
           });
           found.push(...(Array.isArray(res.data) ? res.data.map(parseTask) : []).filter((task) => wanted.has(task.id)));
           const meta = (res.meta ?? {}) as { hasNextPage?: boolean; endCursor?: string | null };

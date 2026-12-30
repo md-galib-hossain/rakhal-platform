@@ -30,6 +30,7 @@ import {
   STATUS_TONES_BY_CASE,
   SYMPTOMS,
   cowName,
+  dayOfIllness,
   parseCaseDetail,
   type CaseDetail,
   type CaseEvent,
@@ -171,6 +172,18 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
               <InfoLine label={t('health.field.condition')} value={detail.condition ? t(CONDITION_KEYS[detail.condition]) : '—'} strong />
               <InfoLine label={t('health.field.careType')} value={t(CARE_TYPE_KEYS[detail.careType])} />
               <InfoLine label={t('health.detail.shed')} value={detail.shedName ?? '—'} />
+              {/* The result box below carries days and plan; say them here when the server sent none. */}
+              {detail.summary ? null : (
+                <>
+                  <InfoLine label={t('health.detail.daysSick')} value={format.numberSafe(dayOfIllness(detail.startDate, Date.now()))} />
+                  {detail.planName ? (
+                    <InfoLine
+                      label={t('health.detail.protocol')}
+                      value={`${detail.planName} · ${t('health.card.steps', { done: format.numberSafe(detail.currentStep), total: format.numberSafe(detail.totalSteps) })}`}
+                    />
+                  ) : null}
+                </>
+              )}
               {detail.note ? <InfoLine label={t('health.field.note')} value={detail.note} /> : null}
               {detail.symptoms.length ? (
                 <InfoLine label={t('health.field.symptoms')} value={detail.symptoms.map(symptomLabel).join(', ')} />

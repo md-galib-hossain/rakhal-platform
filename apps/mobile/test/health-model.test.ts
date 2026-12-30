@@ -8,10 +8,11 @@ import {
   dayOfIllness,
   emptyReportForm,
   findBlockingCase,
-  lateSteps,
   nextStepWhen,
   parseCaseDetail,
-  parseDashboard,
+  parseHeldPage,
+  parseHerdHealth,
+  parseSummary,
   parseSickBayPage,
   readTemperature,
   validateReport,
@@ -20,18 +21,25 @@ import {
 const NOW = Date.parse('2026-12-24T06:00:00.000Z'); // 12:00 in Dhaka
 const COW = { id: 'c1', tagNumber: 'A-101', name: 'Lakshmi' };
 
-test('dashboard figures and late steps follow the web stat strip', () => {
-  const summary = parseDashboard({
-    sickBayCount: 2,
-    herdHealthScore: 90,
-    healthyAnimalCount: 18,
-    totalAnimalCount: 20,
-    safetyWithdrawalCount: 1,
+test('summary: badges and held animals', () => {
+  const summary = parseSummary({ sick: { cases: 3, animals: 2 }, work: { late: 2, today: 1, later: 9 }, withholding: { animals: 1, milk: 1, meat: 0 } });
+  assert.deepEqual(summary, { sickCases: 3, workDue: 3, heldAnimals: 1 });
+});
+
+test('herd health figures and held animals are read from the server shapes', () => {
+  assert.deepEqual(parseHerdHealth({ herdHealthScore: 90, healthyAnimalCount: 18, totalAnimalCount: 20, medicineExpense: 1500 }), {
+    healthyPct: 90,
+    healthy: 18,
+    total: 20,
     medicineExpense: 1500,
   });
-  assert.deepEqual(summary, { sick: 2, healthyPct: 90, healthy: 18, total: 20, withheld: 1, medicineExpense: 1500 });
-  assert.equal(lateSteps([{ stepsOverdue: 2 }, { stepsOverdue: 0 }, { stepsOverdue: 3 }]), 5);
-  assert.equal(lateSteps(null), 0);
+  const page = parseHeldPage(
+    [{ cattle: { id: 'c1', tagNumber: 'A-1', name: null }, milkHeld: true, meatHeld: false, milkUntil: '2026-12-30T00:00:00.000Z', meatUntil: null, releasable: false }],
+    { hasNextPage: false, endCursor: 'x' },
+  );
+  assert.equal(page.nextCursor, null);
+  assert.equal(page.items[0]?.milkUntil, '2026-12-30T00:00:00.000Z');
+  assert.equal(page.items[0]?.meatUntil, null);
 });
 
 test('sick bay query sends only what is set', () => {

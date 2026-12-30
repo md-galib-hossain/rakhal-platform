@@ -47,17 +47,10 @@ export function parseRound(v: unknown): Round {
 
 export const parseRounds = (data: unknown): Round[] => arr(data).map(parseRound).filter((r) => r.key !== '');
 
-export const ROUND_FILTERS = ['needs', 'upcoming', 'finished'] as const;
-export type RoundFilter = (typeof ROUND_FILTERS)[number];
+export type Bucket = 'late' | 'today' | 'later';
 
-export const needsAttention = (r: Round): boolean => r.overdue > 0 || r.dueToday > 0;
-
-/** What to do first: most late steps, then most due today, then the soonest next step (none last). */
-export function byUrgency(a: Round, b: Round): number {
-  if (a.overdue !== b.overdue) return b.overdue - a.overdue;
-  if (a.dueToday !== b.dueToday) return b.dueToday - a.dueToday;
-  return (a.nextDue ?? '9999').localeCompare(b.nextDue ?? '9999');
-}
+/** The same rule as the server's `bucket` query: any late step, else any due today, else later. */
+export const bucketOf = (r: Round): Bucket => (r.overdue > 0 ? 'late' : r.dueToday > 0 ? 'today' : 'later');
 
 export const CELL_STATES = ['done', 'skipped', 'inactive', 'overdue', 'today', 'upcoming'] as const;
 export type CellState = (typeof CELL_STATES)[number];
@@ -73,6 +66,8 @@ export interface Column {
   key: string;
   day: number | null;
   title: string;
+  /** Animals of the WHOLE course with this step late or due today (not only the loaded page). */
+  dueCount: number;
 }
 
 export interface Row {
@@ -97,7 +92,7 @@ export function parseGrid(data: unknown, meta: unknown): Grid {
     round: parseRound(d.round),
     columns: arr(d.columns).map((v) => {
       const c = obj(v);
-      return { key: str(c.key), day: c.dayNumber == null ? null : num(c.dayNumber), title: str(c.title) };
+      return { key: str(c.key), day: c.dayNumber == null ? null : num(c.dayNumber), title: str(c.title), dueCount: num(c.dueCount) };
     }),
     rows: arr(d.rows).map((v) => {
       const r = obj(v);
@@ -162,4 +157,39 @@ export function recordRequest(task: StepTask, now: number): { path: string; body
 export function dayToIso(ymd: string): string {
   const [y = 0, m = 1, d = 1] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d, 12).toISOString();
+}
+
+/** A step added by hand to a case: it belongs to no course. */
+export interface LooseStep extends StepTask {
+  title: string;
+  dueDate: string;
+  status: string;
+  animal: string;
+}
+
+export function parseLooseStep(v: unknown): LooseStep {
+  const t = obj(v);
+  const cattle = obj(t.cattle);
+  return {
+    ...parseTask(v),
+    title: str(t.title),
+    dueDate: str(t.dueDateTime),
+    status: str(t.status),
+    animal: str(cattle.name) || str(cattle.tagNumber),
+  };
+}
+
+export interface RecordOutcome {
+  recorded: number;
+  remaining: number;
+  failed: { cattleId: string; message: string }[];
+}
+
+export function parseRecordOutcome(v: unknown): RecordOutcome {
+  const d = obj(v);
+  return {
+    recorded: num(d.recorded),
+    remaining: num(d.remaining),
+    failed: arr(d.failed).map((f) => ({ cattleId: str(obj(f).cattleId), message: str(obj(f).message) })),
+  };
 }

@@ -1,10 +1,6 @@
-/**
- * Health plans page (More > Health plans). List anatomy of Healthcare / Tasks: one sticky block with the title row and
- * "New plan", search and kind chips, the soft fog under it; infinite scroll. ADR-007: no shadows.
- */
+/** "Plans": the health plans list with New, Start course, Edit and Archive. The kind filter sits behind the filter icon. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
@@ -12,38 +8,27 @@ import { SkeletonList } from '../../components/display/Skeleton.tsx';
 import { ConfirmSheet } from '../../components/feedback/ConfirmSheet.tsx';
 import { EmptyState, ErrorState } from '../../components/feedback/StateMessage.tsx';
 import { useToast } from '../../components/feedback/Toast.tsx';
-import { FilterChips } from '../../components/forms/FilterChips.tsx';
+import { Chip, ChipGroup } from '../../components/forms/Chip.tsx';
 import { PressableSurface } from '../../components/internal/PressableSurface.tsx';
 import { Text } from '../../components/primitives/Text.tsx';
 import { useFormat } from '../../i18n/useFormat.ts';
-import { TABS } from '../../navigation/nav-config.ts';
 import { can } from '../../permissions/can.ts';
-import { PermissionGate } from '../../permissions/PermissionGate.tsx';
 import { useLocale } from '../../providers/LocaleProvider.tsx';
 import { useTheme } from '../../providers/ThemeProvider.tsx';
 import { useWriteError } from '../action-common.tsx';
+import { HealthSheetFrame } from '../HealthSheetFrame.tsx';
+import type { TabView } from '../tab-view.ts';
 import { ApplyPlanSheet } from './ApplyPlanSheet.tsx';
 import { PlanDetailSheet } from './PlanDetailSheet.tsx';
 import { PlanFormSheet } from './PlanFormSheet.tsx';
 import { CATEGORY_KEYS, KIND_KEYS, PLAN_KINDS, type HealthPlan, type PlanKindFilter } from './plans-model.ts';
 import { useHealthPlans } from './useHealthPlans.ts';
-import { ListToolbar, useToolbarSearch } from '../../components/actions/ListToolbar.tsx';
-
-const FOG_HEIGHT = 16;
-const PERMISSION = TABS.find((tab) => tab.key === 'healthPlans')?.permission ?? 'healthcare.read';
+import { useToolbarSearch } from '../../components/actions/ListToolbar.tsx';
 
 /** One sheet at a time: a second modal over the detail would stack two backdrops. */
 type Open = { mode: 'detail' | 'apply' | 'edit' | 'delete'; plan: HealthPlan } | { mode: 'create' } | null;
 
-export function HealthPlansScreen() {
-  return (
-    <PermissionGate permission={PERMISSION}>
-      <HealthPlansContent />
-    </PermissionGate>
-  );
-}
-
-function HealthPlansContent() {
+export function usePlansTab({ active, onChanged }: { active: boolean; onChanged: () => void }): TabView {
   const { t } = useLocale();
   const format = useFormat();
   const { colors, tokens } = useTheme();
@@ -58,8 +43,11 @@ function HealthPlansContent() {
   const [open, setOpen] = useState<Open>(null);
   const [deleting, setDeleting] = useState(false);
   const deletingRef = useRef(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [opened, setOpened] = useState(active);
+  if (active && !opened) setOpened(true);
 
-  const data = useHealthPlans(kind, search);
+  const data = useHealthPlans(kind, search, opened);
   const canCreate = can(permissions, 'healthcare.create');
   const canUpdate = can(permissions, 'healthcare.update');
   const canDelete = can(permissions, 'healthcare.delete');
@@ -73,6 +61,7 @@ function HealthPlansContent() {
     setOpen(null);
     toast.show({ message, tone: 'success', bottomOffset: 90 });
     data.refresh();
+    onChanged();
   };
 
   const remove = async (plan: HealthPlan) => {
@@ -93,59 +82,10 @@ function HealthPlansContent() {
 
   const showItems = data.load === 'ready' && data.items.length > 0;
 
-  const controls = (
-    <View style={{ backgroundColor: colors.card }} testID="plans-sticky-controls">
-      <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <ListToolbar
-          search={{
-            state: searchState,
-            value: localSearch,
-            onChange: (text) => {
-      setLocalSearch(text);
-      if (!text.trim()) setSearch('');
-    },
-            onClear: () => {
-      setLocalSearch('');
-      setSearch('');
-    },
-            placeholder: t('healthPlans.search'),
-            label: t('healthPlans.search'),
-            testID: 'plans-search',
-          }}
-          actions={[
-            canCreate && {
-              icon: 'add',
-              label: t('healthPlans.new'),
-              testID: 'plans-add',
-              onPress: () => setOpen({ mode: 'create' }),
-            },
-          ]}
-        />
-        <FilterChips
-          options={PLAN_KINDS.map((key) => ({ key, label: t(KIND_KEYS[key]), testID: `plans-kind-${key}` }))}
-          selected={kind}
-          onSelect={setKind}
-          accessibilityLabel={t('healthPlans.kind.label')}
-        />
-      </View>
-      <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>
-        <Svg width="100%" height={FOG_HEIGHT}>
-          <Defs>
-            <LinearGradient id="plansStickyFog" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.card} stopOpacity={1} />
-              <Stop offset="1" stopColor={colors.card} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height={FOG_HEIGHT} fill="url(#plansStickyFog)" />
-        </Svg>
-      </View>
-    </View>
-  );
-
   let empty: ReactNode = null;
   if (data.load === 'loading') {
     empty = (
-      <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.sm }} testID="plans-loading">
+      <View style={{ paddingHorizontal: tokens.spacing.md }} testID="plans-loading">
         <SkeletonList rows={5} variant="card" />
       </View>
     );
@@ -198,49 +138,57 @@ function HealthPlansContent() {
 
   const current = open && open.mode !== 'create' ? open.plan : null;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.card }} testID="screen-health-plans">
-      <FlatList
-        testID="plans-list"
-        data={[null, ...(showItems ? data.items : [])]}
-        keyExtractor={(item) => item?.id ?? 'controls'}
-        renderItem={({ item, index }) =>
-          item === null ? (
-            controls
-          ) : (
-            // The first card starts below the fog that hangs under the sticky controls.
-            <View style={{ paddingHorizontal: tokens.spacing.md, paddingTop: index === 1 ? tokens.spacing.sm : 0, paddingBottom: tokens.spacing.sm }}>
-              {row(item)}
+  const body = (
+    <FlatList
+      testID="plans-list"
+      data={showItems ? data.items : []}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => <View style={{ paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>{row(item)}</View>}
+      ListFooterComponent={
+        showItems ? (
+          data.loadingMore ? (
+            <ActivityIndicator color={colors.primary} testID="plans-loading-more" />
+          ) : data.moreFailed ? (
+            <View style={{ alignItems: 'center', gap: tokens.spacing.xs, padding: tokens.spacing.md }}>
+              <Text role="caption" color="destructiveText">
+                {t('healthPlans.loadMoreFailed')}
+              </Text>
+              <Button label={t('common.retry')} variant="secondary" fullWidth={false} onPress={data.loadMore} testID="plans-more-retry" />
             </View>
-          )
-        }
-        stickyHeaderIndices={[0]}
-        ListFooterComponent={
-          showItems ? (
-            data.loadingMore ? (
-              <ActivityIndicator color={colors.primary} testID="plans-loading-more" />
-            ) : data.moreFailed ? (
-              <View style={{ alignItems: 'center', gap: tokens.spacing.xs, padding: tokens.spacing.md }}>
-                <Text role="caption" color="destructiveText">
-                  {t('healthPlans.loadMoreFailed')}
-                </Text>
-                <Button label={t('common.retry')} variant="secondary" fullWidth={false} onPress={data.loadMore} testID="plans-more-retry" />
-              </View>
-            ) : undefined
-          ) : (
-            <>{empty}</>
-          )
-        }
-        ListFooterComponentStyle={{ flexGrow: 1 }}
-        onEndReached={() => {
-          if (showItems && data.hasMore && !data.moreFailed) data.loadMore();
-        }}
-        onEndReachedThreshold={0.6}
-        contentContainerStyle={{ paddingBottom: tokens.spacing.md, flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
-      />
+          ) : undefined
+        ) : (
+          <>{empty}</>
+        )
+      }
+      ListFooterComponentStyle={{ flexGrow: 1 }}
+      onEndReached={() => {
+        if (showItems && data.hasMore && !data.moreFailed) data.loadMore();
+      }}
+      onEndReachedThreshold={0.6}
+      contentContainerStyle={{ paddingTop: tokens.spacing.md, paddingBottom: tokens.spacing.md, flexGrow: 1 }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} tintColor={colors.primary} />}
+    />
+  );
 
+  const sheets = (
+    <>
+      <HealthSheetFrame visible={filterOpen} title={t('healthPlans.kind.label')} onClose={() => setFilterOpen(false)} testID="plans-filters">
+        <ChipGroup accessibilityLabel={t('healthPlans.kind.label')}>
+          {PLAN_KINDS.map((key) => (
+            <Chip
+              key={key}
+              label={t(KIND_KEYS[key])}
+              selected={kind === key}
+              onPress={() => {
+                setKind(key);
+                setFilterOpen(false);
+              }}
+              testID={`plans-kind-${key}`}
+            />
+          ))}
+        </ChipGroup>
+      </HealthSheetFrame>
       {open?.mode === 'detail' && current ? (
         <PlanDetailSheet
           plan={current}
@@ -264,6 +212,32 @@ function HealthPlansContent() {
         }}
         onCancel={() => setOpen(null)}
       />
-    </View>
+    </>
   );
+
+  return {
+    toolbar: {
+      search: {
+        state: searchState,
+        value: localSearch,
+        onChange: (text) => {
+          setLocalSearch(text);
+          if (!text.trim()) setSearch('');
+        },
+        onClear: () => {
+          setLocalSearch('');
+          setSearch('');
+        },
+        placeholder: t('healthPlans.search'),
+        label: t('healthPlans.search'),
+        testID: 'plans-search',
+      },
+      actions: [
+        { icon: 'filter', label: t('healthPlans.kind.label'), testID: 'plans-filter', onPress: () => setFilterOpen(true), active: kind !== 'ALL' },
+        canCreate && { icon: 'add', label: t('healthPlans.new'), testID: 'plans-add', onPress: () => setOpen({ mode: 'create' }) },
+      ],
+    },
+    body,
+    sheets,
+  };
 }

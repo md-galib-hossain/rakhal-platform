@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byUrgency, dayToIso, needsAttention, parseGrid, parseRounds, parseTask, recordRequest } from '../src/health/rounds-model.ts';
+import { bucketOf, dayToIso, parseGrid, parseLooseStep, parseRecordOutcome, parseRounds, parseTask, recordRequest } from '../src/health/rounds-model.ts';
 
 const round = (key: string, extra: Record<string, unknown> = {}) => ({
   roundKey: key,
@@ -10,15 +10,24 @@ const round = (key: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-test('rounds sort by late, then due today, then next step', () => {
-  const rounds = parseRounds([
-    round('later', { nextDueDate: '2026-12-30' }),
-    round('none'),
-    round('today', { stepsDueToday: 2 }),
-    round('late', { stepsOverdue: 1 }),
-  ]);
-  assert.deepEqual([...rounds].sort(byUrgency).map((r) => r.key), ['late', 'today', 'later', 'none']);
-  assert.deepEqual(rounds.map(needsAttention), [false, false, true, true]);
+test('a course is late before due today, and later otherwise', () => {
+  const rounds = parseRounds([round('later'), round('today', { stepsDueToday: 2 }), round('late', { stepsOverdue: 1, stepsDueToday: 1 })]);
+  assert.deepEqual(rounds.map(bucketOf), ['later', 'today', 'late']);
+});
+
+test('a step with no course keeps its animal, title and date', () => {
+  const step = parseLooseStep({ id: 't9', title: 'Dress wound', status: 'PENDING', dueDateTime: '2026-12-02T03:00:00.000Z', cattle: { tagNumber: 'A-9', name: null } });
+  assert.equal(step.animal, 'A-9');
+  assert.equal(step.title, 'Dress wound');
+  assert.equal(step.medicine, null);
+});
+
+test('record-all outcome keeps failures and what remains', () => {
+  assert.deepEqual(parseRecordOutcome({ recorded: 1, remaining: 1, failed: [{ taskId: 't2', cattleId: 'c2', message: 'No stock' }] }), {
+    recorded: 1,
+    remaining: 1,
+    failed: [{ cattleId: 'c2', message: 'No stock' }],
+  });
 });
 
 test('grid cells keep the server state and the next page cursor', () => {
