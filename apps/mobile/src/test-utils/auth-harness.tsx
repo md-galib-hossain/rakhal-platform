@@ -43,7 +43,8 @@ export function fakeApi(handler: Handler, stored: StoredSession | null = null, a
         ? (JSON.parse(init.body) as Record<string, unknown>)
         : (init.body as unknown as Record<string, unknown>);
     requests.push({ url, method: String(init.method), body, headers: (init.headers ?? {}) as Record<string, string> });
-    const reply = handler(url, body, String(init.method));
+    // Awaited so a test can hold one response open (a promise that never settles).
+    const reply = await handler(url, body, String(init.method));
     if (reply === 'network') throw new TypeError('Network request failed');
     return {
       ok: (reply.status ?? 200) < 400,

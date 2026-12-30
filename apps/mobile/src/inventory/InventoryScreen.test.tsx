@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { act } from 'react';
-import { fail, ok, sessionReply, type Handler } from '../test-utils/auth-harness.tsx';
+import { fail, ok, sessionReply, type Handler, type Reply } from '../test-utils/auth-harness.tsx';
 import { mount, restoreMount } from '../test-utils/mount.tsx';
 import { syncHarness } from '../test-utils/sync-harness.tsx';
 import { ToastProvider } from '../components/feedback/Toast.tsx';
@@ -245,6 +245,20 @@ describe('InventoryScreen', () => {
     await waitFor(() => expect(screen.getByTestId('inventory-semen-batch-sb-2')).toBeTruthy());
     expect(screen.queryByTestId('inventory-semen-heading-tanks')).toBeNull();
     expect(screen.getByTestId('inventory-semen-tanks-empty')).toBeTruthy();
+  });
+
+  it('keeps the same search box while a search refetches', async () => {
+    const { handler, urls } = makeHandler();
+    // The search answer never arrives, so the screen is held in the middle of the refetch.
+    const slow: Handler = (url, body, method) =>
+      url.includes('search=oxy') ? (urls.push(url), new Promise(() => undefined) as unknown as Reply) : handler(url, body, method);
+    const h = syncHarness({ handler: slow });
+    await mount(<h.Tree><ToastProvider><InventoryScreen /></ToastProvider></h.Tree>, { locale: 'en' });
+    await waitFor(() => expect(screen.getByTestId('inventory-medicine-med-1')).toBeTruthy());
+    const box = await openSearch('inventory');
+    await fireEvent.changeText(box, 'oxy');
+    await waitFor(() => expect(urls.some((u) => u.includes('search=oxy'))).toBe(true), { timeout: 3000 });
+    expect(screen.getByTestId('inventory-search')).toBe(box);
   });
 
   it('switching category clears the search term (no leaked search param in the next list)', async () => {
