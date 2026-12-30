@@ -13,9 +13,12 @@ export interface PhotoSourceSheetProps {
   /** Called with the local file after the sheet has closed itself. */
   onPicked: (uri: string) => void;
   onRemove?: () => void;
+  /** Defaults to the animal photo title. */
+  title?: string;
+  aspect?: [number, number];
 }
 
-export function PhotoSourceSheet({ visible, onClose, onPicked, onRemove }: PhotoSourceSheetProps) {
+export function PhotoSourceSheet({ visible, onClose, onPicked, onRemove, title, aspect }: PhotoSourceSheetProps) {
   const { t } = useLocale();
   const [error, setError] = useState<'denied' | 'failed' | null>(null);
   const picking = useRef(false);
@@ -28,7 +31,7 @@ export function PhotoSourceSheet({ visible, onClose, onPicked, onRemove }: Photo
     if (picking.current) return;
     picking.current = true;
     setError(null);
-    const result = await pickPhoto(source);
+    const result = await pickPhoto(source, aspect);
     picking.current = false;
     if (result.status === 'picked') {
       onClose();
@@ -42,7 +45,7 @@ export function PhotoSourceSheet({ visible, onClose, onPicked, onRemove }: Photo
 
   return (
     <SheetModal visible={visible} onRequestClose={onClose} testID="photo-source-sheet">
-      <SheetTitle>{t('cattle.photo.title')}</SheetTitle>
+      <SheetTitle>{title ?? t('cattle.photo.title')}</SheetTitle>
       {error ? (
         <Text role="body" color="destructiveText" accessibilityLiveRegion="polite" testID="photo-source-error">
           {t(error === 'denied' ? 'cattle.photo.cameraDenied' : 'cattle.photo.pickFailed')}

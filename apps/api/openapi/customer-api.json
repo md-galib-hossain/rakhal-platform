@@ -8392,11 +8392,58 @@
         ],
         "type": "object"
       },
+      "FarmImageDto": {
+        "properties": {
+          "asset_id": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "full_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "height": {
+            "nullable": true,
+            "type": "number"
+          },
+          "thumb_url": {
+            "type": "string"
+          },
+          "width": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "asset_id",
+          "thumb_url",
+          "full_url",
+          "width",
+          "height",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "FarmSettingsResponseDto": {
         "properties": {
           "address": {
             "nullable": true,
             "type": "string"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "cover": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FarmImageDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
           },
           "description": {
             "nullable": true,
@@ -8419,12 +8466,25 @@
           "farm_slug": {
             "type": "string"
           },
+          "logo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FarmImageDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
           "operational_purpose": {
             "nullable": true,
             "type": "string"
           },
           "phone": {
             "nullable": true,
+            "type": "string"
+          },
+          "public_id": {
+            "description": "Rakhal ID, e.g. F-7K4M2.",
             "type": "string"
           },
           "status": {
@@ -8454,6 +8514,10 @@
           "operational_purpose",
           "phone",
           "address",
+          "public_id",
+          "can_edit",
+          "logo",
+          "cover",
           "status"
         ],
         "type": "object"
@@ -48197,6 +48261,92 @@
                     "success",
                     "data"
                   ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/api/v1/settings/farm/cover": {
+      "delete": {
+        "operationId": "SettingsController_removeCover",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
+      "post": {
+        "operationId": "SettingsController_setCover",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      }
+    },
+    "/api/v1/settings/farm/logo": {
+      "delete": {
+        "operationId": "SettingsController_removeLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Settings"
+        ]
+      },
+      "post": {
+        "operationId": "SettingsController_setLogo",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
                   "type": "object"
                 }
               }

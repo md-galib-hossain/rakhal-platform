@@ -66,7 +66,19 @@ export type RoleBase = "owner" | "manager" | "worker";
 /** `GET/PATCH /settings/farm` (`SettingsService#getFarm`/`mapFarm` — verified against backend source,
  * not the (stale) API doc sample: also returns `farm_slug`/`status`/`phone`/`address`, the latter two
  * read-only here since their mutation path is `PATCH /billing/profile`). */
+export interface FarmImage {
+  asset_id: string;
+  thumb_url: string;
+  full_url: string | null;
+}
+
 export interface FarmSettings {
+  /** Rakhal ID, e.g. F-7K4M2. */
+  public_id: string;
+  /** Only the owner may change details and pictures. */
+  can_edit: boolean;
+  logo: FarmImage | null;
+  cover: FarmImage | null;
   farm_id: string;
   farm_slug: string;
   farm_name: string;

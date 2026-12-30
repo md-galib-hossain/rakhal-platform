@@ -33,7 +33,9 @@ async function downscale({ uri, width, height }: ImagePicker.ImagePickerAsset): 
   return saved.uri;
 }
 
-export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
+/** `aspect` is the crop frame of the system editor: square for an animal or a logo, wide for a cover. */
+export async function pickPhoto(source: PhotoSource, aspect: [number, number] = [1, 1]): Promise<PickResult> {
+  const options = { ...PICKER_OPTIONS, aspect };
   try {
     // The system photo picker needs no permission; only the camera does.
     if (source === 'camera') {
@@ -42,8 +44,8 @@ export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
     }
     const result =
       source === 'camera'
-        ? await ImagePicker.launchCameraAsync(PICKER_OPTIONS)
-        : await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
     const asset = result.canceled ? undefined : result.assets[0];
     return asset ? { status: 'picked', uri: await downscale(asset) } : { status: 'canceled' };
   } catch {
