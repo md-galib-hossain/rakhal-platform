@@ -370,23 +370,27 @@ export function LogMilkModal({
     const tankId = tankIdMap[session] ?? defaultTankId;
 
     try {
-      await sync.enqueue({
-        endpoint: 'milk.saveLog',
-        method: 'POST',
-        path: '/milk/log',
-        body: {
-          date,
-          session,
-          entries: [
-            {
-              cattleId: detail.id,
-              yieldL: parsedYield,
-              ...(baseUpdatedAt ? { baseUpdatedAt } : {}),
-              ...(tankId ? { tankId } : {}),
-            },
-          ],
+      // Saved and submitted together: an entry only reaches its tank on submit.
+      await sync.enqueueBatch([
+        {
+          endpoint: 'milk.saveLog',
+          method: 'POST',
+          path: '/milk/log',
+          body: {
+            date,
+            session,
+            entries: [
+              {
+                cattleId: detail.id,
+                yieldL: parsedYield,
+                ...(baseUpdatedAt ? { baseUpdatedAt } : {}),
+                ...(tankId ? { tankId } : {}),
+              },
+            ],
+          },
         },
-      });
+        { endpoint: 'milk.submit', method: 'POST', path: '/milk/submit', body: { date, session } },
+      ]);
       try {
         await sync.syncNow();
       } catch {

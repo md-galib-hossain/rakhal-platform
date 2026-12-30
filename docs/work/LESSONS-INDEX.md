@@ -18,6 +18,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - One create sheet, several entry points: T-20261219-galib-03
 - One network message and one retry per screen: T-20261228-galib-01
 - Drag inside a Modal does nothing (claim the touch at start): UI25
+- Queued writes of another farm show on this farm's screen: T-20261230-galib-05
 
 ## Bangla text and large font (mobile)
 - Badge text missing from a card's screen-reader label: T4-S3 (2026-12-30)

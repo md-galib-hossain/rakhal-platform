@@ -269,6 +269,63 @@ describe('MilkScreen', () => {
     });
   });
 
+  it('submits again when a cow is added after the session was submitted', async () => {
+    const h = syncHarness({
+      handler: serverHandler({ milkLog: { ...demoMilkLog, entries: [] } }),
+    });
+    await renderMilkScreen(h);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    const save = async (input: string, litres: string) => {
+      await act(async () => {
+        fireEvent.changeText(screen.getByTestId(input), litres);
+      });
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('milk-submit-btn'));
+      });
+    };
+    const submits = () => h.writes().filter((w) => w.url.endsWith('/milk/submit'));
+
+    await save('milk-stepper-c1-input', '2.0');
+    await waitFor(() => expect(submits()).toHaveLength(1));
+
+    // Without a submit of its own the second cow stays a draft and never reaches the tank.
+    await save('milk-stepper-c2-input', '3.0');
+    await waitFor(() => expect(submits()).toHaveLength(2));
+  });
+
+  it('ignores milk queued on this phone for another farm', async () => {
+    const handler = serverHandler({ milkLog: { ...demoMilkLog, entries: [] } });
+    const first = syncHarness({ handler });
+    await renderMilkScreen(first);
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    // Same user, same date and session, but queued while the other farm was open.
+    const date = toIsoDateString();
+    const queue = async (localId: string, endpoint: string, body: unknown) => {
+      await first.db.run(
+        `INSERT INTO outbox (local_id, farm_id, user_id, endpoint, method, path, body, status, queued_at)
+         SELECT ?, 'farm-2', value, ?, 'POST', '/milk', ?, 'pending', 1 FROM meta WHERE key = 'owner_user_id'`,
+        [localId, endpoint, JSON.stringify(body)],
+      );
+    };
+    for (const session of ['MORNING', 'EVENING']) {
+      await queue(`other-save-${session}`, 'milk.saveLog', { date, session, entries: [{ cattleId: 'c2', yieldL: 7 }] });
+      await queue(`other-submit-${session}`, 'milk.submit', { date, session });
+    }
+    await cleanup();
+
+    await renderMilkScreen(syncHarness({ handler, db: first.db }));
+    await waitFor(() => expect(screen.getByTestId('milk-cow-card-c2')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('milk-submit-btn'));
+    });
+
+    await waitFor(() => expect(screen.getByText('Enter litres before saving')).toBeTruthy());
+    expect(screen.getByTestId('milk-stepper-c2-input').props.value).toBe('');
+  });
+
   it('queues nothing when there is no milk to save or submit', async () => {
     const h = syncHarness({
       handler: serverHandler({ milkLog: { ...demoMilkLog, entries: [] } }),
