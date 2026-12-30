@@ -1,7 +1,7 @@
 ---
 id: DOC-emulator-rules
 title: Shared emulator and merge-before-device-test rules in AGENTS.md
-status: review
+status: done
 started: 2026-12-30
 updated: 2026-12-30
 paths:
