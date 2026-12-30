@@ -180,6 +180,12 @@ function hasScrollAncestor(node: { parent: unknown }): boolean {
 
 const selected = (testID: string) => expect(screen.getByTestId(testID).props.accessibilityState).toMatchObject({ checked: true });
 
+/** The search box is closed until its button is pressed. */
+async function openSearch(id: string) {
+  if (!screen.queryByTestId(`${id}-search`)) await fireEvent.press(screen.getByTestId(`${id}-search-open`));
+  return screen.findByTestId(`${id}-search`);
+}
+
 describe('TasksScreen', () => {
   it('shows the tabs, the highlight row and the task cards with status words', async () => {
     const { seen } = await open();
@@ -234,7 +240,7 @@ describe('TasksScreen', () => {
   it('search hits the server search param after the debounce', async () => {
     const { seen } = await open();
     await waitFor(() => expect(screen.getByTestId('task-card-t1')).toBeTruthy());
-    fireEvent.changeText(screen.getByTestId('tasks-search'), 'tsk-002');
+    fireEvent.changeText(await openSearch('tasks'), 'tsk-002');
     await waitFor(() => expect(taskUrls(seen).some((u) => /search=tsk-002/.test(u))).toBe(true), {
       timeout: 3000,
     });
@@ -281,7 +287,7 @@ describe('TasksScreen', () => {
   it('an empty list shows the empty state; with a search it offers to clear', async () => {
     await open({ tasks: [] });
     expect(await screen.findByTestId('tasks-empty')).toBeTruthy();
-    fireEvent.changeText(screen.getByTestId('tasks-search'), 'zzz');
+    fireEvent.changeText(await openSearch('tasks'), 'zzz');
     expect(await screen.findByTestId('tasks-empty-filtered', undefined, { timeout: 3000 })).toBeTruthy();
   });
 
@@ -436,7 +442,7 @@ describe('TasksScreen', () => {
     const block = screen.getByTestId('tasks-sticky-controls');
     // KPI tiles are NOT in the sticky block (they scroll away); the add button, search and chips are.
     expect(within(block).getByTestId('tasks-add')).toBeTruthy();
-    expect(within(block).getByTestId('tasks-search')).toBeTruthy();
+    expect(within(block).getByTestId('tasks-search-open')).toBeTruthy();
     expect(within(block).getByTestId('tasks-tab-all')).toBeTruthy();
     expect(within(block).queryByTestId('tasks-kpis')).toBeNull();
     expect(screen.getByTestId('tasks-sticky-fog')).toBeTruthy();

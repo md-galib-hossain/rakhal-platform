@@ -19,7 +19,6 @@ import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -33,6 +32,7 @@ import { RecipeBuilderSheet } from './RecipeBuilderSheet.tsx';
 import { RecipeDetailSheet } from './RecipeDetailSheet.tsx';
 import { RECIPE_KINDS, RECIPE_KIND_LABEL, buildRecipeQuery, toRecipeRow, type RecipeKind, type RecipeRow } from './formulator-model.ts';
 import { usePagedList } from './usePagedList.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 type Segment = 'recipes' | 'plans' | 'needs';
 type KindFilter = RecipeKind | 'ALL';
@@ -77,6 +77,7 @@ function RecipesList() {
   const [kind, setKind] = useState<KindFilter>('ALL');
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [builderOpen, setBuilderOpen] = useState(false);
   const [selected, setSelected] = useState<RecipeRow | null>(null);
 
@@ -112,30 +113,31 @@ function RecipesList() {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="formulator-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <SearchField
-              value={localSearch}
-              onChangeText={(text) => {
-                setLocalSearch(text);
-                if (!text.trim()) setSearch('');
-              }}
-              placeholder={t('formulator.search.placeholder')}
-              testID="formulator-search"
-            />
-          </View>
-          {canCreate ? (
-            <Button
-              label={t('formulator.new')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setBuilderOpen(true)}
-              testID="formulator-new"
-            />
-          ) : null}
-        </View>
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+            onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+            placeholder: t('formulator.search.placeholder'),
+            label: t('formulator.search.placeholder'),
+            testID: 'formulator-search',
+          }}
+          actions={[
+            canCreate && {
+              icon: 'add',
+              label: t('formulator.new'),
+              testID: 'formulator-new',
+              onPress: () => setBuilderOpen(true),
+            },
+          ]}
+        />
         <FilterChips options={kindOptions} selected={kind} onSelect={setKind} accessibilityLabel={t('formulator.kinds.label')} testID="formulator-kinds" />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>

@@ -9,7 +9,7 @@
  * - Rich Animal Cards with avatar tint, metadata grid, AQR score box, next event banner, and animated accordion.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Animated, ScrollView, SectionList, View } from 'react-native';
+import { Alert, ScrollView, SectionList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
@@ -31,7 +31,7 @@ import { CattleBulkDock } from './CattleBulkDock.tsx';
 import { CattleCard } from './CattleCard.tsx';
 import { CattleFilterSheet } from './CattleFilterSheet.tsx';
 import { CattleHighlightsBar, CattleCategoryChips } from './CattleHighlightsBar.tsx';
-import { CattleToolbar } from './CattleToolbar.tsx';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 import { AqrSheet } from '../scoreboard/AqrSheet.tsx';
 import { UpcomingEventsSheet } from './UpcomingEventsSheet.tsx';
 import {
@@ -75,8 +75,8 @@ export function CattleList({
 
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchProgress] = useState(() => new Animated.Value(0));
+  const searchState = useToolbarSearch();
+  const searchOpen = searchState.open;
   const [selectedCategory, setSelectedCategory] = useState<CattleCategoryChipKey>(
     () => parseCategoryFilter(initialFilter) ?? 'ALL',
   );
@@ -292,19 +292,34 @@ export function CattleList({
         />
 
         {/* 2. Search, Filters, Groups and Add as equal icon buttons */}
-        <CattleToolbar
-          searchOpen={searchOpen}
-          progress={searchProgress}
-          search={localSearch}
-          onOpenSearch={() => setSearchOpen(true)}
-          onCloseSearch={() => setSearchOpen(false)}
-          onSearchChange={onSearchChange}
-          onClearSearch={clearSearch}
-          activeFilterCount={activeFilterCount}
-          onOpenFilters={() => setFilterSheetOpen(true)}
-          groupActive={Boolean(filterState.animalGroupId)}
-          onOpenGroups={() => setGroupsSheetOpen(true)}
-          onAddAnimal={handleAddAnimalPress}
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: onSearchChange,
+            onClear: clearSearch,
+            placeholder: t('cattle.search.placeholder'),
+            label: t('cattle.search.label'),
+            testID: 'cattle-search',
+          }}
+          actions={[
+            {
+              icon: 'filter',
+              label: t('cattle.actions.openFilters'),
+              testID: 'cattle-filters-button',
+              onPress: () => setFilterSheetOpen(true),
+              active: activeFilterCount > 0,
+              badge: activeFilterCount > 0 ? String(activeFilterCount) : null,
+            },
+            {
+              icon: 'groups',
+              label: t('cattle.actions.openGroups'),
+              testID: 'cattle-groups-button',
+              onPress: () => setGroupsSheetOpen(true),
+              active: Boolean(filterState.animalGroupId),
+            },
+            { icon: 'add', label: t('cattle.actions.addAnimal'), testID: 'cattle-add-animal-btn', onPress: handleAddAnimalPress },
+          ]}
         />
 
         {/* Active Filter Dismissible Chips Row */}
@@ -525,7 +540,7 @@ export function CattleList({
       status,
       localSearch,
       searchOpen,
-      searchProgress,
+      searchState.progress,
       onSearchChange,
       clearSearch,
       activeFilterCount,

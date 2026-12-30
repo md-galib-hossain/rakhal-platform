@@ -149,6 +149,12 @@ async function renderMilkScreen(h: ReturnType<typeof syncHarness>, locale: 'en' 
   );
 }
 
+/** The search box is closed until its button is pressed. */
+async function openSearch(id: string) {
+  if (!screen.queryByTestId(`${id}-search`)) await fireEvent.press(screen.getByTestId(`${id}-search-open`));
+  return screen.findByTestId(`${id}-search`);
+}
+
 describe('MilkScreen', () => {
   it('denies access when user lacks milk.read permission', async () => {
     const h = syncHarness({
@@ -168,7 +174,7 @@ describe('MilkScreen', () => {
     expect(screen.getByTestId('milk-current-date')).toBeTruthy();
     expect(screen.getByTestId('session-chip-morning')).toBeTruthy();
     expect(screen.getByTestId('session-chip-evening')).toBeTruthy();
-    expect(screen.getByTestId('milk-search')).toBeTruthy();
+    expect(screen.getByTestId('milk-search-open')).toBeTruthy();
     expect(screen.getByTestId('milk-filter-button')).toBeTruthy();
 
     // Verify cows (dry cow c4_dry must be filtered out)
@@ -376,8 +382,9 @@ describe('MilkScreen', () => {
     await waitFor(() => expect(screen.getByTestId('milk-cow-card-c1')).toBeTruthy());
 
     // Search query
+    const box = await openSearch('milk');
     await act(async () => {
-      fireEvent.changeText(screen.getByTestId('milk-search'), 'Padma');
+      fireEvent.changeText(box, 'Padma');
     });
     await waitFor(() => expect(screen.queryByTestId('milk-cow-card-c2')).toBeNull());
     expect(screen.getByTestId('milk-cow-card-c1')).toBeTruthy();

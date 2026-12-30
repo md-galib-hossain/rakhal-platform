@@ -16,10 +16,7 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
-import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
-import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { todayIso } from '../cattle/cattle-detail-model.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
@@ -54,6 +51,7 @@ import {
   type SalesTab,
 } from './sales-model.ts';
 import { useInvoices, useSalesSummary, type Loaded } from './useSales.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 type Row =
   | { kind: 'controls'; key: 'controls' }
@@ -318,6 +316,7 @@ function SalesContent({ duesRequest }: SalesScreenProps) {
   const [tab, setTab] = useState<SalesTab>('overview');
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [filters, setFilters] = useState<SalesFilters>(DEFAULT_SALES_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selInvoice, setSelInvoice] = useState<InvoiceRow | null>(null);
@@ -375,60 +374,48 @@ function SalesContent({ duesRequest }: SalesScreenProps) {
     if (tabs.length > 0 && !tabs.includes(tab)) setTab(tabs[0]!);
   }, [tabs, tab]);
 
-  const filterButton = (
-    <PressableSurface
-      accessibilityRole="button"
-      accessibilityLabel={t('purchasing.filter.title')}
-      pressedStyle="overlay"
-      onPress={() => setFilterOpen(true)}
-      testID="sales-filters-button"
-      style={{
-        alignItems: 'center',
-        justifyContent: 'center',
-        minWidth: tokens.touchTarget.min,
-        height: tokens.touchTarget.min,
-        borderRadius: tokens.radius.md,
-        borderWidth: 1,
-        borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-        backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
-        flexShrink: 0,
-      }}
-    >
-      <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
-      {filterCount > 0 ? (
-        <View
-          testID="sales-filter-count"
-          style={{ position: 'absolute', top: 6, right: 6, backgroundColor: colors.primary, minWidth: 16, height: 16, borderRadius: tokens.radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}
-        >
-          <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-            {format.numberSafe(filterCount)}
-          </Text>
-        </View>
-      ) : null}
-    </PressableSurface>
-  );
-
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="sales-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
         {/* One row: search (invoices only), filter, "+ Sale". At large font the controls wrap instead of squeezing the search box. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          {tab === 'invoices' ? (
-            <View style={{ flex: 1, minWidth: 140 }}>
-              <SearchField
-                value={localSearch}
-                onChangeText={(text) => {
-                  setLocalSearch(text);
-                  if (!text.trim()) setSearch('');
-                }}
-                placeholder={t('sales.search')}
-                testID="sales-search"
-              />
-            </View>
-          ) : null}
-          {filterButton}
-          {canSell ? <Button label={t('sales.newShort')} accessibilityLabel={t('sales.new')} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={() => setSellOpen(true)} testID="sales-new" /> : null}
-        </View>
+        <ListToolbar
+          search={
+            tab === 'invoices'
+              ? {
+                state: searchState,
+                value: localSearch,
+                onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+                onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+                placeholder: t('sales.search'),
+                label: t('sales.search'),
+                testID: 'sales-search',
+                }
+              : null
+          }
+          actions={[
+            {
+              icon: 'filter',
+              label: t('purchasing.filter.title'),
+              testID: 'sales-filters-button',
+              onPress: () => setFilterOpen(true),
+              active: filterCount > 0,
+              badge: filterCount > 0 ? format.numberSafe(filterCount) : null,
+              badgeTestID: 'sales-filter-count',
+            },
+            canSell && {
+              icon: 'add',
+              label: t('sales.new'),
+              testID: 'sales-new',
+              onPress: () => setSellOpen(true),
+            },
+          ]}
+        />
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('sales.tabs.label')} testID="sales-tabs" />
       </View>
     </View>

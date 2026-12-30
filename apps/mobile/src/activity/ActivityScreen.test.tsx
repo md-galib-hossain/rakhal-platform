@@ -57,6 +57,12 @@ async function open(list: (url: string) => Reply, permissions = ['*'], options: 
   return { urls };
 }
 
+/** The search box is closed until its button is pressed. */
+async function openSearch(id: string) {
+  if (!screen.queryByTestId(`${id}-search`)) await fireEvent.press(screen.getByTestId(`${id}-search-open`));
+  return screen.findByTestId(`${id}-search`);
+}
+
 describe('ActivityScreen', () => {
   it('lists entries, shows the chain badge, loads the next page and opens the animal', async () => {
     await open((url) => (url.includes('cursor=c2') ? page([entry('b')]) : page([entry('a')], 'c2')));
@@ -99,7 +105,7 @@ describe('ActivityScreen', () => {
   it('does not load more on scroll while a search is typed', async () => {
     const { urls } = await open(() => page([entry('a')], 'c2'));
     await waitFor(() => expect(screen.getByTestId('activity-entry-a')).toBeTruthy());
-    await fireEvent.changeText(screen.getByTestId('activity-search'), 'Title');
+    await fireEvent.changeText(await openSearch('activity'), 'Title');
     await fireEvent(screen.getByTestId('activity-list'), 'endReached');
     expect(urls.some((u) => u.includes('cursor=c2'))).toBe(false);
     await act(async () => {});

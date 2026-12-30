@@ -17,10 +17,7 @@ import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
-import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
-import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import type { CowTaskItem } from '../cattle/cattle-detail-model.ts';
 import { TaskDetailSheet } from '../cattle/workspace/TaskDetailSheet.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
@@ -46,6 +43,7 @@ import {
   type TaskTab,
 } from './tasks-model.ts';
 import { useTasksScreen } from './useTasksScreen.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 type Row =
   | { kind: 'controls'; key: 'controls' }
@@ -84,6 +82,7 @@ function TasksContent() {
   const [tab, setTab] = useState<TaskTab>('all');
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [filters, setFilters] = useState<TaskFilters>(EMPTY_TASK_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -149,71 +148,40 @@ function TasksContent() {
           paddingBottom: tokens.spacing.sm,
         }}
       >
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <SearchField
-              value={localSearch}
-              onChangeText={(text) => {
-                setLocalSearch(text);
-                if (!text.trim()) setSearch('');
-              }}
-              placeholder={t('tasks.search.placeholder')}
-              testID="tasks-search"
-            />
-          </View>
-          <PressableSurface
-            accessibilityRole="button"
-            accessibilityLabel={t('tasks.filter.open')}
-            pressedStyle="overlay"
-            onPress={() => setFilterOpen(true)}
-            testID="tasks-filters-button"
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              minWidth: tokens.touchTarget.min,
-              height: tokens.touchTarget.min,
-              borderRadius: tokens.radius.md,
-              borderWidth: 1,
-              borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-              backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
-              flexShrink: 0,
-            }}
-          >
-            <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
-            {filterCount > 0 ? (
-              <View
-                testID="tasks-filter-count"
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  backgroundColor: colors.primary,
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: tokens.radius.full,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 3,
-                }}
-              >
-                <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                  {format.numberSafe(filterCount)}
-                </Text>
-              </View>
-            ) : null}
-          </PressableSurface>
-          {canCreate ? (
-            <Button
-              label={t('tasks.create.open')}
-              leadingIcon="plus"
-              variant="primary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setCreateOpen(true)}
-              testID="tasks-add"
-            />
-          ) : null}
-        </View>
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+            onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+            placeholder: t('tasks.search.placeholder'),
+            label: t('tasks.search.placeholder'),
+            testID: 'tasks-search',
+          }}
+          actions={[
+            {
+              icon: 'filter',
+              label: t('tasks.filter.open'),
+              testID: 'tasks-filters-button',
+              onPress: () => setFilterOpen(true),
+              active: filterCount > 0,
+              badge: filterCount > 0 ? format.numberSafe(filterCount) : null,
+              badgeTestID: 'tasks-filter-count',
+            },
+            canCreate && {
+              icon: 'add',
+              label: t('tasks.create.open'),
+              testID: 'tasks-add',
+              onPress: () => setCreateOpen(true),
+            },
+          ]}
+        />
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('tasks.tabs.label')} testID="tasks-tabs" />
       </View>
       {/* Soft fog under the sticky block (ADR-007: a gradient, never a shadow). */}

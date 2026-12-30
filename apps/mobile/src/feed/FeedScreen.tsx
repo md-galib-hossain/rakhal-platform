@@ -14,7 +14,6 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { DatePill } from '../components/forms/DatePill.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../components/picker/index.ts';
@@ -26,6 +25,7 @@ import { totalKg, type FeedCow } from './feed-model.ts';
 import { FeedConfigSheet } from './FeedConfigSheet.tsx';
 import { FeedNutritionSheet, NutrientStrip } from './NutrientViews.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 export interface FeedScreenProps {
   /** Farm day `YYYY-MM-DD` the screen opens on (injected so tests are deterministic). */
@@ -193,6 +193,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
   const { tokens, colors } = useTheme();
   const format = useFormat();
   const f = useFeedScreen(today);
+  const searchState = useToolbarSearch(f.search);
   const [configFor, setConfigFor] = useState<string | null>(null);
   const [nutritionFor, setNutritionFor] = useState<string | null>(null);
   const [pickDate, setPickDate] = useState(false);
@@ -228,17 +229,25 @@ export function FeedScreen({ today }: FeedScreenProps) {
 
   const controls = (
     <View style={{ backgroundColor: colors.card, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm, gap: tokens.spacing.sm, zIndex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs + 2 }}>
-        <View style={{ flex: 1 }}>
-          <SearchField value={f.search} onChangeText={f.setSearch} placeholder={t('feed.search')} testID="feed-search" />
-        </View>
-        <DatePill
-          label={format.dateSafe(new Date(`${f.date}T00:00:00`))}
-          accessibilityLabel={`${t('feed.pickDate')}: ${f.date}`}
-          onPress={() => setPickDate(true)}
-          testID="feed-date-button"
-        />
-      </View>
+      <ListToolbar
+        search={{
+          state: searchState,
+          value: f.search,
+          onChange: f.setSearch,
+          onClear: () => f.setSearch(''),
+          placeholder: t('feed.search'),
+          label: t('feed.search'),
+          testID: 'feed-search',
+        }}
+        trailing={
+          <DatePill
+        label={format.dateSafe(new Date(`${f.date}T00:00:00`))}
+        accessibilityLabel={`${t('feed.pickDate')}: ${f.date}`}
+        onPress={() => setPickDate(true)}
+        testID="feed-date-button"
+      />
+        }
+      />
 
       <FilterChips
         accessibilityLabel={t('feed.filter')}

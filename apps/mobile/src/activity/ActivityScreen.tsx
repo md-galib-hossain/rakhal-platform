@@ -5,7 +5,7 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { ChevronDownIcon, ChevronRightIcon } from '../cattle/CattleIcons.tsx';
@@ -15,7 +15,6 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { DatePill } from '../components/forms/DatePill.tsx';
 import { FilterChips } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { DatePickerSheet } from '../components/picker/index.ts';
 import { Text } from '../components/primitives/Text.tsx';
@@ -26,6 +25,7 @@ import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { ActivityCard } from './ActivityCard.tsx';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 import {
   ACTIVITY_MODULES,
   activityQuery,
@@ -58,11 +58,11 @@ function ActivityLog() {
   const { colors, tokens } = useTheme();
   const { t } = useLocale();
   const format = useFormat();
-  const stacked = useWindowDimensions().fontScale >= 1.3;
 
   const [module, setModule] = useState<ModuleFilter>('ALL');
   const [day, setDay] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [picking, setPicking] = useState(false);
   const [chain, setChain] = useState<ChainResult | null>(null);
   const [chainAttempt, setChainAttempt] = useState(0);
@@ -207,22 +207,18 @@ function ActivityLog() {
               />
             ) : null}
           </View>
-          <View
-            style={{
-              flexDirection: stacked ? 'column' : 'row',
-              alignItems: stacked ? 'stretch' : 'center',
-              gap: tokens.spacing.xs,
+          <ListToolbar
+            search={{
+              state: searchState,
+              value: search,
+              onChange: setSearch,
+              onClear: () => setSearch(''),
+              placeholder: t('activity.search'),
+              label: t('activity.search'),
+              testID: 'activity-search',
             }}
-          >
-            <View style={stacked ? undefined : { flex: 1, minWidth: 0 }}>
-              <SearchField
-                value={search}
-                onChangeText={setSearch}
-                placeholder={t('activity.search')}
-                testID="activity-search"
-              />
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+            trailing={
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
               <DatePill
                 label={day ? dayLabel(day) : t('activity.allDates')}
                 accessibilityLabel={`${t('activity.dateFilter')}, ${day ? dayLabel(day) : t('activity.allDates')}`}
@@ -240,7 +236,8 @@ function ActivityLog() {
                 />
               ) : null}
             </View>
-          </View>
+            }
+          />
           <FilterChips<ModuleFilter>
             accessibilityLabel={t('activity.moduleFilter')}
             selected={module}

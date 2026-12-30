@@ -17,10 +17,8 @@ import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
-import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
-import { FilterIcon } from '../cattle/CattleIcons.tsx';
 import { todayIso } from '../cattle/cattle-detail-model.ts';
 import { useFormat } from '../i18n/useFormat.ts';
 import { TABS } from '../navigation/nav-config.ts';
@@ -55,6 +53,7 @@ import {
   type SupplierRow,
 } from './purchasing-model.ts';
 import { useExpenses, usePurchases, useSuppliers, useSummary } from './usePurchasing.ts';
+import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 
 type Row =
   | { kind: 'controls'; key: 'controls' }
@@ -270,6 +269,7 @@ function PurchasingContent({ duesRequest }: PurchasingScreenProps) {
   const [tab, setTab] = useState<PurchasingTab>('purchases');
   const [localSearch, setLocalSearch] = useState('');
   const [search, setSearch] = useState('');
+  const searchState = useToolbarSearch();
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [summaryKey, setSummaryKey] = useState(0);
@@ -369,63 +369,40 @@ function PurchasingContent({ duesRequest }: PurchasingScreenProps) {
   const controls = (
     <View style={{ backgroundColor: colors.card }} testID="purchasing-sticky-controls">
       <View style={{ gap: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs, paddingBottom: tokens.spacing.sm }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: tokens.spacing.xs + 2 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <SearchField
-              value={localSearch}
-              onChangeText={(text) => {
-                setLocalSearch(text);
-                if (!text.trim()) setSearch('');
-              }}
-              placeholder={t(tab === 'suppliers' ? 'purchasing.supplier.search' : tab === 'purchases' ? 'purchasing.search.purchases' : 'purchasing.search.expenses')}
-              testID="purchasing-search"
-            />
-          </View>
-          {tab !== 'suppliers' ? (
-            <PressableSurface
-              accessibilityRole="button"
-              accessibilityLabel={t('purchasing.filter.title')}
-              pressedStyle="overlay"
-              onPress={() => setFilterOpen(true)}
-              testID="purchasing-filters-button"
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: tokens.touchTarget.min,
-                height: tokens.touchTarget.min,
-                borderRadius: tokens.radius.md,
-                borderWidth: 1,
-                borderColor: filterCount > 0 ? colors.primaryEdge : colors.border,
-                backgroundColor: filterCount > 0 ? colors.successTint : colors.card,
-                flexShrink: 0,
-              }}
-            >
-              <FilterIcon size={18} color={filterCount > 0 ? colors.primary : colors.foreground} />
-              {filterCount > 0 ? (
-                <View
-                  testID="purchasing-filter-count"
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    right: 6,
-                    backgroundColor: colors.primary,
-                    minWidth: 16,
-                    height: 16,
-                    borderRadius: tokens.radius.full,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingHorizontal: 3,
-                  }}
-                >
-                  <Text role="caption" color="primaryForeground" style={{ fontWeight: '700', fontSize: 9, lineHeight: 11 }}>
-                    {format.numberSafe(filterCount)}
-                  </Text>
-                </View>
-              ) : null}
-            </PressableSurface>
-          ) : null}
-          {canAdd ? <Button label={addLabel} leadingIcon="plus" variant="primary" size="md" fullWidth={false} onPress={onAdd} testID="purchasing-add" /> : null}
-        </View>
+        <ListToolbar
+          search={{
+            state: searchState,
+            value: localSearch,
+            onChange: (text) => {
+      setLocalSearch(text);
+      if (!text.trim()) setSearch('');
+    },
+            onClear: () => {
+      setLocalSearch('');
+      setSearch('');
+    },
+            placeholder: t(tab === 'suppliers' ? 'purchasing.supplier.search' : tab === 'purchases' ? 'purchasing.search.purchases' : 'purchasing.search.expenses'),
+            label: t(tab === 'suppliers' ? 'purchasing.supplier.search' : tab === 'purchases' ? 'purchasing.search.purchases' : 'purchasing.search.expenses'),
+            testID: 'purchasing-search',
+          }}
+          actions={[
+            tab !== 'suppliers' && {
+              icon: 'filter',
+              label: t('purchasing.filter.title'),
+              testID: 'purchasing-filters-button',
+              onPress: () => setFilterOpen(true),
+              active: filterCount > 0,
+              badge: filterCount > 0 ? format.numberSafe(filterCount) : null,
+              badgeTestID: 'purchasing-filter-count',
+            },
+            canAdd && {
+              icon: 'add',
+              label: addLabel,
+              testID: 'purchasing-add',
+              onPress: onAdd,
+            },
+          ]}
+        />
         <FilterChips options={tabOptions} selected={tab} onSelect={setTab} accessibilityLabel={t('purchasing.tabs.label')} testID="purchasing-tabs" />
       </View>
       <View pointerEvents="none" testID="purchasing-sticky-fog" style={{ position: 'absolute', bottom: -FOG_HEIGHT, left: 0, right: 0, height: FOG_HEIGHT, zIndex: 10 }}>

@@ -176,6 +176,12 @@ async function openInvoices(opts: Opts = {}) {
   return ctx;
 }
 
+/** The search box is closed until its button is pressed. */
+async function openSearch(id: string) {
+  if (!screen.queryByTestId(`${id}-search`)) await fireEvent.press(screen.getByTestId(`${id}-search-open`));
+  return screen.findByTestId(`${id}-search`);
+}
+
 describe('SalesScreen', () => {
   it('opens on the overview with the four figures, product mix and top buyer', async () => {
     const { urls } = await open();
@@ -205,7 +211,7 @@ describe('SalesScreen', () => {
 
   it('search and the payment filter are sent to the server', async () => {
     const { urls } = await openInvoices();
-    fireEvent.changeText(screen.getByTestId('sales-search'), 'karim');
+    fireEvent.changeText(await openSearch('sales'), 'karim');
     await waitFor(() => expect(urls.some((u) => /\/sales\?.*q=karim/.test(u))).toBe(true), { timeout: 3000 });
     await tapUntil(
       () => fireEvent.press(screen.getByTestId('sales-filters-button')),

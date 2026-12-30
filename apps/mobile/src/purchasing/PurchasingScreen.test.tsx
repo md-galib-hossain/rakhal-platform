@@ -188,6 +188,12 @@ function hasScrollAncestor(node: { parent: unknown }): boolean {
   return false;
 }
 
+/** The search box is closed until its button is pressed. */
+async function openSearch(id: string) {
+  if (!screen.queryByTestId(`${id}-search`)) await fireEvent.press(screen.getByTestId(`${id}-search-open`));
+  return screen.findByTestId(`${id}-search`);
+}
+
 describe('PurchasingScreen', () => {
   it('lists purchases with the real status words and the four KPI figures', async () => {
     const { urls } = await open();
@@ -220,7 +226,7 @@ describe('PurchasingScreen', () => {
   it('search is sent to the server after the debounce', async () => {
     const { urls } = await open();
     await waitFor(() => expect(screen.getByTestId('purchasing-purchase-p1')).toBeTruthy());
-    fireEvent.changeText(screen.getByTestId('purchasing-search'), 'karim');
+    fireEvent.changeText(await openSearch('purchasing'), 'karim');
     await waitFor(() => expect(urls.some((u) => /purchases\?.*search=karim/.test(u))).toBe(true), { timeout: 3000 });
   });
 
@@ -256,7 +262,7 @@ describe('PurchasingScreen', () => {
     await waitFor(() => expect(screen.getByTestId('purchasing-supplier-s1')).toBeTruthy());
     expect(screen.getByTestId('purchasing-supplier-s2')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('purchasing-kpis-count-value').props.children).toBe('2'));
-    fireEvent.changeText(screen.getByTestId('purchasing-search'), 'agro');
+    fireEvent.changeText(await openSearch('purchasing'), 'agro');
     await waitFor(() => expect(screen.queryByTestId('purchasing-supplier-s1')).toBeNull(), { timeout: 3000 });
     expect(screen.getByTestId('purchasing-supplier-s2')).toBeTruthy();
   });
