@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import en from "@/i18n/messages/en.json";
 import bn from "@/i18n/messages/bn.json";
 import type { HealthCaseListItem } from "../types";
+import type { CaseHold } from "../sick-bay-model";
 import { SickBayCard } from "./sick-bay-card";
 
 const h = vi.hoisted(() => ({ perms: new Set<string>(["healthcare.update", "healthcare.delete"]) }));
@@ -43,17 +44,17 @@ function makeCase(extra: Partial<HealthCaseListItem> = {}): HealthCaseListItem {
   };
 }
 
-function renderCard(item: HealthCaseListItem, opts: { locale?: "en" | "bn"; withdrawalDaysLeft?: number } = {}) {
+function renderCard(item: HealthCaseListItem, opts: { locale?: "en" | "bn"; hold?: CaseHold } = {}) {
   const locale = opts.locale ?? "en";
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : bn} timeZone="Asia/Dhaka">
-      <SickBayCard item={item} withdrawalDaysLeft={opts.withdrawalDaysLeft} onManageCase={vi.fn()} onApplyProtocol={vi.fn()} onDelete={vi.fn()} />
+      <SickBayCard item={item} hold={opts.hold} onManageCase={vi.fn()} onApplyProtocol={vi.fn()} onDelete={vi.fn()} />
     </NextIntlClientProvider>,
   );
 }
 
 describe("SickBayCard (RFE-134 phone layout)", () => {
-  it("shows the animal, priority, day of illness and condition", () => {
+  it("shows the animal, high priority, day of illness and condition", () => {
     renderCard(makeCase());
     expect(screen.getByText("Lokkhi")).toBeTruthy();
     expect(screen.getByText("RKL-009 · Shed A")).toBeTruthy();
@@ -62,33 +63,33 @@ describe("SickBayCard (RFE-134 phone layout)", () => {
     expect(screen.getByText("Mastitis")).toBeTruthy();
   });
 
-  it("a case with no protocol offers 'Apply protocol' — an open loop, not a dash", () => {
+  it("a case with no protocol offers 'Start course' — an open loop, not a dash", () => {
     renderCard(makeCase({ healthPlan: null }));
-    expect(screen.getByRole("button", { name: "Apply Protocol" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start course" })).toBeTruthy();
   });
 
   it("a case with a protocol shows its name and step progress instead", () => {
     renderCard(makeCase({ healthPlan: { id: "p1", name: "Clinical Mastitis (5-day)" } }));
     expect(screen.getByText("Clinical Mastitis (5-day)")).toBeTruthy();
     expect(screen.getByText("2/5")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Apply Protocol" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start course" })).toBeNull();
   });
 
   it("without update rights there is no apply button", () => {
     h.perms.delete("healthcare.update");
     renderCard(makeCase({ healthPlan: null }));
-    expect(screen.queryByRole("button", { name: "Apply Protocol" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start course" })).toBeNull();
     h.perms.add("healthcare.update");
   });
 
   it("words the next step like the reminders, and shows the withdrawal days left", () => {
     const { unmount } = renderCard(
       makeCase({ tasks: [{ id: "t1", title: "Penicillin dose", dueDateTime: daysAgo(2) } as HealthCaseListItem["tasks"][number]] }),
-      { withdrawalDaysLeft: 3 },
+      { hold: { milk: 3, meat: null } },
     );
     expect(screen.getByText("2 days overdue")).toBeTruthy();
     expect(screen.getByText("Penicillin dose")).toBeTruthy();
-    expect(screen.getByText("3 days left")).toBeTruthy();
+    expect(screen.getByText("Milk: 3 days")).toBeTruthy();
     unmount();
 
     renderCard(makeCase({ tasks: [{ id: "t2", title: "Check", dueDateTime: inDays(3) } as HealthCaseListItem["tasks"][number]] }));
@@ -103,7 +104,7 @@ describe("SickBayCard (RFE-134 phone layout)", () => {
   it("renders in Bengali with no missing-message keys", () => {
     const { container } = renderCard(makeCase({ healthPlan: null, tasks: [{ id: "t", title: "x", dueDateTime: daysAgo(1) } as HealthCaseListItem["tasks"][number]] }), {
       locale: "bn",
-      withdrawalDaysLeft: 2,
+      hold: { milk: 2, meat: 5 },
     });
     expect(container.textContent).not.toMatch(/health\.(sickBay|taskHub|reportSickness)/);
   });

@@ -83,7 +83,7 @@ describe("HealthPlanCard - a Library template: create, apply, edit only", () => 
   it("Apply is the primary action and opens the apply flow for this protocol; Edit opens the editor", () => {
     const p = plan();
     const { onApply, onEdit } = renderCard(p);
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start course" }));
     expect(onApply).toHaveBeenCalledWith(p);
     fireEvent.click(screen.getByRole("button", { name: "Edit Plan" }));
     expect(onEdit).toHaveBeenCalledWith(p);
@@ -93,16 +93,16 @@ describe("HealthPlanCard - a Library template: create, apply, edit only", () => 
     const { onApply } = renderCard(plan({ deletedAt: "2026-10-01T00:00:00.000Z" }, { inProgress: 2 }));
     expect(screen.getByText("Deleted")).toBeTruthy();
     expect(screen.getByText(/animals are still on it/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Start course" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Edit Plan" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Delete Plan" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start course" }));
     expect(onApply).not.toHaveBeenCalled();
   });
 
   it("deleting a protocol that animals are on warns how many", () => {
     renderCard(plan({}, { inProgress: 4 }));
     fireEvent.click(screen.getByRole("button", { name: "Delete Plan" }));
-    expect(screen.getByText(/4 animals are still on this protocol/)).toBeTruthy();
+    expect(screen.getByText(/4 animals are still on this plan/)).toBeTruthy();
   });
 });

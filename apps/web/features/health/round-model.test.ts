@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultProtocolsView, needsAttention, roundProgressPct, roundUrgency, runningRoundsByPlan } from "./round-model";
+import { roundProgressPct, roundUrgency } from "./round-model";
 import type { ProtocolRound } from "./types";
 
 let n = 0;
@@ -42,36 +42,7 @@ describe("roundUrgency", () => {
   });
 });
 
-describe("defaultProtocolsView (EPIC D1)", () => {
-  it("opens on Running when any round has a step due or late", () => {
-    expect(defaultProtocolsView([round(), round({ stepsDueToday: 1 })])).toBe("running");
-    expect(defaultProtocolsView([round({ stepsOverdue: 2 })])).toBe("running");
-  });
 
-  it("opens on Library when nothing is running or nothing needs doing", () => {
-    expect(defaultProtocolsView([])).toBe("library");
-    expect(defaultProtocolsView([round({ nextDueDate: "2026-10-09" })])).toBe("library");
-  });
-
-  it("needsAttention is exactly 'a step due today or late'", () => {
-    expect(needsAttention(round())).toBe(false);
-    expect(needsAttention(round({ stepsDueToday: 1 }))).toBe(true);
-    expect(needsAttention(round({ stepsOverdue: 1 }))).toBe(true);
-  });
-});
-
-describe("runningRoundsByPlan", () => {
-  it("counts running rounds per protocol", () => {
-    const counts = runningRoundsByPlan([
-      round(),
-      round(),
-      round({ healthPlan: { id: "p2", name: "Mastitis", category: "TREATMENT", deletedAt: null } }),
-    ]);
-    expect(counts.get("p1")).toBe(2);
-    expect(counts.get("p2")).toBe(1);
-    expect(counts.get("p3")).toBeUndefined();
-  });
-});
 
 describe("roundProgressPct", () => {
   it("done out of the steps that are not skipped, capped at 100", () => {

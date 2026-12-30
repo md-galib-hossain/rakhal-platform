@@ -9,10 +9,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Healthcare (PRD §13, Figma node 734:35601): Key Metrics + Morbidity Trend widgets, the Health
- * Management Center's Sick Bay/Task Hub/Health Plan tabs, and the Case Management sheet (Log
- * Treatment / Health Update / Close Case incl. Log Mortality — Figma
- * 734:37459/38378/39319/40144). All real backend routes, verified against
+ * Healthcare (PRD §13): three tabs (Sick animals, Medicine work, Plans), a "Herd health" sheet with
+ * the key figures and charts, and the case sheet (Log Treatment / Health Update / Close Case incl.
+ * Log Mortality). All real backend routes, verified against
  * `health.controller.ts`/`cattle-health.controller.ts`/`health.service.ts`.
  */
 export default async function HealthcarePage() {

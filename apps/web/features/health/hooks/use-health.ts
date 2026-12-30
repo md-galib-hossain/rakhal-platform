@@ -40,6 +40,64 @@ export function useHealthDashboard() {
   });
 }
 
+/** Tab badges and the milk / meat warning line. */
+export function useHealthSummary() {
+  return useQuery({ queryKey: ["health", "summary"] as const, queryFn: healthApi.summary, staleTime: STALE_TIME });
+}
+
+/** Animals with held milk / meat, "show more" paged. */
+export function useWithholding(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...qk.health.safetyWithdrawals(), "animals"] as const,
+    queryFn: ({ pageParam }) => healthApi.withholding(pageParam, 20),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last.meta.hasNextPage ? (last.meta.endCursor ?? undefined) : undefined),
+    enabled,
+    staleTime: STALE_TIME,
+  });
+}
+
+/** One animal can have several holds: release each of them. */
+export function useReleaseHolds() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      for (const id of ids) await healthApi.releaseWithdrawal(id);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["health"] }),
+  });
+}
+
+/** The Medicine work groups. Under `qk.health.tasks()`, so every health mutation refreshes them. */
+export function useRoundList(filters: RoundFilters, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...qk.health.tasks(), "round-list", filters] as const,
+    queryFn: ({ pageParam }) => healthApi.listRounds(filters, pageParam, 20),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last.meta.hasNextPage ? (last.meta.endCursor ?? undefined) : undefined),
+    enabled,
+    staleTime: STALE_TIME,
+  });
+}
+
+/** Records one step for every due animal of a round, calling again while the server says more are left (200 per call).
+ * Recording takes stock and can book cost, so it refreshes what an undo refreshes. */
+export function useRecordRoundStep() {
+  const invalidate = useInvalidateAfterUndo();
+  return useMutation({
+    mutationFn: async ({ roundKey, columnKey }: { roundKey: string; columnKey: string }) => {
+      let recorded = 0;
+      for (;;) {
+        const result = await healthApi.recordRoundStep(roundKey, columnKey);
+        recorded += result.recorded;
+        // Only failed steps left, or nothing moved: stop instead of looping on the same failures.
+        if (result.recorded === 0 || result.remaining <= result.failed.length) return { recorded, failed: result.failed };
+      }
+    },
+    onSettled: () => invalidate(),
+  });
+}
+
 /** Shared-pager adapter (`useCursorPager`) over the cursor-only `GET /health/sick-bay`. */
 export function useSickBayPagedList(filters: HealthListFilters) {
   return useCursorPager(
@@ -134,6 +192,8 @@ function useInvalidateHealth() {
     void queryClient.invalidateQueries({ queryKey: ["health", "sick-bay"] });
     void queryClient.invalidateQueries({ queryKey: ["health", "treatment-logs"] });
     void queryClient.invalidateQueries({ queryKey: qk.health.dashboard() });
+    void queryClient.invalidateQueries({ queryKey: ["health", "summary"] });
+    void queryClient.invalidateQueries({ queryKey: qk.health.safetyWithdrawals() });
     void queryClient.invalidateQueries({ queryKey: ["health", "outcomes"] });
     // Completing/logging a treatment also flips its HealthTask's status — bust the Task Hub's
     // list too, not just sick-bay/dashboard (real bug fixed while building the Task Hub tab:
@@ -309,7 +369,7 @@ export function useRefreshSafetyWithdrawals() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => healthApi.refreshSafetyWithdrawals(),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.health.safetyWithdrawals() }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["health"] }),
   });
 }
 
@@ -318,7 +378,7 @@ export function useReleaseWithdrawal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => healthApi.releaseWithdrawal(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.health.safetyWithdrawals() }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["health"] }),
   });
 }
 

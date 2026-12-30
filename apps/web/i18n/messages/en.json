@@ -3598,20 +3598,15 @@
   },
   "health": {
     "stat": {
-      "title": "Healthcare Highlights",
       "sick": "Sick now",
       "sickCaption": "Animals in the sick bay",
       "healthy": "Herd healthy",
       "healthyCaption": "{healthy} of {total} animals",
       "withheld": "Milk/meat withheld",
-      "withheldCaption": "Active withdrawal periods",
+      "withheldCaption": "Animals",
       "medicine": "Medicine cost",
       "medicineCaption": "All time",
-      "late": "Late steps",
-      "lateCaption": "{count, plural, one {in 1 round} other {in # rounds}}",
-      "lateNone": "All on time",
-      "error": "Could not load the health summary.",
-      "retry": "Retry"
+      "error": "Could not load the health summary."
     },
     "morbidityTrend": {
       "title": "Morbidity Trend Over Time",
@@ -3642,27 +3637,10 @@
       }
     },
     "managementCenter": {
-      "title": "Health Management Center",
-      "tabs": {
-        "treatments": "Sick Bay",
-        "protocols": "Protocols",
-        "insights": "Insights"
-      },
-      "tabDescriptions": {
-        "treatments": "All open health cases — those waiting for treatment and those under treatment — plus animals whose milk or meat is withheld.",
-        "protocols": "Your protocols: what each one is doing now, the steps due, and the animals on it. Apply one to start.",
-        "insights": "How the herd's health is trending and how treatments turned out."
-      },
-      "searchPlaceholder": "Find Cow by cow ID or name",
       "reportSickness": "Report Sickness",
-      "logTreatment": "Log Treatment",
-      "quickTreat": "Quick Treat",
       "recordTreatment": "Record Treatment"
     },
     "caseStage": {
-      "label": "Case stage",
-      "hint": "Newly reported cases are waiting for treatment. Cases marked improving, stable or worsening are under treatment.",
-      "all": "All cases",
       "awaiting": "Awaiting treatment",
       "under": "Under treatment",
       "closed": "Closed",
@@ -3676,23 +3654,12 @@
       "searchPlaceholder": "Search here…",
       "noMatching": "No matching options",
       "categories": {
-        "view": "View",
-        "withdrawalStatus": "Withholding",
         "condition": "Condition",
         "priority": "Priority",
         "status": "Status",
         "shed": "Shed",
         "careType": "Care Type",
         "route": "Route"
-      },
-      "view": {
-        "cases": "All cases",
-        "history": "Treatment History",
-        "withheld": "Milk/meat withheld"
-      },
-      "withdrawalStatus": {
-        "withholding": "Withholding only",
-        "all": "All records"
       },
       "condition": {
         "searchPlaceholder": "Search conditions…",
@@ -3741,16 +3708,13 @@
         "action": "Action",
         "animal": "Animal",
         "condition": "Condition",
-        "protocol": "Protocol",
         "nextStep": "Next step",
-        "withdrawal": "Withdrawal",
-        "priority": "Priority",
-        "day": "Day",
-        "status": "Status"
+        "status": "Status",
+        "problem": "Problem",
+        "hold": "Milk hold"
       },
       "today": "Today",
       "dayN": "Day {day}",
-      "withdrawalLeft": "{days, plural, =0 {Clears today} one {1 day left} other {# days left}}",
       "withholding": "Withholding",
       "tomorrow": "Tomorrow",
       "manageCase": "Manage Case",
@@ -3777,18 +3741,20 @@
         "INJURY": "Injury",
         "OTHER": "Other"
       },
-      "applyProtocol": "Apply Protocol",
+      "applyProtocol": "Start course",
       "applyProtocolDialog": {
-        "title": "Apply Protocol to {name}",
-        "selectPlan": "Health Plan",
-        "selectPlanPlaceholder": "Select a protocol",
+        "title": "Start a course for {name}",
+        "selectPlan": "Plan",
+        "selectPlanPlaceholder": "Select a plan",
         "startDate": "Start Date",
-        "noPlanError": "Select a protocol.",
+        "noPlanError": "Select a plan.",
         "cancel": "Cancel",
-        "confirm": "Apply",
-        "appliedToast": "Protocol applied.",
+        "confirm": "Start course",
+        "appliedToast": "Course started.",
         "genericError": "Something went wrong. Please try again."
-      }
+      },
+      "milkLeft": "Milk: {days, plural, =0 {clears today} one {1 day} other {# days}}",
+      "meatLeft": "Meat: {days, plural, =0 {clears today} one {1 day} other {# days}}"
     },
     "taskHub": {
       "status": {
@@ -3882,23 +3848,23 @@
     },
     "protocolUndo": {
       "title": "Remove from {protocol}?",
-      "description": "Choose whether to stop the protocol or cancel it because it was applied by mistake.",
+      "description": "Choose whether to stop the course or cancel it because it was started by mistake.",
       "stopTitle": "Stop it here",
-      "stopBodyCase": "The protocol ends. Steps not done yet are skipped. Doses already recorded stay in stock, costs and history. The sickness case stays open for manual care.",
-      "stopBodyRound": "The animal leaves the round. Steps not done yet are skipped. Doses already recorded stay in stock, costs and history.",
-      "cancelTitle": "Cancel it - applied by mistake",
+      "stopBodyCase": "The course ends. Steps not done yet are skipped. Doses already recorded stay in stock, costs and history. The sickness case stays open for manual care.",
+      "stopBodyRound": "The animal leaves the course. Steps not done yet are skipped. Doses already recorded stay in stock, costs and history.",
+      "cancelTitle": "Cancel it - started by mistake",
       "cancelBodyCase": "Every step is deleted and every recorded dose is reversed in one go: the stock goes back, the expense is reversed and the withdrawal is cancelled. The sickness case this created is removed too, unless it has other records.",
-      "cancelBodyRound": "Every step is deleted and every recorded dose is reversed in one go: the stock goes back, the expense is reversed and the withdrawal is cancelled. It is as if it was never applied to this animal.",
+      "cancelBodyRound": "Every step is deleted and every recorded dose is reversed in one go: the stock goes back, the expense is reversed and the withdrawal is cancelled. It is as if it was never started for this animal.",
       "reasonLabel": "Reason (optional)",
-      "reasonPlaceholder": "e.g. applied to the wrong animal",
+      "reasonPlaceholder": "e.g. started for the wrong animal",
       "back": "Back",
-      "confirmStop": "Stop protocol",
-      "confirmCancel": "Cancel protocol",
-      "cancelledToast": "Protocol cancelled. {doses, plural, =0 {No doses to reverse.} one {1 dose reversed.} other {# doses reversed.}}",
-      "roundTitle": "Cancel this application?",
+      "confirmStop": "Stop course",
+      "confirmCancel": "Cancel course",
+      "cancelledToast": "Course cancelled. {doses, plural, =0 {No doses to reverse.} one {1 dose reversed.} other {# doses reversed.}}",
+      "roundTitle": "Cancel this course?",
       "roundBody": "This cancels {protocol} for all {count, plural, one {1 animal} other {# animals}} in one go. Every recorded dose is reversed (stock goes back, expenses are reversed, withdrawals are cancelled), every step is deleted and any sickness case created by it is removed. This cannot be undone.",
-      "roundConfirm": "Cancel application",
-      "roundCancelledToast": "Application cancelled for {animals, plural, one {1 animal} other {# animals}}. {doses, plural, =0 {No doses to reverse.} one {1 dose reversed.} other {# doses reversed.}}",
+      "roundConfirm": "Cancel course",
+      "roundCancelledToast": "Course cancelled for {animals, plural, one {1 animal} other {# animals}}. {doses, plural, =0 {No doses to reverse.} one {1 dose reversed.} other {# doses reversed.}}",
       "voidTitle": "Void this dose?",
       "voidBody": "The stock goes back to the batch it came from, the expense is reversed, the withdrawal it created is cancelled, and the step becomes pending again so you can record it correctly.",
       "voidConfirm": "Void dose",
@@ -3906,72 +3872,33 @@
       "genericError": "Something went wrong. Please try again."
     },
     "cattleProtocols": {
-      "title": "Protocols",
-      "openProtocols": "Open protocols",
-      "empty": "This animal is not on any protocol.",
+      "title": "Courses",
+      "openProtocols": "Open medicine work",
+      "empty": "This animal is not on any course.",
       "stepOf": "Step {current} of {total}",
       "next": "Next step:",
       "noNextStep": "No step scheduled.",
       "overdue": "Overdue",
       "skipNext": "Skip next step",
-      "remove": "Remove from protocol",
+      "remove": "Remove from course",
       "cancel": "Cancel",
       "skipConfirmTitle": "Skip this step?",
-      "skipConfirmBody": "\"{step}\" in {protocol} will be marked skipped. The protocol carries on with the following steps.",
+      "skipConfirmBody": "\"{step}\" in {protocol} will be marked skipped. The course carries on with the following steps.",
       "removeConfirmTitle": "Remove from {protocol}?",
-      "removeConfirmBodyCase": "This animal leaves the protocol. Its remaining steps are skipped and kept in the history. The sickness case stays open, so you can keep treating it by hand.",
-      "removeConfirmBodyRound": "This animal leaves the round. Its remaining steps are skipped and kept in the history. Other animals on the round are not affected.",
+      "removeConfirmBodyCase": "This animal leaves the course. Its remaining steps are skipped and kept in the history. The sickness case stays open, so you can keep treating it by hand.",
+      "removeConfirmBodyRound": "This animal leaves the course. Its remaining steps are skipped and kept in the history. Other animals on the course are not affected.",
       "skippedToast": "Step skipped",
-      "removedToast": "Removed from the protocol",
-      "error": "Could not load this animal's protocols.",
+      "removedToast": "Removed from the course",
+      "error": "Could not load this animal's courses.",
       "genericError": "Something went wrong. Please try again."
     },
     "healthPlan": {
-      "error": "Could not load health plans.",
-      "emptyTitle": "No health plans",
-      "emptyDescription": "Health plan templates set up for this farm will appear here.",
+      "error": "Could not load plans.",
+      "emptyTitle": "No plans",
+      "emptyDescription": "Make a plan once, then start a course from it.",
       "stepsCount": "{count} steps",
-      "searchPlaceholder": "Find health plan by name",
-      "createNewPlan": "Create New Health Plan",
-      "loose": {
-        "entryTitle": "Not part of a protocol",
-        "entryCount": "{count, plural, one {1 step} other {# steps}}{more}"
-      },
-      "views": {
-        "label": "Protocols view",
-        "running": "Applied",
-        "runningCount": "Applied ({count})",
-        "library": "Library"
-      },
-      "applied": {
-        "title": "Applied protocols",
-        "subtitle": "Every protocol applied on your farm. Open one for its steps, animals, progress and results.",
-        "statusLabel": "Show",
-        "status": {
-          "needs": "Needs action",
-          "upcoming": "Upcoming",
-          "finished": "Finished",
-          "all": "All"
-        },
-        "emptyNeedsTitle": "Nothing needs action",
-        "emptyNeedsDescription": "Every applied protocol is on time.",
-        "emptyUpcomingTitle": "Nothing is coming up",
-        "emptyUpcomingDescription": "No applied protocol has a step waiting for a later day.",
-        "showAll": "Show all",
-        "details": "Details",
-        "addAnimals": "Add animals",
-        "cancelApplication": "Cancel application",
-        "expand": "Show the animals of {name}, started {date}",
-        "collapse": "Hide the animals of {name}, started {date}",
-        "table": {
-          "protocol": "Protocol",
-          "started": "Started",
-          "animals": "Animals",
-          "progress": "Progress",
-          "attention": "Status",
-          "actions": "Actions"
-        }
-      },
+      "searchPlaceholder": "Find a plan by name",
+      "createNewPlan": "New plan",
       "rounds": {
         "started": "Started {date}",
         "animals": "{count, plural, one {1 animal} other {# animals}}",
@@ -3980,26 +3907,10 @@
         "dueToday": "{count, plural, one {1 step due today} other {# steps due today}}",
         "nothingDue": "Nothing due",
         "next": "Next step {date}",
-        "finished": "Finished",
-        "open": "Open",
-        "openAria": "Open the round of {name}, started {date}",
-        "showFinished": "Finished rounds",
-        "lateOnly": "Late only",
-        "emptyLateTitle": "No round has late steps",
-        "emptyLateDescription": "Everything that is running is on time.",
-        "showAllRounds": "Show all rounds",
-        "emptyRunningTitle": "Nothing is running",
-        "emptyRunningDescription": "Apply a protocol from the Library to start a round.",
-        "emptyFinishedTitle": "No finished rounds",
-        "emptyFinishedDescription": "A round finishes when none of its animals has a step left to do.",
-        "emptyFilteredTitle": "No rounds match",
-        "goLibrary": "Open the Library",
-        "error": "Could not load the rounds.",
-        "truncated": "Showing the first 100 rounds.",
-        "runningOn": "{count, plural, one {Running on 1 round} other {Running on # rounds}}"
+        "finished": "Finished"
       },
       "sheet": {
-        "description": "Steps due, animals, the step sequence and results for this protocol.",
+        "description": "Animals, steps and results of this course.",
         "tabs": {
           "progress": "Progress",
           "steps": "Steps",
@@ -4008,41 +3919,31 @@
         "due": {
           "error": "Could not load the steps.",
           "emptyTitle": "Nothing due right now",
-          "emptyDescription": "No step of this protocol is due today or late.",
-          "emptyNoAnimals": "No animal is on this protocol. Apply it to start.",
+          "emptyDescription": "No step of this plan is due today or late.",
+          "emptyNoAnimals": "No animal is on this plan. Start a course.",
           "emptyNext": "The next step is due {date}.",
           "truncated": "Showing the first 100 steps. Record some to see the rest."
         },
         "steps": {
           "emptyTitle": "No steps",
-          "emptyDescription": "This protocol has no steps yet. Edit it to add some."
+          "emptyDescription": "This plan has no steps yet. Edit it to add some."
         },
         "progress": {
           "error": "Could not load the steps.",
-          "emptyTitle": "No animal is on this protocol",
-          "emptyDescription": "Apply it to start. Every animal and step will show here.",
+          "emptyTitle": "No animal is on this course",
+          "emptyDescription": "Every animal and step will show here.",
           "dueOnly": "Due only",
           "showing": "Showing {shown} of {total} animals",
           "nothingDueTitle": "Nothing due right now",
           "nothingDueDescription": "No animal has a step due today or late.",
           "showAll": "Show all animals",
           "loadMore": "Show more animals",
-          "removeAria": "Remove {animal} from this round",
-          "phone": {
-            "late": "{count} late",
-            "due": "{count} due",
-            "doneOf": "{done} of {total} done",
-            "expand": "Show steps of {animal}",
-            "collapse": "Hide steps of {animal}",
-            "next": "Next step",
-            "allDone": "All steps done"
-          },
-          "taskNotLoaded": "Could not load that step. Open the protocol from the Library to act on it.",
+          "removeAria": "Remove {animal} from this course",
+          "taskNotLoaded": "Could not load that step. Please try again.",
           "animal": "Animal",
           "day": "Day {day}",
           "extraStep": "Extra step",
           "recordAll": "Record all ({count})",
-          "recordAllStep": "Record {step} ({count})",
           "recordAllLabel": "Record all ({count}) — {step}",
           "openCase": "Open case",
           "truncated": "Showing the first {count} steps. Record some to see the rest.",
@@ -4061,24 +3962,24 @@
           }
         },
         "round": {
-          "roundOf": "Round of {date}",
+          "roundOf": "Course started {date}",
           "finished": "Finished",
-          "planError": "Could not load this protocol's details.",
+          "planError": "Could not load this plan's details.",
           "addAnimals": "Add animals",
           "add": {
-            "title": "Add animals to this round",
-            "description": "They join this round of {protocol}, started {date}. Steps that would already be past are due today.",
+            "title": "Add animals to this course",
+            "description": "They join the {protocol} course started {date}. Steps that would already be past are due today.",
             "submit": "{count, plural, =0 {Add animals} one {Add 1 animal} other {Add # animals}}",
             "noneSelected": "Pick at least one animal.",
             "error": "Could not add the animals.",
-            "added": "{count, plural, one {1 animal added to the round} other {# animals added to the round}}",
-            "skipped": "{count, plural, one {1 animal was skipped — it is already on this protocol} other {# animals were skipped — they are already on this protocol}}",
+            "added": "{count, plural, one {1 animal added to the course} other {# animals added to the course}}",
+            "skipped": "{count, plural, one {1 animal was skipped — it is already on this plan} other {# animals were skipped — they are already on this plan}}",
             "done": "Done"
           }
         },
         "loose": {
-          "title": "Not part of a protocol",
-          "description": "Steps that do not belong to any protocol. Record or move them here."
+          "title": "Not part of a course",
+          "description": "Steps that do not belong to any course. Record or move them here."
         }
       },
       "live": {
@@ -4088,16 +3989,15 @@
         "dueToday": "{count, plural, one {1 step due today} other {# steps due today}}",
         "nextStep": "Next step {date}"
       },
-      "emptyFilteredTitle": "No protocols match",
-      "emptyFilteredDescription": "Try a different filter, or clear them to see every protocol.",
+      "emptyFilteredTitle": "No plans match",
+      "emptyFilteredDescription": "Try a different filter, or clear them to see every plan.",
       "filters": {
         "trigger": "Filters",
         "title": "Add Filters",
         "clearAll": "Clear All",
         "searchPlaceholder": "Search here…",
         "noMatching": "No matching options",
-        "kindLabel": "Protocol kind",
-        "statusLabel": "Status",
+        "kindLabel": "Kind",
         "kind": {
           "ALL": "All",
           "TREATMENT": "Treatment",
@@ -4112,7 +4012,7 @@
         "notUsed": "Not used yet — results appear after the first animal.",
         "treatmentLabel": "Treatment results",
         "preventionLabel": "Prevention coverage",
-        "appliedTo": "Applied to",
+        "appliedTo": "Used on",
         "animals": "{count, plural, one {animal} other {animals}}",
         "recoveryRate": "Recovery rate",
         "noResultYet": "No result yet",
@@ -4140,7 +4040,7 @@
       "card": {
         "details": "Details",
         "deleted": "Deleted",
-        "deletedHint": "This protocol was deleted, but animals are still on it. They keep their steps; it cannot be applied again.",
+        "deletedHint": "This plan was deleted, but animals are still on it. They keep their steps; no new course can start from it.",
         "type": {
           "treatment": "Treatment",
           "medical": "Medical",
@@ -4152,24 +4052,24 @@
         "cycleLength": "{count} Days Cycle Length",
         "day": "Day {day}",
         "editPlan": "Edit Plan",
-        "apply": "Apply",
+        "apply": "Start course",
         "deletePlan": "Delete Plan",
         "deleteDialog": {
-          "title": "Delete this health plan?",
-          "description": "This health plan template will be archived and removed.",
-          "descriptionInUse": "{count, plural, one {1 animal is still on this protocol.} other {# animals are still on this protocol.}} It will be archived and removed from the list of protocols to apply; their steps continue.",
+          "title": "Delete this plan?",
+          "description": "This plan will be archived and removed.",
+          "descriptionInUse": "{count, plural, one {1 animal is still on this plan.} other {# animals are still on this plan.}} It will be archived and removed from your plans; their steps continue.",
           "confirm": "Delete",
           "cancel": "Cancel"
         },
-        "deletedToast": "Health plan deleted.",
-        "deleteError": "Could not delete the health plan."
+        "deletedToast": "Plan deleted.",
+        "deleteError": "Could not delete the plan."
       },
       "createDialog": {
-        "title": "Create New Health Plan",
+        "title": "New plan",
         "close": "Close",
         "stepOf": "Step {step} of {total}",
-        "step1Title": "Select Health Plan Category",
-        "step1Subtitle": "Choose the type of health plan you want to create",
+        "step1Title": "Select Plan Category",
+        "step1Subtitle": "Choose the type of plan you want to create",
         "categoryOptions": {
           "TREATMENT": "Treatment",
           "PREVENTION": "Prevention",
@@ -4179,14 +4079,14 @@
           "ROUTINE": "Routine"
         },
         "categoryDescriptions": {
-          "TREATMENT": "Treatment & recovery protocol.",
+          "TREATMENT": "Treatment & recovery plan.",
           "PREVENTION": "General prevention & health maintenance.",
-          "BREEDING": "Medical support around fertility (not a Reproduction protocol — see the Reproduction page for AI/synchronization).",
+          "BREEDING": "Medical support around fertility (not for AI/synchronization — see the Reproduction page).",
           "VACCINATION": "Scheduled vaccine doses.",
           "DEWORMING": "Scheduled deworming doses.",
           "ROUTINE": "Regular check-ups and routine care."
         },
-        "step2Title": "Health Plan Details",
+        "step2Title": "Plan Details",
         "step2Subtitle": "Define the basic information for this plan",
         "planName": "Plan Name",
         "planNamePlaceholder": "e.g. 5 Day Mastitis Treatment",
@@ -4195,7 +4095,7 @@
         "description": "Description",
         "descriptionPlaceholder": "e.g. Intensive antibiotic treatment for clinical mastitis",
         "condition": "Condition (optional)",
-        "conditionHint": "Tag the condition this protocol treats. It will be suggested first when that condition is reported.",
+        "conditionHint": "Tag the condition this plan treats. It will be suggested first when that condition is reported.",
         "step3Title": "Action Sequence Builder",
         "step3Subtitle": "Define what happens each day",
         "day": "Day",
@@ -4208,9 +4108,9 @@
         "doseUnitPlaceholder": "ml, mg, bottle",
         "timeOptional": "Time (optional)",
         "stockLine": "Stock: {stock} {unit}",
-        "outOfStockHint": "Out of stock. This protocol cannot be applied until it is restocked.",
+        "outOfStockHint": "Out of stock. No course can start from this plan until it is restocked.",
         "pickMedicineFirst": "Pick a medicine first",
-        "cycleLengthHint": "After a cow finishes this protocol, it is applied again automatically every this many days, until you stop it.",
+        "cycleLengthHint": "After a cow finishes this course, it starts again automatically every this many days, until you stop it.",
         "cycleLengthHintTreatment": "How long one treatment cycle runs. Treatments are not repeated automatically.",
         "removeDay": "Remove day",
         "addAnotherDay": "Add Another Day",
@@ -4219,16 +4119,16 @@
         "continue": "Continue",
         "deployPlan": "Deploy Plan",
         "saveChanges": "Save Changes",
-        "createdToast": "Health plan created.",
-        "updatedToast": "Health plan updated.",
+        "createdToast": "Plan created.",
+        "updatedToast": "Plan updated.",
         "genericError": "Something went wrong. Please try again."
       },
       "applyDialog": {
-        "title": "Apply {name}",
+        "title": "Start course: {name}",
         "close": "Close",
         "stepOf": "Step {step} of {total}",
         "step1Title": "Select Target Animals",
-        "step1Subtitle": "Select animal whom you want to apply this treatment",
+        "step1Subtitle": "Select the animals for this course",
         "selectionMethod": "Selection Method",
         "selectionMethods": {
           "shed": "Shed",
@@ -4259,20 +4159,12 @@
         "continue": "Continue",
         "confirmSchedule": "Confirm Schedule",
         "noneSelectedError": "Select at least one animal.",
-        "stockShortTitle": "Not enough stock to apply this protocol",
+        "stockShortTitle": "Not enough stock to start this course",
         "stockShortLine": "{name}: need {needed} {unit}, have {available} {unit}",
-        "stockCheckFailed": "Could not check stock. Applying will re-check it.",
-        "appliedToast": "{count, plural, one {1 animal} other {# animals}} enrolled in this plan.",
-        "appliedToastWithSkipped": "{applied, plural, one {1 animal} other {# animals}} enrolled, {skipped, plural, one {1 skipped} other {# skipped}} (already on this protocol).",
+        "stockCheckFailed": "Could not check stock. It is checked again when you start.",
+        "appliedToast": "Course started for {count, plural, one {1 animal} other {# animals}}.",
+        "appliedToastWithSkipped": "Course started for {applied, plural, one {1 animal} other {# animals}}, {skipped, plural, one {1 skipped} other {# skipped}} (already on this plan).",
         "genericError": "Something went wrong. Please try again."
-      }
-    },
-    "treatments": {
-      "viewLabel": "Show",
-      "views": {
-        "cases": "All cases",
-        "history": "Treatment History",
-        "withheld": "Milk/meat withheld"
       }
     },
     "treatmentHistory": {
@@ -4346,7 +4238,7 @@
       "byCondition": "By condition",
       "condition": "Condition",
       "noCondition": "Not specified",
-      "otherClosedNote": "{count, plural, one {# case was} other {# cases were}} closed without a recorded outcome (for example, the protocol finished) and are not counted in the recovery rate."
+      "otherClosedNote": "{count, plural, one {# case was} other {# cases were}} closed without a recorded outcome (for example, the course finished) and are not counted in the recovery rate."
     },
     "reportSickness": {
       "title": "Report Sickness",
@@ -4358,7 +4250,7 @@
       "note": "What do you see?",
       "notePlaceholder": "e.g. Left hind quarter swollen and hot",
       "cancel": "Cancel",
-      "submitAndProtocol": "Report & start protocol",
+      "submitAndProtocol": "Report & start course",
       "cattleRequired": "Select the animal.",
       "noShed": "No shed",
       "milkHint": "Milk from this cow may need to be discarded — set the withdrawal when you log the first treatment.",
@@ -4428,8 +4320,8 @@
           "sheetTitle": "Several animals reported",
           "opened": "{count, plural, one {1 case opened} other {# cases opened}} for {condition}",
           "skipped": "{count, plural, one {1 animal was skipped — it already has an open case for this condition} other {# animals were skipped — they already have an open case for this condition}}",
-          "startProtocol": "Start a protocol for the new cases",
-          "startProtocolHint": "{count, plural, one {Starts one protocol on the new case.} other {Starts the same protocol on all # new cases.}}",
+          "startProtocol": "Start a course for the new cases",
+          "startProtocolHint": "{count, plural, one {Starts one course on the new case.} other {Starts the same course on all # new cases.}}",
           "done": "Done"
         }
       },
@@ -4439,21 +4331,21 @@
         "title": "{condition} reported for {name}",
         "subtitle": "What would you like to do next?",
         "protocolStarted": "{name} has been started.",
-        "startProtocol": "Start a protocol",
+        "startProtocol": "Start course",
         "startProtocolHint": "A step-by-step treatment plan with reminders.",
         "logTreatment": "Log first treatment",
         "logTreatmentHint": "Record a medicine that was already given.",
         "done": "Done",
-        "pickProtocol": "Choose a protocol",
+        "pickProtocol": "Choose a plan",
         "planMeta": "{steps} steps · {days} days",
         "startDate": "Start date",
-        "applyProtocol": "Start protocol",
-        "appliedToast": "Protocol started.",
-        "applyError": "Could not start the protocol. Please try again.",
-        "noProtocols": "No treatment protocols yet. Create one in the Protocols tab.",
+        "applyProtocol": "Start course",
+        "appliedToast": "Course started.",
+        "applyError": "Could not start the course. Please try again.",
+        "noProtocols": "No treatment plans yet. Create one in the Plans tab.",
         "suggested": "Suggested",
         "recoveryMeta": "{rate}% recovered",
-        "appliedToastMany": "{count} cases started on the protocol.",
+        "appliedToastMany": "Course started on {count} cases.",
         "applyPartial": "Started {done} of {total} — the rest could not be started."
       },
       "priority": "Priority",
@@ -4513,16 +4405,16 @@
           "daysSick": "Days sick",
           "days": "{count, plural, one {# day} other {# days}}",
           "treatments": "Treatments",
-          "protocol": "Protocol",
+          "protocol": "Course",
           "steps": "{done} of {total} steps",
           "noProtocol": "None",
           "cost": "Treatment cost"
         },
         "next": {
           "applyProtocol": {
-            "title": "No protocol on this case yet",
+            "title": "No course on this case yet",
             "hint": "A step-by-step plan with reminders keeps treatment on track.",
-            "action": "Apply a protocol"
+            "action": "Start course"
           },
           "recordStep": {
             "today": "“{title}” is due today",
@@ -4567,7 +4459,7 @@
           "closedStatus": {
             "RECOVERED": "recovered",
             "MORTALITY": "died",
-            "CLOSED": "protocol completed"
+            "CLOSED": "course completed"
           },
           "mortality": "Died"
         }
@@ -4747,6 +4639,74 @@
       "lineFailed": "{medicine}: {reason}",
       "savedCount": "{count, plural, one {1 medicine saved.} other {# medicines saved.}}",
       "treatedMany": "{animals, plural, one {1 animal} other {# animals}} treated with {medicines} medicines."
+    },
+    "page": {
+      "tabsLabel": "Healthcare sections",
+      "herdHealth": "Herd health",
+      "tabs": {
+        "treatments": "Sick animals",
+        "protocols": "Medicine work",
+        "plans": "Plans"
+      }
+    },
+    "sick": {
+      "holdWarning": "Do not sell milk/meat: {count, plural, one {1 animal} other {# animals}}",
+      "see": "See",
+      "history": "History",
+      "searchPlaceholder": "Search by tag or name",
+      "stageLabel": "Status",
+      "awaiting": "Awaiting treatment",
+      "under": "Under treatment",
+      "holdLabel": "Milk/meat hold",
+      "showHeld": "Show held animals"
+    },
+    "held": {
+      "title": "Do not sell milk/meat",
+      "showAll": "All records",
+      "showHeld": "Held now",
+      "milkUntil": "No milk sale until",
+      "meatUntil": "No meat sale until",
+      "release": "Release",
+      "releasedToast": "Released.",
+      "releaseError": "Could not release. Please try again.",
+      "more": "Show more",
+      "error": "Could not load the held animals.",
+      "emptyTitle": "Nothing is held",
+      "emptyDescription": "Milk and meat from every animal can be sold."
+    },
+    "work": {
+      "searchPlaceholder": "Search by plan name",
+      "showLabel": "Show",
+      "show": {
+        "needs": "Needs action",
+        "upcoming": "Later",
+        "finished": "Finished"
+      },
+      "group": {
+        "late": "Late",
+        "today": "Today",
+        "later": "Later",
+        "finished": "Finished"
+      },
+      "noCourse": "Not part of a course",
+      "more": "Show more",
+      "looseTruncated": "Showing the first 100 steps outside a course.",
+      "error": "Could not load the medicine work.",
+      "emptyTitle": "No medicine work",
+      "emptyDescription": "Start a course from a plan to see its steps here.",
+      "goPlans": "Go to Plans",
+      "emptyFinishedTitle": "No finished courses",
+      "emptyFinishedDescription": "A course finishes when no animal has a step left.",
+      "emptyFilteredTitle": "Nothing matches"
+    },
+    "recordStep": {
+      "title": "Record {step}",
+      "description": "{count, plural, one {1 animal has} other {# animals have}} this step late or due today. The planned medicine and dose will be recorded.",
+      "confirm": "Record all ({count})",
+      "choose": "Choose animals or change dose",
+      "recorded": "{count, plural, one {1 animal recorded.} other {# animals recorded.}}",
+      "failed": "{count, plural, one {1 animal was not recorded} other {# animals were not recorded}}: {message}",
+      "error": "Could not record. Please try again."
     }
   },
   "calves": {

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import en from "@/i18n/messages/en.json";
 import type { HealthPlanListItem, HealthPlanStats, ProtocolRound } from "../types";
 import { ProtocolSheet, type ProtocolSheetTarget } from "./protocol-sheet";
 
 const h = vi.hoisted(() => ({
+  cancelRound: vi.fn(),
   filtersSeen: [] as Array<Record<string, unknown>>,
   tasks: { items: [] as unknown[], hasNextPage: false, isLoading: false, isError: false },
   plan: { data: undefined as unknown, isError: false },
@@ -13,6 +14,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth/permissions", () => ({ Can: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("../hooks/use-health", () => ({
+  useCancelRound: () => ({ mutateAsync: h.cancelRound }),
   useHealthPlan: () => ({ data: h.plan.data, isError: h.plan.isError, refetch: vi.fn() }),
   useHealthTasks: (filters: Record<string, unknown>) => {
     h.filtersSeen.push(filters);
@@ -166,14 +168,14 @@ describe("ProtocolSheet (RFE-143, RFE-144)", () => {
   it("Apply starts the apply flow for this protocol", () => {
     const p = plan();
     const { onApply } = renderSheet({ kind: "plan", plan: p });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start course" }));
     expect(onApply).toHaveBeenCalledWith(p);
   });
 
   it("a protocol deleted while animals are on it can be read and worked, but not applied again", () => {
     const { onApply } = renderSheet({ kind: "plan", plan: plan({ deletedAt: "2026-10-01T00:00:00.000Z" }) });
     expect(screen.getByText("Deleted")).toBeTruthy();
-    const apply = screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    const apply = screen.getByRole("button", { name: "Start course" }) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
     fireEvent.click(apply);
     expect(onApply).not.toHaveBeenCalled();
@@ -184,12 +186,13 @@ describe("ProtocolSheet (RFE-143, RFE-144)", () => {
   it("'Not part of a protocol' asks for steps with no protocol and has no tabs or Apply", () => {
     h.tasks.items = [step("a", "Old step")];
     renderSheet({ kind: "loose" });
-    expect(screen.getByText("Not part of a protocol")).toBeTruthy();
+    expect(screen.getByText("Not part of a course")).toBeTruthy();
     expect(h.filtersSeen.at(-1)).toMatchObject({ noPlan: true, sortBy: "due", statuses: ["PENDING", "RESCHEDULED", "OVERDUE"] });
-    expect(h.filtersSeen.at(-1)?.dueTo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // every open step of no course is listed, later ones too
+    expect(h.filtersSeen.at(-1)).not.toHaveProperty("dueTo");
     expect(h.filtersSeen.at(-1)).not.toHaveProperty("healthPlanId");
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start course" })).toBeNull();
     expect(screen.getAllByTestId("step-card")).toHaveLength(1);
   });
 
@@ -244,7 +247,7 @@ describe("ProtocolSheet - one round (RFE-147)", () => {
   it("the header is the round's: protocol, the day it was applied, animals and steps done", () => {
     renderSheet({ kind: "round", round: protocolRound() });
     expect(screen.getByText("FMD vaccine")).toBeTruthy();
-    expect(screen.getByText("Round of Oct 2")).toBeTruthy();
+    expect(screen.getByText("Course started Oct 2")).toBeTruthy();
     expect(screen.getByText(/12 animals · 9 of 24 steps done/)).toBeTruthy();
   });
 
@@ -295,21 +298,21 @@ describe("ProtocolSheet - one round (RFE-147)", () => {
     renderSheet({ kind: "round", round: protocolRound() });
     openTab("Steps");
     expect(screen.queryByText("Inject 5 ml")).toBeNull();
-    expect(screen.queryByText("Could not load this protocol's details.")).toBeNull();
+    expect(screen.queryByText("Could not load this plan's details.")).toBeNull();
   });
 
   it("shows an error when the protocol cannot be loaded", () => {
     h.plan = { data: undefined, isError: true };
     renderSheet({ kind: "round", round: protocolRound() });
     openTab("Results");
-    expect(screen.getByText("Could not load this protocol's details.")).toBeTruthy();
+    expect(screen.getByText("Could not load this plan's details.")).toBeTruthy();
   });
 
   it("Apply starts a new round of this protocol, once it has loaded", () => {
     const p = plan();
     h.plan = { data: p, isError: false };
     const { onApply } = renderSheet({ kind: "round", round: protocolRound() });
-    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start course" }));
     expect(onApply).toHaveBeenCalledWith(p);
   });
 
@@ -319,11 +322,11 @@ describe("ProtocolSheet - one round (RFE-147)", () => {
         <ProtocolSheet target={{ kind: "round", round: protocolRound() }} onOpenChange={vi.fn()} onApply={vi.fn()} />
       </NextIntlClientProvider>,
     );
-    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Start course" }) as HTMLButtonElement).disabled).toBe(true);
     unmount();
     h.plan = { data: plan(), isError: false };
     renderSheet({ kind: "round", round: protocolRound({ healthPlan: { id: "p1", name: "FMD vaccine", category: "VACCINATION", deletedAt: "2026-10-01T00:00:00.000Z" } }) });
-    expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Start course" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Deleted")).toBeTruthy();
   });
 });
@@ -353,5 +356,23 @@ describe("ProtocolSheet - add animals to a round (RFE-148)", () => {
   it("a protocol-level sheet has no Add animals (it is not one round)", () => {
     renderSheet({ kind: "plan", plan: plan() });
     expect(screen.queryByRole("button", { name: "Add animals" })).toBeNull();
+  });
+});
+
+describe("ProtocolSheet - cancel a course (started by mistake)", () => {
+  it("asks first, cancels the whole course in one call and closes the sheet", async () => {
+    h.cancelRound.mockResolvedValue({ animals: 12, dosesReversed: 3 });
+    const onOpenChange = vi.fn();
+    renderSheet({ kind: "round", round: protocolRound() }, { onOpenChange });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel course" }));
+    expect(h.cancelRound).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel course" }).at(-1)!);
+    await waitFor(() => expect(h.cancelRound).toHaveBeenCalledWith({ roundKey: "app:r1" }));
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("a finished course cannot be cancelled", () => {
+    renderSheet({ kind: "round", round: protocolRound({ status: "FINISHED" }) });
+    expect(screen.queryByRole("button", { name: "Cancel course" })).toBeNull();
   });
 });

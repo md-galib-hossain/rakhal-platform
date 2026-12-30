@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import { Can } from "@/lib/auth/permissions";
+import { ApiError } from "@/lib/api/errors";
+import { ConfirmDialog } from "@rakhal/ui/shared/confirm-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
 import { Button } from "@rakhal/ui/ui/button";
@@ -11,7 +14,7 @@ import { Chip } from "@rakhal/ui/ui/chip";
 import { Skeleton } from "@rakhal/ui/ui/skeleton";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
-import { useHealthPlan, useHealthTasks } from "../hooks/use-health";
+import { useCancelRound, useHealthPlan, useHealthTasks } from "../hooks/use-health";
 import { groupScheduledTasks, type ScheduledTaskGroup } from "../task-grouping";
 import type { HealthPlanListItem, HealthTaskFilters, HealthTaskStatus, ProtocolRound } from "../types";
 import { farmDay } from "../round-model";
@@ -66,7 +69,7 @@ export function ProtocolSheet({
       <SheetContent className="inset-y-0 right-0 flex h-full w-full flex-col gap-0 border-0 p-4 shadow-2xl sm:inset-y-2.5 sm:right-2.5 sm:h-[calc(100vh-20px)] sm:w-[calc(100%-20px)] sm:rounded-[20px] sm:border-2 sm:border-border sm:p-5 sm:max-w-[640px]">
         {target ? (
           target.kind === "round" ? (
-            <RoundSheetBody key={target.round.roundKey} round={target.round} onApply={onApply} onManageCase={manageCase} />
+            <RoundSheetBody key={target.round.roundKey} round={target.round} onApply={onApply} onManageCase={manageCase} onClose={() => onOpenChange(false)} />
           ) : (
             <ProtocolSheetBody key={target.kind === "plan" ? target.plan.id : "loose"} target={target} onApply={onApply} onManageCase={manageCase} />
           )
@@ -175,7 +178,8 @@ function DueNow({ plan }: { plan: HealthPlanListItem | null }) {
   const filters: HealthTaskFilters = {
     ...(plan ? { healthPlanId: plan.id } : { noPlan: true }),
     statuses: OPEN_STEP_STATUSES,
-    dueTo: todayKey(),
+    // A protocol's list is what is due now; steps of no course are all listed (Medicine work also shows later ones).
+    ...(plan ? { dueTo: todayKey() } : {}),
     sortBy: "due",
     sortOrder: "asc",
   };
@@ -245,7 +249,30 @@ function StepSequence({ plan }: { plan: HealthPlanListItem }) {
  * and **Results** — the latter two are the protocol's own, read with `useHealthPlan` (an archived protocol too). Two
  * rounds of the same protocol are two different sheets. Apply starts a new round of this protocol.
  */
-function RoundSheetBody({ round, onApply, onManageCase }: { round: ProtocolRound; onApply: (plan: HealthPlanListItem) => void; onManageCase?: (caseId: string) => void }) {
+function RoundSheetBody({
+  round,
+  onApply,
+  onManageCase,
+  onClose,
+}: {
+  round: ProtocolRound;
+  onApply: (plan: HealthPlanListItem) => void;
+  onManageCase?: (caseId: string) => void;
+  onClose: () => void;
+}) {
+  // Cancel a course applied by mistake: one call reverses every dose and removes it.
+  const tUndo = useTranslations("health.protocolUndo");
+  const cancelRound = useCancelRound();
+  const [cancelling, setCancelling] = useState(false);
+  async function confirmCancel() {
+    try {
+      const result = await cancelRound.mutateAsync({ roundKey: round.roundKey });
+      toast.success(tUndo("roundCancelledToast", { animals: result.animals, doses: result.dosesReversed }));
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : tUndo("genericError"));
+    }
+  }
   const t = useTranslations("health.healthPlan.sheet");
   const tRound = useTranslations("health.healthPlan.sheet.round");
   const tRounds = useTranslations("health.healthPlan.rounds");
@@ -313,9 +340,14 @@ function RoundSheetBody({ round, onApply, onManageCase }: { round: ProtocolRound
         </div>
       </Tabs>
 
-      <div className="mt-4 flex shrink-0 items-center gap-2 border-t border-border pt-4">
+      <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-4">
         <Can I="healthcare.update">
-          <Button type="button" variant="outline" className="h-11 flex-1" disabled={archived} onClick={() => setAddOpen(true)}>
+          {!finished ? (
+            <Button type="button" variant="ghost" className="h-11 text-destructive" onClick={() => setCancelling(true)}>
+              {tUndo("roundConfirm")}
+            </Button>
+          ) : null}
+          <Button type="button" variant="outline" className="h-11 flex-1" disabled={archived || finished} onClick={() => setAddOpen(true)}>
             {tRound("addAnimals")}
           </Button>
           <Button type="button" className="h-11 flex-1" disabled={archived || !plan} onClick={() => plan && onApply(plan)}>
@@ -324,6 +356,15 @@ function RoundSheetBody({ round, onApply, onManageCase }: { round: ProtocolRound
         </Can>
       </div>
       <RoundAnimalsDialog round={round} open={addOpen} onOpenChange={setAddOpen} />
+      <ConfirmDialog
+        open={cancelling}
+        onOpenChange={setCancelling}
+        title={tUndo("roundTitle")}
+        description={tUndo("roundBody", { protocol: round.healthPlan.name, count: round.animalCount })}
+        confirmLabel={tUndo("roundConfirm")}
+        cancelLabel={tUndo("back")}
+        onConfirm={confirmCancel}
+      />
     </>
   );
 }

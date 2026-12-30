@@ -1,103 +1,52 @@
-"use client"; // URL-synced view switch
+"use client"; // URL-synced filters and sheets
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { parseAsString, parseAsStringEnum, useQueryState } from "nuqs";
-import { cn } from "@/lib/utils";
-import { DEFAULT_PAGE_SIZE } from "@/lib/hooks/use-cursor-pager";
-import { Tabs, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
+import { AlertTriangle, History, Stethoscope, Syringe } from "lucide-react";
+import { Button } from "@rakhal/ui/ui/button";
 import { Pagination } from "@rakhal/ui/shared/pagination";
-import { SickBayTable } from "./sick-bay-table";
-import { SafetyWithdrawalSection } from "./safety-withdrawal-tab";
-import { TreatmentHistorySection } from "./treatment-history-table";
-import { useHealthDashboard, useOpenCasesAll } from "../hooks/use-health";
+import { DEFAULT_PAGE_SIZE } from "@/lib/hooks/use-cursor-pager";
+import { useHealthSummary, useOpenCasesAll } from "../hooks/use-health";
 import { SICK_BAY_VIEWS, type HealthCaseStatus, type HealthPriority, type SickBayView } from "../types";
+import { HistoryFilterBar, SickFilterBar } from "./health-filter-bar";
+import { HeldAnimalsSheet } from "./held-animals-sheet";
+import { SickBayTable } from "./sick-bay-table";
+import { SideSheet } from "./side-sheet";
+import { TreatmentHistorySection } from "./treatment-history-table";
 
 const VIEW_KEYS = SICK_BAY_VIEWS as unknown as [SickBayView, ...SickBayView[]];
-const STAGE_KEYS = ["all", "awaiting", "under"] as const;
-type CaseStage = (typeof STAGE_KEYS)[number];
-const STAGE_VALUES = STAGE_KEYS as unknown as [CaseStage, ...CaseStage[]];
+const STAGES = ["all", "awaiting", "under"] as const;
+type CaseStage = (typeof STAGES)[number];
 const UNDER_TREATMENT_STATUSES: HealthCaseStatus[] = ["IMPROVING", "WORSENING", "STABLE"];
 
 /**
- * "Sick Bay" tab (key `treatments`, RFE-107; relabelled and reshaped by RFE-141). It used to stack three tables — Sick
- * Bay, Preventive Rounds, Safety Withdrawals — which made the page long and hid the second and third below the fold.
- * Now ONE list is on screen at a time, picked by a switch that lives in the URL (`?bay=`, never `?view=` - that is the animal-details modal's), and every list pages:
- *   - `cases`    — a neutral overview of every open case (reported-but-untreated AND under treatment), with a Status
- *                  column that tells the two apart; "Under treatment" is an explicit `?stage=` choice, not the default,
- *   - `withheld` — animals whose milk/meat is withheld (safety withdrawals, incl. ones whose case is already closed),
- * (RFE-143 removed the third view, preventive rounds: each is now listed under its protocol, in the Protocols tab's sheet.)
- * The two pill counts come from the dashboard's server counts (already cached by the stat strip), never from the size
- * of the page on screen.
+ * **Sick animals**: the milk / meat warning, one toolbar and one list of open cases. Held animals and treatment history
+ * are sheets (`?bay=withheld` / `?bay=history`, so old links still land on them).
+ * `GET /health/sick-bay` takes a single `status`, so "Under treatment" (three statuses) is grouped here.
  */
 export function TreatmentsTab({
-  search,
   onManageCase,
-  hideScopeSwitcher = false,
+  onReportSickness,
+  onRecordTreatment,
 }: {
-  search: string;
   onManageCase: (caseId: string) => void;
-  hideScopeSwitcher?: boolean;
+  onReportSickness: () => void;
+  onRecordTreatment: () => void;
 }) {
-  const t = useTranslations("health.treatments");
-  const [view, setView] = useQueryState("bay", parseAsStringEnum<SickBayView>(VIEW_KEYS).withDefault("cases"));
-  const dashboard = useHealthDashboard();
-  const counts: Partial<Record<SickBayView, number>> = {
-    cases: dashboard.data?.sickBayCount,
-    withheld: dashboard.data?.safetyWithdrawalCount,
-  };
-
+  const t = useTranslations("health.sick");
+  const tStage = useTranslations("health.caseStage");
+  const tCenter = useTranslations("health.managementCenter");
+  const summary = useHealthSummary();
+  const [bay, setBay] = useQueryState("bay", parseAsStringEnum<SickBayView>(VIEW_KEYS).withDefault("cases"));
   const [withdrawalStatus, setWithdrawalStatus] = useQueryState("withdrawalStatus", parseAsString);
-
-  return (
-    <div className="flex flex-col gap-4">
-      {!hideScopeSwitcher && (
-        <Tabs value={view} onValueChange={(v) => void setView(v as SickBayView)}>
-          <TabsList aria-label={t("viewLabel")}>
-            {SICK_BAY_VIEWS.map((key) => (
-              <TabsTrigger key={key} value={key}>
-                {t(`views.${key}`)}
-                {counts[key] !== undefined ? (
-                  <span
-                    className={cn(
-                      "ml-1.5 min-w-4.5 rounded-full px-1 text-center text-[0.7rem] font-bold leading-4",
-                      view === key ? "bg-primary/15 text-primary" : "bg-background/60 text-muted-foreground",
-                    )}
-                  >
-                    {counts[key]}
-                  </span>
-                ) : null}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      )}
-
-      {view === "cases" ? (
-        <CasesView search={search} onManageCase={onManageCase} />
-      ) : view === "history" ? (
-        <TreatmentHistorySection search={search} />
-      ) : (
-        <SafetyWithdrawalSection
-          hideFilterSwitch={hideScopeSwitcher}
-          filter={withdrawalStatus === "all" ? "all" : "withholding"}
-          onFilterChange={(f) => void setWithdrawalStatus(f === "withholding" ? null : f)}
-        />
-      )}
-    </div>
-  );
-}
-
-/** The neutral "All cases" overview. `GET /health/sick-bay` accepts only a single `status` enum, so the three
- *  in-treatment statuses cannot be fetched as one server filter; `useOpenCasesAll` reads the full (capped) open-case
- *  set and the stage filter groups it here, with honest client-side pagination. */
-function CasesView({ search, onManageCase }: { search: string; onManageCase: (caseId: string) => void }) {
-  const t = useTranslations("health.caseStage");
-  const [stage, setStage] = useQueryState("stage", parseAsStringEnum<CaseStage>(STAGE_VALUES).withDefault("all"));
+  const [stageParam, setStage] = useQueryState("stage", parseAsStringEnum<CaseStage>([...STAGES]));
   const [caseStatus, setCaseStatus] = useQueryState("caseStatus", parseAsString);
+  const [search] = useQueryState("q", parseAsString.withDefault(""));
   const [condition] = useQueryState("condition", parseAsString);
   const [priority] = useQueryState("priority", parseAsString);
   const [shed] = useQueryState("shed", parseAsString);
+  const [historySearch, setHistorySearch] = useState("");
 
   const cases = useOpenCasesAll({
     search: search || undefined,
@@ -107,29 +56,21 @@ function CasesView({ search, onManageCase }: { search: string; onManageCase: (ca
   });
   const allItems = cases.data?.items ?? [];
 
-  // A legacy `?caseStatus=` link is still honoured: with "all" selected it narrows the overview to exactly those
-  // statuses (and ACTIVE / the three in-treatment statuses light up the matching stage) instead of being ignored or
-  // sent to the single-enum server as a broken comma-joined value. An explicit `?stage=` always wins.
+  // A legacy `?caseStatus=` link is still honoured; an explicit `?stage=` wins.
   const legacy = (caseStatus ?? "").split(",").filter(Boolean) as HealthCaseStatus[];
-  const shownStage: CaseStage =
-    stage !== "all"
-      ? stage
+  const stage: CaseStage =
+    stageParam && stageParam !== "all"
+      ? stageParam
       : legacy.length === 1 && legacy[0] === "ACTIVE"
         ? "awaiting"
         : legacy.length === 3 && UNDER_TREATMENT_STATUSES.every((s) => legacy.includes(s))
           ? "under"
           : "all";
   const selected: HealthCaseStatus[] | null =
-    shownStage === "awaiting"
-      ? ["ACTIVE"]
-      : shownStage === "under"
-        ? UNDER_TREATMENT_STATUSES
-        : legacy.length
-          ? legacy
-          : null;
+    stage === "awaiting" ? ["ACTIVE"] : stage === "under" ? UNDER_TREATMENT_STATUSES : legacy.length ? legacy : null;
   const rows = selected ? allItems.filter((item) => selected.includes(item.status)) : allItems;
 
-  // Reset to page 1 whenever the filter set changes (the same "state during render" pattern as useCursorPager).
+  // Back to page 1 whenever the filters change ("state during render", as in useCursorPager).
   const filterKey = `${stage}|${caseStatus}|${condition}|${priority}|${shed}|${search}`;
   const [pager, setPager] = useState({ key: filterKey, page: 1, pageSize: DEFAULT_PAGE_SIZE });
   if (pager.key !== filterKey) setPager({ key: filterKey, page: 1, pageSize: pager.pageSize });
@@ -137,52 +78,54 @@ function CasesView({ search, onManageCase }: { search: string; onManageCase: (ca
   const page = Math.min(pager.page, totalPages);
   const pageItems = rows.slice((page - 1) * pager.pageSize, page * pager.pageSize);
 
-  function chooseStage(next: CaseStage) {
-    void setStage(next);
-    if (caseStatus) void setCaseStatus(null); // one source of truth in the URL
-  }
+  const held = summary.data?.withholding.animals ?? 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* The explicit, always-visible choice: "Under treatment" is something the user picks, never the implied
-          landing view. Radios (not tabs) so this reads as a filter on the case list, not a second view switcher. */}
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-foreground">{t("label")}</p>
-        <div role="radiogroup" aria-label={t("label")} className="flex flex-wrap gap-2">
-          {STAGE_KEYS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={shownStage === key}
-              onClick={() => chooseStage(key)}
-              className={cn(
-                "min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                shownStage === key
-                  ? "border-primary bg-primary/10 font-semibold text-primary"
-                  : "border-border text-foreground hover:bg-muted",
-              )}
-            >
-              {t(key as never)}
-            </button>
-          ))}
+    <div className="flex flex-col gap-3">
+      {held > 0 ? (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-tint px-3 py-1.5">
+          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+            <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
+            {t("holdWarning", { count: held })}
+          </p>
+          <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => void setBay("withheld")}>
+            {t("see")}
+          </Button>
         </div>
-        <p className="text-xs text-muted-foreground">{t("hint")}</p>
-      </div>
+      ) : null}
+
+      <SickFilterBar
+        stage={stage}
+        onStageChange={(next) => {
+          void setStage(next as CaseStage | null);
+          if (caseStatus) void setCaseStatus(null); // one source of truth in the URL
+        }}
+        onShowHeld={() => void setBay("withheld")}
+        actions={
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <Button type="button" variant="ghost" className="h-11 gap-2 rounded-xl" onClick={() => void setBay("history")}>
+              <History className="size-4" aria-hidden />
+              {t("history")}
+            </Button>
+            <Button type="button" variant="outline" className="h-11 gap-2 rounded-xl" onClick={onRecordTreatment}>
+              <Syringe className="size-4" aria-hidden />
+              {tCenter("recordTreatment")}
+            </Button>
+            <Button type="button" className="h-11 gap-2 rounded-xl font-semibold" onClick={onReportSickness}>
+              <Stethoscope className="size-4" aria-hidden />
+              {tCenter("reportSickness")}
+            </Button>
+          </div>
+        }
+      />
 
       {cases.data?.truncated ? (
         <p role="status" className="rounded-lg border border-warning/40 bg-warning-tint p-2 text-xs text-warning">
-          {t("truncated")}
+          {tStage("truncated")}
         </p>
       ) : null}
 
-      <SickBayTable
-        items={pageItems}
-        isLoading={cases.isLoading}
-        isError={cases.isError}
-        onRetry={cases.refetch}
-        onManageCase={onManageCase}
-      />
+      <SickBayTable items={pageItems} isLoading={cases.isLoading} isError={cases.isError} onRetry={cases.refetch} onManageCase={onManageCase} />
       {totalPages > 1 ? (
         <Pagination
           page={page}
@@ -193,6 +136,21 @@ function CasesView({ search, onManageCase }: { search: string; onManageCase: (ca
           onPageSizeChange={(size) => setPager((s) => ({ ...s, page: 1, pageSize: size }))}
         />
       ) : null}
+
+      <HeldAnimalsSheet
+        open={bay === "withheld"}
+        initialAll={withdrawalStatus === "all"}
+        onClose={() => {
+          void setBay(null);
+          void setWithdrawalStatus(null);
+        }}
+      />
+      <SideSheet open={bay === "history"} onClose={() => void setBay(null)} title={t("history")} wide>
+        <div className="flex flex-col gap-3">
+          <HistoryFilterBar search={historySearch} onSearchChange={setHistorySearch} />
+          <TreatmentHistorySection search={historySearch} />
+        </div>
+      </SideSheet>
     </div>
   );
 }

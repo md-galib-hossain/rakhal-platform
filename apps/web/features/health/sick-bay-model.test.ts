@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayOfIllness, nextStepStatus, withdrawalDaysByCase, withdrawalDaysLeft } from "./sick-bay-model";
+import { dayOfIllness, nextStepStatus, holdByCase } from "./sick-bay-model";
 
 const w = (healthCaseId: string, cattleId: string, milk: number | null, meat: number | null) => ({
   healthCaseId,
@@ -8,29 +8,12 @@ const w = (healthCaseId: string, cattleId: string, milk: number | null, meat: nu
   meatDaysRemaining: meat,
 });
 
-describe("withdrawalDaysLeft", () => {
-  it("is the longer of milk and meat — when the animal is fully clear", () => {
-    expect(withdrawalDaysLeft(w("c", "a", 2, 9))).toBe(9);
-  });
-
-  it("uses the one date it has", () => {
-    expect(withdrawalDaysLeft(w("c", "a", null, 4))).toBe(4);
-    expect(withdrawalDaysLeft(w("c", "a", 3, null))).toBe(3);
-  });
-
-  it("is null with no dates, and never negative", () => {
-    expect(withdrawalDaysLeft(w("c", "a", null, null))).toBeNull();
-    expect(withdrawalDaysLeft(w("c", "a", -2, -1))).toBe(0);
-  });
-});
-
-describe("withdrawalDaysByCase", () => {
-  it("keeps the longest withdrawal per case and skips undated ones", () => {
-    const map = withdrawalDaysByCase([w("c1", "a", 2, 2), w("c1", "a", 5, null), w("c2", "b", null, null), w("c3", "c", 0, 0)]);
-    expect([...map.entries()]).toEqual([
-      ["c1", 5],
-      ["c3", 0],
-    ]);
+describe("holdByCase", () => {
+  it("keeps milk and meat apart, the longest of each per case, never negative", () => {
+    const map = holdByCase([w("c1", "a", 2, 9), w("c1", "a", 5, null), w("c2", "b", null, null), w("c3", "c", -2, null)]);
+    expect(map.get("c1")).toEqual({ milk: 5, meat: 9 });
+    expect(map.has("c2")).toBe(false);
+    expect(map.get("c3")).toEqual({ milk: 0, meat: null });
   });
 });
 

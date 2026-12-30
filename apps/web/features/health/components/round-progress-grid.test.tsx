@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   remove: vi.fn(),
   cancel: vi.fn(),
   phone: false,
+  recordStep: vi.fn(),
 }));
 
 vi.mock("@/lib/hooks/use-media-query", () => ({ useMediaQuery: () => h.phone }));
@@ -43,6 +44,7 @@ vi.mock("../hooks/use-health", () => ({
     };
   },
   useRemoveFromRound: () => ({ mutateAsync: h.remove }),
+  useRecordRoundStep: () => ({ mutateAsync: h.recordStep, isPending: false }),
   useCancelAnimalProtocol: () => ({ mutateAsync: h.cancel }),
   useProtocolTaskLoader: () => async (ids: string[]) => {
     h.loaderCalls.push(ids);
@@ -182,8 +184,25 @@ describe("RoundProgressGrid (RFE-147)", () => {
     h.loaderResult = [fullTask("u1")];
     renderGrid();
     fireEvent.click(screen.getByRole("button", { name: "Record all (1) — First dose" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose animals or change dose" }));
     await waitFor(() => expect(screen.getByTestId("record").textContent).toBe("u1"));
     expect(h.loaderCalls.at(-1)).toEqual(["u1"]);
+  });
+
+  it("Record all records the step for every due animal in one server call, only after confirming", async () => {
+    h.recordStep.mockReset().mockResolvedValue({ recorded: 3, failed: [] });
+    renderGrid();
+    fireEvent.click(screen.getByRole("button", { name: "Record all (1) — First dose" }));
+    expect(h.recordStep).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Record all (1)" }));
+    await waitFor(() => expect(h.recordStep).toHaveBeenCalledWith({ roundKey: "app:r1", columnKey: "s1" }));
+    await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("3 animals recorded."));
+  });
+
+  it("Record all counts the whole course (server's dueCount), not just the rows loaded", () => {
+    h.pages = [{ ...scenario(), data: { ...scenario().data, columns: [{ ...columns[0], dueCount: 57 }, columns[1]] } }];
+    renderGrid();
+    expect(screen.getByRole("button", { name: "Record all (57) — First dose" })).toBeTruthy();
   });
 
   it("a cell's Record loads that one step and opens the record dialog for it", async () => {
@@ -245,7 +264,7 @@ describe("RoundProgressGrid (RFE-147)", () => {
   it("a round with no animals says to apply the protocol", () => {
     h.pages = [page([])];
     renderGrid();
-    expect(screen.getByText("No animal is on this protocol")).toBeTruthy();
+    expect(screen.getByText("No animal is on this course")).toBeTruthy();
   });
 
   it("Due only with nothing due offers to show everyone again", () => {
@@ -268,53 +287,53 @@ describe("RoundProgressGrid (RFE-147)", () => {
 
     it("every animal row has a remove button", () => {
       renderGrid();
-      expect(screen.getByRole("button", { name: "Remove Tuni from this round" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Remove Bhola from this round" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove Tuni from this course" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove Bhola from this course" })).toBeTruthy();
     });
 
     it("asks first, then removes a preventive animal by its enrollment", async () => {
       renderGrid();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this round" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this course" }));
       expect(await screen.findByText("Remove from FMD vaccine?")).toBeTruthy();
-      expect(screen.getByText(/The animal leaves the round/)).toBeTruthy();
+      expect(screen.getByText(/The animal leaves the course/)).toBeTruthy();
       expect(h.remove).not.toHaveBeenCalled();
-      fireEvent.click(lastButton("Stop protocol"));
+      fireEvent.click(lastButton("Stop course"));
       await waitFor(() => expect(h.remove).toHaveBeenCalledWith({ cattleId: "c-u", dto: { planEnrollmentId: "u" } }));
       await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(en.health.cattleProtocols.removedToast));
     });
 
     it("removes a treatment animal by its case, and says the case stays open", async () => {
       renderGrid();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Bhola from this round" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Bhola from this course" }));
       expect(await screen.findByText(/The sickness case stays open/)).toBeTruthy();
-      fireEvent.click(lastButton("Stop protocol"));
+      fireEvent.click(lastButton("Stop course"));
       await waitFor(() => expect(h.remove).toHaveBeenCalledWith({ cattleId: "c-b", dto: { healthCaseId: "case-1" } }));
     });
 
     it("cancels an animal applied by mistake in ONE call (not step by step)", async () => {
       renderGrid();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this round" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this course" }));
       await screen.findByText("Remove from FMD vaccine?");
-      fireEvent.click(screen.getByRole("radio", { name: /Cancel it - applied by mistake/ }));
-      fireEvent.click(lastButton("Cancel protocol"));
+      fireEvent.click(screen.getByRole("radio", { name: /Cancel it - started by mistake/ }));
+      fireEvent.click(lastButton("Cancel course"));
       await waitFor(() => expect(h.cancel).toHaveBeenCalledWith({ cattleId: "c-u", dto: { planEnrollmentId: "u" } }));
       expect(h.remove).not.toHaveBeenCalled();
-      await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(expect.stringContaining("Protocol cancelled")));
+      await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith(expect.stringContaining("Course cancelled")));
     });
 
     it("a failed removal says so", async () => {
       h.remove.mockRejectedValue(new Error("boom"));
       renderGrid();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this round" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this course" }));
       await screen.findByText("Remove from FMD vaccine?");
-      fireEvent.click(lastButton("Stop protocol"));
+      fireEvent.click(lastButton("Stop course"));
       await waitFor(() => expect(h.toastError).toHaveBeenCalledWith(en.health.cattleProtocols.genericError));
     });
 
     it("without healthcare.update there is no remove button", () => {
       h.canUpdate = false;
       renderGrid();
-      expect(screen.queryByRole("button", { name: /Remove .* from this round/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Remove .* from this course/ })).toBeNull();
     });
   });
 
@@ -340,7 +359,7 @@ describe("RoundProgressGrid (RFE-147)", () => {
       h.phone = false;
       renderGrid(vi.fn(), { layout: "cards" });
       expect(screen.queryByRole("table")).toBeNull();
-      expect(screen.getByRole("button", { name: "Show steps of Bhola" })).toBeTruthy();
+      expect(screen.getByRole("region", { name: "Day 2: Booster" })).toBeTruthy();
     });
 
     it("a controlled dueOnly is sent to the server as is, and the grid's own switch is gone", () => {
@@ -365,46 +384,23 @@ describe("RoundProgressGrid (RFE-147)", () => {
       expect(h.gridArgs.at(-1)).toEqual(["app:r1", false]);
     });
 
-    it("each card summarises its animal: late, due, and how many steps are done", () => {
-      renderGrid();
-      expect(screen.getByText("1 late")).toBeTruthy();
-      expect(screen.getByText("1 due")).toBeTruthy();
-      expect(screen.getByText("1 of 2 done")).toBeTruthy();
-    });
+    const day = (name: string) => screen.getByRole("region", { name });
 
-    it("each card shows the step to do next; the chevron opens every step", () => {
+    it("groups the due steps by day, one card per day, with only the animals due that day", () => {
       renderGrid();
-      // Bhola: dose done, booster 4 days late -> the card offers the booster, not the finished dose
-      expect(screen.getByText("4 days late")).toBeTruthy();
-      expect(screen.queryByText(/^Done/)).toBeNull();
-      const toggle = screen.getByRole("button", { name: "Show steps of Bhola" });
-      expect(toggle.getAttribute("aria-expanded")).toBe("false");
-      fireEvent.click(toggle);
-      expect(screen.getByRole("button", { name: "Hide steps of Bhola" }).getAttribute("aria-expanded")).toBe("true");
-      expect(screen.getByText(/^Done/)).toBeTruthy();
-      expect(screen.getByText("4 days late")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Hide steps of Bhola" }));
+      expect(within(day("Day 0: First dose")).getByText("Tuni")).toBeTruthy();
+      expect(within(day("Day 0: First dose")).queryByText("Bhola")).toBeNull();
+      expect(within(day("Day 2: Booster")).getByText("4 days late")).toBeTruthy();
+      expect(within(day("Day 2: Booster")).queryByText("Tuni")).toBeNull();
       expect(screen.queryByText(/^Done/)).toBeNull();
     });
 
-    it("the next step is acted on from the closed card, no need to open it", async () => {
-      h.loaderResult = [fullTask("b2")];
+    it("with Due only off every step of every animal is there", () => {
       renderGrid();
-      fireEvent.click(screen.getByText("4 days late").closest("button")!);
-      fireEvent.click(await screen.findByText("Record"));
-      await waitFor(() => expect(screen.getByTestId("record").textContent).toBe("b2"));
-    });
-
-    it("an animal with nothing left shows All steps done, one that left the herd shows Not active", () => {
-      h.pages = [
-        page([
-          row("d", "Done", { s1: cell("d1", "done"), s2: cell("d2", "done", 0, 2) }),
-          row("k", "Kali", { s1: cell("k1", "inactive", -2) }),
-        ]),
-      ];
-      renderGrid();
-      expect(screen.getByText("All steps done")).toBeTruthy();
-      expect(screen.getByText("Not active")).toBeTruthy();
+      fireEvent.click(screen.getByRole("switch", { name: "Due only" }));
+      expect(within(day("Day 0: First dose")).getByText(/^Done/)).toBeTruthy();
+      expect(within(day("Day 0: First dose")).getByText("Not active")).toBeTruthy();
+      expect(within(day("Day 2: Booster")).getByText("Tuni")).toBeTruthy();
     });
 
     it("has one Record button per step that has animals due, naming the step and the count", () => {
@@ -416,7 +412,6 @@ describe("RoundProgressGrid (RFE-147)", () => {
     it("a step is acted on from its card, same menu as the table", async () => {
       h.loaderResult = [fullTask("b2")];
       renderGrid();
-      fireEvent.click(screen.getByRole("button", { name: "Show steps of Bhola" }));
       fireEvent.click(screen.getByText("4 days late").closest("button")!);
       fireEvent.click(await screen.findByText("Record"));
       await waitFor(() => expect(screen.getByTestId("record").textContent).toBe("b2"));
@@ -424,15 +419,15 @@ describe("RoundProgressGrid (RFE-147)", () => {
 
     it("removing from a card asks first, with the same wording", async () => {
       renderGrid();
-      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this round" }));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Tuni from this course" }));
       expect(await screen.findByText("Remove from FMD vaccine?")).toBeTruthy();
     });
 
     it("a worker sees the cards without the remove button", () => {
       h.canUpdate = false;
       renderGrid();
-      expect(screen.queryByRole("button", { name: /Remove .* from this round/ })).toBeNull();
-      expect(screen.getByRole("button", { name: "Show steps of Bhola" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Remove .* from this course/ })).toBeNull();
+      expect(screen.getByText("Bhola")).toBeTruthy();
     });
   });
 });

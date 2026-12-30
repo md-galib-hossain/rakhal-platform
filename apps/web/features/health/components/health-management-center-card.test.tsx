@@ -6,10 +6,12 @@ import en from "@/i18n/messages/en.json";
 import { HealthManagementCenterCard, parseHealthTab } from "./health-management-center-card";
 
 vi.mock("./treatments-tab", () => ({ TreatmentsTab: () => <div data-testid="tab-treatments" /> }));
-vi.mock("./health-plan-tab", () => ({ HealthPlanTab: () => <div data-testid="tab-protocols" /> }));
-vi.mock("./health-insights-tab", () => ({ HealthInsightsTab: () => <div data-testid="tab-insights" /> }));
-vi.mock("./health-filter-bar", () => ({ HealthFilterBar: () => <div data-testid="health-filter-bar" /> }));
-vi.mock("@rakhal/ui/shared/filter-bar", () => ({ FilterBar: () => <div data-testid="filter-bar" /> }));
+vi.mock("./medicine-work-tab", () => ({
+  MedicineWorkTab: ({ status, lateOnly }: { status: string | null; lateOnly: boolean }) => <div data-testid="tab-protocols">status={status ?? "none"};late={String(lateOnly)}</div>,
+}));
+vi.mock("./health-plan-tab", () => ({ HealthPlanTab: () => <div data-testid="tab-plans" /> }));
+vi.mock("./herd-health-sheet", () => ({ HerdHealthSheet: ({ open }: { open: boolean }) => (open ? <div data-testid="herd-sheet" /> : null) }));
+vi.mock("../hooks/use-health", () => ({ useHealthSummary: () => ({ data: { sick: { animals: 4 }, work: { late: 2, today: 1, later: 9 } } }) }));
 
 function renderCard(search = "") {
   const Adapter = withNuqsTestingAdapter({ searchParams: search });
@@ -22,58 +24,51 @@ function renderCard(search = "") {
   );
 }
 
-describe("HealthManagementCenterCard (RFE-140, RFE-143)", () => {
-  it("has three plainly named tabs — the Schedule / Care steps tab is gone", () => {
+describe("HealthManagementCenterCard - three tabs", () => {
+  it("has Sick animals, Medicine work and Plans, with the sick and late+today badges", () => {
     renderCard();
-    for (const name of ["Sick Bay", "Protocols", "Insights"]) {
-      expect(screen.getByRole("tab", { name })).toBeTruthy();
-    }
-    expect(screen.queryByRole("tab", { name: "Schedule" })).toBeNull();
-    expect(screen.queryByRole("tab", { name: "Care steps" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /Sick animals/ }).textContent).toBe("Sick animals4");
+    expect(screen.getByRole("tab", { name: /Medicine work/ }).textContent).toBe("Medicine work3");
+    expect(screen.getByRole("tab", { name: "Plans" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Herd health" })).toBeTruthy();
   });
 
-  it("opens on the Sick Bay, and does not mount the Insights charts until asked", () => {
+  it("opens on Sick animals", () => {
     renderCard();
     expect(screen.getByTestId("tab-treatments")).toBeTruthy();
-    expect(screen.queryByTestId("tab-insights")).toBeNull();
+    expect(screen.queryByTestId("herd-sheet")).toBeNull();
   });
 
-  it("?healthTab=insights opens Insights only", () => {
+  it.each([
+    ["?healthTab=treatments", "tab-treatments"],
+    ["?healthTab=sickBay", "tab-treatments"],
+    ["?healthTab=protocols&date=2026-10-02", "tab-protocols"],
+    ["?healthTab=schedule", "tab-protocols"],
+    ["?status=needs", "tab-protocols"],
+    ["?round=app:r1", "tab-protocols"],
+    ["?healthTab=plans", "tab-plans"],
+  ])("old or deep link %s lands on %s", (search, tab) => {
+    renderCard(search);
+    expect(screen.getByTestId(tab)).toBeTruthy();
+  });
+
+  it("an old ?healthTab=insights link opens Herd health", () => {
     renderCard("?healthTab=insights");
-    expect(screen.getByTestId("tab-insights")).toBeTruthy();
-    expect(screen.queryByTestId("tab-treatments")).toBeNull();
+    expect(screen.getByTestId("herd-sheet")).toBeTruthy();
   });
 
-  it("an old reminder link (?healthTab=schedule) opens Protocols, where the due steps are recorded now", () => {
-    renderCard("?healthTab=schedule&bucket=overdue");
-    expect(screen.getByTestId("tab-protocols")).toBeTruthy();
-    expect(screen.queryByTestId("tab-treatments")).toBeNull();
-  });
-
-  it("?healthTab=treatments still opens Sick Bay", () => {
-    renderCard("?healthTab=treatments");
-    expect(screen.getByTestId("tab-treatments")).toBeTruthy();
-  });
-
-  it("the attention strip is gone", () => {
-    renderCard();
-    expect(screen.queryByText("Needs attention")).toBeNull();
-    expect(screen.queryByText("Overdue steps")).toBeNull();
-    expect(screen.queryByText(/Withdrawals ending/)).toBeNull();
-  });
-
-  it("the report / record buttons sit on the Sick Bay tab only", () => {
-    renderCard("?healthTab=protocols");
-    expect(screen.queryByRole("button", { name: "Report Sickness" })).toBeNull();
+  it("an old overdue reminder asks Medicine work for the late group only", () => {
+    renderCard("?healthTab=protocols&bucket=overdue");
+    expect(screen.getByTestId("tab-protocols").textContent).toContain("late=true");
   });
 });
 
 describe("parseHealthTab", () => {
-  it("maps the retired schedule tab to protocols and rejects unknown values", () => {
+  it("maps retired values and rejects unknown ones", () => {
     expect(parseHealthTab("schedule")).toBe("protocols");
-    expect(parseHealthTab("protocols")).toBe("protocols");
-    expect(parseHealthTab("treatments")).toBe("treatments");
-    expect(parseHealthTab("insights")).toBe("insights");
+    expect(parseHealthTab("insights")).toBe("treatments");
+    expect(parseHealthTab("plans")).toBe("plans");
     expect(parseHealthTab("nonsense")).toBeNull();
+    expect(parseHealthTab(null)).toBeNull();
   });
 });
