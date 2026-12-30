@@ -1,33 +1,36 @@
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, ValidateIf } from 'class-validator';
+
+/** Optional, but `null` is rejected (`IsOptional` would let it through to a non-null column). */
+const Omittable = () => ValidateIf((_, value) => value !== undefined);
 
 /** `PUT /farm-profiles/mine/sharing`. Omitted fields keep their value. */
 export class UpdateSharingDto {
   /** True makes the profile visible to other farms; needs `accept_data_visibility_terms`. */
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   published?: boolean;
 
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   accept_data_visibility_terms?: boolean;
 
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   share_animals?: boolean;
 
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   share_milk?: boolean;
 
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   share_kpis?: boolean;
 
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   share_achievements?: boolean;
 
-  @IsOptional()
+  @Omittable()
   @IsBoolean()
   share_rank?: boolean;
 }

@@ -16,6 +16,8 @@ import { PROFILE_KEY_PREFIX } from 'src/modules/media/domain/media-key';
 import { seasonOf } from 'src/modules/rating/application/season';
 import { ScoreboardProfileService } from 'src/modules/scoreboard/application/services/scoreboard-profile.service';
 
+import { SHARING_CONSENT_VERSION } from './sharing.service';
+
 const MILK_DAYS = 30;
 const TOP_ANIMALS = 5;
 
@@ -23,7 +25,13 @@ const TOP_ANIMALS = 5;
 const VISIBLE = {
   deletedAt: null,
   status: FarmStatus.ACTIVE,
-  profile: { is: { publishedAt: { not: null }, blockedAt: null } },
+  profile: {
+    is: {
+      publishedAt: { not: null },
+      blockedAt: null,
+      consentVersion: SHARING_CONSENT_VERSION,
+    },
+  },
 } satisfies Prisma.FarmWhereInput;
 
 /**
@@ -48,7 +56,11 @@ export class SocialService {
         this.picture(farm.id, farm.logoAssetId),
         this.picture(farm.id, farm.coverAssetId),
         this.prisma.farmFollow.count({
-          where: { farmId: farm.id, blockedAt: null },
+          where: {
+            farmId: farm.id,
+            blockedAt: null,
+            follower: { deletedAt: null },
+          },
         }),
         this.prisma.farmFollow.findUnique({
           where: {

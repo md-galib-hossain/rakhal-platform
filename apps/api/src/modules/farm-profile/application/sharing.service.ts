@@ -27,7 +27,9 @@ export class SharingService {
         select: { publicId: true },
       }),
       this.prisma.farmProfile.findUnique({ where: { farmId } }),
-      this.prisma.farmFollow.count({ where: { farmId, blockedAt: null } }),
+      this.prisma.farmFollow.count({
+        where: { farmId, blockedAt: null, follower: { deletedAt: null } },
+      }),
     ]);
     return { public_id: farm.publicId, ...shape(row), followers };
   }
@@ -64,7 +66,7 @@ export class SharingService {
   /** Names only: a follower's account, email and own farms stay private. */
   async followers(farmId: string, query: CursorPaginationQueryDto) {
     const rows = await this.prisma.farmFollow.findMany({
-      where: { farmId },
+      where: { farmId, follower: { deletedAt: null } },
       orderBy: [{ createdAt: query.sortOrder }, { id: query.sortOrder }],
       ...getCursorArgs(query),
       select: {
@@ -99,6 +101,9 @@ export class SharingService {
 function shape(row: FarmProfile | null) {
   return {
     published: !!row?.publishedAt,
+    /** Published under older terms: hidden from others until accepted again. */
+    needs_acceptance:
+      !!row?.publishedAt && row.consentVersion !== SHARING_CONSENT_VERSION,
     blocked_by_admin: !!row?.blockedAt,
     share_animals: row?.shareAnimals ?? false,
     share_milk: row?.shareMilk ?? false,

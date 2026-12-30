@@ -89,6 +89,16 @@ describe('Farm profile social (e2e)', () => {
     expect(JSON.stringify(body)).not.toContain(farm.farmId);
   });
 
+  it('rejects null switches and hides a farm that accepted older terms', async () => {
+    await share({ share_milk: null }).expect(400);
+    const where = { farmId: farm.farmId };
+    await prisma.farmProfile.update({ where, data: { consentVersion: 0 } });
+    await call(viewer, 'get', `/${publicId}`).expect(404);
+    await share({ published: true, accept_data_visibility_terms: true }).expect(
+      200,
+    );
+  });
+
   it('shows only the parts the owner turned on', async () => {
     await share({ share_milk: true, share_achievements: true }).expect(200);
     const body = await view();

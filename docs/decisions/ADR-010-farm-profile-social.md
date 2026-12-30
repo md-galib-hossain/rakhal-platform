@@ -27,7 +27,8 @@ uploaded before this are not shown to others until uploaded again.
 ## Before the flag is turned on
 
 - A way to report a profile, and an admin screen for `blockedAt` (today: set in the database).
-- The text the owner accepts (`SHARING_CONSENT_VERSION`), naming each shared part.
+- The text the owner accepts (`SHARING_CONSENT_VERSION`), naming each shared part: name, description, location, logo, cover, herd
+  size, litres per cow (together they give total litres even with daily milk off), logged days and streak.
 - Rate limits on viewing and following, and a look at whether Rakhal IDs can be guessed in bulk.
 - Screens on web and app; typed response DTOs in OpenAPI.
 - Account deletion must remove follows (the database cascades when a `User` row is deleted, not on soft delete).

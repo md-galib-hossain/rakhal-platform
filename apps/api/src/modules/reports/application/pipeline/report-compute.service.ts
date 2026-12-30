@@ -132,16 +132,21 @@ function presenceInput(cows: CowRow[], p: ReportPeriod, generatedAt: Date) {
  * database state. Reads only; the only writes of the pipeline happen after this returns.
  */
 /**
- * `Farm.logo` has no writer yet: keep it only when it is an object-storage key under the farm's own
- * prefix `farms/<farmId>/` (media module convention); URLs, other tenants and traversal become null.
+ * Keep `Farm.logo` only when it is the farm's own: its current profile picture (`profile/<logoAssetId>/`, ADR-010) or a
+ * key under `farms/<farmId>/`; URLs, other tenants and traversal become null.
  * The renderer re-checks against `payload.farm.id` and still sniffs the fetched bytes.
  */
 export function logoObjectKey(
   logo: string | null | undefined,
   farmId: string,
+  logoAssetId?: string | null,
 ): string | null {
   if (!logo) return null;
   const k = logo.trim();
+  // A profile key names no farm, so it must be the one this farm's row points at.
+  if (k.startsWith('profile/') && k !== `profile/${logoAssetId}/full.jpg`) {
+    return null;
+  }
   return isFarmOwnedKey(k, farmId) ? k : null;
 }
 
@@ -213,7 +218,13 @@ export class ReportComputeService implements ReportComputePort {
     const { farmId, scope, period, generatedAt } = input;
     const farm = await tx.farm.findFirst({
       where: { id: farmId },
-      select: { id: true, name: true, timezone: true, logo: true },
+      select: {
+        id: true,
+        name: true,
+        timezone: true,
+        logo: true,
+        logoAssetId: true,
+      },
     });
     if (!farm) throw new ReportError('INVALID_CONFIG', 'Farm not found.');
 
@@ -384,7 +395,7 @@ export class ReportComputeService implements ReportComputePort {
         id: farm.id,
         name: farm.name,
         timezone: farm.timezone,
-        logoKey: logoObjectKey(farm.logo, farmId),
+        logoKey: logoObjectKey(farm.logo, farmId, farm.logoAssetId),
       },
       period,
       previousPeriod: prev,
