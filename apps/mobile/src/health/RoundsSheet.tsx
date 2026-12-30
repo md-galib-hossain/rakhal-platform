@@ -74,37 +74,45 @@ export function RoundsSheet({ visible, onClose, onChanged, onNotice }: RoundsShe
         ) : shown.length === 0 ? (
           <EmptyState title={t('health.rounds.empty')} testID="health-rounds-empty" />
         ) : (
-          shown.map((r) => (
-            <PressableSurface
-              key={r.key}
-              accessibilityRole="button"
-              pressedStyle="overlay"
-              onPress={() => setOpen(r.key)}
-              testID={`health-round-${r.key}`}
-              style={{ borderRadius: tokens.radius.md }}
-            >
-              <Card>
-                <View style={{ gap: tokens.spacing.xs }}>
-                  <Text role="label">{r.planName}</Text>
-                  <Text role="caption" color="mutedForeground">
-                    {t('health.rounds.meta', {
-                      date: format.dateSafe(Date.parse(r.startDate)),
-                      animals: format.numberSafe(r.animals),
-                      done: format.numberSafe(r.done),
-                      total: format.numberSafe(r.total),
-                    })}
-                  </Text>
-                  {r.overdue > 0 ? <StatusBadge tone="destructive" label={t('health.rounds.late', { count: format.numberSafe(r.overdue) })} /> : null}
-                  {r.dueToday > 0 ? <StatusBadge tone="warning" label={t('health.rounds.dueToday', { count: format.numberSafe(r.dueToday) })} /> : null}
-                  {!needsAttention(r) && r.nextDue ? (
+          shown.map((r) => {
+            const meta = t('health.rounds.meta', {
+              date: format.dateSafe(Date.parse(r.startDate)),
+              animals: format.numberSafe(r.animals),
+              done: format.numberSafe(r.done),
+              total: format.numberSafe(r.total),
+            });
+            const late = r.overdue > 0 ? t('health.rounds.late', { count: format.numberSafe(r.overdue) }) : null;
+            const today = r.dueToday > 0 ? t('health.rounds.dueToday', { count: format.numberSafe(r.dueToday) }) : null;
+            const next = !needsAttention(r) && r.nextDue ? t('health.rounds.next', { date: format.dateSafe(Date.parse(r.nextDue)) }) : null;
+            return (
+              <PressableSurface
+                key={r.key}
+                accessibilityRole="button"
+                // The badges are their own nodes on Android, so the card says everything itself.
+                accessibilityLabel={[r.planName, meta, late, today, next].filter(Boolean).join(', ')}
+                pressedStyle="overlay"
+                onPress={() => setOpen(r.key)}
+                testID={`health-round-${r.key}`}
+                style={{ borderRadius: tokens.radius.md }}
+              >
+                <Card>
+                  <View style={{ gap: tokens.spacing.xs }}>
+                    <Text role="label">{r.planName}</Text>
                     <Text role="caption" color="mutedForeground">
-                      {t('health.rounds.next', { date: format.dateSafe(Date.parse(r.nextDue)) })}
+                      {meta}
                     </Text>
-                  ) : null}
-                </View>
-              </Card>
-            </PressableSurface>
-          ))
+                    {late ? <StatusBadge tone="destructive" label={late} /> : null}
+                    {today ? <StatusBadge tone="warning" label={today} /> : null}
+                    {next ? (
+                      <Text role="caption" color="mutedForeground">
+                        {next}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Card>
+              </PressableSurface>
+            );
+          })
         )}
       </HealthSheetFrame>
       <RoundSheet

@@ -104,6 +104,24 @@ describe('protocol rounds', () => {
     expect(screen.queryByTestId('health-round-cancel')).toBeNull();
   });
 
+  it('screen-reader labels carry the lateness of a round and the state of a step', async () => {
+    const h = syncHarness({ handler: server().handler });
+    await mount(
+      <h.Tree>
+        <RoundsSheet visible onClose={jest.fn()} onChanged={jest.fn()} onNotice={jest.fn()} />
+      </h.Tree>,
+    );
+    await waitFor(() => expect(screen.getByTestId('health-round-app:1')).toBeTruthy());
+    expect(screen.getByTestId('health-round-app:1').props.accessibilityLabel).toMatch(
+      /^FMD vaccine, Started .+ animals: 2 .+ steps done: 0\/2, Late steps: 2$/,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('health-round-app:1'));
+    });
+    await waitFor(() => expect(screen.getByTestId('health-step-t1')).toBeTruthy());
+    expect(screen.getByTestId('health-step-t1').props.accessibilityLabel).toMatch(/^A-1, Dose 1, .+, Late$/);
+  });
+
   it('says so when the next page fails and keeps the rows', async () => {
     await openRound(server(['*'], true).handler);
     await act(async () => {

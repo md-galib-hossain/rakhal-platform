@@ -329,3 +329,6 @@ Healthcare, "Protocol rounds". Use a demo farm and a protocol applied to test an
 6. Cancel round asks first. Only cancel a round you applied yourself.
 7. Offline: a notice shows and Save, Record all and Cancel round are disabled.
 8. Repeat in Bangla, dark theme and 200% font.
+
+Checked on the Pixel 8 emulator 2026-12-30 (Demo Farm, API built from the branch), on a test plan with no medicine: lists, round grid, Skip with a reason (keyboard under the field), Record all due, Move with the date picker, Cancel round; dark at 200% font and Bangla (read only). Card labels read from `uiautomator dump`.
+NOT run on a device: recording a dose that draws stock, a single Record from the step sheet, the Finished tab, offline, a worker login, the next page of a large round, TalkBack with swipes, iOS.

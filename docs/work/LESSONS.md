@@ -512,3 +512,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A test that picks "any farm that is not mine" writes into a real user's farm.** `farm.findFirst({ where: { id: { not: owner.farmId } } })` has no order and the dev database holds real farms. For a foreign-tenant row, use `createThrowawayOwner` and delete it in `finally`.
 - **`deleteThrowawayOwner` swallows errors, so a blocked delete leaves the farm behind in silence.** A restrict foreign key is enough (`Breed` and `FarmSubscription` are seeded with every farm). Count farms before and after a run; delete your spec's own domain rows before calling the helper.
+
+## 2026-12-30, Claude Code (T4-S3)
+
+- **A `StatusBadge` inside a pressable card is not part of the card's Android label.** `uiautomator dump` showed a round card as name and date only, with "Late steps: 2" missing, so TalkBack would not say it was late. Give the pressable an explicit `accessibilityLabel` that includes what the badge says, and pin it in Jest.
