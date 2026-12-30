@@ -169,9 +169,9 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
             ) : null}
 
             <View style={{ gap: tokens.spacing.sm }}>
-              <InfoLine label={t('health.field.condition')} value={detail.condition ? t(CONDITION_KEYS[detail.condition]) : '—'} strong />
+              {detail.condition ? <InfoLine label={t('health.field.condition')} value={t(CONDITION_KEYS[detail.condition])} strong /> : null}
               <InfoLine label={t('health.field.careType')} value={t(CARE_TYPE_KEYS[detail.careType])} />
-              <InfoLine label={t('health.detail.shed')} value={detail.shedName ?? '—'} />
+              {detail.shedName ? <InfoLine label={t('health.detail.shed')} value={detail.shedName} /> : null}
               {/* The result box below carries days and plan; say them here when the server sent none. */}
               {detail.summary ? null : (
                 <>
@@ -188,8 +188,8 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
               {detail.symptoms.length ? (
                 <InfoLine label={t('health.field.symptoms')} value={detail.symptoms.map(symptomLabel).join(', ')} />
               ) : null}
-              <InfoLine label={t('health.detail.lastDose')} value={detail.lastDoseAt ? date(detail.lastDoseAt) : '—'} />
-              <InfoLine label={t('health.detail.nextDose')} value={detail.nextDoseAt ? date(detail.nextDoseAt) : '—'} />
+              {detail.lastDoseAt ? <InfoLine label={t('health.detail.lastDose')} value={date(detail.lastDoseAt)} /> : null}
+              {detail.nextDoseAt ? <InfoLine label={t('health.detail.nextDose')} value={date(detail.nextDoseAt)} /> : null}
             </View>
 
             {open && (canTreat || canClose) ? (
@@ -219,7 +219,7 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
               >
                 <InfoLine label={t('health.detail.daysSick')} value={format.numberSafe(detail.summary.daysSick)} />
                 <InfoLine label={t('health.detail.treatments')} value={format.numberSafe(detail.summary.treatmentCount)} />
-                <InfoLine label={t('health.detail.protocol')} value={detail.planName ?? '—'} />
+                {detail.planName ? <InfoLine label={t('health.detail.protocol')} value={detail.planName} /> : null}
                 {detail.summary.stepsTotal > 0 ? (
                   <InfoLine
                     label={t('health.detail.stepsDone')}

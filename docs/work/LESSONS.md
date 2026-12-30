@@ -540,6 +540,10 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 
 - **A loading skeleton must not replace the block that holds a search box.** A search or filter change refetches; swapping the list for a skeleton rebuilds the box and the keyboard closes. Show the skeleton only for a new category or a retry, or keep it inside the list (`ListEmptyComponent`). A test only catches it when the response is held open: return a promise that never settles from the fake handler.
 
+## 2026-12-31, Claude Code (T-20261231-galib-06)
+
+- **A `loadingMore` state does not stop `onEndReached` asking for the same page twice.** A fast fling calls the handler again before React renders, and a late call still holds the old cursor: the same page arrived 2 to 4 times (duplicate keys, repeated cards). Keep the cursor already asked for in a ref, clear it on failure and on reload, and drop rows already shown when appending. Test by taking the list's `onEndReached` prop and calling it several times in one `act`.
+
 ## 2026-12-31, Claude Code (T-20261231-galib-05)
 
 - **Test a course through its final dose.** The last dose closes the case and also sets `deletedAt`, so every read that filtered `deletedAt: null` dropped the animal: a fully recorded course was in neither Running nor Finished (grid 404), and cancelling a part-recorded one left the finished animal's dose, cost and milk/meat hold in place. Tests that stop after the first of several doses never see it. A read about a course uses `KEPT_CASE` (`apps/api/src/modules/health/application/case-scope.ts`): only a case removed as a mistake has `deletedAt` and no `closedDate`.

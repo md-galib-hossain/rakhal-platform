@@ -10,6 +10,7 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Redesign means compact and native, not the web page in a column: T2 (2026-12-18, first)
 - Direct actions instead of confirmation chains; edit rows look like list rows: T-20261216-galib-10
 - A value that changes must move, not jump: T-20261218-claude-07; KPI figures count up: T2 (second)
+- Same page loaded twice on a fast scroll: T-20261231-galib-06
 - Infinite scroll, no "Load more": T2 (second). Required and optional fields are marked: T2 (second)
 - More items are hidden tabs, not stack routes: T-20261216-galib-11, T-20261216-galib-12, T-20261218-claude-13
 - Picker sheet beside the form sheet, not inside it: T-20261223-galib-01; keep the form visible under a picker: T4-S4

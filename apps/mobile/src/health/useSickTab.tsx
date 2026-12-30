@@ -146,7 +146,7 @@ export function useSickTab({ summary, notice }: { summary: ReturnType<typeof use
     empty = <ErrorState kind="generic" onRetry={reloadAll} testID="health-error" />;
   } else if (data.items.length === 0) {
     empty = hasQuery ? (
-      <EmptyState testID="health-empty-filtered" title={t('health.empty.filteredTitle')} action={{ label: t('health.empty.clear'), onPress: clearQuery, variant: 'secondary' }} />
+      <EmptyState testID="health-empty-filtered" title={t('health.empty.filteredTitle')} action={{ label: t(filtered ? 'health.empty.clear' : 'health.empty.clearSearch'), onPress: clearQuery, variant: 'secondary' }} />
     ) : (
       <EmptyState testID="health-empty" title={t('health.empty.title')} description={t('health.empty.message')} />
     );
@@ -246,7 +246,7 @@ export function useSickTab({ summary, notice }: { summary: ReturnType<typeof use
         </View>
       </HealthSheetFrame>
       <HerdHealthSheet visible={herdOpen} onClose={() => setHerdOpen(false)} />
-      <HeldAnimalsSheet visible={heldOpen} onClose={() => setHeldOpen(false)} />
+      <HeldAnimalsSheet visible={heldOpen} onClose={() => setHeldOpen(false)} onChanged={changed} onNotice={notice} />
       <CaseDetailSheet caseId={openCase} onClose={() => setOpenCase(null)} onChanged={changed} onNotice={notice} />
       <ReportSicknessSheet
         visible={reportOpen}

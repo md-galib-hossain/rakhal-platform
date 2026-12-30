@@ -149,6 +149,8 @@ export interface HeldAnimal {
   milkUntil: string | null;
   meatUntil: string | null;
   releasable: boolean;
+  /** Every hold behind the row; releasing the animal releases each one. */
+  withdrawalIds: string[];
 }
 
 /** `GET /health/withholding`, one row per animal. */
@@ -162,6 +164,7 @@ export function parseHeldPage(data: unknown, meta: unknown): { items: HeldAnimal
         milkUntil: r.milkHeld === true ? str(r.milkUntil) : null,
         meatUntil: r.meatHeld === true ? str(r.meatUntil) : null,
         releasable: r.releasable === true,
+        withdrawalIds: arr(r.withdrawalIds).filter((id): id is string => typeof id === 'string'),
       };
     }),
     nextCursor: m.hasNextPage === true ? str(m.endCursor) : null,
@@ -501,4 +504,10 @@ export function buildReportWrite(form: ReportForm, now: number): { path: string;
 /** An open case with the same condition. The event API would still save a second one (warning only), so the form blocks. */
 export function findBlockingCase(cases: readonly SickCase[], condition: HealthCondition | null): SickCase | undefined {
   return condition ? cases.find((c) => c.condition === condition) : undefined;
+}
+
+/** The next page without the rows already shown: a list that changed between two requests repeats some. */
+export function appendNew<T>(shown: readonly T[], more: readonly T[], keyOf: (row: T) => string): T[] {
+  const seen = new Set(shown.map(keyOf));
+  return [...shown, ...more.filter((row) => !seen.has(keyOf(row)))];
 }
