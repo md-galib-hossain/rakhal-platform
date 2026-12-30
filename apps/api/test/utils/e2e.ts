@@ -226,6 +226,14 @@ export async function deleteThrowawayOwner(
   await prisma.ledgerAccount
     .deleteMany({ where: { farmId } })
     .catch(() => undefined);
+  // Also seeded with every farm (or written by a sweep); each one blocks `Farm.delete`.
+  await prisma.breed.deleteMany({ where: { farmId } }).catch(() => undefined);
+  await prisma.farmSubscription
+    .deleteMany({ where: { farmId } })
+    .catch(() => undefined);
+  await prisma.farmModuleSettings
+    .deleteMany({ where: { farmId } })
+    .catch(() => undefined);
   await prisma.farmMember
     .deleteMany({ where: { farmId } })
     .catch(() => undefined);

@@ -99,3 +99,6 @@ Read this first, then open only the entries you need in [`LESSONS.md`](LESSONS.m
 - Two sessions on shared files: T-20261221-galib-02
 - Deploy, backups, image tag, backfills: T-20261221-galib-06
 - Expo Go shared session across worktrees; download timeout must cover the body: RPTM2
+
+## API e2e data
+- A spec writes into a real farm, or its throwaway farm is never deleted: E2E-FARMS
