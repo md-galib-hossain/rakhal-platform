@@ -28,11 +28,12 @@ import { districtByName } from '../scoreboard/districts.ts';
 import { FarmScoreSheet } from '../scoreboard/FarmScoreSheet.tsx';
 import { parseBadges, parseSummary, points } from '../scoreboard/scoreboard-model.ts';
 import { radius, spacing } from '../theme/tokens.ts';
+import { CameraButton } from './CameraButton.tsx';
 import { EditFarmSheet } from './EditFarmSheet.tsx';
 import { type FarmImageKind, IMAGE_ASPECT, parseFarm } from './farm-profile-model.ts';
 
 const NONE = {};
-const LOGO = 88;
+const LOGO = 72;
 
 export function FarmProfileScreen() {
   return (
@@ -115,42 +116,43 @@ function FarmProfileContent() {
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
         refreshControl={<RefreshControl refreshing={farm.refreshing} onRefresh={refresh} />}
       >
-        <View style={{ gap: spacing.sm }}>
-          <View style={{ aspectRatio: 3, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.successTint, overflow: 'hidden' }}>
-            {data.coverUrl ? (
-              <Image source={{ uri: data.coverUrl }} style={{ flex: 1 }} contentFit="cover" accessibilityLabel={t('farm.profile.cover')} testID="farm-cover" />
-            ) : null}
-          </View>
+        <View style={{ aspectRatio: 3, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.successTint, overflow: 'hidden' }}>
+          {data.coverUrl ? (
+            <Image source={{ uri: data.coverUrl }} style={{ flex: 1 }} contentFit="cover" accessibilityLabel={t('farm.profile.cover')} testID="farm-cover" />
+          ) : null}
           {data.canEdit ? (
-            <Button label={t('farm.profile.changeCover')} variant="secondary" loading={busy === 'cover'} disabled={busy !== null} onPress={() => setPicking('cover')} testID="farm-change-cover" />
+            <CameraButton accessibilityLabel={t('farm.profile.changeCover')} loading={busy === 'cover'} disabled={busy !== null} onPress={() => setPicking('cover')} style={{ top: spacing.xs, right: spacing.xs }} testID="farm-change-cover" />
           ) : null}
         </View>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: LOGO, height: LOGO, borderRadius: LOGO / 2, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.successTint, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-            {data.logoUrl ? (
-              <Image source={{ uri: data.logoUrl }} style={{ width: LOGO, height: LOGO }} contentFit="cover" accessibilityLabel={t('farm.profile.logo')} testID="farm-logo" />
-            ) : (
-              <Text role="title" accessible={false}>
-                {Array.from(data.name)[0]}
-              </Text>
-            )}
+          {/* Wider than the picture, so the corner button stays inside its parent and Android can touch it. */}
+          <View style={{ width: LOGO + spacing.sm, height: LOGO + spacing.sm }}>
+            <View style={{ width: LOGO, height: LOGO, borderRadius: LOGO / 2, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.successTint, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+              {data.logoUrl ? (
+                <Image source={{ uri: data.logoUrl }} style={{ width: LOGO, height: LOGO }} contentFit="cover" accessibilityLabel={t('farm.profile.logo')} testID="farm-logo" />
+              ) : (
+                <Text role="title" accessible={false}>
+                  {Array.from(data.name)[0]}
+                </Text>
+              )}
+            </View>
+            {data.canEdit ? (
+              <CameraButton accessibilityLabel={t('farm.profile.changeLogo')} loading={busy === 'logo'} disabled={busy !== null} onPress={() => setPicking('logo')} style={{ right: 0, bottom: 0 }} testID="farm-change-logo" />
+            ) : null}
           </View>
-          {data.canEdit ? (
-            <Button label={t('farm.profile.changeLogo')} variant="secondary" fullWidth={false} loading={busy === 'logo'} disabled={busy !== null} onPress={() => setPicking('logo')} testID="farm-change-logo" />
-          ) : null}
+          <View style={{ flex: 1, minWidth: 160, gap: spacing.xs }}>
+            <Text role="title" accessibilityRole="header">
+              {data.name}
+            </Text>
+            <Text role="caption" color="mutedForeground" testID="farm-identity">
+              {[data.publicId, place].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
         </View>
 
-        <View style={{ gap: spacing.xs }}>
-          <Text role="title" accessibilityRole="header">
-            {data.name}
-          </Text>
-          <Text role="caption" color="mutedForeground" testID="farm-identity">
-            {[data.publicId, place].filter(Boolean).join(' · ')}
-          </Text>
-          {data.description ? <Text>{data.description}</Text> : null}
-        </View>
-        {data.canEdit ? <Button label={t('farm.profile.editDetails')} variant="secondary" onPress={() => setEditing(true)} testID="farm-edit" /> : null}
+        {data.description ? <Text>{data.description}</Text> : null}
+        {data.canEdit ? <Button label={t('farm.profile.editDetails')} variant="secondary" fullWidth={false} onPress={() => setEditing(true)} testID="farm-edit" /> : null}
 
         {!board ? null : summary.status === 'error' ? (
           <ErrorState onRetry={reload} testID="farm-profile-board-error" />

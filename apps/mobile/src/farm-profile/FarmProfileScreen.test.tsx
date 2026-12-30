@@ -56,6 +56,8 @@ describe('FarmProfileScreen', () => {
     expect(screen.getByText('F-7K4M2 · Shahjadpur, Sirajganj')).toBeTruthy();
     expect(screen.getByTestId('farm-change-cover')).toBeTruthy();
     expect(screen.getByTestId('farm-change-logo')).toBeTruthy();
+    expect(screen.getByLabelText('Change cover picture')).toBeTruthy();
+    expect(screen.getByLabelText('Change farm picture')).toBeTruthy();
     expect(screen.getByTestId('farm-edit')).toBeTruthy();
   });
 
