@@ -55,11 +55,17 @@ export function CattleToolbar({
   // Focus only when the user opens the search, not when the header remounts with it already open.
   const focusRequested = useRef(false);
 
+  // Focus after the input has opened: Android shows no keyboard for an input focused at zero width.
   useEffect(() => {
-    if (searchOpen && focusRequested.current) {
+    if (!searchOpen || !focusRequested.current) return undefined;
+    const timer = setTimeout(() => {
       focusRequested.current = false;
       inputRef.current?.focus();
-    }
+    }, EXPAND_MS);
+    return () => clearTimeout(timer);
+  }, [searchOpen]);
+
+  useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: searchOpen ? 1 : 0,
       duration: reduceMotion ? 0 : EXPAND_MS,

@@ -525,3 +525,7 @@ Full routine: `docs/operations/deployment-dev-phase.md`.
 ## 2026-12-30, Claude Code (T-20261230-galib-05)
 
 - **`sync.list()` returns this user's outbox rows for every farm; only the sender filters by farm.** The Milk screen showed a session as submitted, and reused litres, from another farm. A screen that shows one farm must filter rows by `farmId`. The "Saved on this phone" sheet keeps showing all of them on purpose.
+
+## 2026-12-30, Claude Code (T-20261230-galib-10)
+
+- **Android shows the cursor but no keyboard when `focus()` runs on an input that is still zero width** (an input inside a view that is animating open). Focus it after the animation. Jest passes either way: check `adb shell dumpsys input_method | grep mInputShown` on the emulator.
