@@ -60,6 +60,10 @@ export const envSchema = z.object({
 
   JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
 
+  // ADR-011: OAuth client ids whose Google ID tokens `POST /auth/google` accepts (comma list: web,
+  // Android, iOS). No client secret is needed. Unset = the app boots and the route says so.
+  GOOGLE_OAUTH_CLIENT_IDS: z.string().optional(),
+
   // Platform-admin identity (RAKHAL-224, ADR-019). A **separate** secret from
   // the farm JWTs is the enforcement that a farm access token can never
   // authenticate as an admin (and vice-versa). Required + fail-closed like the

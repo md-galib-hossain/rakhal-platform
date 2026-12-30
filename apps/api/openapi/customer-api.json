@@ -12434,6 +12434,21 @@
         ],
         "type": "object"
       },
+      "GoogleLoginDto": {
+        "properties": {
+          "farmId": {
+            "type": "string"
+          },
+          "idToken": {
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "idToken"
+        ],
+        "type": "object"
+      },
       "HealthActionType": {
         "enum": [
           "MEDICINE",
@@ -26547,6 +26562,30 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "operationId": "AuthController_google",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginDto"
               }
             }
           },

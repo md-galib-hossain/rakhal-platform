@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   AuditAction,
+  AuthProvider,
   Language as PrismaLanguage,
   SessionStatus,
   TokenType,
@@ -33,6 +34,105 @@ export class AuthRepository implements EmailVerificationTokenPort {
   /** `username` must already be normalised (lowercase); the column is stored lowercase. */
   findUserByUsername(username: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { username } });
+  }
+
+  async findUserByOAuthAccount(
+    provider: AuthProvider,
+    providerAccountId: string,
+  ): Promise<User | null> {
+    const account = await this.prisma.oAuthAccount.findUnique({
+      where: {
+        provider_providerAccountId: { provider, providerAccountId },
+      },
+      include: { user: true },
+    });
+    return account?.user ?? null;
+  }
+
+  /** Register stores the email as typed, so an OAuth sign-in has to match it ignoring case. */
+  async findUserByEmailIgnoringCase(email: string): Promise<User | null> {
+    const wanted = email.toLowerCase();
+    const candidates = await this.prisma.user.findMany({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      orderBy: { createdAt: 'asc' },
+    });
+    // Prisma runs this as ILIKE without escaping `_` and `%`, so compare again here: without this,
+    // `a_b@x.com` would match the account `axb@x.com`.
+    const matches = candidates.filter((u) => u.email.toLowerCase() === wanted);
+    // A verified account first: its owner proved the address. Then the exact spelling, then the oldest.
+    const verified = matches.filter((u) => u.isEmailVerified);
+    const pool = verified.length > 0 ? verified : matches;
+    return pool.find((u) => u.email === email) ?? pool[0] ?? null;
+  }
+
+  /** A new account that signs in through a provider only: no password, email already verified. */
+  createOAuthUser(data: {
+    email: string;
+    name: string;
+    provider: AuthProvider;
+    providerAccountId: string;
+  }): Promise<User> {
+    return this.prisma.user.create({
+      data: {
+        email: data.email,
+        name: data.name,
+        isEmailVerified: true,
+        emailVerifiedAt: new Date(),
+        oauthAccounts: {
+          create: {
+            provider: data.provider,
+            providerAccountId: data.providerAccountId,
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * ADR-011 account pre-hijack protection. Whoever registered an address that was never verified may not
+   * be its owner, so linking removes their password, sessions and push devices in the same transaction.
+   * A verified account keeps all of them.
+   */
+  linkOAuthAccount(data: {
+    userId: string;
+    provider: AuthProvider;
+    providerAccountId: string;
+  }): Promise<{ user: User; passwordRemoved: boolean }> {
+    const { userId, provider, providerAccountId } = data;
+    // An undefined id in a bulk write matches every row.
+    if (!userId) throw new Error('linkOAuthAccount needs a userId');
+
+    return this.prisma.$transaction(async (prisma) => {
+      const claimed = await prisma.user.updateMany({
+        where: { id: userId, isEmailVerified: false },
+        data: {
+          passwordHash: null,
+          isEmailVerified: true,
+          emailVerifiedAt: new Date(),
+        },
+      });
+
+      if (claimed.count > 0) {
+        await prisma.session.updateMany({
+          where: { userId, status: SessionStatus.ACTIVE },
+          data: { status: SessionStatus.REVOKED },
+        });
+        await prisma.refreshToken.updateMany({
+          where: { session: { userId }, isRevoked: false },
+          data: { isRevoked: true, revokedAt: new Date() },
+        });
+        await prisma.deviceToken.deleteMany({ where: { userId } });
+      }
+
+      await prisma.oAuthAccount.create({
+        data: { userId, provider, providerAccountId },
+      });
+
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+      });
+      return { user, passwordRemoved: claimed.count > 0 };
+    });
   }
 
   updateUsername(userId: string, username: string) {
