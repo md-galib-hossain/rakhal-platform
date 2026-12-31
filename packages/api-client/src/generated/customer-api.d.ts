@@ -12707,6 +12707,8 @@ export interface components {
         };
         UpdateFeedbackDto: {
             adminNote?: string;
+            /** @enum {string} */
+            expectedStatus?: "CLOSED" | "OPEN" | "RESOLVED" | "IN_REVIEW";
             reply?: string;
             /** @enum {string} */
             status: "CLOSED" | "OPEN" | "RESOLVED" | "IN_REVIEW";

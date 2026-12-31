@@ -35,6 +35,7 @@ const EVENT_TO_CATEGORY: Record<string, string> = {
   safety_critical_task_overdue: 'operational',
   todays_tasks_ready: 'operational',
   bulk_event_recorded: 'operational',
+  support_ticket_updated: 'operational',
   payment_overdue: 'financial',
   survival_runway_warning: 'financial',
   supplier_payment_due_soon: 'financial',

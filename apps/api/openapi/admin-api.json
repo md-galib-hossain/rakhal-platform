@@ -25129,6 +25129,15 @@
             "maxLength": 2000,
             "type": "string"
           },
+          "expectedStatus": {
+            "enum": [
+              "CLOSED",
+              "OPEN",
+              "RESOLVED",
+              "IN_REVIEW"
+            ],
+            "type": "string"
+          },
           "reply": {
             "maxLength": 2000,
             "type": "string"

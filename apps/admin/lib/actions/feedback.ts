@@ -15,6 +15,7 @@ export async function updateFeedbackAction(id: string, _previous: ActionState, f
 
   const request = buildFeedbackUpdate(id, {
     status: formData.get("status"),
+    expectedStatus: formData.get("expectedStatus") ?? undefined,
     reply: formData.get("reply") ?? "",
     adminNote: formData.get("adminNote") ?? "",
   });
@@ -24,6 +25,7 @@ export async function updateFeedbackAction(id: string, _previous: ActionState, f
     await callAdminApi(request.path, { method: "PATCH", token, body: request.body });
   } catch (err) {
     const status = err instanceof AdminApiError ? err.status : 500;
+    if (status === 409) return { ok: false, message: "This ticket changed since you opened it. Reload the page and try again." };
     // The shared 400 text talks about reasons and confirmations, which this form has neither of.
     return { ok: false, message: status === 400 ? "The request was not accepted. Nothing was changed." : describeSupportError(status) };
   }

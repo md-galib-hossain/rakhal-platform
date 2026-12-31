@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   FeedbackStatus,
   MediaCategory,
@@ -123,6 +127,11 @@ export class FeedbackService {
       where: { id },
     });
     if (!existing) throw new NotFoundException('Feedback not found');
+    if (dto.expectedStatus && dto.expectedStatus !== existing.status) {
+      throw new ConflictException(
+        'This ticket changed since you opened it. Reload and try again.',
+      );
+    }
 
     const isResolving =
       dto.status === FeedbackStatus.RESOLVED ||

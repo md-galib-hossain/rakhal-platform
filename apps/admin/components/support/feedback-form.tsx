@@ -36,6 +36,7 @@ export function FeedbackForm({ id, status, adminNote }: { id: string; status: st
           {state.message}
         </p>
       ) : null}
+      <input type="hidden" name="expectedStatus" value={status} />
       <div className="space-y-1">
         <label htmlFor={`status-${id}`} className="text-sm font-medium">
           Status

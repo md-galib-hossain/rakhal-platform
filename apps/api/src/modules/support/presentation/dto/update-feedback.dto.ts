@@ -8,6 +8,11 @@ export class UpdateFeedbackDto {
   @IsEnum(FeedbackStatus)
   status!: FeedbackStatus;
 
+  /** The status the admin was looking at. A save from a stale page is refused (409). */
+  @IsOptional()
+  @IsEnum(FeedbackStatus)
+  expectedStatus?: FeedbackStatus;
+
   @IsOptional()
   @Transform(trimString)
   @IsString()

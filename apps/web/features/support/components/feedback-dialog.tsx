@@ -38,6 +38,13 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     defaultValues: DEFAULT_VALUES,
   });
 
+  // A send that finished after the sheet closed must not greet the next open with its success view.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSent(null);
+  }
+
   async function onSubmit(values: FeedbackFormInput) {
     try {
       const ticket = await submitFeedback.mutateAsync({ ...values, file });

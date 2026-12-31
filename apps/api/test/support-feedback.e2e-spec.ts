@@ -188,6 +188,14 @@ describe('Support feedback + trial-abuse (e2e)', () => {
     expect(notice).not.toBeNull();
   });
 
+  it('refuses a save from a stale admin page (409)', async () => {
+    await request(ctx.app.getHttpServer())
+      .patch(`${ctx.prefix}/admin/feedback/${feedbackId}`)
+      .set(...adminAuth())
+      .send({ status: 'OPEN', expectedStatus: 'OPEN' })
+      .expect(409);
+  });
+
   it("another member of the farm cannot read someone else's ticket (404)", async () => {
     const manager = await loginAs(
       ctx,
