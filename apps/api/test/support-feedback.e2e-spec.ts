@@ -78,6 +78,9 @@ describe('Support feedback + trial-abuse (e2e)', () => {
   }, 30_000);
 
   afterAll(async () => {
+    await prisma.notification.deleteMany({
+      where: { eventKey: 'support_ticket_updated', farmId: owner.farmId },
+    });
     await prisma.supportFeedback.deleteMany({
       where: { farmId: owner.farmId },
     });
@@ -139,6 +142,62 @@ describe('Support feedback + trial-abuse (e2e)', () => {
     const data = (res.body as { data: AdminFeedback }).data;
     expect(data.status).toBe('RESOLVED');
     expect(data.resolved_at).toBeTruthy();
+  });
+
+  it('the reporter tracks the ticket: id, status, team reply, no internal note', async () => {
+    await request(ctx.app.getHttpServer())
+      .patch(`${ctx.prefix}/admin/feedback/${feedbackId}`)
+      .set(...adminAuth())
+      .send({ status: 'RESOLVED', reply: 'Fixed in the next app update.' })
+      .expect(200);
+
+    const list = await request(ctx.app.getHttpServer())
+      .get(`${ctx.prefix}/feedback`)
+      .set(...bearer(owner))
+      .expect(200);
+    const mine = (list.body as { data: { id: string; ticket_code: string }[] })
+      .data;
+    expect(mine[0].id).toBe(feedbackId);
+    expect(mine[0].ticket_code).toMatch(/^T-[2-9BCDFGHJKLMNPQRSTVWXYZ]{6}$/);
+
+    const res = await request(ctx.app.getHttpServer())
+      .get(`${ctx.prefix}/feedback/${feedbackId}`)
+      .set(...bearer(owner))
+      .expect(200);
+    const ticket = (
+      res.body as {
+        data: {
+          status: string;
+          updates: { status: string; message: string | null }[];
+        };
+      }
+    ).data;
+    expect(ticket.status).toBe('RESOLVED');
+    expect(ticket.updates.map((u) => u.message)).toEqual([
+      null,
+      'Fixed in the next app update.',
+    ]);
+    expect(JSON.stringify(ticket)).not.toContain('Fixed in 1.2.1');
+
+    const notice = await prisma.notification.findFirst({
+      where: {
+        eventKey: 'support_ticket_updated',
+        link: `/support?ticket=${feedbackId}`,
+      },
+    });
+    expect(notice).not.toBeNull();
+  });
+
+  it("another member of the farm cannot read someone else's ticket (404)", async () => {
+    const manager = await loginAs(
+      ctx,
+      'manager@demo.rakhal.test',
+      'ManagerPass123',
+    );
+    await request(ctx.app.getHttpServer())
+      .get(`${ctx.prefix}/feedback/${feedbackId}`)
+      .set(...bearer(manager))
+      .expect(404);
   });
 
   it('one free trial per owner — a second farm gets Free, not no subscription (SUP-02 + B6)', async () => {

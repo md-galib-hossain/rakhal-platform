@@ -2538,9 +2538,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["FeedbackController_list"];
         put?: never;
         post: operations["FeedbackController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FeedbackController_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6828,6 +6844,8 @@ export interface components {
             /** @description Signed screenshot URLs; null when none was attached or the asset is gone. */
             screenshot: components["schemas"]["MediaUrlsDto"] | null;
             status: components["schemas"]["FeedbackStatus"];
+            ticket_code: string;
+            updates: components["schemas"]["FeedbackUpdateDto"][];
             user_id: string;
         };
         AdminFlagDeletedResponseDto: {
@@ -8622,6 +8640,50 @@ export interface components {
         FeedAnimalType: "COW" | "HEIFER" | "DRY";
         /** @enum {string} */
         FeedbackStatus: "OPEN" | "IN_REVIEW" | "RESOLVED" | "CLOSED";
+        FeedbackSubmittedDto: {
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            status: components["schemas"]["FeedbackStatus"];
+            /** @example T-7K4M2X */
+            ticket_code: string;
+        };
+        FeedbackTicketDetailDto: {
+            category: components["schemas"]["SupportCategory"];
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            message: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            screenshot: components["schemas"]["MediaUrlsDto"] | null;
+            status: components["schemas"]["FeedbackStatus"];
+            /** @example T-7K4M2X */
+            ticket_code: string;
+            /** Format: date-time */
+            updated_at: string;
+            updates: components["schemas"]["FeedbackUpdateDto"][];
+        };
+        FeedbackTicketDto: {
+            category: components["schemas"]["SupportCategory"];
+            /** Format: date-time */
+            created_at: string;
+            id: string;
+            message: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            status: components["schemas"]["FeedbackStatus"];
+            /** @example T-7K4M2X */
+            ticket_code: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FeedbackUpdateDto: {
+            /** Format: date-time */
+            created_at: string;
+            message: string | null;
+            status: components["schemas"]["FeedbackStatus"];
+        };
         FeedCattleHistoryEntryDto: {
             cost_tk: number | null;
             distribution_id: string;
@@ -12645,6 +12707,7 @@ export interface components {
         };
         UpdateFeedbackDto: {
             adminNote?: string;
+            reply?: string;
             /** @enum {string} */
             status: "CLOSED" | "OPEN" | "RESOLVED" | "IN_REVIEW";
         };
@@ -17405,6 +17468,34 @@ export interface operations {
             };
         };
     };
+    FeedbackController_list: {
+        parameters: {
+            query: {
+                cursor?: string;
+                limit: components["schemas"]["Object"];
+                sortOrder: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FeedbackTicketDto"][];
+                        meta: components["schemas"]["CursorPageMetaDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
     FeedbackController_submit: {
         parameters: {
             query?: never;
@@ -17422,7 +17513,38 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FeedbackSubmittedDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
+            };
+        };
+    };
+    FeedbackController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FeedbackTicketDetailDto"];
+                        /** @enum {boolean} */
+                        success: true;
+                    };
+                };
             };
         };
     };

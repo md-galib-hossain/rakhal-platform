@@ -25,6 +25,10 @@ export const notificationBn: typeof notificationEn = {
     message:
       '"{{name}}" কাজটি {{date}} তারিখে শেষ হওয়ার কথা ছিল, এখনও সম্পন্ন হয়নি।',
   },
+  support_ticket_updated: {
+    title: 'আপনার রিপোর্টের আপডেট',
+    message: 'রাখাল টিম টিকিট {{code}} আপডেট করেছে।',
+  },
   bulk_event_recorded: {
     title: 'একসাথে ইভেন্ট নথিভুক্ত হয়েছে',
     message:

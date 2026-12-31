@@ -13,4 +13,11 @@ export class UpdateFeedbackDto {
   @IsString()
   @MaxLength(2000)
   adminNote?: string;
+
+  /** Shown to the person who reported the ticket, and notifies them. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(2000)
+  reply?: string;
 }

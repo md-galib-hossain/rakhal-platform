@@ -5,6 +5,9 @@
 model SupportFeedback {
   id String @id @default(cuid())
 
+  /// Ticket ID the user quotes and tracks, e.g. T-7K4M2X.
+  publicId String @unique @default(dbgenerated("rakhal_public_id('T'::text)"))
+
   farmId String
   userId String
 
@@ -22,8 +25,24 @@ model SupportFeedback {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  updates SupportFeedbackUpdate[]
+
   @@index([status, createdAt])
-  @@index([farmId])
+  @@index([farmId, userId, createdAt])
+}
+
+/// One step of a ticket's history, shown to the person who reported it.
+model SupportFeedbackUpdate {
+  id         String          @id @default(cuid())
+  feedbackId String
+  feedback   SupportFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  status     FeedbackStatus
+  /// Reply from the Rakhal team, visible to the reporter. `adminNote` stays internal.
+  message    String?
+  adminId    String
+  createdAt  DateTime        @default(now())
+
+  @@index([feedbackId, createdAt])
 }
 
 /// One free trial per owner identity (RAKHAL-242, SUP-02). A row is created the

@@ -1,7 +1,10 @@
 import {
   Body,
   Controller,
+  Get,
+  Param,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -19,6 +22,16 @@ import { SessionGuard } from 'src/modules/auth/presentation/guards/session.guard
 import { FarmContextGuard } from 'src/modules/tenant-access/presentation/guards/farm-context.guard';
 import { FeedbackService } from '../../application/services/feedback.service';
 import { CreateFeedbackDto } from '../dto/create-feedback.dto';
+import {
+  FeedbackSubmittedDto,
+  FeedbackTicketDetailDto,
+  FeedbackTicketDto,
+} from '../dto/feedback-response.dto';
+import {
+  ApiEnvelopeResponse,
+  ApiPaginatedResponse,
+} from 'src/common/swagger/api-envelope';
+import { CursorPaginationQueryDto } from 'src/common/pagination';
 
 /**
  * Support feedback (RAKHAL-242, PRD §36.7). `/api/v1/feedback` — `customer-api`.
@@ -33,7 +46,29 @@ import { CreateFeedbackDto } from '../dto/create-feedback.dto';
 export class FeedbackController {
   constructor(private readonly feedback: FeedbackService) {}
 
+  /** The caller's own tickets. */
+  @Get()
+  @ApiPaginatedResponse(FeedbackTicketDto)
+  list(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @Query() query: CursorPaginationQueryDto,
+  ) {
+    return this.feedback.listMine(farmId, userId, query);
+  }
+
+  @Get(':id')
+  @ApiEnvelopeResponse(FeedbackTicketDetailDto)
+  get(
+    @CurrentFarmId() farmId: string,
+    @CurrentUserId() userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.feedback.getMine(farmId, userId, id);
+  }
+
   @Post()
+  @ApiEnvelopeResponse(FeedbackSubmittedDto, { status: 201 })
   @ThrottleUpload()
   @UseInterceptors(
     FileInterceptor('file', {
