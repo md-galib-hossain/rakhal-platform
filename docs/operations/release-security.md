@@ -68,7 +68,7 @@ Names and examples: `.env.api.example`, `.env.prod.example`, `apps/api/src/core/
 
 - [ ] Start production from a fresh database, or delete all demo, test and E2E users and farms
 - [ ] Never set staging or `SEED_*` variables on production
-- [ ] `SUPERADMIN_EMAIL` and a strong `SUPERADMIN_PASSWORD` set; seed code has no default for either and does not reset a password on rerun
+- [ ] `SUPERADMIN_EMAIL` and a strong `SUPERADMIN_PASSWORD` set. Confirm the seed code gives neither a default and never resets an existing password
 - [ ] Every platform admin reviewed; two-factor enrolled by its real owner
 
 ## 7. External services
