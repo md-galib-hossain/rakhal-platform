@@ -304,37 +304,36 @@ async function seedPlatformAdmin(): Promise<void> {
 /**
  * The primary real SUPER_ADMIN of Rakhal Admin. 2FA is left un-enrolled so the
  * owner scans their own authenticator on first login (mandatory-2FA setup flow).
- * Password is a dev default; production must supply `SUPERADMIN_PASSWORD`
- * (seed skips this admin otherwise) and should rotate it after first login.
+ * Created only when both `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` are set;
+ * an existing account is never changed, so a rerun cannot reset its password,
+ * role or active state.
  */
 async function seedPrimarySuperAdmin(): Promise<void> {
-  const email = process.env.SUPERADMIN_EMAIL ?? 'mdgalib23@gmail.com';
-  const isProd = process.env.NODE_ENV === 'production' && !IS_STAGING;
-  const password =
-    process.env.SUPERADMIN_PASSWORD ?? (isProd ? undefined : '12345678');
-  if (!password) {
+  const email = process.env.SUPERADMIN_EMAIL;
+  const password = process.env.SUPERADMIN_PASSWORD;
+  if (!email || !password) {
     console.log(
-      '⚠ primary super admin skipped: set SUPERADMIN_PASSWORD in production',
+      '· primary super admin skipped (set SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD)',
     );
     return;
   }
-  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-  await prisma.platformAdmin.upsert({
+  const existing = await prisma.platformAdmin.findUnique({
     where: { email },
-    update: {
-      passwordHash,
-      isActive: true,
-      role: 'SUPER_ADMIN',
-      mustChangePassword: false,
-    },
-    create: {
+    select: { id: true },
+  });
+  if (existing) {
+    console.log('· primary super admin already exists, left unchanged');
+    return;
+  }
+  await prisma.platformAdmin.create({
+    data: {
       email,
       name: 'Rakhal Super Admin',
-      passwordHash,
+      passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       role: 'SUPER_ADMIN',
     },
   });
-  console.log(`✔ primary super admin: ${email} (2FA enrols on first login)`);
+  console.log('✔ primary super admin created (2FA enrols on first login)');
 }
 
 /**

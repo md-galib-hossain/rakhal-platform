@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { defaultLocale, isLocale, localeCookieName } from "@/lib/constants/i18n";
 import { serverEnv } from "@/lib/env";
 import { getSession, refreshSession } from "@/lib/auth/session";
+import { isBridgeAllowed } from "@/lib/api/bridge-target";
 import type { ApiEnvelope } from "@/types/api";
 
 /**
@@ -57,6 +58,9 @@ async function forward(
 
 async function handler(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
+  if (!isBridgeAllowed(serverEnv.API_BASE_URL, path)) {
+    return NextResponse.json({ success: false, message: "Not found", code: "NOT_FOUND" }, { status: 404 });
+  }
 
   // Read the body once up front — `req`'s body stream can only be consumed once, but a 401
   // retry below calls `forward` a second time with the same `req`; without this, the retried
