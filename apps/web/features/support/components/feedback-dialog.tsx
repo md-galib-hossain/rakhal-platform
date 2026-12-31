@@ -3,16 +3,19 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api/errors";
+import { Button } from "@rakhal/ui/ui/button";
 import { FormSheet } from "@rakhal/ui/shared/form-sheet";
 import { Label } from "@rakhal/ui/ui/label";
 import { Textarea } from "@rakhal/ui/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { useSubmitFeedback } from "../hooks/use-support";
 import { feedbackFormSchema, type FeedbackFormInput } from "../schemas";
-import { SUPPORT_CATEGORIES } from "../types";
+import { SUPPORT_CATEGORIES, type SubmittedFeedback } from "../types";
 
 const DEFAULT_VALUES: FeedbackFormInput = { category: "BUG", message: "" };
 
@@ -27,6 +30,8 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const t = useTranslations("support.feedback");
   const submitFeedback = useSubmitFeedback();
   const [file, setFile] = useState<File | null>(null);
+  const [sent, setSent] = useState<SubmittedFeedback | null>(null);
+  const router = useRouter();
 
   const form = useForm<FeedbackFormInput>({
     resolver: zodResolver(feedbackFormSchema),
@@ -35,26 +40,63 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 
   async function onSubmit(values: FeedbackFormInput) {
     try {
-      await submitFeedback.mutateAsync({ ...values, file });
-      toast.success(t("submittedToast"));
+      const ticket = await submitFeedback.mutateAsync({ ...values, file });
       form.reset(DEFAULT_VALUES);
       setFile(null);
-      onOpenChange(false);
+      setSent(ticket);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("genericError"));
     }
   }
 
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      form.reset(DEFAULT_VALUES);
+      setFile(null);
+      setSent(null);
+    }
+    onOpenChange(next);
+  }
+
+  if (sent) {
+    return (
+      <FormSheet
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={t("sentTitle")}
+        onSubmit={() => {}}
+        footer={
+          <div className="flex gap-3">
+            <Button type="button" variant="secondary" className="h-12 flex-1" onClick={() => handleOpenChange(false)}>
+              {t("done")}
+            </Button>
+            <Button
+              type="button"
+              className="h-12 flex-1"
+              onClick={() => {
+                handleOpenChange(false);
+                router.push(`/support?ticket=${encodeURIComponent(sent.id)}`);
+              }}
+            >
+              {t("track")}
+            </Button>
+          </div>
+        }
+      >
+        <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
+          <CheckCircle2 className="size-12 text-success" aria-hidden />
+          <p className="text-sm text-muted-foreground">{t("ticketId")}</p>
+          <p className="font-mono text-2xl font-bold">{sent.ticket_code}</p>
+          <p className="text-sm">{t("sentMessage")}</p>
+        </div>
+      </FormSheet>
+    );
+  }
+
   return (
     <FormSheet
       open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          form.reset(DEFAULT_VALUES);
-          setFile(null);
-        }
-        onOpenChange(next);
-      }}
+      onOpenChange={handleOpenChange}
       title={t("title")}
       description={t("description")}
       onSubmit={form.handleSubmit(onSubmit)}

@@ -127,6 +127,7 @@
     "onDuty": "On Duty",
     "accountSettings": "Account Settings",
     "feedback": "Send Feedback",
+    "myTickets": "My tickets",
     "logout": "Log Out",
     "language": "Language"
   },
@@ -8622,8 +8623,48 @@
       "screenshot": "Screenshot (optional)",
       "submit": "Send",
       "cancel": "Cancel",
-      "submittedToast": "Thanks — your feedback has been sent.",
-      "genericError": "Could not send your feedback. Please try again."
+      "genericError": "Could not send your feedback. Please try again.",
+      "sentTitle": "Thank you",
+      "ticketId": "Your ticket ID",
+      "sentMessage": "Our team reads every report and will reply to you here.",
+      "track": "Track it",
+      "done": "Done"
+    },
+    "tickets": {
+      "title": "My tickets",
+      "send": "Send feedback",
+      "errorTitle": "We could not load your tickets",
+      "emptyTitle": "No tickets yet",
+      "emptyDescription": "Found a problem or have an idea? Tell us. We read every report.",
+      "status": {
+        "OPEN": "Received",
+        "IN_REVIEW": "In review",
+        "RESOLVED": "Resolved",
+        "CLOSED": "Closed"
+      },
+      "timeline": {
+        "received": "Received",
+        "inReview": "In review",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "done": "done",
+        "pending": "not yet"
+      },
+      "detail": {
+        "title": "Ticket",
+        "description": "Follow your report and read the replies.",
+        "errorTitle": "We could not open this ticket",
+        "errorDescription": "Check that you are on the farm you sent it from, then try again.",
+        "copy": "Copy ID",
+        "copied": "Ticket ID copied",
+        "copyFailed": "Could not copy the ticket ID",
+        "progress": "Progress",
+        "replies": "Replies from the Rakhal team",
+        "noReplies": "No reply yet. We will answer you here.",
+        "from": "Rakhal team",
+        "yourMessage": "What you sent",
+        "screenshot": "Your screenshot"
+      }
     }
   },
   "reportsMonthly": {
