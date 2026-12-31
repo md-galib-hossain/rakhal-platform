@@ -8,9 +8,21 @@ export class UpdateFeedbackDto {
   @IsEnum(FeedbackStatus)
   status!: FeedbackStatus;
 
+  /** The status the admin was looking at. A save from a stale page is refused (409). */
+  @IsOptional()
+  @IsEnum(FeedbackStatus)
+  expectedStatus?: FeedbackStatus;
+
   @IsOptional()
   @Transform(trimString)
   @IsString()
   @MaxLength(2000)
   adminNote?: string;
+
+  /** Shown to the person who reported the ticket, and notifies them. */
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(2000)
+  reply?: string;
 }

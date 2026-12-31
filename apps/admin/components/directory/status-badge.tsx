@@ -18,6 +18,10 @@ const TONE: Record<string, string> = {
   INFO: "bg-info-tint text-info",
   ON: "bg-success-tint text-success",
   OFF: "bg-muted text-muted-foreground",
+  OPEN: "bg-info-tint text-info",
+  IN_REVIEW: "bg-warning-tint text-warning",
+  RESOLVED: "bg-success-tint text-success",
+  CLOSED: "bg-muted text-muted-foreground",
 };
 
 /** Status pill. Colour is never the only signal - the status text is always shown. */

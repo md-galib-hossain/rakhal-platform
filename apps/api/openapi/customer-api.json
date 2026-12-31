@@ -1459,12 +1459,23 @@
               }
             ]
           },
+          "ticket_code": {
+            "type": "string"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackUpdateDto"
+            },
+            "type": "array"
+          },
           "user_id": {
             "type": "string"
           }
         },
         "required": [
           "id",
+          "ticket_code",
+          "updates",
           "farm_id",
           "user_id",
           "category",
@@ -12240,6 +12251,181 @@
           "CLOSED"
         ],
         "type": "string"
+      },
+      "FeedbackSubmittedDto": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackStatus"
+              }
+            ]
+          },
+          "ticket_code": {
+            "example": "T-7K4M2X",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_code",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "FeedbackTicketDetailDto": {
+        "properties": {
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupportCategory"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "screenshot": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MediaUrlsDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackStatus"
+              }
+            ]
+          },
+          "ticket_code": {
+            "example": "T-7K4M2X",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackUpdateDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_code",
+          "category",
+          "message",
+          "status",
+          "resolved_at",
+          "created_at",
+          "updated_at",
+          "screenshot",
+          "updates"
+        ],
+        "type": "object"
+      },
+      "FeedbackTicketDto": {
+        "properties": {
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupportCategory"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackStatus"
+              }
+            ]
+          },
+          "ticket_code": {
+            "example": "T-7K4M2X",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ticket_code",
+          "category",
+          "message",
+          "status",
+          "resolved_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "FeedbackUpdateDto": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "message": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "message",
+          "created_at"
+        ],
+        "type": "object"
       },
       "FinalizeConcentrationDto": {
         "properties": {
@@ -24943,6 +25129,19 @@
             "maxLength": 2000,
             "type": "string"
           },
+          "expectedStatus": {
+            "enum": [
+              "CLOSED",
+              "OPEN",
+              "RESOLVED",
+              "IN_REVIEW"
+            ],
+            "type": "string"
+          },
+          "reply": {
+            "maxLength": 2000,
+            "type": "string"
+          },
           "status": {
             "enum": [
               "CLOSED",
@@ -34568,6 +34767,89 @@
       }
     },
     "/api/v1/feedback": {
+      "get": {
+        "operationId": "FeedbackController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": true,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ],
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "required": true,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/FeedbackTicketDto"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/CursorPageMetaDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Support"
+        ]
+      },
       "post": {
         "operationId": "FeedbackController_submit",
         "parameters": [],
@@ -34583,6 +34865,78 @@
         },
         "responses": {
           "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FeedbackSubmittedDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Support"
+        ]
+      }
+    },
+    "/api/v1/feedback/{id}": {
+      "get": {
+        "operationId": "FeedbackController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FeedbackTicketDetailDto"
+                    },
+                    "success": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
             "description": ""
           }
         },

@@ -155,6 +155,14 @@ export const NotificationSheet = memo(function NotificationSheet({
     [handleClose, router],
   );
 
+  const handleNavigateToTicket = useCallback(
+    (ticketId: string) => {
+      handleClose();
+      router.push(`/support?ticket=${encodeURIComponent(ticketId)}`);
+    },
+    [handleClose, router],
+  );
+
   const handleResetFilters = useCallback(() => {
     setSelectedAnimals([]);
     setSelectedCategory(null);
@@ -328,6 +336,7 @@ export const NotificationSheet = memo(function NotificationSheet({
                 onResetFilters={handleResetFilters}
                 onNavigate={handleClose}
                 onNavigateToAnimal={handleNavigateToAnimal}
+                onNavigateToTicket={handleNavigateToTicket}
               />
             ) : activeTab === 'upcoming' ? (
               <UpcomingTab

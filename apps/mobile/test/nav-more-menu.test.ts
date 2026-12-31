@@ -10,18 +10,18 @@ test('bar shows exactly Home, Animal, Milk, Feeding', () => {
 });
 
 test('owner sees every More item in order', () => {
-  assert.deepEqual(keys(['*']), ['farmProfile', 'events', 'reproduction', 'health', 'tasks', 'formulator', 'scoreboard', 'purchasing', 'sales', 'finance', 'reports', 'inventory', 'activity', 'subscription', 'settings']);
+  assert.deepEqual(keys(['*']), ['farmProfile', 'events', 'reproduction', 'health', 'tasks', 'formulator', 'scoreboard', 'purchasing', 'sales', 'finance', 'reports', 'inventory', 'activity', 'subscription', 'support', 'settings']);
 });
 
-test('More items follow permissions; Settings is always there', () => {
-  assert.deepEqual(keys(['task.read']), ['tasks', 'settings']);
-  assert.deepEqual(keys(['healthcare.read']), ['health', 'settings']);
-  assert.deepEqual(keys(['purchasing.read']), ['purchasing', 'settings']);
-  assert.deepEqual(keys(['sales.read']), ['sales', 'settings']);
-  assert.deepEqual(keys(['finance.read']), ['finance', 'settings']);
-  assert.deepEqual(keys(['inventory.*', 'cattle.read']), ['events', 'inventory', 'settings']);
-  assert.deepEqual(keys(['feed.read']), ['formulator', 'settings']); // Feeding is a bar tab; the Formulator is a More item
-  assert.deepEqual(keys(null), ['settings']);
+test('More items follow permissions; Help & feedback and Settings are always there', () => {
+  assert.deepEqual(keys(['task.read']), ['tasks', 'support', 'settings']);
+  assert.deepEqual(keys(['healthcare.read']), ['health', 'support', 'settings']);
+  assert.deepEqual(keys(['purchasing.read']), ['purchasing', 'support', 'settings']);
+  assert.deepEqual(keys(['sales.read']), ['sales', 'support', 'settings']);
+  assert.deepEqual(keys(['finance.read']), ['finance', 'support', 'settings']);
+  assert.deepEqual(keys(['inventory.*', 'cattle.read']), ['events', 'inventory', 'support', 'settings']);
+  assert.deepEqual(keys(['feed.read']), ['formulator', 'support', 'settings']); // Feeding is a bar tab; the Formulator is a More item
+  assert.deepEqual(keys(null), ['support', 'settings']);
 });
 
 test('every More item has a label in both languages and a unique href', () => {
@@ -48,13 +48,13 @@ test('areas group items: Purchasing, Sales and Inventory share Business; empty a
   assert.deepEqual(shape(['*']), [
     ['farm', ['farmProfile', 'events', 'reproduction', 'health', 'tasks', 'formulator', 'scoreboard']],
     ['business', ['purchasing', 'sales', 'finance', 'reports', 'inventory']],
-    ['app', ['activity', 'subscription', 'settings']],
+    ['app', ['activity', 'subscription', 'support', 'settings']],
   ]);
   assert.deepEqual(shape(['purchasing.read']), [
     ['business', ['purchasing']],
-    ['app', ['settings']],
+    ['app', ['support', 'settings']],
   ]);
-  assert.deepEqual(shape(null), [['app', ['settings']]]);
+  assert.deepEqual(shape(null), [['app', ['support', 'settings']]]);
 });
 
 test('every item belongs to a defined area and every area has labels in both languages', () => {

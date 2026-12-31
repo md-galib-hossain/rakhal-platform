@@ -174,6 +174,14 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     true,
     ch(),
   ),
+  evt(
+    'support_ticket_updated',
+    'Support Ticket Updated',
+    'operational',
+    'medium',
+    true,
+    ch(),
+  ),
   // ── Financial ─────────────────────────────────────────────────────────────
   evt(
     'payment_overdue',

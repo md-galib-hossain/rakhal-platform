@@ -8,8 +8,47 @@ import type { FeedbackService } from '../../application/services/feedback.servic
  * `FeedbackService.presentAdmin` and is pinned to it by a compile-time guard at the bottom of this file.
  * Timestamps are already ISO-8601 strings. The screenshot URLs are signed and expire (`expires_at`).
  */
+export class FeedbackUpdateDto {
+  @ApiProperty({ enum: FeedbackStatus, enumName: 'FeedbackStatus' })
+  status!: FeedbackStatus;
+  @ApiProperty({ type: String, nullable: true }) message!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) created_at!: string;
+}
+
+export class FeedbackTicketDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: 'T-7K4M2X' }) ticket_code!: string;
+  @ApiProperty({ enum: SupportCategory, enumName: 'SupportCategory' })
+  category!: SupportCategory;
+  @ApiProperty() message!: string;
+  @ApiProperty({ enum: FeedbackStatus, enumName: 'FeedbackStatus' })
+  status!: FeedbackStatus;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  resolved_at!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) created_at!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) updated_at!: string;
+}
+
+export class FeedbackTicketDetailDto extends FeedbackTicketDto {
+  @ApiProperty({ type: () => MediaUrlsDto, nullable: true })
+  screenshot!: MediaUrlsDto | null;
+  @ApiProperty({ type: () => [FeedbackUpdateDto] })
+  updates!: FeedbackUpdateDto[];
+}
+
+export class FeedbackSubmittedDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: 'T-7K4M2X' }) ticket_code!: string;
+  @ApiProperty({ enum: FeedbackStatus, enumName: 'FeedbackStatus' })
+  status!: FeedbackStatus;
+  @ApiProperty({ type: String, format: 'date-time' }) created_at!: string;
+}
+
 export class AdminFeedbackDto {
   @ApiProperty() id!: string;
+  @ApiProperty() ticket_code!: string;
+  @ApiProperty({ type: () => [FeedbackUpdateDto] })
+  updates!: FeedbackUpdateDto[];
   @ApiProperty() farm_id!: string;
   @ApiProperty() user_id!: string;
   @ApiProperty({ enum: SupportCategory, enumName: 'SupportCategory' })
@@ -39,7 +78,9 @@ type Ret<S, K extends keyof S> = S[K] extends (...args: never[]) => infer R
   ? Awaited<R>
   : never;
 
-export type AdminFeedbackShapeGuards = [
+export type FeedbackShapeGuards = [
+  Assert<Same<Ret<FeedbackService, 'submit'>, FeedbackSubmittedDto>>,
+  Assert<Same<Ret<FeedbackService, 'getMine'>, FeedbackTicketDetailDto>>,
   Assert<Same<Ret<FeedbackService, 'listForAdmin'>, AdminFeedbackDto[]>>,
   Assert<Same<Ret<FeedbackService, 'updateStatus'>, AdminFeedbackDto>>,
 ];

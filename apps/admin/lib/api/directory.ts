@@ -197,6 +197,28 @@ const page = async <T>(path: string): Promise<Page<T>> =>
     return { items: data, meta: (meta ?? {}) as Page<T>["meta"] };
   });
 
+export type FeedbackStatus = "OPEN" | "IN_REVIEW" | "RESOLVED" | "CLOSED";
+
+/** Mirrors `AdminFeedbackDto` in `admin-api.json`. */
+export interface FeedbackRow {
+  id: string;
+  ticket_code: string;
+  farm_id: string;
+  user_id: string;
+  category: string;
+  message: string;
+  status: FeedbackStatus;
+  admin_note: string | null;
+  screenshot: { thumb_url: string; full_url: string | null } | null;
+  updates: { status: FeedbackStatus; message: string | null; created_at: string }[];
+  resolved_at: string | null;
+  created_at: string;
+}
+
+/** Newest first, capped at 200 by the backend (not cursor-paginated). */
+export const listFeedback = (status?: string) =>
+  withToken((token) => callAdminApi<FeedbackRow[]>(`/admin/feedback${qs({ status })}`, { token }));
+
 export const getOverview = () => withToken((token) => callAdminApi<Overview>("/admin/overview", { token }));
 
 export const listFarms = (p: { search?: string; status?: string; cursor?: string }) =>
