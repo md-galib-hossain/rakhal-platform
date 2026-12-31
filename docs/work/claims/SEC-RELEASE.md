@@ -21,4 +21,3 @@ The admin app reaches the admin API over the internal network only.
 
 Notes (2026-12-31): done, PR to `develop`. Not checked on the server.
 Open, not in this task: `billing.e2e-spec.ts` checkout total differs from the expected price with or without this change.
-The web and admin apps do not pass the visitor IP to the API.
