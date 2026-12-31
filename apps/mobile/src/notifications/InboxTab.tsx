@@ -10,6 +10,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { NotificationFilterTrigger } from './NotificationFilterTrigger.tsx';
 import { CheckIcon, CowIcon } from './notification-icons.tsx';
+import { supportTicketId } from './push-model.ts';
 import type { AnimalScope, NotificationListItem, NotificationPriority } from './notification-types.ts';
 import { useNotifications } from './useNotifications.ts';
 
@@ -94,6 +95,7 @@ interface InboxTabProps {
   onResetFilters?: () => void;
   onNavigate?: () => void;
   onNavigateToAnimal?: (animalId: string) => void;
+  onNavigateToTicket?: (ticketId: string) => void;
   testID?: string;
 }
 
@@ -122,6 +124,7 @@ export const InboxTab = memo(function InboxTab({
   onResetFilters,
   onNavigate,
   onNavigateToAnimal,
+  onNavigateToTicket,
   testID = 'notification-inbox-tab',
 }: InboxTabProps) {
   const { colors, tokens } = useTheme();
@@ -292,6 +295,12 @@ export const InboxTab = memo(function InboxTab({
       if (!item.read) {
         void markRead(item.id);
       }
+      // Before the animal match: that one also reads the text, where a ticket code can look like a tag.
+      const ticket = supportTicketId(item.link);
+      if (ticket !== null) {
+        onNavigateToTicket?.(ticket);
+        return;
+      }
       const animal = findAssociatedAnimal(item, cattleList);
       if (animal && onNavigateToAnimal) {
         onNavigateToAnimal(animal.id);
@@ -299,7 +308,7 @@ export const InboxTab = memo(function InboxTab({
         onNavigate();
       }
     },
-    [markRead, cattleList, onNavigateToAnimal, onNavigate],
+    [markRead, cattleList, onNavigateToAnimal, onNavigateToTicket, onNavigate],
   );
 
   return (
@@ -481,7 +490,7 @@ export const InboxTab = memo(function InboxTab({
           {filteredItems.map((item) => {
             const tone = PRIORITY_TONE[item.priority] || 'neutral';
             const priorityLabel = t(PRIORITY_LABELS[item.priority]) || item.priority;
-            const associatedAnimal = findAssociatedAnimal(item, cattleList);
+            const associatedAnimal = supportTicketId(item.link) === null ? findAssociatedAnimal(item, cattleList) : null;
             return (
               <PressableSurface
                 key={item.id}

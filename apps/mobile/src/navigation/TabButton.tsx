@@ -39,6 +39,7 @@ import { ClockIcon } from '../cattle/CattleIcons.tsx';
 import { ReproductionIcon } from '../reproduction/ReproductionIcon.tsx';
 import { TrophyIcon } from '../scoreboard/BoardIcons.tsx';
 import { SubscriptionIcon } from '../subscription/SubscriptionIcon.tsx';
+import { SupportIcon } from '../support/SupportIcon.tsx';
 import { splitsWord } from './label-wrap.ts';
 import type { MoreItemKey, TabConfig, TabKey } from './nav-config.ts';
 
@@ -91,6 +92,8 @@ export function renderTabIcon(key: TabKey | MoreItemKey | string, color: string,
       return <ClockIcon size={size} color={color} />;
     case 'subscription':
       return <SubscriptionIcon size={size} color={color} focused={isFocused} />;
+    case 'support':
+      return <SupportIcon size={size} color={color} focused={isFocused} />;
     case 'settings':
       return <SettingsIcon size={size} color={color} focused={isFocused} />;
     case 'health':

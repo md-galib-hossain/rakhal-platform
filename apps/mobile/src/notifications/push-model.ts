@@ -12,7 +12,7 @@
  */
 import { can, type Permission } from '../permissions/can.ts';
 
-export type PushTarget = { kind: 'tasks' } | { kind: 'cattle'; id: string } | { kind: 'inbox' };
+export type PushTarget = { kind: 'tasks' } | { kind: 'cattle'; id: string } | { kind: 'support'; id: string } | { kind: 'inbox' };
 
 export interface PushPayload {
   link: string;
@@ -42,9 +42,24 @@ export function parsePushData(raw: unknown): PushPayload {
 const ANIMAL_LINK = /(?:\/animals\?view=|\/cattle\/|\/animals\/)([^&/?#]+)/i;
 const TASKS_LINK = /^\/tasks(?:[/?#]|$)/i;
 
+const SUPPORT_LINK = /^\/support\?(?:[^#]*&)?ticket=([^&#]+)/i;
+
+/** The ticket named by a `/support?ticket=<id>` link, else null. Used by the push tap and the inbox row. */
+export function supportTicketId(link: string | null | undefined): string | null {
+  const match = SUPPORT_LINK.exec(link?.trim() ?? '');
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 /** Where a tap on a push goes. Anything we cannot place exactly opens the inbox: the safe default. */
 export function resolvePushTarget(raw: unknown): PushTarget {
   const p = parsePushData(raw);
+  const ticket = supportTicketId(p.link);
+  if (ticket !== null) return { kind: 'support', id: ticket };
   if (p.animalId !== null) return { kind: 'cattle', id: p.animalId };
   const match = ANIMAL_LINK.exec(p.link);
   if (match?.[1]) {
@@ -62,6 +77,7 @@ export function resolvePushTarget(raw: unknown): PushTarget {
 export function targetPermission(target: PushTarget): Permission | null {
   if (target.kind === 'tasks') return 'task.read';
   if (target.kind === 'cattle') return 'cattle.read';
+  // Support has no permission: any farm member reads their own tickets.
   return null;
 }
 
@@ -72,6 +88,7 @@ export function allowedTarget(target: PushTarget, granted: readonly Permission[]
 /** expo-router href for a target, or `null` for the inbox (it is a sheet, opened through the notification context). */
 export function targetHref(target: PushTarget): string | null {
   if (target.kind === 'tasks') return '/tasks';
+  if (target.kind === 'support') return `/support?ticket=${encodeURIComponent(target.id)}`;
   if (target.kind === 'cattle') return `/cattle/${encodeURIComponent(target.id)}`;
   return null;
 }
