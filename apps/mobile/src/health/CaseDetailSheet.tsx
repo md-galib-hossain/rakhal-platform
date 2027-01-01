@@ -22,7 +22,6 @@ import { CloseCaseSheet } from './CloseCaseSheet.tsx';
 import { HealthUpdateSheet } from './HealthUpdateSheet.tsx';
 import { LogTreatmentSheet } from './LogTreatmentSheet.tsx';
 import {
-  CARE_TYPE_KEYS,
   CONDITION_KEYS,
   PRIORITY_KEYS,
   PRIORITY_TONES,
@@ -153,6 +152,26 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
         subtitle={detail ? [detail.cow.tagNumber, detail.caseCode].filter(Boolean).join(' · ') : undefined}
         onClose={onClose}
         testID="health-detail"
+        footer={
+          detail && open && (canTreat || canClose) ? (
+            // Pinned, so the actions never sit between the facts and the history.
+            <View style={{ gap: tokens.spacing.sm }}>
+              {canTreat ? <Button label={t('health.treat.title')} size="md" onPress={() => setAction('treat')} testID="health-action-treat" /> : null}
+              <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+                {canTreat ? (
+                  <View style={{ flex: 1, flexDirection: 'row' }}>
+                    <Button label={t('health.update.title')} variant="secondary" size="md" grow onPress={() => setAction('update')} testID="health-action-update" />
+                  </View>
+                ) : null}
+                {canClose ? (
+                  <View style={{ flex: 1, flexDirection: 'row' }}>
+                    <Button label={t('health.close.title')} variant="secondary" size="md" grow onPress={() => setAction('close')} testID="health-action-close" />
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : undefined
+        }
       >
         {state.phase === 'loading' || (state.phase === 'ready' && !detail) ? <SkeletonList rows={4} /> : null}
         {state.phase === 'error' ? (
@@ -170,7 +189,6 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
 
             <View style={{ gap: tokens.spacing.sm }}>
               {detail.condition ? <InfoLine label={t('health.field.condition')} value={t(CONDITION_KEYS[detail.condition])} strong /> : null}
-              <InfoLine label={t('health.field.careType')} value={t(CARE_TYPE_KEYS[detail.careType])} />
               {detail.shedName ? <InfoLine label={t('health.detail.shed')} value={detail.shedName} /> : null}
               {/* The result box below carries days and plan; say them here when the server sent none. */}
               {detail.summary ? null : (
@@ -191,20 +209,6 @@ export function CaseDetailSheet({ caseId, onClose, onChanged, onNotice }: CaseDe
               {detail.lastDoseAt ? <InfoLine label={t('health.detail.lastDose')} value={date(detail.lastDoseAt)} /> : null}
               {detail.nextDoseAt ? <InfoLine label={t('health.detail.nextDose')} value={date(detail.nextDoseAt)} /> : null}
             </View>
-
-            {open && (canTreat || canClose) ? (
-              <View style={{ gap: tokens.spacing.sm }}>
-                {canTreat ? (
-                  <>
-                    <Button label={t('health.treat.title')} size="md" onPress={() => setAction('treat')} testID="health-action-treat" />
-                    <Button label={t('health.update.title')} variant="secondary" size="md" onPress={() => setAction('update')} testID="health-action-update" />
-                  </>
-                ) : null}
-                {canClose ? (
-                  <Button label={t('health.close.title')} variant="secondary" size="md" onPress={() => setAction('close')} testID="health-action-close" />
-                ) : null}
-              </View>
-            ) : null}
 
             {detail.summary ? (
               <View

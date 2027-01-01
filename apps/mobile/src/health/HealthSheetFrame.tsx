@@ -27,6 +27,8 @@ export interface HealthSheetFrameProps {
   /** Shown in the fixed header, warning tone (offline: writes are online only). */
   notice?: string | null;
   children: ReactNode;
+  /** A pinned footer with its own layout, instead of `actions`. */
+  footer?: ReactNode;
   /** Buttons in the pinned footer, left to right, after Cancel. Omit for a sheet with no action (the close icon is always in the header). */
   actions?: readonly FooterAction[];
   /** Skip the Cancel button the footer adds in front of `actions`. */
@@ -44,6 +46,7 @@ export function HealthSheetFrame({
   error,
   notice,
   children,
+  footer,
   actions = [],
   noCancel = false,
   testID,
@@ -110,6 +113,12 @@ export function HealthSheetFrame({
         >
           {children}
         </KeyboardScrollView>
+
+        {footer ? (
+          <View testID={`${testID}-footer`} style={{ paddingTop: tokens.spacing.sm, borderTopWidth: 1, borderTopColor: colors.border }}>
+            {footer}
+          </View>
+        ) : null}
 
         {showFooter ? (
           <View

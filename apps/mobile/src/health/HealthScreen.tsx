@@ -1,7 +1,7 @@
 /**
  * Healthcare: one screen, three tabs (Sick animals, Medicine work, Plans). The fixed block holds the open tab's icon
- * toolbar and the tab chips; each tab brings its own list and sheets. No figures or titles on the page: counts are tab
- * badges, the herd figures sit behind the info button. ADR-007: no shadows.
+ * herd cards, its icon toolbar and the tab chips; each tab brings its own list and sheets. No titles on the page; the
+ * month figures sit behind the Healthy card. ADR-007: no shadows.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -14,6 +14,7 @@ import { TABS } from '../navigation/nav-config.ts';
 import { PermissionGate } from '../permissions/PermissionGate.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { HealthCards } from './HealthCards.tsx';
 import { usePlansTab } from './plans/usePlansTab.tsx';
 import type { HealthTab } from './tab-view.ts';
 import { useHealthSummary } from './useHealthSummary.ts';
@@ -75,6 +76,13 @@ function HealthContent({ requestedTab, onTabTaken }: HealthScreenProps) {
             paddingBottom: tokens.spacing.sm,
           }}
         >
+          <HealthCards
+            summary={summary.data}
+            onHealthy={sick.openHerd}
+            onSick={() => setTab('sick')}
+            onDue={() => setTab('work')}
+            onHeld={sick.openHeld}
+          />
           {/* Keyed: each tab has its own search and open state. */}
           <ListToolbar key={tab} {...view.toolbar} />
           <FilterChips

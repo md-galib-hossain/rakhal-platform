@@ -3578,7 +3578,14 @@
       "withheldCaption": "পশু",
       "medicine": "ওষুধের খরচ",
       "medicineCaption": "সর্বমোট",
-      "error": "স্বাস্থ্যের সারসংক্ষেপ লোড করা যায়নি।"
+      "error": "স্বাস্থ্যের সারসংক্ষেপ লোড করা যায়নি।",
+      "thisMonth": "এই মাসে",
+      "newCases": "নতুন রোগী",
+      "recovered": "সুস্থ হয়েছে",
+      "deaths": "মৃত্যু",
+      "casesCaption": "কেস",
+      "monthCost": "চিকিৎসা খরচ",
+      "monthCostCaption": "স্বাস্থ্য খরচ"
     },
     "morbidityTrend": {
       "title": "সময়ের সাথে অসুস্থতার ট্রেন্ড",
@@ -4543,7 +4550,8 @@
         "confirmDisposal": "নিষ্পত্তি নিশ্চিত করুন",
         "mortalityToast": "মৃত্যু রেকর্ড করা হয়েছে।",
         "mortalityRequiredFields": "মৃত্যুর প্রধান কারণ এবং অতিরিক্ত নোট আবশ্যক।"
-      }
+      },
+      "back": "পেছনে"
     },
     "safetyWithdrawals": {
       "title": "সেফটি উইথড্রয়াল",
@@ -4618,7 +4626,6 @@
       }
     },
     "sick": {
-      "holdWarning": "দুধ/মাংস বিক্রি করবেন না: {count, plural, other {#টি পশু}}",
       "see": "দেখুন",
       "history": "ইতিহাস",
       "searchPlaceholder": "ট্যাগ বা নাম দিয়ে খুঁজুন",
@@ -4675,6 +4682,13 @@
       "recorded": "{count, plural, other {#টি পশুর রেকর্ড হয়েছে।}}",
       "failed": "{count, plural, other {#টি পশুর রেকর্ড হয়নি}}: {message}",
       "error": "রেকর্ড করা যায়নি। আবার চেষ্টা করুন।"
+    },
+    "overviewCards": {
+      "healthy": "সুস্থ",
+      "healthyOf": "{total}টির মধ্যে {healthy}টি",
+      "sick": "এখন অসুস্থ",
+      "due": "টিকা / কৃমিনাশক বাকি",
+      "held": "বিক্রি করবেন না"
     }
   },
   "calves": {

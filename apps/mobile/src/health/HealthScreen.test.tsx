@@ -58,10 +58,10 @@ function server(opts: { permissions?: string[]; cases?: unknown[]; offline?: boo
     if (url.includes('/health/sick-bay')) return page(opts.cases ?? [CASE]);
     if (url.includes('/health/summary')) {
       if (opts.summaryFails) return fail(500);
-      return ok({ sick: { cases: 1, animals: 1 }, work: { late: 2, today: 1, later: 4 }, withholding: { animals: opts.held ?? 1, milk: 1, meat: 0 } });
+      return ok({ sick: { cases: 1, animals: 1 }, herd: { animals: 20, healthy: 19, healthyPct: 95 }, due: { animals: 2, vaccination: 2, deworming: 0 }, work: { late: 2, today: 1, later: 4 }, withholding: { animals: opts.held ?? 1, milk: 1, meat: 0 } });
     }
     if (url.includes('/health/dashboard')) {
-      return ok({ herdHealthScore: 95, healthyAnimalCount: 19, totalAnimalCount: 20, medicineExpense: 500 });
+      return ok({ herdHealthScore: 95, healthyAnimalCount: 19, totalAnimalCount: 20, medicineExpense: 500, month: { newCases: 3, recovered: 2, deaths: 0, cost: 400 } });
     }
     if (url.includes('/health/withholding')) {
       return page([{ cattle: COW, milkHeld: true, meatHeld: false, milkUntil: '2026-12-30T00:00:00.000Z', meatUntil: null, releasable: false }]);
@@ -97,7 +97,7 @@ async function open(handler: Handler, options?: MountOptions) {
 const ready = () => waitFor(() => expect(screen.getByTestId('health-case-h1')).toBeTruthy());
 
 describe('HealthScreen', () => {
-  it('opens on the sick animals with tab badges, the do-not-sell line and no figures on the page', async () => {
+  it('opens on the sick animals with the four herd cards and tab badges', async () => {
     const { handler, urls } = server();
     await open(handler);
     await ready();
@@ -106,9 +106,12 @@ describe('HealthScreen', () => {
     expect(screen.getByTestId('health-tab-sick').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('health-tab-work').props.accessibilityLabel).toBe('Medicine work, 3');
     expect(screen.getByTestId('health-tab-plans').props.accessibilityLabel).toBe('Plans');
-    expect(screen.getByTestId('health-held-line').props.accessibilityLabel).toBe('Do not sell milk/meat. Animals: 1');
+    expect(screen.getByTestId('health-herd').props.accessibilityLabel).toBe('Healthy, 95%, 19 of 20');
+    expect(screen.getByTestId('health-card-sick').props.accessibilityLabel).toBe('Sick now, 1');
+    expect(screen.getByTestId('health-card-due').props.accessibilityLabel).toBe('Vaccine / deworm due, 2');
+    expect(screen.getByTestId('health-held-line').props.accessibilityLabel).toBe('Do not sell, 1');
     expect(screen.getByTestId('health-filter-button').props.accessibilityLabel).toBe('Filter cases');
-    // The other tabs ask for nothing until they are opened; the herd figures wait for the info button.
+    // The other tabs ask for nothing until they are opened; the month figures wait for the Healthy card.
     expect(urls.some((u) => /\/health\/(rounds|plans|dashboard|withholding)/.test(u))).toBe(false);
   });
 
@@ -120,12 +123,12 @@ describe('HealthScreen', () => {
     expect(screen.getByTestId('health-tab-work').props.accessibilityLabel).toContain('ওষুধের কাজ');
   });
 
-  it('shows no do-not-sell line when nothing is held, and no priority on an ordinary case', async () => {
+  it('shows zero on the do-not-sell card when nothing is held, and no priority on an ordinary case', async () => {
     const { handler } = server({ held: 0, cases: [{ ...CASE, priority: 'MEDIUM' }] });
     await open(handler);
     await waitFor(() => expect(screen.getByTestId('health-tab-sick').props.accessibilityLabel).toBe('Sick animals, 1'));
     await ready();
-    expect(screen.queryByTestId('health-held-line')).toBeNull();
+    expect(screen.getByTestId('health-held-line').props.accessibilityLabel).toBe('Do not sell, 0');
     expect(screen.queryByText('Medium')).toBeNull();
   });
 
@@ -144,6 +147,7 @@ describe('HealthScreen', () => {
     await fireEvent.press(screen.getByTestId('health-held-close'));
     await fireEvent.press(screen.getByTestId('health-herd'));
     await waitFor(() => expect(screen.getByText('95% (19/20)')).toBeTruthy());
+    expect(screen.getByTestId('health-herd-new')).toBeTruthy();
   });
 
   it('medicine work groups late courses and steps with no course, and filters finished ones', async () => {
@@ -203,13 +207,13 @@ describe('HealthScreen', () => {
     expect(screen.getByTestId('health-filter-button').props.accessibilityLabel).toBe('Filter cases, on: Stable, High');
   });
 
-  it('opens a case read only', async () => {
+  it('opens a case with its actions pinned under the history', async () => {
     const { handler } = server();
     await open(handler);
     await waitFor(() => expect(screen.getByTestId('health-case-h1')).toBeTruthy());
     await fireEvent.press(screen.getByTestId('health-case-h1'));
     await waitFor(() => expect(screen.getByTestId('health-event-opened')).toBeTruthy());
-    expect(screen.queryByTestId('health-detail-footer')).toBeNull();
+    expect(screen.getByTestId('health-detail-footer')).toBeTruthy();
   });
 });
 

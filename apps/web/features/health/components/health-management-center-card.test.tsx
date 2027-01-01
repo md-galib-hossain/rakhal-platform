@@ -11,7 +11,7 @@ vi.mock("./medicine-work-tab", () => ({
 }));
 vi.mock("./health-plan-tab", () => ({ HealthPlanTab: () => <div data-testid="tab-plans" /> }));
 vi.mock("./herd-health-sheet", () => ({ HerdHealthSheet: ({ open }: { open: boolean }) => (open ? <div data-testid="herd-sheet" /> : null) }));
-vi.mock("../hooks/use-health", () => ({ useHealthSummary: () => ({ data: { sick: { animals: 4 }, work: { late: 2, today: 1, later: 9 } } }) }));
+vi.mock("../hooks/use-health", () => ({ useHealthSummary: () => ({ data: { sick: { animals: 4 }, work: { late: 2, today: 1, later: 9 }, herd: { animals: 20, healthy: 16, healthyPct: 80 }, due: { animals: 3 }, withholding: { animals: 2 } } }) }));
 
 function renderCard(search = "") {
   const Adapter = withNuqsTestingAdapter({ searchParams: search });
@@ -30,7 +30,10 @@ describe("HealthManagementCenterCard - three tabs", () => {
     expect(screen.getByRole("tab", { name: /Sick animals/ }).textContent).toBe("Sick animals4");
     expect(screen.getByRole("tab", { name: /Medicine work/ }).textContent).toBe("Medicine work3");
     expect(screen.getByRole("tab", { name: "Plans" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Herd health" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /80%.*16 of 20.*Healthy/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /4.*Sick now/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /3.*Vaccine/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /2.*Do not sell/ })).toBeTruthy();
   });
 
   it("opens on Sick animals", () => {

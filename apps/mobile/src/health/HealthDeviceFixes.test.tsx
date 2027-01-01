@@ -63,7 +63,7 @@ function server(opts: { permissions?: string[]; releasable?: boolean; downOnce?:
     // Offline until the test asks for a retry.
     if (down && (url.includes(opts.downOnce!) || url.includes('/health/summary'))) return 'network';
     const second = url.includes('cursor=');
-    if (url.includes('/health/summary')) return ok({ sick: { cases: 1 }, work: { late: 2 }, withholding: { animals: 1 } });
+    if (url.includes('/health/summary')) return ok({ sick: { cases: 1, animals: 1 }, herd: { animals: 4, healthy: 3, healthyPct: 75 }, due: { animals: 0 }, work: { late: 2 }, withholding: { animals: 1 } });
     // Page 2 repeats the last row of page 1, as a list that moved between two requests does.
     if (url.includes('/health/sick-bay')) return second ? paged([sickCase('h1'), sickCase('h2')]) : paged([sickCase('h1')], 'n1');
     if (url.includes('/health/rounds')) {
@@ -141,7 +141,6 @@ describe('one retry reloads the whole page', () => {
     const api = server({ downOnce: path });
     await open(api.handler, tab);
     await shown(error);
-    expect(screen.queryByTestId('health-held-line')).toBeNull();
     api.reconnect();
     await act(async () => {
       fireEvent.press(screen.getByText('Try again'));

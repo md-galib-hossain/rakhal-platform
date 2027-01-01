@@ -16,8 +16,6 @@ export type HealthCondition = (typeof CONDITIONS)[number];
 export const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 export type HealthPriority = (typeof PRIORITIES)[number];
 
-export const CARE_TYPES = ['CURATIVE', 'PREVENTIVE'] as const;
-export type HealthCareType = (typeof CARE_TYPES)[number];
 
 export type CaseStatus = 'ACTIVE' | 'IMPROVING' | 'WORSENING' | 'STABLE' | 'RECOVERED' | 'MORTALITY' | 'CLOSED';
 /** `ALL` = no status param: the server then returns every open case. */
@@ -62,10 +60,6 @@ export const PRIORITY_HINT_KEYS: Record<HealthPriority, MessageKey> = {
 
 export const PRIORITY_TONES = { LOW: 'neutral', MEDIUM: 'info', HIGH: 'warning', CRITICAL: 'destructive' } as const;
 
-export const CARE_TYPE_KEYS: Record<HealthCareType, MessageKey> = {
-  CURATIVE: 'health.careType.curative',
-  PREVENTIVE: 'health.careType.preventive',
-};
 
 export const STATUS_FILTER_KEYS: Record<StatusFilter, MessageKey> = {
   ALL: 'health.filter.allOpen',
@@ -113,6 +107,10 @@ export interface HealthSummary {
   /** Late plus due today. */
   workDue: number;
   heldAnimals: number;
+  sickAnimals: number;
+  /** Animals with a vaccination or deworming late or due within a week. */
+  dueAnimals: number;
+  herd: { animals: number; healthy: number; healthyPct: number | null };
 }
 
 export function parseSummary(data: unknown): HealthSummary {
@@ -122,6 +120,13 @@ export function parseSummary(data: unknown): HealthSummary {
     sickCases: num(obj(d.sick).cases) ?? 0,
     workDue: (num(work.late) ?? 0) + (num(work.today) ?? 0),
     heldAnimals: num(obj(d.withholding).animals) ?? 0,
+    sickAnimals: num(obj(d.sick).animals) ?? 0,
+    dueAnimals: num(obj(d.due).animals) ?? 0,
+    herd: {
+      animals: num(obj(d.herd).animals) ?? 0,
+      healthy: num(obj(d.herd).healthy) ?? 0,
+      healthyPct: num(obj(d.herd).healthyPct),
+    },
   };
 }
 
@@ -131,6 +136,7 @@ export interface HerdHealth {
   healthy: number;
   total: number;
   medicineExpense: number;
+  month: { newCases: number; recovered: number; deaths: number; cost: number };
 }
 
 export function parseHerdHealth(data: unknown): HerdHealth {
@@ -140,6 +146,12 @@ export function parseHerdHealth(data: unknown): HerdHealth {
     healthy: num(d.healthyAnimalCount) ?? 0,
     total: num(d.totalAnimalCount) ?? 0,
     medicineExpense: num(d.medicineExpense) ?? 0,
+    month: {
+      newCases: num(obj(d.month).newCases) ?? 0,
+      recovered: num(obj(d.month).recovered) ?? 0,
+      deaths: num(obj(d.month).deaths) ?? 0,
+      cost: num(obj(d.month).cost) ?? 0,
+    },
   };
 }
 
@@ -215,7 +227,6 @@ export interface SickCase {
   note: string | null;
   priority: HealthPriority;
   status: CaseStatus;
-  careType: HealthCareType;
   shedName: string | null;
   startDate: string;
   planName: string | null;
@@ -237,7 +248,6 @@ export function parseSickCase(raw: unknown): SickCase {
     note: str(r.note),
     priority: oneOf(PRIORITIES, r.priority) ?? 'MEDIUM',
     status: oneOf(CASE_STATUSES, r.status) ?? 'ACTIVE',
-    careType: oneOf(CARE_TYPES, r.careType) ?? 'CURATIVE',
     shedName: str(r.shedName),
     startDate: str(r.startDate) ?? '',
     planName: str(obj(r.healthPlan).name),
@@ -419,7 +429,6 @@ export interface ReportForm {
   cow: Cow | null;
   condition: HealthCondition | null;
   priority: HealthPriority;
-  careType: HealthCareType;
   symptoms: readonly string[];
   otherSymptoms: string;
   temperature: string;
@@ -429,7 +438,7 @@ export interface ReportForm {
 }
 
 export function emptyReportForm(cow: Cow | null): ReportForm {
-  return { cow, condition: null, priority: 'MEDIUM', careType: 'CURATIVE', symptoms: [], otherSymptoms: '', temperature: '', note: '', seenAt: null };
+  return { cow, condition: null, priority: 'MEDIUM', symptoms: [], otherSymptoms: '', temperature: '', note: '', seenAt: null };
 }
 
 /** `empty` is fine (not measured); `invalid` blocks the save. */
@@ -491,7 +500,8 @@ export function buildReportWrite(form: ReportForm, now: number): { path: string;
       payload: {
         condition: form.condition,
         severity: form.priority,
-        careType: form.careType,
+        // A sickness report is always treatment; preventive care goes through health plans.
+        careType: 'CURATIVE',
         ...(symptoms.length ? { symptoms } : null),
         ...(temperature.state === 'ok' ? { temperature: temperature.value } : null),
         ...(form.cow ? { animalLabel: [form.cow.tagNumber, form.cow.name].filter(Boolean).join(' · ') } : null),

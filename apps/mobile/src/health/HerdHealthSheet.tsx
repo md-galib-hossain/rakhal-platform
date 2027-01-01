@@ -1,4 +1,4 @@
-/** "Herd health": the two figures nobody needs every time, behind the info button. */
+/** "Herd health": behind the Healthy card. This month first, then the standing figures. */
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { NetworkError } from '@rakhal/api-client';
@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
+import { Text } from '../components/primitives/Text.tsx';
 import { InfoLine } from '../purchasing/PurchasingSheetFrame.tsx';
 import { parseHerdHealth, type HerdHealth } from './health-model.ts';
 import { HealthSheetFrame } from './HealthSheetFrame.tsx';
@@ -42,6 +43,13 @@ export function HerdHealthSheet({ visible, onClose }: { visible: boolean; onClos
         </View>
       ) : (
         <>
+          <Text role="title" weight="semibold" accessibilityRole="header">
+            {t('health.herd.month')}
+          </Text>
+          <InfoLine label={t('health.herd.newCases')} value={count(data.month.newCases)} testID="health-herd-new" />
+          <InfoLine label={t('health.herd.recovered')} value={count(data.month.recovered)} />
+          <InfoLine label={t('health.herd.deaths')} value={count(data.month.deaths)} />
+          <InfoLine label={t('health.herd.cost')} value={format.moneySafe(Math.round(data.month.cost))} />
           <InfoLine label={t('health.kpi.healthy')} value={`${count(data.healthyPct)}% (${count(data.healthy)}/${count(data.total)})`} testID="health-herd-healthy" />
           <InfoLine label={t('health.kpi.medicine')} value={format.moneySafe(Math.round(data.medicineExpense))} testID="health-herd-medicine" />
         </>

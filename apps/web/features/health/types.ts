@@ -324,6 +324,7 @@ export interface HealthDashboard {
   totalAnimalCount: number;
   sickBayCount: number;
   medicineExpense: number;
+  month: { newCases: number; recovered: number; deaths: number; cost: number };
   safetyWithdrawalCount: number;
   morbidityTrend: { date: string; count: number }[];
   diseaseBreakdown: { diagnosis: string; count: number }[];
@@ -844,6 +845,10 @@ export interface RoundGridRow {
 /** `GET /health/summary` — the numbers on top of the Healthcare page. */
 export interface HealthSummary {
   sick: { cases: number; animals: number };
+  /** "Healthy" = no open sickness case. `healthyPct` is null for an empty herd. */
+  herd: { animals: number; healthy: number; healthyPct: number | null };
+  /** Animals with a vaccination or deworming late or due within 7 days. */
+  due: { animals: number; vaccination: number; deworming: number };
   work: { late: number; today: number; later: number };
   withholding: { animals: number; milk: number; meat: number };
 }

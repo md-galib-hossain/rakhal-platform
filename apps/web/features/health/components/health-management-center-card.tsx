@@ -2,12 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { useQueryState } from "nuqs";
-import { ChartColumn } from "lucide-react";
-import { Button } from "@rakhal/ui/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
 import { useHealthSummary } from "../hooks/use-health";
 import { HEALTH_MANAGEMENT_TABS, type HealthManagementTab } from "../types";
 import { parseAppliedStatus } from "../round-model";
+import { HealthCards } from "./health-cards";
 import { HerdHealthSheet } from "./herd-health-sheet";
 import { HealthPlanTab } from "./health-plan-tab";
 import { MedicineWorkTab } from "./medicine-work-tab";
@@ -37,6 +36,7 @@ export function HealthManagementCenterCard({
   const [roundKey, setRoundKey] = useQueryState("round");
   const [statusParam, setStatusParam] = useQueryState("status");
   const [bucketParam, setBucketParam] = useQueryState("bucket");
+  const [, setBay] = useQueryState("bay");
   const tab = parseHealthTab(rawTab) ?? (roundKey || statusParam ? "protocols" : "treatments");
 
   const badges: Record<HealthManagementTab, number> = {
@@ -47,6 +47,19 @@ export function HealthManagementCenterCard({
 
   return (
     <div className="flex flex-col gap-4">
+      <HealthCards
+        summary={summary.data}
+        onHealthy={() => void setTab("insights")}
+        onSick={() => {
+          void setBay(null);
+          void setTab("treatments");
+        }}
+        onDue={() => void setTab("protocols")}
+        onHeld={() => {
+          void setTab("treatments");
+          void setBay("withheld");
+        }}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs value={tab} onValueChange={(v) => void setTab(v)} className="max-w-full">
           <TabsList aria-label={t("tabsLabel")} className="max-w-full overflow-x-auto">
@@ -62,10 +75,6 @@ export function HealthManagementCenterCard({
             ))}
           </TabsList>
         </Tabs>
-        <Button type="button" variant="ghost" className="h-11 gap-2" onClick={() => void setTab("insights")}>
-          <ChartColumn className="size-4" aria-hidden />
-          {t("herdHealth")}
-        </Button>
       </div>
 
       {tab === "treatments" ? (

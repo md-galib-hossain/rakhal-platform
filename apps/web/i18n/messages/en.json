@@ -3578,7 +3578,14 @@
       "withheldCaption": "Animals",
       "medicine": "Medicine cost",
       "medicineCaption": "All time",
-      "error": "Could not load the health summary."
+      "error": "Could not load the health summary.",
+      "thisMonth": "This month",
+      "newCases": "New cases",
+      "recovered": "Recovered",
+      "deaths": "Deaths",
+      "casesCaption": "Cases",
+      "monthCost": "Treatment cost",
+      "monthCostCaption": "Health expenses"
     },
     "morbidityTrend": {
       "title": "Morbidity Trend Over Time",
@@ -4543,7 +4550,8 @@
         "confirmDisposal": "Confirm Disposal",
         "mortalityToast": "Mortality recorded.",
         "mortalityRequiredFields": "Primary cause of death and additional notes are required."
-      }
+      },
+      "back": "Back"
     },
     "safetyWithdrawals": {
       "title": "Safety Withdrawals",
@@ -4618,7 +4626,6 @@
       }
     },
     "sick": {
-      "holdWarning": "Do not sell milk/meat: {count, plural, one {1 animal} other {# animals}}",
       "see": "See",
       "history": "History",
       "searchPlaceholder": "Search by tag or name",
@@ -4675,6 +4682,13 @@
       "recorded": "{count, plural, one {1 animal recorded.} other {# animals recorded.}}",
       "failed": "{count, plural, one {1 animal was not recorded} other {# animals were not recorded}}: {message}",
       "error": "Could not record. Please try again."
+    },
+    "overviewCards": {
+      "healthy": "Healthy",
+      "healthyOf": "{healthy} of {total}",
+      "sick": "Sick now",
+      "due": "Vaccine / deworm due",
+      "held": "Do not sell"
     }
   },
   "calves": {
