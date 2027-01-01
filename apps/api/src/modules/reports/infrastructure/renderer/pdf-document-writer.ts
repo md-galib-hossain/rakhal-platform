@@ -9,6 +9,7 @@ import type {
   TableSpec,
 } from './report-layout';
 import { resolveFontPaths } from './pdf-fonts';
+import { LOGO_HEIGHT, LOGO_LETTER_PATHS, LOGO_MARK_PATHS } from './brand-logo';
 
 /* ------------------------------- constants ------------------------------- */
 
@@ -35,6 +36,8 @@ const C = {
   emeraldBorder: '#A7F3D0',
   teal: '#0D9488',
   sand: '#10B981',
+  // The logo mark's green on light surfaces (mobile `colorsLight.primary`).
+  brandGreen: '#00A86B',
   gold: '#D97706',
   goldLight: '#FEF3C7',
   goldBorder: '#FDE68A',
@@ -348,27 +351,15 @@ export class PdfDocumentWriter {
 
   /* -------------------------------- pages -------------------------------- */
 
+  /** The Rakhal logo, `size * 0.62` high, with the report subtitle under it. */
   private brand(x: number, y: number, size: number): void {
-    // Sleek rounded emblem badge in deep luxury forest
-    this.rect(x, y, size, size, C.forest, undefined, 6);
-    this.rect(x + 1.2, y + 1.2, size - 2.4, size - 2.4, undefined, C.forestSubtle, 4.8);
-    this.text('R', x, y + size * 0.15, {
-      role: 'serifBold',
-      size: size * 0.65,
-      color: C.white,
-      align: 'center',
-      width: size,
-    });
-    // Gold accent dot in corner
-    this.rect(x + size - 5.5, y + size - 5.5, 3, 3, C.gold, undefined, 1.5);
+    const scale = (size * 0.62) / LOGO_HEIGHT;
+    this.doc.save().translate(x, y).scale(scale);
+    for (const d of LOGO_LETTER_PATHS) this.doc.path(d).fill(C.forestDark);
+    for (const d of LOGO_MARK_PATHS) this.doc.path(d).fill(C.brandGreen);
+    this.doc.restore();
 
-    this.text('RAKHAL', x + size + 9, y + size * 0.08, {
-      role: 'sansBold',
-      size: 9.5,
-      color: C.forestDark,
-      cs: 1.8,
-    });
-    this.text('FARM INTELLIGENCE REPORT', x + size + 9, y + size * 0.08 + 13.5, {
+    this.text('FARM INTELLIGENCE REPORT', x, y + size * 0.62 + 4, {
       role: 'sansBold',
       size: 5.4,
       color: C.emerald,
@@ -430,7 +421,15 @@ export class PdfDocumentWriter {
         const s = Math.min(maxW / this.logo.w, maxH / this.logo.h, 1);
         const w = this.logo.w * s;
         const h = this.logo.h * s;
-        this.rect(rightEdge - w - 4, 32 + (28 - h) / 2 - 2, w + 8, h + 4, C.cardBg, C.cardLine, 4);
+        this.rect(
+          rightEdge - w - 4,
+          32 + (28 - h) / 2 - 2,
+          w + 8,
+          h + 4,
+          C.cardBg,
+          C.cardLine,
+          4,
+        );
         this.doc.image(this.logo.buf, rightEdge - w, 32 + (28 - h) / 2, {
           width: w,
           height: h,
@@ -494,7 +493,11 @@ export class PdfDocumentWriter {
       const badgeW = lw + vw + 14;
       if (x + badgeW > MX + CW) break;
       this.rect(x, metaY - 3, badgeW, 16, C.cardBg, C.cardLine, 4);
-      this.text(label, x + 7, metaY + 1.2, { role: 'sansBold', size: 6.6, color: C.forest });
+      this.text(label, x + 7, metaY + 1.2, {
+        role: 'sansBold',
+        size: 6.6,
+        color: C.forest,
+      });
       this.text(value, x + 7 + lw, metaY + 1.2, { size: 6.6, color: C.text });
       x += badgeW + 8;
     }
@@ -559,11 +562,16 @@ export class PdfDocumentWriter {
         color: C.forestDark,
         cs: 0.9,
       });
-      this.text('Rakhal Farm Engine Verified · Official Operational Audit', MX, fy + 20, {
-        size: 5.6,
-        color: C.muted,
-        cs: 0.5,
-      });
+      this.text(
+        'Rakhal Farm Engine Verified · Official Operational Audit',
+        MX,
+        fy + 20,
+        {
+          size: 5.6,
+          color: C.muted,
+          cs: 0.5,
+        },
+      );
       this.text(this.layout.farmName, MX, fy + 8, {
         role: 'sansBold',
         size: 6.8,
@@ -638,7 +646,10 @@ export class PdfDocumentWriter {
       const isUp = b.delta?.direction === 'up';
       const subPillBg = isUp ? '#174A35' : '#452A18';
       const subPillColor = isUp ? '#6EE7B7' : '#FCD34D';
-      const sw = Math.min(CW - sideW - 28, this.measure(sub, 'sansBold', 6.6) + 14);
+      const sw = Math.min(
+        CW - sideW - 28,
+        this.measure(sub, 'sansBold', 6.6) + 14,
+      );
       this.rect(MX + 18, y + h - 18, sw, 12, subPillBg, undefined, 3);
       this.text(sub, MX + 25, y + h - 15.2, {
         role: 'sansBold',
@@ -697,7 +708,12 @@ export class PdfDocumentWriter {
     // Colored accent strip along the top of card
     let topIndicator = C.rule;
     if (c.delta) {
-      topIndicator = c.delta.direction === 'up' ? C.emerald : c.delta.direction === 'down' ? C.amber : C.muted;
+      topIndicator =
+        c.delta.direction === 'up'
+          ? C.emerald
+          : c.delta.direction === 'down'
+            ? C.amber
+            : C.muted;
     } else if (c.state === 'value') {
       topIndicator = C.forest;
     }
@@ -947,7 +963,15 @@ export class PdfDocumentWriter {
       const top = Math.min(end, zeroY);
       const barH = Math.max(0.5, Math.abs(end - zeroY));
       // Subtle background track
-      this.rect(cx - bw / 2, py + 2, bw, baseY - py - 2, '#F1F5F9', undefined, 2);
+      this.rect(
+        cx - bw / 2,
+        py + 2,
+        bw,
+        baseY - py - 2,
+        '#F1F5F9',
+        undefined,
+        2,
+      );
       // Filled bar with rounded cap
       this.rect(
         cx - bw / 2,
@@ -1021,8 +1045,21 @@ export class PdfDocumentWriter {
       });
     let ly = y + 36;
     b.slices.forEach((s, i) => {
-      this.rect(x + 150, ly + 1.5, 8, 8, PALETTE[i % PALETTE.length], undefined, 2);
-      this.text(s.label, x + 164, ly, { role: 'sansBold', size: 7.5, color: C.text, maxW: 150 });
+      this.rect(
+        x + 150,
+        ly + 1.5,
+        8,
+        8,
+        PALETTE[i % PALETTE.length],
+        undefined,
+        2,
+      );
+      this.text(s.label, x + 164, ly, {
+        role: 'sansBold',
+        size: 7.5,
+        color: C.text,
+        maxW: 150,
+      });
       this.text(s.text, x + 164, ly, {
         role: 'sansBold',
         size: 7.5,

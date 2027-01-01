@@ -1,7 +1,7 @@
 ---
 id: RPT-LOGO
 title: Report PDF draws the real Rakhal logo, not the drawn "R" badge
-status: active
+status: review
 agent: claude
 harness: claude-code
 branch: fix/report-brand-logo
