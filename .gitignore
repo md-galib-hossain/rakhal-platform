@@ -15,6 +15,13 @@ coverage
 *.tsbuildinfo
 # service-account / credential files must never be committed
 *adminsdk*.json
+# signing keys and OAuth / service credentials
+*.jks
+*.keystore
+*.p8
+*.key
+credentials.json
+client_secret*.json
 conf/
 artifacts/
 # Claude Code / harness scratch (worktrees, device screenshots, UI dumps) — never commit
