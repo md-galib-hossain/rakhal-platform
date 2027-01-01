@@ -1,7 +1,7 @@
 ---
 id: CAM1
 title: "Mobile: farm profile camera button uses the owner's camera icon"
-status: active
+status: review
 agent: nexus
 harness: claude-code
 branch: fix/mobile-camera-icon
