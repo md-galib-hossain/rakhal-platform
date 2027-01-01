@@ -18,6 +18,7 @@ import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { MediaService } from 'src/modules/media/application/services/media.service';
 import { CreateFeedbackDto } from '../../presentation/dto/create-feedback.dto';
 import { UpdateFeedbackDto } from '../../presentation/dto/update-feedback.dto';
+import { TicketAlertService } from './ticket-alert.service';
 
 /**
  * Support feedback (RAKHAL-242, PRD §36.7). A farm user submits a categorized
@@ -33,6 +34,7 @@ export class FeedbackService {
     private readonly prisma: PrismaService,
     private readonly media: MediaService,
     private readonly notifications: NotificationService,
+    private readonly ticketAlert: TicketAlertService,
     logger: LoggerService,
   ) {
     this.log = logger.setContext(FeedbackService.name);
@@ -70,6 +72,13 @@ export class FeedbackService {
       feedbackId: feedback.id,
       farmId,
       category: dto.category,
+      hasScreenshot: Boolean(screenshotAssetId),
+    });
+    // Not awaited: a slow Telegram must not delay the user's submit.
+    void this.ticketAlert.newTicket({
+      ticketCode: feedback.publicId,
+      category: feedback.category,
+      farmId,
       hasScreenshot: Boolean(screenshotAssetId),
     });
 

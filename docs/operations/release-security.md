@@ -78,6 +78,7 @@ Skip what the release does not use.
 - [ ] Resend: new API key; SPF, DKIM and DMARC on the sender domain
 - [ ] bKash: `PAYMENT_PROVIDER=none` until live credentials; then live URL, HTTPS callback, callback flow security-reviewed
 - [ ] Telegram: separate production bot, new token and webhook secret
+- [ ] Ticket alerts: `TELEGRAM_ADMIN_CHAT_ID` is a private team-only group; `ADMIN_APP_URL` is the HTTPS admin panel
 - [ ] SMS provider: keys added here when it is built
 - [ ] Sentry: DSN set; check that no personal data or secrets are sent
 - [ ] Firebase service account: new key, mounted read-only, old keys deleted (owner only, decision D8)

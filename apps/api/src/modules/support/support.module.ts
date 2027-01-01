@@ -8,6 +8,7 @@ import { MediaModule } from '../media/media.module';
 import { NotificationModule } from '../notification/notification.module';
 import { AdminModule } from '../admin/admin.module';
 import { FeedbackService } from './application/services/feedback.service';
+import { TicketAlertService } from './application/services/ticket-alert.service';
 import { TrialAbuseService } from './application/services/trial-abuse.service';
 import { FeedbackController } from './presentation/controllers/feedback.controller';
 import { AdminFeedbackController } from './presentation/controllers/admin-feedback.controller';
@@ -30,7 +31,7 @@ import { AdminFeedbackController } from './presentation/controllers/admin-feedba
     NotificationModule,
   ],
   controllers: [FeedbackController, AdminFeedbackController],
-  providers: [FeedbackService, TrialAbuseService],
+  providers: [FeedbackService, TicketAlertService, TrialAbuseService],
   exports: [TrialAbuseService],
 })
 export class SupportModule {}
