@@ -1,7 +1,7 @@
 ---
 id: SUP1
 title: "API: Telegram alert to the Rakhal team when a support ticket is created"
-status: active
+status: review
 agent: nexus
 harness: claude-code
 branch: feat/support-ticket-telegram-alert
