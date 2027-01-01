@@ -42,6 +42,7 @@ Tasks are tracked as one file each in `docs/work/claims/<id>.md` (status, agent,
 3. **Stay in your lane.** Touch only the files your task needs. Two agents must not edit the same files. If you need a change outside your task (backend, shared package, tokens), say so in the PR instead of doing it, unless the task says to.
 4. **Never decide an owner decision** (`D2, D3, D4, D5, D8, D9, D10` in the plan are open). If your task needs one, stop and report what is blocked.
 5. **Secrets.** Never commit `.env`, tokens, keys, or print them in logs, chat or PR text. `apps/api/.env` is gitignored: copy it from the owner's checkout (`D:\Projects\rakhal-platform\apps\api\.env`) into your worktree only to run locally, and delete it before you commit. The Firebase service-account key (owner decision D8) is not yours to touch.
+   Adding a secret, external account, open port or public route? Add its line to `docs/operations/release-security.md` in the same PR (no values, no current weak spots: the repo is public).
 6. **Never guess an API shape.** Check `apps/api/openapi/customer-api.json` and the real response from the running API. Many list routes have no typed response in OpenAPI: read the payload.
 7. **No `farmId` in request bodies.** The farm comes from the access token. Lists use cursor pagination (`limit` max 100).
 8. **Cost rule (backend):** no new infrastructure, no always-on jobs, nothing that stops the database idling. Ask the owner for the target scale before an expensive optimisation.

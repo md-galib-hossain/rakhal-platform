@@ -27,6 +27,10 @@ export const notificationEn = {
     title: 'Task Overdue',
     message: '"{{name}}" was due {{date}} and is not complete.',
   },
+  support_ticket_updated: {
+    title: 'Update on your report',
+    message: 'The Rakhal team updated ticket {{code}}.',
+  },
   bulk_event_recorded: {
     title: 'Bulk event recorded',
     message: '{{type}}: {{saved}} of {{requested}} animals recorded.',

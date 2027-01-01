@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronDown, LogOut, MessageSquare, Settings, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, MessageSquare, Settings, Ticket, UserRound } from "lucide-react";
 import { useLogout, useSession } from "@/lib/auth/use-session";
 import { Avatar, AvatarFallback } from "@rakhal/ui/ui/avatar";
 import { Switch } from "@rakhal/ui/ui/switch";
@@ -38,6 +38,9 @@ export function UserMenu() {
   const t = useTranslations("topbar");
   const name = session?.user.name;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // The sheet opens only after the menu has closed, so the two never fight over focus.
+  const feedbackRequested = useRef(false);
 
   return (
     <>
@@ -45,6 +48,7 @@ export function UserMenu() {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
+            ref={triggerRef}
             aria-label={`${name ?? t("profile")} — ${t("accountMenuHint")}`}
             className="flex h-10 items-center gap-2 rounded-full border border-border bg-card py-0.5 pl-0.5 pr-2 shadow-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -57,7 +61,18 @@ export function UserMenu() {
         </TooltipTrigger>
         <TooltipContent>{t("accountMenuHint")}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent
+        align="end"
+        className="w-64"
+        onCloseAutoFocus={(event) => {
+          if (!feedbackRequested.current) return;
+          feedbackRequested.current = false;
+          event.preventDefault();
+          // Focus the trigger first: the sheet returns focus there when it closes.
+          triggerRef.current?.focus();
+          setFeedbackOpen(true);
+        }}
+      >
         <DropdownMenuLabel>
           <p className="truncate font-medium">{session?.user.name}</p>
           <p className="truncate text-xs font-normal text-muted-foreground">{session?.user.email}</p>
@@ -82,12 +97,16 @@ export function UserMenu() {
         <LanguageToggleItem />
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onSelect={(event) => {
-            event.preventDefault();
-            setFeedbackOpen(true);
+          onSelect={() => {
+            feedbackRequested.current = true;
           }}
         >
           <MessageSquare className="size-4" /> {t("feedback")}
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/support">
+            <Ticket className="size-4" /> {t("myTickets")}
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <LogoutMenuItem />

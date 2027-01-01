@@ -30,44 +30,44 @@ test('canAny: any one of the permissions is enough; an empty list is no requirem
 });
 
 test('owner (*) sees every tab, Feeding before Events', () => {
-  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'feed', 'events', 'health', 'healthPlans', 'inventory', 'purchasing', 'sales', 'finance', 'reports', 'tasks', 'formulator', 'reproduction', 'scoreboard', 'activity', 'subscription', 'farmProfile', 'more']);
+  assert.deepEqual(keys(['*']), ['home', 'cattle', 'milk', 'feed', 'events', 'health', 'healthPlans', 'inventory', 'purchasing', 'sales', 'finance', 'reports', 'tasks', 'formulator', 'reproduction', 'scoreboard', 'activity', 'subscription', 'farmProfile', 'support', 'more']);
 });
 
 test('healthcare.read alone adds only the Healthcare tab', () => {
-  assert.deepEqual(keys(['healthcare.read']), ['home', 'health', 'healthPlans', 'more']);
+  assert.deepEqual(keys(['healthcare.read']), ['home', 'health', 'healthPlans', 'support', 'more']);
 });
 
 test('purchasing.read alone adds only the Purchasing tab', () => {
-  assert.deepEqual(keys(['purchasing.read']), ['home', 'purchasing', 'more']);
+  assert.deepEqual(keys(['purchasing.read']), ['home', 'purchasing', 'support', 'more']);
 });
 
 test('sales.read alone adds only the Sales tab', () => {
-  assert.deepEqual(keys(['sales.read']), ['home', 'sales', 'more']);
+  assert.deepEqual(keys(['sales.read']), ['home', 'sales', 'support', 'more']);
 });
 
 test('finance.read alone adds only the Finance tab', () => {
-  assert.deepEqual(keys(['finance.read']), ['home', 'finance', 'more']);
+  assert.deepEqual(keys(['finance.read']), ['home', 'finance', 'support', 'more']);
 });
 
 test('inventory.read alone adds only the Inventory tab', () => {
-  assert.deepEqual(keys(['inventory.read']), ['home', 'inventory', 'more']);
+  assert.deepEqual(keys(['inventory.read']), ['home', 'inventory', 'support', 'more']);
 });
 
 test('a worker with only milk and task permissions sees no Cattle or Events tab', () => {
-  assert.deepEqual(keys(['milk.read', 'milk.log', 'task.read', 'task.complete']), ['home', 'milk', 'tasks', 'more']);
+  assert.deepEqual(keys(['milk.read', 'milk.log', 'task.read', 'task.complete']), ['home', 'milk', 'tasks', 'support', 'more']);
 });
 
 test('unknown permissions (not loaded, no cache) show only the always-on tabs, never a guess', () => {
-  assert.deepEqual(keys(null), ['home', 'more']);
-  assert.deepEqual(keys([]), ['home', 'more']);
+  assert.deepEqual(keys(null), ['home', 'support', 'more']);
+  assert.deepEqual(keys([]), ['home', 'support', 'more']);
 });
 
 test('resource wildcards (manager) grant the tabs of that resource', () => {
-  assert.deepEqual(keys(['cattle.*', 'milk.*']), ['home', 'cattle', 'milk', 'events', 'more']);
+  assert.deepEqual(keys(['cattle.*', 'milk.*']), ['home', 'cattle', 'milk', 'events', 'support', 'more']);
 });
 
 test('inventory wildcards grant the Inventory tab', () => {
-  assert.deepEqual(keys(['inventory.*']), ['home', 'inventory', 'more']);
+  assert.deepEqual(keys(['inventory.*']), ['home', 'inventory', 'support', 'more']);
 });
 
 test('every tab has a unique route, href and existing label in both languages', () => {

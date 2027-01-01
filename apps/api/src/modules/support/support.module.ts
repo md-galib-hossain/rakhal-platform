@@ -5,6 +5,7 @@ import { TenantAccessModule } from '../tenant-access/tenant-access.module';
 import { AuditModule } from '../audit/audit.module';
 import { SubscriptionModule } from '../subscription/subscription.module';
 import { MediaModule } from '../media/media.module';
+import { NotificationModule } from '../notification/notification.module';
 import { AdminModule } from '../admin/admin.module';
 import { FeedbackService } from './application/services/feedback.service';
 import { TrialAbuseService } from './application/services/trial-abuse.service';
@@ -26,6 +27,7 @@ import { AdminFeedbackController } from './presentation/controllers/admin-feedba
     SubscriptionModule,
     MediaModule,
     AdminModule,
+    NotificationModule,
   ],
   controllers: [FeedbackController, AdminFeedbackController],
   providers: [FeedbackService, TrialAbuseService],
