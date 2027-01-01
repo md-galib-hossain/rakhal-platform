@@ -26,6 +26,7 @@ import {
 } from "../../hooks/use-cattle";
 import type { CattleEditFormInput } from "../../schemas";
 import type { CattleDetail, CattleFormPayload } from "../../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export const UNSET = "__unset__";
 const ADD_NEW_BREED = "__add_new_breed__";
@@ -414,7 +415,8 @@ function AddBreedDialog({
         </div>
         <SheetFooter className="border-t border-dashed border-border pt-4">
           <Button type="button" onClick={handleCreate} disabled={createBreed.isPending || !name.trim()}>
-            {createBreed.isPending ? "…" : t("save")}
+            {createBreed.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </SheetFooter>
       </SheetContent>

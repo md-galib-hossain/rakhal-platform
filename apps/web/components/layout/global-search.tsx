@@ -8,6 +8,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@rakhal/ui/ui/command";
 import { useGlobalSearch } from "@/features/search/hooks/use-search";
 import type { SearchHit, SearchResults } from "@/features/search/types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 const emptySubscribe = () => () => {};
 
@@ -75,7 +76,6 @@ export function GlobalSearch() {
 
   let emptyMessage = t("search.noResults");
   if (trimmed.length < 2) emptyMessage = t("search.minChars");
-  else if (search.isLoading) emptyMessage = t("search.searching");
   else if (search.isError) emptyMessage = t("search.error");
 
   return (
@@ -94,7 +94,7 @@ export function GlobalSearch() {
       <CommandDialog open={open} onOpenChange={handleOpenChange} shouldFilter={false}>
         <CommandInput placeholder={t("searchPlaceholder")} value={query} onValueChange={setQuery} />
         <CommandList>
-          <CommandEmpty>{emptyMessage}</CommandEmpty>
+          {trimmed.length >= 2 && search.isLoading ? <ListLoading /> : <CommandEmpty>{emptyMessage}</CommandEmpty>}
           {hasResults && results
             ? GROUP_ORDER.map((key) =>
                 results[key].length > 0 ? (

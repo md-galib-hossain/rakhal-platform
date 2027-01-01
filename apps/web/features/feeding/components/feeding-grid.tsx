@@ -73,6 +73,7 @@ import { FeedLineCell } from "./feed-line-cell";
 import { FeedSourcePicker, type PreparedOption } from "./feed-source-picker";
 import { FeedingCowHistorySheet } from "./feeding-cow-history-sheet";
 import { FitPill } from "./fit-pill";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 // Row virtualization: below `md` each cow is a card in a flex column with `gap-3` (12px); the
 // virtualizer must know that gap or its offsets drift. Row heights are measured, these are first guesses.
@@ -873,7 +874,8 @@ function UnifiedGrid({
                   onClick={() => void run("save")}
                   className="min-w-0 flex-1 px-3 font-medium shadow-2xs sm:flex-none sm:px-4"
                 >
-                  {saveDraft.isPending ? t("saving") : t("summary.saveDraft")}
+                  {saveDraft.isPending ? <Spinner /> : null}
+                  {t("summary.saveDraft")}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>{t("draftHint")}</TooltipContent>
@@ -883,9 +885,9 @@ function UnifiedGrid({
               onClick={() => setConfirmOpen(true)}
               className="min-w-0 flex-1 gap-1.5 px-3 font-medium shadow-2xs sm:flex-none sm:px-4"
             >
-              <Check className="size-4 shrink-0" />
+              {confirmProgram.isPending ? <Spinner /> : <Check className="size-4 shrink-0" />}
               <span className="truncate">
-                {confirmProgram.isPending ? t("confirming") : t("summary.confirmFeeding", { count: selectedIds.length })}
+                {t("summary.confirmFeeding", { count: selectedIds.length })}
               </span>
             </Button>
           </div>

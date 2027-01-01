@@ -15,6 +15,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { useAdjustMilkTankVolume, useUpdateMilkTank } from "../hooks/use-inventory";
 import { milkTankSyncFormSchema, type MilkTankSyncFormInput } from "../schemas";
 import type { MilkTank } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 const REASONS = ["BUYERS_SLIP", "TYPING_ERROR", "UNKNOWN_LOSS", "OTHERS"] as const;
@@ -204,7 +205,8 @@ function MilkSyncDialogBody({ tank, onOpenChange }: { tank: MilkTank; onOpenChan
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-[52px] flex-1 rounded-xl" disabled={pending}>
-            {pending ? "…" : t("syncToPhysical")}
+            {pending ? <Spinner /> : null}
+            {t("syncToPhysical")}
           </Button>
         </div>
       </form>

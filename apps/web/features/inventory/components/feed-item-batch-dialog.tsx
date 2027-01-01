@@ -19,6 +19,7 @@ import { feedItemBatchFormSchema, nutritionFormSchema, type FeedItemBatchFormInp
 import { profileToDraft, toNutritionInput, type NutritionDraft } from "../nutrition";
 import type { CreateFeedItemBatchPayload, FeedItem } from "../types";
 import { NutritionFields } from "./nutrition-fields";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const todayIso = () => todayLocalIso();
 
@@ -174,7 +175,8 @@ function FeedItemBatchDialogBody({ feedItem, onOpenChange }: { feedItem: FeedIte
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={createBatch.isPending}>
-            {createBatch.isPending ? "…" : t("save")}
+            {createBatch.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </div>
       </form>

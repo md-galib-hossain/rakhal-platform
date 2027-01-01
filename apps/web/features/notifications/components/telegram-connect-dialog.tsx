@@ -114,10 +114,7 @@ export function TelegramConnectDialog({
           <div className="flex flex-col items-center gap-4 py-8">
             <Skeleton className="size-48 rounded-xl" />
             <Skeleton className="h-10 w-48" />
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
-              <Loader2 className="size-3.5 animate-spin" />
-              <span>{t("sessionLoading")}</span>
-            </div>
+            <span role="status" className="sr-only">{t("sessionLoading")}</span>
           </div>
         ) : sessionQuery.isError || !session ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">

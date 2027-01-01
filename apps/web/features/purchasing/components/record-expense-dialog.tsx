@@ -21,6 +21,7 @@ import { useCreateExpense } from "../hooks/use-purchasing";
 import { expenseFormSchema, type ExpenseFormInput } from "../schemas";
 import { EXPENSE_FORM_CATEGORIES } from "../types";
 import type { RecordExpensePayload } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 function toPayload(values: ExpenseFormInput): RecordExpensePayload {
   return {
@@ -172,7 +173,8 @@ function RecordExpenseDialogBody({ onOpenChange }: { onOpenChange: (open: boolea
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={createExpense.isPending}>
-            {createExpense.isPending ? "…" : t("record")}
+            {createExpense.isPending ? <Spinner /> : null}
+            {t("record")}
           </Button>
         </div>
       </form>

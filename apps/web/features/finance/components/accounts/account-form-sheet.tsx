@@ -13,6 +13,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { useUpdateFinancialAccount } from "../../hooks/use-finance-v2";
 import { editAccountSchema, MFS_PROVIDERS, type EditAccountInput } from "../../schemas-v2";
 import type { FinancialAccount, MfsProvider } from "../../types-v2";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * RAKHAL-356 — Edit the farm's financial account (rename; bank / MFS detail for older multi-account
@@ -155,7 +156,8 @@ function AccountFormSheetBody({ onOpenChange, account }: { onOpenChange: (open: 
             {t("cancel")}
           </Button>
           <Button type="submit" className="flex-1" disabled={pending || !canSubmit}>
-            {pending ? "…" : t("save")}
+            {pending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </div>
       </form>

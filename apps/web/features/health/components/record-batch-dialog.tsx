@@ -17,6 +17,7 @@ import { groupIncompleteTasks, taskCategoryChip, type ScheduledTaskGroup } from 
 import { SkipTaskDialog } from "./skip-task-dialog";
 import { AnimalLink } from "@/components/shared/animal-link";
 import type { HealthTask } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** AQR bump per completed dose — `AqrService`'s real `treatment_completed` rule
  * (`health.service.ts#logTreatment`), mirrored here only to preview the real total, not invented. */
@@ -303,7 +304,8 @@ function RecordBatchDialogBody({ group, onOpenChange }: { group: ScheduledTaskGr
             {t("cancel")}
           </Button>
           <Button type="button" className="h-[52px] flex-1 gap-2 rounded-xl" onClick={handleConfirm} disabled={submitting || selectedCount === 0}>
-            {submitting ? "…" : t("confirm")}
+            {submitting ? <Spinner /> : null}
+            {t("confirm")}
             {!submitting ? <ArrowRight className="size-[18px]" aria-hidden /> : null}
           </Button>
         </div>

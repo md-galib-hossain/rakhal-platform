@@ -13,6 +13,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { useAdjustEquipmentStock } from "../hooks/use-inventory";
 import { equipmentAdjustStockFormSchema, type EquipmentAdjustStockFormInput } from "../schemas";
 import type { Equipment, EquipmentAdjustReason } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 const REASONS: EquipmentAdjustReason[] = ["ADJUSTMENT", "DISPOSED", "CORRECTION"];
@@ -131,7 +132,8 @@ function EquipmentAdjustStockDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" disabled={adjustStock.isPending}>
-            {adjustStock.isPending ? "…" : t("apply")}
+            {adjustStock.isPending ? <Spinner /> : null}
+            {t("apply")}
           </Button>
         </SheetFooter>
       </form>

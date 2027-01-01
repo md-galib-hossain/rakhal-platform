@@ -21,6 +21,7 @@ import { EventContextCard } from "./event-context-card";
 import { FieldRenderer } from "./field-renderer";
 import { WhatHappensNext } from "./what-happens-next";
 import { WhenField } from "./when-field";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 function useDebounced<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -400,7 +401,8 @@ export function EventFormPanel({
                 {t("saveAnother")}
               </Button>
               <Button type="submit" className="h-10 max-sm:w-full" disabled={record.isPending || blocked}>
-                {record.isPending ? t("saving") : t("save")}
+                {record.isPending ? <Spinner /> : null}
+                {t("save")}
               </Button>
             </div>
           )}

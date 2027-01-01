@@ -12,6 +12,7 @@ import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { useCreateSupplier, useUpdateSupplier } from "@/features/settings/hooks/use-workspace-mutations";
 import { supplierFormSchema, type SupplierFormInput } from "@/features/settings/schemas";
 import { useInvalidateSuppliersV2 } from "../hooks";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * RAKHAL-390 — the one supplier create/edit sheet. Writes go through the existing `/settings/suppliers`
@@ -95,7 +96,8 @@ export function SupplierFormDialog({
           <FloatingInput id="supplier-notes" label={t("notesLabel")} {...form.register("notes")} />
           <SheetFooter className="border-t border-dashed border-border pt-4">
             <Button type="submit" disabled={pending}>
-              {pending ? t("saving") : t("save")}
+              {pending ? <Spinner /> : null}
+              {t("save")}
             </Button>
           </SheetFooter>
         </form>

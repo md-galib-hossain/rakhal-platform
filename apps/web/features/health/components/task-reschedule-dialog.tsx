@@ -12,6 +12,7 @@ import { useRescheduleTask } from "../hooks/use-health";
 import { groupIncompleteTasks, taskCategoryChip, type ScheduledTaskGroup } from "../task-grouping";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
 import { Label } from "@rakhal/ui/ui/label";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * "Task Reschedule" — Figma 734:44187 (`get_design_context`): current date → new date, Cancel/Confirm.
@@ -88,7 +89,8 @@ function TaskRescheduleDialogBody({ group, onOpenChange }: { group: ScheduledTas
           {t("cancel")}
         </Button>
         <Button type="button" className="h-[52px] flex-1 rounded-xl" onClick={handleConfirm} disabled={reschedule.isPending}>
-          {reschedule.isPending ? "…" : t("confirm")}
+          {reschedule.isPending ? <Spinner /> : null}
+          {t("confirm")}
         </Button>
       </div>
     </SheetContent>

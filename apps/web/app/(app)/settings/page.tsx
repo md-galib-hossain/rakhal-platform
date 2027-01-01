@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { PageCard } from "@rakhal/ui/shared/page-card";
 import { SettingsTabs } from "@/features/settings/components/settings-tabs";
+import { PageLoader } from "@/components/shared/loading-states";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("settings");
@@ -16,7 +17,7 @@ export default async function SettingsPage() {
     <PageCard title={t("title")}>
       <p className="-mt-3 text-sm text-muted-foreground">{t("description")}</p>
       {/* SettingsTabs reads `?tab=` (useSearchParams), so Next requires a Suspense boundary. */}
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageLoader />}>
         <SettingsTabs />
       </Suspense>
     </PageCard>

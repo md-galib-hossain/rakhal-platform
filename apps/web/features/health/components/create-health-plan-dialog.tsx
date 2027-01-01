@@ -17,6 +17,7 @@ import { HEALTH_CONDITIONS } from "./report-sickness/condition-chips";
 import { ProtocolStepRow } from "./protocol-step-row";
 import { createHealthPlanFormSchema, type CreateHealthPlanFormInput } from "../schemas";
 import type { CreateHealthPlanPayload, HealthPlanListItem } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -342,7 +343,8 @@ function CreateHealthPlanDialogBody({ onOpenChange, plan }: { onOpenChange: (ope
             </Button>
           ) : (
             <Button key="submit" type="submit" className="h-[52px] flex-1 rounded-xl" disabled={pending}>
-              {pending ? "…" : isEdit ? t("saveChanges") : t("deployPlan")}
+              {pending ? <Spinner /> : null}
+              {isEdit ? t("saveChanges") : t("deployPlan")}
             </Button>
           )}
         </div>

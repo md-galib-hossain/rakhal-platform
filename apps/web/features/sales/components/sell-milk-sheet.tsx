@@ -26,6 +26,7 @@ import type { Buyer } from "@/features/buyers/types";
 import { clampAmountReceived, computeDue, computeLineTotal } from "../domain/sale-math";
 import { useMilkAvailability } from "../hooks/use-sales";
 import { SELL_MILK_SETTLEMENTS, sellMilkSchema, type SellMilkFormInput, type SellMilkSettlement } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const LAST_BUYER_KEY = "rakhal.sellMilk.lastBuyerId";
 
@@ -181,7 +182,8 @@ export function SellMilkSheet({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={submitBlocked}>
-            {recordDispatch.isPending ? t("saving") : t("submit")}
+            {recordDispatch.isPending ? <Spinner /> : null}
+            {t("submit")}
           </Button>
         </div>
       }

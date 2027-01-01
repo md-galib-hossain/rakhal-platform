@@ -15,6 +15,7 @@ import { useSetRequirementOverride } from "@/features/feed/hooks/use-requirement
 import { requirementOverrideFormSchema, type RequirementOverrideFormValues } from "@/features/feed/schemas";
 import type { FeedRequirements, RequirementOverrideWarning } from "@/features/feed/types";
 import { PROFILE_SECTIONS, asField, fmt, type EditableKey } from "./profile";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Info icon + "how this is worked out" tooltip — same as the read-only table's. */
 function FormulaHint({ formulaKey }: { formulaKey: string }) {
@@ -232,8 +233,8 @@ export function RequirementProfileForm({
           className="gap-1.5 text-xs font-semibold"
           disabled={save.isPending}
         >
-          <Check className="size-3.5" />
-          {save.isPending ? t("form.saving") : t("form.save")}
+          {save.isPending ? <Spinner /> : <Check className="size-3.5" />}
+          {t("form.save")}
         </Button>
       </div>
     </form>

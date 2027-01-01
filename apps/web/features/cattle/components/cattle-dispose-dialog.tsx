@@ -22,6 +22,7 @@ import { useDisposeCattle } from "../hooks/use-cattle";
 import type { CattleDisposeInput } from "../schemas";
 import type { CattleListItem } from "../types";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 type DisposeType = "SALE" | CattleDisposeInput["type"];
 const TYPES: DisposeType[] = ["SALE", "CULL", "DEATH"];
@@ -127,7 +128,8 @@ export function CattleDisposeDialog({
             onClick={handleConfirm}
             disabled={dispose.isPending || (type !== "SALE" && !date)}
           >
-            {dispose.isPending ? "…" : type === "SALE" ? t("continue") : t("confirm")}
+            {dispose.isPending ? <Spinner /> : null}
+            {type === "SALE" ? t("continue") : t("confirm")}
           </Button>
         </SheetFooter>
       </SheetContent>

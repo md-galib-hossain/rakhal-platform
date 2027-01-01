@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * RAKHAL-355 — generic multi-step wizard, extracted from the 3 hand-rolled step-indicator +
@@ -140,7 +141,8 @@ export function Wizard<TFieldName extends string = string>({
           {isFirst ? cancelLabel : backLabel}
         </Button>
         <Button type="button" className="flex-1" disabled={submitting} onClick={handleAdvance}>
-          {isLast ? (submitting ? "…" : submitLabel) : nextLabel}
+          {isLast && submitting ? <Spinner /> : null}
+          {isLast ? submitLabel : nextLabel}
         </Button>
       </div>
     </div>

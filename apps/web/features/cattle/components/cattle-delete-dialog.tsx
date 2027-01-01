@@ -17,6 +17,7 @@ import { Label } from "@rakhal/ui/ui/label";
 import { Textarea } from "@rakhal/ui/ui/textarea";
 import { useDeleteCattle } from "../hooks/use-cattle";
 import type { CattleListItem } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * `DELETE /cattle/:id` (RAKHAL-400/402) — a real soft-delete, for duplicate/mistake records only.
@@ -75,7 +76,8 @@ export function CattleDeleteDialog({
             {t("cancel")}
           </Button>
           <Button variant="destructive" onClick={handleConfirm} disabled={deleteCattle.isPending}>
-            {deleteCattle.isPending ? "…" : t("confirm")}
+            {deleteCattle.isPending ? <Spinner /> : null}
+            {t("confirm")}
           </Button>
         </SheetFooter>
       </SheetContent>

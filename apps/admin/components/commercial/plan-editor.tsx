@@ -5,6 +5,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { ActionDialog } from "@/components/directory/action-dialog";
 import { togglePlanFeatureAction, updatePlanAction } from "@/lib/actions/commercial";
 import { initialActionState } from "@/lib/actions/support-state";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const field = "w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
 
@@ -59,7 +60,8 @@ export function PlanForm({ plan }: { plan: PlanView }) {
         {state.errors?.reason ? <p className="text-xs text-destructive">{state.errors.reason}</p> : null}
       </div>
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving..." : "Save plan"}
+        {pending ? <Spinner /> : null}
+        Save plan
       </Button>
     </form>
   );

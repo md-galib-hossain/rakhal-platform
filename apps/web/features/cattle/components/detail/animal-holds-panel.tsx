@@ -24,6 +24,7 @@ import { Label } from "@rakhal/ui/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { useAnimalHolds, useCreateAnimalHold, useReleaseAnimalHold } from "../../hooks/use-cattle";
 import type { AnimalHoldType } from "../../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const HOLD_TYPES: AnimalHoldType[] = ["REPRODUCTIVE", "MILK_DISCARD", "QUARANTINE", "OTHER"];
 
@@ -153,7 +154,8 @@ export function AnimalHoldsPanel({ cattleId }: { cattleId: string }) {
               {t("cancel")}
             </Button>
             <Button onClick={handleCreate} disabled={createHold.isPending || reason.trim().length < 2}>
-              {createHold.isPending ? "…" : t("confirm")}
+              {createHold.isPending ? <Spinner /> : null}
+              {t("confirm")}
             </Button>
           </SheetFooter>
         </SheetContent>

@@ -25,6 +25,7 @@ import {
   useUpdateRequirementSettings,
 } from "../hooks/use-requirement-settings";
 import type { RequirementSettingSource, RequirementSettingsResult } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Farm-level tuning of the requirement model (RFE-104, backend RAKHAL-409).
@@ -212,7 +213,8 @@ function SettingsForm({ data, onClose }: { data: RequirementSettingsResult; onCl
           disabled={update.isPending || hasInvalid || changedCount === 0}
           onClick={() => void handleSave()}
         >
-          {update.isPending ? t("saving") : t("save", { count: changedCount })}
+          {update.isPending ? <Spinner /> : null}
+          {t("save", { count: changedCount })}
         </Button>
       </DialogFooter>
     </div>

@@ -11,6 +11,7 @@ import { Pagination } from "@rakhal/ui/shared/pagination";
 import { Button } from "@rakhal/ui/ui/button";
 import { useRefreshSafetyWithdrawals, useSafetyWithdrawalsPagedList } from "../hooks/use-health";
 import { SafetyWithdrawalTable } from "./safety-withdrawal-table";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const FILTERS = ["withholding", "all"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -80,8 +81,8 @@ export function SafetyWithdrawalSection({
         )}
         <Can I="healthcare.update">
           <Button variant="outline" size="sm" className="gap-2" onClick={() => void handleRefresh()} disabled={refresh.isPending}>
-            <RefreshCw className="size-4" aria-hidden />
-            {refresh.isPending ? "…" : t("refresh")}
+            {refresh.isPending ? <Spinner /> : <RefreshCw className="size-4" aria-hidden />}
+            {t("refresh")}
           </Button>
         </Can>
       </div>

@@ -10,6 +10,7 @@ import { Input } from "@rakhal/ui/ui/input";
 import { Button } from "@rakhal/ui/ui/button";
 import { useUpdateFeedItem } from "../hooks/use-inventory";
 import type { FeedItem } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Figma's "Item Details - Forage" drawer (732:13304) has a dedicated "Stock Update" CTA next to
@@ -75,7 +76,8 @@ export function FeedItemStockUpdateDialog({
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={updateFeedItem.isPending}>
-              {updateFeedItem.isPending ? "…" : t("save")}
+              {updateFeedItem.isPending ? <Spinner /> : null}
+              {t("save")}
             </Button>
           </SheetFooter>
         </form>

@@ -29,6 +29,7 @@ import type { EligibilityReason, EventDef, EventKey } from "../../types";
 import { FieldRenderer } from "../form/field-renderer";
 import { WhenField } from "../form/when-field";
 import { BulkValueGrid } from "./bulk-value-grid";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 type Step = "pick" | "form" | "confirm" | "result";
 
@@ -284,7 +285,8 @@ export function BulkEventSheet({
           ) : null}
           {step === "confirm" ? (
             <Button className="min-h-11 flex-1" disabled={record.isPending || !summary || summary.eligible === 0} onClick={() => void save()}>
-              {record.isPending ? tForm("saving") : t("save", { count: summary?.eligible ?? 0 })}
+              {record.isPending ? <Spinner /> : null}
+              {t("save", { count: summary?.eligible ?? 0 })}
             </Button>
           ) : null}
           {step === "result" || step === "pick" ? (

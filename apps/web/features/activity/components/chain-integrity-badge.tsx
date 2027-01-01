@@ -1,10 +1,11 @@
 "use client"; // live integrity check via react-query
 
 import { useTranslations } from "next-intl";
-import { ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@rakhal/ui/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rakhal/ui/ui/tooltip";
 import { useChainIntegrity } from "../hooks/use-activity";
+import { Skeleton } from "@rakhal/ui/ui/skeleton";
 
 /**
  * RFE-042's own "hash-chain badge" AC (PRD §19.3: the log is tamper-evident, not just
@@ -17,10 +18,10 @@ export function ChainIntegrityBadge() {
 
   if (isLoading) {
     return (
-      <Badge variant="secondary" className="gap-1">
-        <ShieldQuestion className="size-3.5" />
-        {t("checking")}
-      </Badge>
+      <span role="status">
+        <Skeleton className="h-6 w-24 rounded-full" />
+        <span className="sr-only">{t("checking")}</span>
+      </span>
     );
   }
 

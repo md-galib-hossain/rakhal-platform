@@ -16,6 +16,7 @@ import { AnimalLink } from "@/components/shared/animal-link";
 import type { SemenBatch, SemenTank } from "../types";
 import { STRAW_COLOR_SWATCHES } from "./semen-batch-form-dialog";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { Skeleton } from "@rakhal/ui/ui/skeleton";
 
 /** `bullId` now stores a `Cattle.id` (picked via `CattlePicker`), not a free-text bull name/tag —
  * resolve it to a tag/name for display instead of showing the raw cuid. */
@@ -27,11 +28,11 @@ function useBullLabel(bullId: string | null) {
     staleTime: 30_000,
   });
   if (!bullId) return "—";
-  if (!data) return "…";
+  if (!data) return <Skeleton className="h-4 w-20" />;
   return data.name ? `${data.tagNumber} — ${data.name}` : data.tagNumber;
 }
 
-function InfoTile({ label, value }: { label: string; value: string }) {
+function InfoTile({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col gap-3 rounded-xl bg-muted p-2">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>

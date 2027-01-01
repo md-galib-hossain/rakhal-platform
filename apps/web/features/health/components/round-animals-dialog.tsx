@@ -12,6 +12,7 @@ import { useAddRoundAnimals } from "../hooks/use-health";
 import type { AddRoundAnimalsResult, ProtocolRound } from "../types";
 import { AnimalMultiPicker, type PickedAnimal } from "./animal-multi-picker";
 import { farmDay } from "../round-model";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const labelOf = (a: PickedAnimal) => a.name ?? a.tagNumber;
 
@@ -104,7 +105,8 @@ export function RoundAnimalsDialog({ round, open, onOpenChange }: { round: Proto
       footer={
         <div className="flex flex-wrap gap-3">
           <Button type="submit" className="h-12 w-full flex-1" disabled={pending}>
-            {pending ? "…" : t("submit", { count: selected.size })}
+            {pending ? <Spinner /> : null}
+            {t("submit", { count: selected.size })}
           </Button>
         </div>
       }

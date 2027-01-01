@@ -13,6 +13,7 @@ import { nutritionFormSchema, type NutritionFormInput } from "../schemas";
 import { profileToDraft, sameMeasured, toNutritionInput, type NutritionDraft } from "../nutrition";
 import type { FeedItemBatch } from "../types";
 import { NutritionFields } from "./nutrition-fields";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Edit one lot's nutrition (ADR-026 D9, RFE-122). An edit never overwrites: the backend appends a new
@@ -106,7 +107,8 @@ function Body({ feedItemId, batch, onOpenChange }: { feedItemId: string; batch: 
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={revise.isPending}>
-            {revise.isPending ? "…" : t("save")}
+            {revise.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </div>
       </form>

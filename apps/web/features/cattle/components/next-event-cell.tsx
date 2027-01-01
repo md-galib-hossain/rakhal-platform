@@ -9,6 +9,7 @@ import { useUpcomingEvents } from "../hooks/use-cattle";
 import { useOptionalCattleDetailModal } from "../context/cattle-detail-modal-context";
 import type { CattleListItem, UpcomingEvent } from "../types";
 import { KIND_ICON, UpcomingEventRow, useEventText } from "./upcoming-event-row";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /** RFE-151 — the "Next event" column (MILESTONE 30): the single most urgent upcoming item for the animal as
  * icon + short label + relative date, coloured by urgency only. When more exist a "+N more" hint shows, and the
@@ -108,7 +109,7 @@ function UpcomingEventsList({
         </div>
       </div>
       {query.isLoading ? (
-        <p className="px-3.5 py-4 text-sm text-muted-foreground">{t("upcoming.loading")}</p>
+        <ListLoading className="px-3.5" />
       ) : query.isError ? (
         <div className="flex items-center justify-between gap-2 px-3.5 py-3">
           <p className="text-sm text-destructive">{t("upcoming.error")}</p>

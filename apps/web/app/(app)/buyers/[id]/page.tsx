@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { BuyerDetailView } from "@/features/buyers/components/detail/buyer-detail-view";
+import { PageLoader } from "@/components/shared/loading-states";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("nav");
@@ -16,7 +17,7 @@ export default async function BuyerDetailPage({ params }: { params: Promise<{ id
   const { id } = await params;
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageLoader />}>
         <BuyerDetailView buyerId={id} />
       </Suspense>
     </div>

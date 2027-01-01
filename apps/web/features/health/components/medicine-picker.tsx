@@ -9,6 +9,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rakhal/ui/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@rakhal/ui/ui/command";
 import { searchMedicines, type MedicineOption } from "../api";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface MedicinePickerProps {
   value?: MedicineOption | null;
@@ -55,7 +56,7 @@ export function MedicinePicker({ value, onValueChange, disabled, compact }: Medi
           <Command shouldFilter={false}>
             <CommandInput placeholder={t("searchMedicine")} value={search} onValueChange={setSearch} />
             <CommandList>
-              <CommandEmpty>{isLoading ? t("searching") : t("noMedicines")}</CommandEmpty>
+              {isLoading ? <ListLoading /> : <CommandEmpty>{t("noMedicines")}</CommandEmpty>}
               <CommandGroup>
                 {options.map((option) => (
                   <CommandItem

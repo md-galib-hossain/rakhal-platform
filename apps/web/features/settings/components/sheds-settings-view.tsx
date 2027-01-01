@@ -27,6 +27,7 @@ import { useCreateShed, useDeleteShed, useUpdateShed } from "../hooks/use-worksp
 import { shedFormSchema, type ShedFormInput } from "../schemas";
 import type { Shed } from "../types";
 import { SettingsSection, SettingsSkeleton } from "./settings-ui";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const SHED_PURPOSES = ["MILKING", "HEIFER", "DRY", "CALF", "QUARANTINE", "GENERAL"] as const;
 
@@ -215,7 +216,8 @@ function ShedFormDialog({
           <FloatingInput id="shed-description" label={t("descriptionLabel")} {...form.register("description")} />
           <SheetFooter className="border-t border-dashed border-border pt-4">
             <Button type="submit" disabled={pending}>
-              {pending ? t("saving") : t("save")}
+              {pending ? <Spinner /> : null}
+              {t("save")}
             </Button>
           </SheetFooter>
         </form>

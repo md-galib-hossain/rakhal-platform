@@ -14,6 +14,7 @@ import {
 } from "@rakhal/ui/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rakhal/ui/ui/tooltip";
 import { Skeleton } from "@rakhal/ui/ui/skeleton";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Farm switcher for multi-farm accounts. Lists every farm the caller is a member of (`GET /farms`,
@@ -48,7 +49,8 @@ export function OrgSwitcher() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">
-                {switchFarm.isPending ? t("switching") : name}
+                {switchFarm.isPending ? <Spinner className="mr-1.5 inline size-3.5" /> : null}
+                {name}
               </p>
               <p className="truncate text-xs text-muted-foreground">{secondary}</p>
             </div>

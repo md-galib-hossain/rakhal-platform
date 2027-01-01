@@ -13,6 +13,7 @@ import { Checkbox } from "@rakhal/ui/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { useConfigureOnboarding } from "../hooks/use-configure-onboarding";
 import { configureOnboardingFormSchema, type ConfigureOnboardingFormInput } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const SESSIONS = ["morning", "noon", "evening", "night"] as const;
 
@@ -136,7 +137,8 @@ export function ConfigureStep({ onNext, onSkip }: { onNext: () => void; onSkip: 
           {t("skip")}
         </Button>
         <Button type="submit" disabled={configure.isPending}>
-          {configure.isPending ? t("saving") : t("continue")}
+          {configure.isPending ? <Spinner /> : null}
+          {t("continue")}
         </Button>
       </div>
     </form>

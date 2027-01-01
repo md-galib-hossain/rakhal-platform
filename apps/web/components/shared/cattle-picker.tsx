@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetchPage } from "@/lib/api/client";
 import { useInfiniteCursorList } from "@/lib/hooks/use-infinite-cursor-list";
@@ -14,6 +14,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { InfiniteScrollFooter } from "@rakhal/ui/shared/infinite-scroll-footer";
 
 import type { CattleGender, ReproductiveStatus } from "@/features/cattle/types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface CattleOption {
   id: string;
@@ -167,10 +168,7 @@ function PickerList({
       <CommandInput placeholder={t("searchPlaceholder")} value={search} onValueChange={onSearchChange} />
       <CommandList ref={listRef} className="max-h-72 overscroll-contain">
         {busy && options.length === 0 ? (
-          <div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-            {t("searching")}
-          </div>
+          <ListLoading />
         ) : null}
         {!busy && options.length === 0 ? <CommandEmpty>{list.isError ? t("error") : t("empty")}</CommandEmpty> : null}
         <CommandGroup>

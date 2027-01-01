@@ -14,6 +14,8 @@ import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { useArchiveUnit, useCreateCustomUnit, useUnits } from "../hooks/use-inventory";
 import type { CreateUnitPayload, Unit, UnitDimension } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /** Dimension display order + i18n key — mirrors `features/feed/lib/item-picker-model.ts`'s
  * `FEED_CLASS_ORDER` grouping convention (WEIGHT first since it's the dimension almost every
@@ -158,7 +160,7 @@ export function UnitPicker({
             <Command shouldFilter={false}>
               <CommandInput placeholder={t("searchUnit")} value={search} onValueChange={setSearch} />
               <CommandList>
-                <CommandEmpty>{isLoading ? t("loading") : t("noUnitsFound")}</CommandEmpty>
+                {isLoading ? <ListLoading /> : <CommandEmpty>{t("noUnitsFound")}</CommandEmpty>}
                 {groupsByDimension.map(({ dimension, labelKey, options }) => (
                   <CommandGroup key={dimension} heading={t(labelKey)}>
                     {options.map((unit) => (
@@ -260,7 +262,8 @@ export function UnitPicker({
                   disabled={!customName.trim() || !customSymbol.trim() || createCustom.isPending}
                   onClick={submitCustom}
                 >
-                  {createCustom.isPending ? "…" : t("addItem")}
+                  {createCustom.isPending ? <Spinner /> : null}
+                  {t("addItem")}
                 </Button>
               </div>
             </div>

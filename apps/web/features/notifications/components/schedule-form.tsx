@@ -5,7 +5,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFormatter, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Loader2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { ApiError } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/use-session";
 import { useCan } from "@/lib/auth/permissions";
@@ -38,6 +38,8 @@ import {
   type ComposerWhen,
 } from "../schedule-model";
 import type { NotificationSchedule, UpdateScheduleInput } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface ScheduleFormProps {
   /** Edit mode: the saved schedule (F03 passes it through `NewTab editingId`). */
@@ -363,7 +365,7 @@ export function ScheduleForm({ schedule, anchor: anchorProp, animal, onDone, onC
             name="userIds"
             render={({ field }) => (
               <div className="flex max-h-56 flex-col gap-2 overflow-y-auto">
-                {members.isLoading ? <p className="text-sm text-muted-foreground">{t("peopleLoading")}</p> : null}
+                {members.isLoading ? <ListLoading /> : null}
                 {members.isError ? <p className="text-sm text-destructive">{t("peopleError")}</p> : null}
                 {!members.isLoading && !members.isError && (members.data?.length ?? 0) === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("peopleEmpty")}</p>
@@ -439,9 +441,7 @@ export function ScheduleForm({ schedule, anchor: anchorProp, animal, onDone, onC
             </div>
           )
         ) : (
-          <p className="mt-1 flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden /> {t("preview.loading")}
-          </p>
+          <ListLoading rows={2} className="px-0 pb-0 [&>div]:h-4 [&>div]:bg-border" />
         )}
       </section>
 
@@ -458,7 +458,8 @@ export function ScheduleForm({ schedule, anchor: anchorProp, animal, onDone, onC
           </Button>
         ) : null}
         <Button type="submit" className="h-12 flex-1 rounded-xl" disabled={pending || !meId}>
-          {pending ? t("saving") : editing ? t("save") : t("submit")}
+          {pending ? <Spinner /> : null}
+          {editing ? t("save") : t("submit")}
         </Button>
       </div>
     </form>

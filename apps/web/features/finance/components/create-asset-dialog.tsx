@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCreateAsset } from "../hooks/use-finance";
 import { createAssetSchema, type CreateAssetInput } from "../schemas";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const CATEGORIES = ["EQUIPMENT", "VEHICLE", "BUILDING", "OTHER"] as const;
 
@@ -143,7 +144,8 @@ export function CreateAssetDialog({ trigger }: { trigger: React.ReactNode }) {
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={createAsset.isPending}>
-              {createAsset.isPending ? t("saving") : t("submit")}
+              {createAsset.isPending ? <Spinner /> : null}
+              {t("submit")}
             </Button>
           </SheetFooter>
         </form>

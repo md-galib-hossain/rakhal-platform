@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem } from "@rakhal/ui/ui/select";
 import { useCreateBuyer, useUpdateBuyer } from "../hooks/use-buyers";
 import { BUYER_TYPES, buyerFormSchema, type BuyerFormInput } from "../schemas";
 import type { Buyer } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Plain bold-text grey band — same anatomy as `EquipmentFormDialog`'s `SectionHeader`. */
 function SectionHeader({ children }: { children: React.ReactNode }) {
@@ -210,7 +211,8 @@ function BuyerFormDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={isPending}>
-            {isPending ? t("saving") : isEdit ? t("save") : t("create")}
+            {isPending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("create")}
           </Button>
         </div>
       </form>

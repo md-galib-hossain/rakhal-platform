@@ -24,6 +24,8 @@ import type { HealthPlanListItem } from "../types";
 import { ProtocolPreviewTimeline } from "./protocol-preview-timeline";
 import { DatePicker } from "@rakhal/ui/ui/date-picker";
 import { Label } from "@rakhal/ui/ui/label";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { ListLoading } from "@/components/shared/loading-states";
 
 const ROUTES = ["IM", "IV", "SC", "ORAL"] as const;
 
@@ -226,7 +228,7 @@ function ApplyHealthPlanDialogBody({ plan, onOpenChange }: { plan: HealthPlanLis
 
               <div className="flex max-h-64 flex-col divide-y divide-border overflow-y-auto rounded-2xl border border-border">
                 {animalsQuery.isLoading ? (
-                  <p className="p-4 text-center text-sm text-muted-foreground">{t("loadingAnimals")}</p>
+                  <ListLoading />
                 ) : visibleAnimals.length === 0 ? (
                   <p className="p-4 text-center text-sm text-muted-foreground">{t("noAnimals")}</p>
                 ) : (
@@ -336,7 +338,8 @@ function ApplyHealthPlanDialogBody({ plan, onOpenChange }: { plan: HealthPlanLis
           </Button>
         ) : (
           <Button type="button" className="h-[52px] flex-1 gap-2 rounded-xl" onClick={handleConfirm} disabled={submitting || outOfStock}>
-            {submitting ? "…" : t("confirmSchedule")}
+            {submitting ? <Spinner /> : null}
+            {t("confirmSchedule")}
             {!submitting ? <ArrowRight className="size-[18px]" aria-hidden /> : null}
           </Button>
         )}

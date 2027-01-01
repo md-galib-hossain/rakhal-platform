@@ -14,6 +14,7 @@ import { useAdjustFeedItemStock } from "../hooks/use-inventory";
 import { feedItemAdjustStockFormSchema, type FeedItemAdjustStockFormInput } from "../schemas";
 import type { FeedItem, FeedItemAdjustReason } from "../types";
 import { formatQuantity } from "@/lib/format";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 const REASONS: FeedItemAdjustReason[] = ["DISTRIBUTION", "ADJUSTMENT", "CORRECTION"];
@@ -132,7 +133,8 @@ function FeedItemAdjustStockDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" disabled={adjustStock.isPending}>
-            {adjustStock.isPending ? "…" : t("apply")}
+            {adjustStock.isPending ? <Spinner /> : null}
+            {t("apply")}
           </Button>
         </SheetFooter>
       </form>

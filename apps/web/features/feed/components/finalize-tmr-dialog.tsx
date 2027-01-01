@@ -21,6 +21,7 @@ import { FeedItemFormDialog, type FeedItemPrefill } from "@/features/inventory/c
 import { newIdempotencyKey } from "../lib/idempotency";
 import { useConcentrationInventoryCheck, useFinalizeConcentration } from "../hooks/use-feed";
 import type { FeedConcentrationSummary } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberFmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
@@ -99,7 +100,7 @@ export function FinalizeTmrDialog({
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3">
             {check.isLoading ? (
               <>
-                <p className="text-sm text-muted-foreground">{tInv("loading")}</p>
+                <span role="status" className="sr-only">{tInv("loading")}</span>
                 <CardSkeleton lines={4} />
               </>
             ) : check.isError || !data ? (
@@ -221,7 +222,8 @@ export function FinalizeTmrDialog({
               onClick={() => void handleConfirm()}
               disabled={pending || check.isLoading || !data?.can_finalize}
             >
-              {pending ? "…" : t("finalizeMixtureConfirmNoPay")}
+              {pending ? <Spinner /> : null}
+              {t("finalizeMixtureConfirmNoPay")}
             </Button>
           </SheetFooter>
         </SheetContent>

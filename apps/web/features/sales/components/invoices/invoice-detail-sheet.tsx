@@ -12,6 +12,7 @@ import { Can } from "@/lib/auth/permissions";
 import { useFinancialAccounts, usePaymentHistory } from "@/features/finance/hooks/use-finance-v2";
 import { useReceivableForSale } from "../../hooks/use-sales";
 import type { InvoicePaymentStatus, InvoiceRow } from "../../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 const STATUS_VARIANT: Record<InvoicePaymentStatus, "warning" | "success" | "destructive"> = {
   UNPAID: "warning",
@@ -136,11 +137,11 @@ export function InvoiceDetailSheet({
             <section className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-foreground">{t("payments")}</h3>
               {receivable.isLoading ? (
-                <p className="text-sm text-muted-foreground">{t("loading")}</p>
+                <ListLoading />
               ) : !receivable.data ? (
                 <p className="text-sm text-muted-foreground">{t("paidAtSale")}</p>
               ) : history.isLoading ? (
-                <p className="text-sm text-muted-foreground">{t("loading")}</p>
+                <ListLoading />
               ) : history.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("noPayments")}</p>
               ) : (

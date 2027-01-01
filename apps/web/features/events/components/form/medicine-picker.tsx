@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Chip } from "@rakhal/ui/ui/chip";
@@ -11,6 +11,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { InfiniteScrollFooter } from "@rakhal/ui/shared/infinite-scroll-footer";
 import { useMedicineDetail, useMedicineInfiniteList } from "@/features/inventory/hooks/use-inventory";
 import type { Medicine } from "@/features/inventory/types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 function useDebouncedValue<T>(value: T, ms: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -97,10 +98,7 @@ export function MedicinePicker({
           <CommandInput placeholder={t("searchPlaceholder")} value={search} onValueChange={setSearch} />
           <CommandList ref={listRef} className="max-h-72 overscroll-contain">
             {busy && list.items.length === 0 ? (
-              <div role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-                {t("searching")}
-              </div>
+              <ListLoading />
             ) : null}
             {!busy && list.items.length === 0 ? <CommandEmpty>{list.isError ? t("error") : t("empty")}</CommandEmpty> : null}
             <CommandGroup>

@@ -12,6 +12,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { useCreateSemenTank, useUpdateSemenTank } from "../hooks/use-inventory";
 import { semenTankFormSchema, type SemenTankFormInput } from "../schemas";
 import type { CreateSemenTankPayload, SemenTank, UpdateSemenTankPayload } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -139,7 +140,8 @@ function SemenTankFormDialogBody({ onOpenChange, tank }: { onOpenChange: (open: 
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-[52px] flex-1 rounded-xl" disabled={pending}>
-            {pending ? "…" : isEdit ? t("save") : t("add")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("add")}
           </Button>
         </div>
       </form>

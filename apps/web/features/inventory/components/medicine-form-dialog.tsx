@@ -23,6 +23,7 @@ import {
 } from "../hooks/use-inventory";
 import { medicineFormSchema, type MedicineFormInput } from "../schemas";
 import type { CreateMedicinePayload, Medicine, UpdateMedicinePayload } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const MEDICINE_TYPES = ["LIQUID", "POWDER", "TABLET", "INJECTABLE", "BOLUS", "OINTMENT", "OTHER"] as const;
 const MEDICINE_CATEGORIES = [
@@ -427,7 +428,8 @@ function MedicineFormDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={pending}>
-            {pending ? "…" : isEdit ? t("save") : t("add")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("add")}
           </Button>
         </div>
       </form>

@@ -14,6 +14,7 @@ import { useApplyPlanToCase, useHealthPlans } from "../hooks/use-health";
 import { suggestProtocols } from "../protocol-preview";
 import type { HealthCondition } from "../types";
 import { ProtocolPreviewSummary } from "./protocol-preview-timeline";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Pick a treatment protocol and start it on an existing case (`POST /health/cases/:id/apply-plan`). Shared by the
  * Report Sickness next-step card (RFE-133) and the case Overview "what next" card (RFE-135). Treatment protocols
@@ -116,7 +117,8 @@ export function ProtocolPicker({
           <DatePicker label={t("startDate")} value={startDate} onChange={setStartDate} disabled={pending} />
           {selectedPlan ? <ProtocolPreviewSummary steps={selectedPlan.steps} startDate={startDate} /> : null}
           <Button type="button" onClick={() => void handleApply()} disabled={!planId || pending} className="h-11">
-            {pending ? "…" : t("applyProtocol")}
+            {pending ? <Spinner /> : null}
+            {t("applyProtocol")}
           </Button>
         </>
       ) : null}

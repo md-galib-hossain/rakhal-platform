@@ -36,6 +36,7 @@ import {
   toPayload,
   useStagedPhoto,
 } from "./profile-form/profile-form-shared";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * RFE-022 — Add animal (create mode). Editing an existing animal moved into the workspace's own Edit drawer
@@ -86,9 +87,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function CattleFormDialogSkeleton() {
+  const tCommon = useTranslations("common");
   return (
     <SheetContent side="right" aria-describedby={undefined} className={DRAWER_CLASS}>
-      <SheetTitle className="sr-only">…</SheetTitle>
+      <SheetTitle className="sr-only">{tCommon("loading")}</SheetTitle>
       <div className="flex min-h-[460px] flex-1 flex-col gap-4 overflow-y-auto bg-muted/30 px-4 py-5 sm:px-6">
         <div className="h-9 w-40 animate-pulse rounded-xl bg-muted" />
         <div className="flex gap-4">
@@ -275,7 +277,8 @@ function CattleFormDialogBody({
                 {t("cancel")}
               </Button>
               <Button type="submit" className="h-10" disabled={pending}>
-                {pending ? "…" : t("save")}
+                {pending ? <Spinner /> : null}
+                {t("save")}
               </Button>
             </>
           ) : createStep === "basic" ? (
@@ -284,7 +287,8 @@ function CattleFormDialogBody({
                 {t("cancel")}
               </Button>
               <Button key="save-without" type="button" variant="outline" className="h-10 flex-1 sm:flex-none" onClick={() => void form.handleSubmit((values) => onSubmit(values, false))()} disabled={pending}>
-                {pending ? "…" : t("history.saveWithout")}
+                {pending ? <Spinner /> : null}
+                {t("history.saveWithout")}
               </Button>
               <Button key="next-history" type="button" className="h-10 w-full sm:w-auto" onClick={(e) => void goToHistory(e)} disabled={pending}>
                 {t(watchedGender === "FEMALE" ? "history.nextFemale" : "history.nextMale")}
@@ -299,7 +303,8 @@ function CattleFormDialogBody({
                 {t("history.skip")}
               </Button>
               <Button key="save-history" type="submit" className="h-10 w-full sm:w-auto" disabled={pending}>
-                {pending ? "…" : t("history.save")}
+                {pending ? <Spinner /> : null}
+                {t("history.save")}
               </Button>
             </>
           )}

@@ -29,6 +29,7 @@ import {
   useStagedPhoto,
 } from "../../profile-form/profile-form-shared";
 import { WS_CARD } from "../workspace-grid";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -171,7 +172,8 @@ export function ProfileDrawer({ cattle, onClose }: { cattle: CattleDetail; onClo
                   {tForm("cancel")}
                 </Button>
                 <Button type="submit" className="h-10" disabled={pending}>
-                  {pending ? t("saving") : t("save")}
+                  {pending ? <Spinner /> : null}
+                  {t("save")}
                 </Button>
               </div>
             )}

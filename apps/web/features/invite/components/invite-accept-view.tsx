@@ -12,6 +12,7 @@ import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { authApi } from "@/features/auth/api";
 import { GoogleButton } from "@/features/auth/components/google-button";
 import type { InvitePreview } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const credentialsSchema = z.object({
   name: z.string().trim().min(1).optional(),
@@ -151,7 +152,8 @@ export function InviteAcceptView({ token, preview, notFound, hasSession, session
               <p className="text-sm text-muted-foreground">{t("signedInAs", { email: sessionEmail })}</p>
             ) : null}
             <Button onClick={finishAccept} disabled={pending} className="h-[52px] w-full rounded-xl">
-              {pending ? t("accepting") : t("accept")}
+              {pending ? <Spinner /> : null}
+              {t("accept")}
             </Button>
           </div>
         ) : (
@@ -200,7 +202,8 @@ export function InviteAcceptView({ token, preview, notFound, hasSession, session
                 {...form.register("password")}
               />
               <Button type="submit" disabled={pending} className="h-[52px] w-full rounded-xl">
-                {pending ? t("accepting") : mode === "register" ? t("registerAndAccept") : t("loginAndAccept")}
+                {pending ? <Spinner /> : null}
+                {mode === "register" ? t("registerAndAccept") : t("loginAndAccept")}
               </Button>
             </form>
 

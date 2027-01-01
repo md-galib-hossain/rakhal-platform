@@ -57,6 +57,7 @@ import {
 } from "../hooks/use-cattle";
 import { ANIMAL_CATEGORY_VARIANT } from "../utils/animal-category-style";
 import type { AnimalGroup, CattleListItem } from "../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /** Moves focus into the input when it mounts. Module-level so its identity is stable: an inline arrow in `ref`
  * would run again on every render and pull focus back while the user types in another field. */
@@ -310,9 +311,7 @@ export function AnimalGroupsDialog({ open, onOpenChange }: AnimalGroupsDialogPro
                 {/* Member Table */}
                 <div className="flex-1 overflow-y-auto rounded-xl border border-border">
                   {groupMembersQuery.isLoading ? (
-                    <div className="flex h-48 items-center justify-center">
-                      <Loader2 className="size-6 animate-spin text-muted-foreground" />
-                    </div>
+                    <ListLoading rows={4} />
                   ) : filteredMembers.length === 0 ? (
                     <EmptyState
                       icon={Users}
@@ -523,9 +522,7 @@ export function AnimalGroupsDialog({ open, onOpenChange }: AnimalGroupsDialogPro
 
                 {/* Groups Grid */}
                 {groupsQuery.isLoading ? (
-                  <div className="flex h-48 items-center justify-center">
-                    <Loader2 className="size-6 animate-spin text-muted-foreground" />
-                  </div>
+                  <ListLoading rows={4} />
                 ) : groups.length === 0 ? (
                   <EmptyState
                     icon={Layers}
@@ -729,9 +726,7 @@ function AddAnimalsToGroupDialog({
 
           <div className="max-h-64 overflow-y-auto rounded-xl border border-border">
             {allCattleQuery.isLoading ? (
-              <div className="flex h-32 items-center justify-center">
-                <Loader2 className="size-5 animate-spin text-muted-foreground" />
-              </div>
+              <ListLoading rows={3} />
             ) : availableCattle.length === 0 ? (
               <div className="py-8 text-center text-xs text-muted-foreground">
                 {allCattle.length > 0 ? t("allAnimalsAlreadyInGroup") : "No animals found."}

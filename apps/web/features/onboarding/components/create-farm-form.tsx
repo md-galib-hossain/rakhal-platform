@@ -10,6 +10,7 @@ import { Checkbox } from "@rakhal/ui/ui/checkbox";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { useCreateFarm } from "../hooks/use-create-farm";
 import { createFarmSchema, type CreateFarmInput } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** First-login onboarding Step 1: shown when `loginWithBackend` returns `"no-farms"` (see
  * `features/auth/components/login-form.tsx`). Creates the user's first farm and escalates the
@@ -83,7 +84,8 @@ export function CreateFarmForm() {
         </div>
 
         <Button type="submit" disabled={createFarm.isPending} className="h-[52px] w-full rounded-xl">
-          {createFarm.isPending ? t("submitting") : t("submit")}
+          {createFarm.isPending ? <Spinner /> : null}
+          {t("submit")}
         </Button>
       </div>
     </form>

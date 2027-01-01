@@ -5,6 +5,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { ActionDialog } from "@/components/directory/action-dialog";
 import { createFlagAction, saveSettingAction, toggleFlagAction } from "@/lib/actions/ops";
 import { initialActionState } from "@/lib/actions/support-state";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const field = "w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
 
@@ -77,7 +78,8 @@ export function CreateFlagForm() {
         <FieldError message={state.errors?.reason} />
       </div>
       <Button type="submit" disabled={pending}>
-        {pending ? "Creating..." : "Create flag (off)"}
+        {pending ? <Spinner /> : null}
+        Create flag (off)
       </Button>
     </form>
   );
@@ -113,7 +115,8 @@ export function SaveSettingForm() {
       </div>
       <p className="text-xs text-muted-foreground">Not for credentials: keys that look like secrets are refused.</p>
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving..." : "Save setting"}
+        {pending ? <Spinner /> : null}
+        Save setting
       </Button>
     </form>
   );

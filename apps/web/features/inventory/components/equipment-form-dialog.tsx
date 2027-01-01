@@ -17,6 +17,7 @@ import { UnitPicker } from "./unit-picker";
 import { useCreateEquipment, useUpdateEquipment } from "../hooks/use-inventory";
 import { equipmentFormSchema, type EquipmentFormInput } from "../schemas";
 import type { CreateEquipmentPayload, Equipment, UpdateEquipmentPayload } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const EQUIPMENT_TYPES = ["EQUIPMENT", "MACHINERY", "TOOL", "SUPPLY", "OTHER"] as const;
 
@@ -248,7 +249,8 @@ function EquipmentFormDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={pending}>
-            {pending ? "…" : isEdit ? t("save") : t("add")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("add")}
           </Button>
         </div>
       </form>

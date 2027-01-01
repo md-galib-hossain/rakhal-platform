@@ -11,6 +11,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { useResetPassword } from "../hooks/use-reset-password";
 import { resetPasswordFormSchema, type ResetPasswordFormInput } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function ResetPasswordForm({ token }: { token: string | undefined }) {
   const resetPassword = useResetPassword();
@@ -100,7 +101,8 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
         </div>
 
         <Button type="submit" disabled={resetPassword.isPending} className="h-[52px] w-full rounded-xl">
-          {resetPassword.isPending ? t("resetPassword.submitting") : t("resetPassword.submit")}
+          {resetPassword.isPending ? <Spinner /> : null}
+          {t("resetPassword.submit")}
         </Button>
       </div>
     </form>

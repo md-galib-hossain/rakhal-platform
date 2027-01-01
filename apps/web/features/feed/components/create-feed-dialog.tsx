@@ -37,6 +37,7 @@ import type {
   FeedTargetType,
   UpdateFeedConcentrationPayload,
 } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -635,7 +636,8 @@ function CreateFeedDialogBody({
               className="h-[52px] flex-1 rounded-xl"
               disabled={createConcentration.isPending || updateConcentration.isPending || items.length === 0}
             >
-              {createConcentration.isPending || updateConcentration.isPending ? "…" : t(isEdit ? "saveFeedEdit" : "saveFeed")}
+              {createConcentration.isPending || updateConcentration.isPending ? <Spinner /> : null}
+              {t(isEdit ? "saveFeedEdit" : "saveFeed")}
             </Button>
           )}
         </div>

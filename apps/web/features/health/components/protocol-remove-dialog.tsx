@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Textarea } from "@rakhal/ui/ui/textarea";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@rakhal/ui/ui/sheet";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export type RemoveMode = "stop" | "cancel";
 
@@ -100,7 +101,8 @@ export function ProtocolRemoveDialog({
             {t("back")}
           </Button>
           <Button type="button" variant={mode === "cancel" ? "destructive" : "primary"} className="h-12 flex-1" onClick={confirm} disabled={pending}>
-            {pending ? "…" : mode === "cancel" ? t("confirmCancel") : t("confirmStop")}
+            {pending ? <Spinner /> : null}
+            {mode === "cancel" ? t("confirmCancel") : t("confirmStop")}
           </Button>
         </div>
       </SheetContent>

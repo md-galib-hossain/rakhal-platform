@@ -6,6 +6,7 @@ import { updateFeedbackAction } from "@/lib/actions/feedback";
 import { FEEDBACK_STATUSES } from "@/lib/actions/feedback-request";
 import { initialActionState, type ActionState } from "@/lib/actions/support-state";
 import { humanizeEnum } from "@/lib/format";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const field = "w-full rounded-md border border-input bg-card px-3 py-2 text-sm";
 
@@ -66,7 +67,8 @@ export function FeedbackForm({ id, status, adminNote }: { id: string; status: st
       </div>
       <p className="text-xs text-muted-foreground">A new status or a reply notifies the user.</p>
       <Button type="submit" disabled={pending}>
-        {pending ? "Saving..." : "Save"}
+        {pending ? <Spinner /> : null}
+        Save
       </Button>
     </form>
   );

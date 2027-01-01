@@ -13,6 +13,7 @@ import { MoneyInput } from "@rakhal/ui/shared/money-input";
 import { useCreateBuyer } from "../hooks/use-buyers";
 import { quickAddBuyerSchema, type QuickAddBuyerInput } from "../schemas";
 import type { Buyer } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Same `setValueAs` adapter the other plain-`register()` number fields use: empty string becomes
  * `undefined` (not `NaN`), so the optional-number zod check passes on an untouched field. */
@@ -131,7 +132,8 @@ function QuickAddBuyerBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={createBuyer.isPending}>
-            {createBuyer.isPending ? t("saving") : t("save")}
+            {createBuyer.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </div>
       </form>

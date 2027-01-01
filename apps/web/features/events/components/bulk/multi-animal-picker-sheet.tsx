@@ -16,6 +16,7 @@ import { useAnimalGroups, useCattleInfiniteList, useSheds } from "@/features/cat
 import type { AnimalCategory, CattleListFilters, CattleListItem } from "@/features/cattle/types";
 
 import { EventsFilterSelect } from "../events-filter-select";
+import { ListLoading } from "@/components/shared/loading-states";
 
 const CATEGORIES: AnimalCategory[] = ["COW", "HEIFER", "CALF", "BULL", "STEER"];
 const SMART_STATUS_FILTERS = ["all", "sick", "inseminated", "pregnant", "milking", "open", "calves"] as const;
@@ -244,10 +245,7 @@ export function MultiAnimalPickerSheet({ open, onOpenChange, onConfirm }: MultiA
 
         <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto py-3">
           {list.isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-              {t("loading")}
-            </div>
+            <ListLoading rows={6} />
           ) : list.isError ? (
             <div className="flex flex-col items-center gap-2 py-8 text-center">
               <p className="text-sm text-destructive">{t("error")}</p>

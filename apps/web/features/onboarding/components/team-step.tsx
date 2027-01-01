@@ -13,6 +13,7 @@ import { Badge } from "@rakhal/ui/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { useInviteTeamMember } from "../hooks/use-invite-team-member";
 import { inviteTeamMemberSchema, type InviteTeamMemberInput } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Wizard Step 4 (PRD §5.1 Step 5) — invite by email (no SMS provider wired yet, same gap
  * `InviteTeamMemberDto`'s own doc comment flags), assign Manager/Worker. This is the wizard's
@@ -73,7 +74,8 @@ export function TeamStep({ onFinish, isFinishing }: { onFinish: () => void; isFi
         </div>
 
         <Button type="submit" variant="outline" className="self-start" disabled={invite.isPending}>
-          {invite.isPending ? t("inviting") : t("sendInvite")}
+          {invite.isPending ? <Spinner /> : null}
+          {t("sendInvite")}
         </Button>
       </form>
 
@@ -89,7 +91,8 @@ export function TeamStep({ onFinish, isFinishing }: { onFinish: () => void; isFi
 
       <div className="flex items-center justify-end border-t border-border pt-4">
         <Button type="button" onClick={onFinish} disabled={isFinishing}>
-          {isFinishing ? t("finishing") : t("finish")}
+          {isFinishing ? <Spinner /> : null}
+          {t("finish")}
         </Button>
       </div>
     </div>

@@ -26,6 +26,7 @@ import { useSubscription } from "../../hooks/use-subscription";
 import { checkoutSchema, profileCompletionSchema, type CheckoutFormValues, type ProfileCompletionFormValues } from "../../schemas";
 import type { BillingPeriod, PreviewCheckoutResult, PublicPlan } from "../../types";
 import { activePlanId, priceFor } from "./plan-utils";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 interface PanelProps {
   planId: string;
@@ -362,7 +363,8 @@ function CouponForm({
             onClick={() => void onApplyCoupon()}
             disabled={!couponCode.trim() || previewCheckout.isPending}
           >
-            {previewCheckout.isPending ? t("coupon.applying") : t("coupon.apply")}
+            {previewCheckout.isPending ? <Spinner /> : null}
+            {t("coupon.apply")}
           </Button>
         </div>
         {previewError ? <p role="alert" className="text-xs text-destructive-text">{previewError}</p> : null}

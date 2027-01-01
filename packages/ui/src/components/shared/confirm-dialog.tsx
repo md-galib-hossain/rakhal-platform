@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowRightToLine } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../ui/sheet";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -65,7 +66,8 @@ export function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button variant={variant} className="h-12 flex-1" onClick={handleConfirm} disabled={pending}>
-            {pending ? "…" : confirmLabel}
+            {pending ? <Spinner /> : null}
+            {confirmLabel}
           </Button>
         </div>
       </SheetContent>
