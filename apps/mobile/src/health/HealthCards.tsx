@@ -45,7 +45,7 @@ export function HealthCards({ summary, onHealthy, onSick, onDue, onHeld }: Healt
         borderColor: warn ? colors.warningText : colors.border,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: tokens.spacing.xs }}>
         {warn ? <Glyph name="exclamation" size={16} color="warningText" /> : null}
         <Text role="title" weight="semibold" color={warn ? 'warningText' : undefined}>
           {value}

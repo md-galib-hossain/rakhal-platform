@@ -50,6 +50,9 @@ export function HerdHealthSheet({ visible, onClose }: { visible: boolean; onClos
           <InfoLine label={t('health.herd.recovered')} value={count(data.month.recovered)} />
           <InfoLine label={t('health.herd.deaths')} value={count(data.month.deaths)} />
           <InfoLine label={t('health.herd.cost')} value={format.moneySafe(Math.round(data.month.cost))} />
+          <Text role="title" weight="semibold" accessibilityRole="header">
+            {t('health.herd.overall')}
+          </Text>
           <InfoLine label={t('health.kpi.healthy')} value={`${count(data.healthyPct)}% (${count(data.healthy)}/${count(data.total)})`} testID="health-herd-healthy" />
           <InfoLine label={t('health.kpi.medicine')} value={format.moneySafe(Math.round(data.medicineExpense))} testID="health-herd-medicine" />
         </>
