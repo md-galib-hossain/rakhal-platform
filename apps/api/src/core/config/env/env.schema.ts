@@ -268,6 +268,10 @@ export const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_BOT_USERNAME: z.string().optional(),
   TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
+  /** Chat id of the team's private group; new support tickets are announced there. */
+  TELEGRAM_ADMIN_CHAT_ID: z.string().optional(),
+  /** Admin panel origin, linked from that announcement. */
+  ADMIN_APP_URL: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

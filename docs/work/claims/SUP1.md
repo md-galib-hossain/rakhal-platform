@@ -12,7 +12,8 @@ paths:
   - apps/api/src/core/config/env/env.schema.ts
   - apps/api/src/core/config/env/telegram.config.ts
   - apps/api/test/support-feedback.e2e-spec.ts
-  - .env.example
+  - .env.api.example
+  - .env.docker.example
   - docs/operations/release-security.md
 shared: []
 depends_on: []
