@@ -42,6 +42,7 @@ import {
 import { inviteTeamMemberSchema, type InviteTeamMemberInput } from "../schemas";
 import type { TeamRow } from "../types";
 import { SettingsCard, SettingsSection, SettingsSkeleton } from "./settings-ui";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Settings → Team & roles: members and pending invites, then the roles. */
 export function TeamSettingsView() {
@@ -307,7 +308,8 @@ function InviteDialog({
           />
           <SheetFooter className="border-t border-dashed border-border pt-4">
             <Button type="submit" disabled={invite.isPending}>
-              {invite.isPending ? t("submitting") : t("submit")}
+              {invite.isPending ? <Spinner /> : null}
+              {t("submit")}
             </Button>
           </SheetFooter>
         </form>

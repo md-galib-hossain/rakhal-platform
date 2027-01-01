@@ -20,6 +20,7 @@ import { Textarea } from "@rakhal/ui/ui/textarea";
 import { useReviewAnomaly } from "../hooks/use-milk";
 import { reviewAnomalySchema, type ReviewAnomalyFormInput } from "../schemas";
 import type { MilkAnomaly } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Backend's `ReviewAnomalyDto.action` is a free-text string (no enum) — offered as quick presets
  * plus a free-text fallback, matching the DTO's real shape rather than inventing a closed enum. */
@@ -81,7 +82,8 @@ export function ReviewAnomalyDialog({
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={reviewAnomaly.isPending}>
-              {reviewAnomaly.isPending ? t("saving") : t("markReviewed")}
+              {reviewAnomaly.isPending ? <Spinner /> : null}
+              {t("markReviewed")}
             </Button>
           </SheetFooter>
         </form>

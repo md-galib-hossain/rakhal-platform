@@ -149,7 +149,6 @@ export function FollowUpRulesView() {
               dirty={updates.length > 0}
               pending={update.isPending}
               saveLabel={t("save")}
-              savingLabel={t("saving")}
               onDiscard={() => setEdits({})}
               onSave={() => void save()}
             />

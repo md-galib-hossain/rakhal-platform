@@ -1,8 +1,8 @@
 "use client"; // IntersectionObserver sentinel + live-region status
 
 import { useEffect, useRef } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@rakhal/ui/ui/button";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Bottom-of-list trigger, same behaviour as the consumer app's footer: an IntersectionObserver sentinel
@@ -43,7 +43,7 @@ export function InfiniteFooter({
   }, [armed]);
 
   const status = isFetchingNextPage
-    ? "Loading more..."
+    ? <span className="sr-only">Loading more</span>
     : isError
       ? "Could not load more."
       : !hasNextPage && loadedCount > 0
@@ -54,7 +54,7 @@ export function InfiniteFooter({
     <div className="flex flex-col items-center gap-2 py-2">
       <div ref={sentinelRef} aria-hidden className="h-px w-full shrink-0" />
       <p role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-muted-foreground">
-        {isFetchingNextPage ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+        {isFetchingNextPage ? <Spinner className="size-3.5" /> : null}
         {status}
       </p>
       {hasNextPage && !isFetchingNextPage ? (

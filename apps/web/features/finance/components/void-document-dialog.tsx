@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ApiError } from "@/lib/api/errors";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { Button } from "@rakhal/ui/ui/button";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export type VoidDocumentVariant = "cancel" | "refund" | "void";
 
@@ -58,7 +59,8 @@ export function VoidDocumentDialog({
             {t("cancelButton")}
           </Button>
           <Button variant="destructive" onClick={handleConfirm} disabled={pending}>
-            {pending ? "…" : t(`${variant}.confirm`)}
+            {pending ? <Spinner /> : null}
+            {t(`${variant}.confirm`)}
           </Button>
         </SheetFooter>
       </SheetContent>

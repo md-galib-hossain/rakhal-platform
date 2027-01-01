@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem } from "@rakhal/ui/ui/select";
 import { useCreateMilkTank, useShedsForMilkTank, useUpdateMilkTank } from "../hooks/use-inventory";
 import { milkTankFormSchema, type MilkTankFormInput } from "../schemas";
 import type { CreateMilkTankPayload, MilkTank, MilkTankType, UpdateMilkTankPayload } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -410,7 +411,8 @@ function MilkTankFormDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-[52px] flex-1 rounded-xl" disabled={pending}>
-            {pending ? "…" : isEdit ? t("save") : t("add")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("add")}
           </Button>
         </div>
       </form>

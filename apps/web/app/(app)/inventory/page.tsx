@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { PageCard } from "@rakhal/ui/shared/page-card";
 import { InventoryView } from "@/features/inventory/components/inventory-view";
+import { PageLoader } from "@/components/shared/loading-states";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("nav");
@@ -16,7 +17,7 @@ export default async function InventoryPage() {
   const t = await getTranslations("nav");
   return (
     <PageCard title={t("inventory")}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageLoader />}>
         <InventoryView />
       </Suspense>
     </PageCard>

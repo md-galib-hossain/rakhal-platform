@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronsUpDown, Loader2, Plus, Sparkles } from "lucide-react";
+import { Check, ChevronsUpDown, Plus, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Chip } from "@rakhal/ui/ui/chip";
@@ -18,6 +18,7 @@ import type { FeedClass, FeedItem } from "@/features/inventory/types";
 import { FEED_CLASS_ORDER, groupItemsByClass, isConcentrateMix, mergeSelectedItems } from "../lib/item-picker-model";
 import { effectiveFromItem } from "../lib/recipe-line";
 import { FeedItemStockBadge } from "./feed-item-stock-badge";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * The ONE item picker for the Concentrate Mixer, TMR, Feed Formulator and "Feed Today" extra lines
@@ -121,10 +122,7 @@ export function InventoryItemPicker({
               {groups.length === 0 ? (
                 <CommandEmpty>
                   {query.isLoading || settling ? (
-                    <span role="status" className="inline-flex items-center gap-2">
-                      <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-                      {t("searchingItems")}
-                    </span>
+                    <ListLoading />
                   ) : query.isError ? (
                     t("itemsLoadError")
                   ) : (

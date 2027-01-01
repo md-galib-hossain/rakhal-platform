@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@rakhal/ui/ui/button";
 import { qk } from "@/lib/query/keys";
 import { subscriptionApi } from "../../api";
 import { USABLE_STATUSES } from "./plan-utils";
+import { LogoLoader } from "@rakhal/ui/shared/logo-loader";
 
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 30_000;
@@ -70,7 +71,7 @@ export function ReturnStatusPanel({ gatewayStatus, onBack }: { gatewayStatus: st
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-8 text-center">
       {outcome === "polling" ? (
-        <Loader2 className="size-10 animate-spin text-primary" aria-hidden />
+        <LogoLoader className="min-h-0 w-auto" />
       ) : outcome === "success" ? (
         <CheckCircle2 className="size-10 text-success" aria-hidden />
       ) : (

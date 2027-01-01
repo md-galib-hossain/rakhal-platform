@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCreateProtocol, useProtocol, useUpdateProtocol } from "../../hooks/use-reproduction";
 import { protocolFormSchema, reproStepTypeEnum, type ProtocolFormInput } from "../../schemas";
 import type { CreateProtocolPayload, ProtocolDetail } from "../../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const STEP_TYPES = reproStepTypeEnum.options;
 
@@ -275,7 +276,8 @@ function ProtocolFormDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={pending}>
-            {pending ? "…" : isEdit ? t("saveChanges") : t("create")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("saveChanges") : t("create")}
           </Button>
         </div>
       </form>

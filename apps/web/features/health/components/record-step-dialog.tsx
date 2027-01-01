@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import { Button } from "@rakhal/ui/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@rakhal/ui/ui/dialog";
 import { useRecordRoundStep } from "../hooks/use-health";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export type RecordStepTarget = { columnKey: string; title: string; count: number };
 
@@ -48,7 +49,8 @@ export function RecordStepDialog({
           </DialogHeader>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
             <Button type="button" className="h-11" disabled={record.isPending} onClick={() => void recordNow()}>
-              {record.isPending ? "…" : t("confirm", { count: target.count })}
+              {record.isPending ? <Spinner /> : null}
+              {t("confirm", { count: target.count })}
             </Button>
             <Button
               type="button"

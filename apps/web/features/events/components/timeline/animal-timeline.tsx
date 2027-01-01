@@ -15,6 +15,7 @@ import { TIMELINE_GROUPS, groupByDay, type TimelineGroup } from "../../timeline-
 import { useRecorderNames } from "./use-recorder-names";
 import { RowActions } from "./row-actions/row-actions";
 import { TimelineRow } from "./timeline-row";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Unified timeline of one animal (RFE-155, 03 §3.2): day groups in event-date order, filter chips (one scrollable row,
@@ -92,7 +93,8 @@ export function AnimalTimeline({ cattleId }: { cattleId: string }) {
             {timeline.isNextPageError ? <p className="text-sm text-destructive">{t("olderError")}</p> : null}
             {timeline.hasNextPage || timeline.isNextPageError ? (
               <Button type="button" variant="outline" className="h-11 self-start" disabled={timeline.isFetchingNextPage} onClick={timeline.fetchNextPage}>
-                {timeline.isFetchingNextPage ? t("loadingOlder") : timeline.isNextPageError ? t("retry") : t("loadOlder")}
+                {timeline.isFetchingNextPage ? <Spinner /> : null}
+                {timeline.isNextPageError ? t("retry") : t("loadOlder")}
               </Button>
             ) : null}
           </>

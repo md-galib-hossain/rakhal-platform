@@ -1,8 +1,8 @@
 "use client"; // IntersectionObserver sentinel + live-region status
 
 import { useEffect, useRef } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { cn } from "../../lib/utils";
 import { useLabels } from "../../lib/labels";
 
@@ -63,7 +63,7 @@ export function InfiniteScrollFooter({
   }, [armed, rootRef, rootMargin]);
 
   const status = isFetchingNextPage
-    ? t.loading
+    ? <span className="sr-only">{t.loading}</span>
     : isError
       ? t.error
       : !hasNextPage && loadedCount > 0
@@ -74,7 +74,7 @@ export function InfiniteScrollFooter({
     <div className={cn("flex flex-col items-center gap-2 py-2", className)}>
       <div ref={sentinelRef} aria-hidden className="h-px w-full shrink-0" />
       <p role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-muted-foreground">
-        {isFetchingNextPage ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+        {isFetchingNextPage ? <Spinner className="size-3.5" /> : null}
         {status}
       </p>
       {hasNextPage && !isFetchingNextPage ? (

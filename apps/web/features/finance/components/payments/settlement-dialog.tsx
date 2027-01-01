@@ -18,6 +18,7 @@ import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/types/payment";
 import { AccountPicker } from "../account-picker";
 import { useSettlePayment } from "../../hooks/use-finance-v2";
 import { settlementSchema, type SettlementInput } from "../../schemas-v2";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export interface SettlementDocument {
   /** Sale id for a receivable, payable id for a payable. */
@@ -152,7 +153,8 @@ function SettlementBody({
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={settlePayment.isPending}>
-              {settlePayment.isPending ? t("saving") : t("submit")}
+              {settlePayment.isPending ? <Spinner /> : null}
+              {t("submit")}
             </Button>
           </SheetFooter>
         </form>

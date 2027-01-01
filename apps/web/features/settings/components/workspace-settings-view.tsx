@@ -159,7 +159,6 @@ export function WorkspaceSettingsView() {
               dirty={isDirty}
               pending={updateFarm.isPending}
               saveLabel={t("save")}
-              savingLabel={t("saving")}
               onDiscard={() => farm.data && form.reset(toFormValues(farm.data))}
             />
           </Can>

@@ -22,6 +22,7 @@ import { InventoryItemPicker } from "./inventory-item-picker";
 import type { FeedItem } from "@/features/inventory/types";
 import { X } from "lucide-react";
 import { distributionLineKey } from "../lib/recipe-line";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 function todayStr() {
   return todayLocalIso();
@@ -335,7 +336,8 @@ function LogDistributionDialogBody({ id, onOpenChange }: { id: string; onOpenCha
             {t("cancel")}
           </Button>
           <Button type="button" className="h-[52px] flex-1 rounded-xl" onClick={handleConfirm} disabled={submitting || !detail.data}>
-            {submitting ? "…" : t("confirm")}
+            {submitting ? <Spinner /> : null}
+            {t("confirm")}
           </Button>
         </div>
       </div>

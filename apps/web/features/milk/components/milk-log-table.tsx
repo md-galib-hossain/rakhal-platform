@@ -24,6 +24,7 @@ import type { MilkTank, MilkTankType as InventoryMilkTankType } from "@/features
 import { useSaveMilkLog, useSubmitMilk, useUpdateMilkSessions } from "../hooks/use-milk";
 import { MILK_SESSIONS } from "../types";
 import type { MilkDisposition, MilkLogRow, MilkSession, MilkSessionKey } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Any of the 4 sessions can be locked/unlocked by the Owner — the backend only requires at
  * least one to stay active, enforced below by disabling the last remaining session's unlock icon. */
@@ -168,7 +169,8 @@ function SessionLockControl({ session, activeSessions }: { session: MilkSession;
       <PopoverContent align="start" className="w-72 space-y-3">
         <p className="text-sm text-foreground">{t("sessionLockedDescription", { session: label })}</p>
         <Button size="sm" disabled={updateSessions.isPending} onClick={handleEnable}>
-          {updateSessions.isPending ? t("enabling") : t("enableSession", { session: label })}
+          {updateSessions.isPending ? <Spinner /> : null}
+          {t("enableSession", { session: label })}
         </Button>
       </PopoverContent>
     </Popover>
@@ -232,7 +234,8 @@ function SessionActiveControl({ session, activeSessions }: { session: MilkSessio
       <PopoverContent align="start" className="w-72 space-y-3">
         <p className="text-sm text-foreground">{t("disableSessionDescription", { session: sessionLabel })}</p>
         <Button size="sm" variant="outline" disabled={updateSessions.isPending} onClick={handleDisable}>
-          {updateSessions.isPending ? t("disabling") : t("disableSession", { session: sessionLabel })}
+          {updateSessions.isPending ? <Spinner /> : null}
+          {t("disableSession", { session: sessionLabel })}
         </Button>
       </PopoverContent>
     </Popover>
@@ -830,10 +833,12 @@ export function MilkLogTable({
       <Can I="milk.log">
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button variant="outline" disabled={isPending} onClick={handleSave}>
-            {saveLog.isPending ? t("saving") : t("save")}
+            {saveLog.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
           <Button disabled={isPending} onClick={handleSubmit}>
-            {submitMilk.isPending ? t("submitting") : t("submit")}
+            {submitMilk.isPending ? <Spinner /> : null}
+            {t("submit")}
           </Button>
         </div>
       </Can>

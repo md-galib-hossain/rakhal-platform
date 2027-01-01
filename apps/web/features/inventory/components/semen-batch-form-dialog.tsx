@@ -18,6 +18,7 @@ import { useCreateSemenBatch, useSemenTanks, useUpdateSemenBatch } from "../hook
 import { placementFieldState, canisterSlotOptions, gobletSlotOptions, slotLabel, type PlacementFieldState, type PlacementPrefix } from "../semen-placement";
 import { semenBatchFormSchema, type SemenBatchFormInput } from "../schemas";
 import type { CreateSemenBatchPayload, SemenBatch, SemenTank } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -445,7 +446,8 @@ function SemenBatchFormDialogBody({ onOpenChange, batch }: { onOpenChange: (open
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-[52px] flex-1 rounded-xl" disabled={pending}>
-            {pending ? "…" : isEdit ? t("save") : t("add")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("add")}
           </Button>
         </div>
       </form>

@@ -14,6 +14,7 @@ import { PurchasePayDialog } from "@/features/purchasing/components/purchase-pay
 import { useSupplierPurchases } from "@/features/purchasing/hooks/use-purchasing";
 import type { PurchaseListRow } from "@/features/purchasing/types";
 import type { SupplierRow } from "../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * Supplier detail — opened by clicking a Suppliers row. Totals and the outstanding balance come from
@@ -91,7 +92,7 @@ export function SupplierDetailSheet({
                 {purchases.isError ? (
                   <ErrorState description={t("loadError")} onRetry={() => void purchases.refetch()} />
                 ) : purchases.isLoading ? (
-                  <p className="text-sm text-muted-foreground">{t("loading")}</p>
+                  <ListLoading />
                 ) : rows.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{t("noPurchases")}</p>
                 ) : (

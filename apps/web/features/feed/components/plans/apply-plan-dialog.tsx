@@ -22,6 +22,7 @@ import type {
   FeedPlanOverlapConflict,
   FeedPlanTarget,
 } from "../../plans-types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Apply an existing plan, or (shortcut) turn a TMR / concentrate card into a one-line plan and apply it —
  * "Apply TMR" / "Apply Concentrate" in the co-founder's words. The program is always a plan underneath. */
@@ -252,7 +253,8 @@ function ApplyBody({
           {t("cancel")}
         </Button>
         <Button onClick={() => void submit()} disabled={pending}>
-          {pending ? "…" : t("apply")}
+          {pending ? <Spinner /> : null}
+          {t("apply")}
         </Button>
       </DialogFooter>
     </>

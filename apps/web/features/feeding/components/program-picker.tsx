@@ -9,6 +9,7 @@ import { useConcentrations } from "../../feed/hooks/use-feed";
 import { useFeedPlansList } from "../../feed/hooks/use-feed-plans";
 import type { ApplyTarget } from "../../feed/components/plans/apply-plan-dialog";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * "Which program?" — one search list over everything that can be applied to a cow: her feed plans (a plan is a group of
@@ -91,7 +92,7 @@ function Body({
     <Command shouldFilter={false}>
       <CommandInput placeholder={t("search")} value={search} onValueChange={onSearchChange} />
       <CommandList className="max-h-72">
-        <CommandEmpty>{plans.isLoading || recipes.isLoading ? "…" : t("none")}</CommandEmpty>
+        {plans.isLoading || recipes.isLoading ? <ListLoading /> : <CommandEmpty>{t("none")}</CommandEmpty>}
         {planItems.length > 0 ? (
           <CommandGroup heading={t("plans")}>
             {planItems.map((p) => (

@@ -15,6 +15,7 @@ import { useMilkAnomalies } from "../hooks/use-milk";
 import type { MilkAnomaly } from "../types";
 import { MilkCard } from "./milk-card";
 import { ReviewAnomalyDialog } from "./review-anomaly-dialog";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Flagged sessions (<70% of the cow's 7-day average, `domain/milk-anomaly.ts#isAnomaly`) — backed
  * by the real `GET /milk/anomalies` (all dates, not scoped to today, since a worker may only spot
@@ -99,7 +100,8 @@ export function MilkAnomaliesPanel() {
       {query.hasNextPage ? (
         <div className="flex justify-center pt-2">
           <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-            {query.isFetchingNextPage ? t("loading") : t("loadMore")}
+            {query.isFetchingNextPage ? <Spinner /> : null}
+            {t("loadMore")}
           </Button>
         </div>
       ) : null}

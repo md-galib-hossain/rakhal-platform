@@ -33,6 +33,7 @@ import { CaseOverviewTab } from "./case-overview-tab";
 import { CaseLogTreatmentTab } from "./case-log-treatment-tab";
 import { CaseHealthUpdateTab } from "./case-health-update-tab";
 import { CaseCloseTab } from "./case-close-tab";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export interface CaseManagementSheetProps {
   caseId: string | null;
@@ -319,9 +320,8 @@ function CaseManagementSheetBody({
             onClick={handleSubmit}
             disabled={pending}
           >
-            {pending
-              ? t("saving")
-              : tab === "closeCase" && outcome === "MORTALITY"
+            {pending ? <Spinner /> : null}
+            {tab === "closeCase" && outcome === "MORTALITY"
                 ? t("closeCase.confirmDisposal")
                 : t("saveUpdate")}
           </Button>

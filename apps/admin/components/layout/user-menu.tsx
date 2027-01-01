@@ -15,6 +15,7 @@ import {
 } from "@rakhal/ui/ui/dropdown-menu";
 import { postJson } from "@/lib/api/browser";
 import { humanizeEnum } from "@/lib/format";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Account menu, topbar-only: same trigger and menu chrome as the consumer app. */
 export function UserMenu({ email, role }: { email: string; role: string }) {
@@ -60,7 +61,7 @@ export function UserMenu({ email, role }: { email: string; role: string }) {
           disabled={pending}
           className="text-destructive focus:text-destructive"
         >
-          <LogOut className="size-4" /> {pending ? "Signing out..." : "Sign out"}
+          {pending ? <Spinner /> : <LogOut className="size-4" />} Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

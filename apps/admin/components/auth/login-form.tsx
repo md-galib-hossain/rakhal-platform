@@ -10,6 +10,7 @@ import { Label } from "@rakhal/ui/ui/label";
 import { postJson } from "@/lib/api/browser";
 import { loginSchema, type LoginInput } from "@/lib/auth/schemas";
 import { FormError } from "./auth-card";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
@@ -71,7 +72,8 @@ export function LoginForm({ next }: { next: string }) {
         </p>
       </div>
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Signing in..." : "Sign in"}
+        {isSubmitting ? <Spinner /> : null}
+        Sign in
       </Button>
     </form>
   );

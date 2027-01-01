@@ -32,6 +32,7 @@ import type {
   FeedCattleHistoryTotals,
 } from "../../feed/types";
 import { todayLocalIso } from "../grid-model";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const todayIso = todayLocalIso;
 
@@ -350,7 +351,8 @@ function VoidEntryDialog({
             {t("voidDialog.cancel")}
           </Button>
           <Button variant="destructive" onClick={handleConfirm} disabled={voidMutation.isPending}>
-            {voidMutation.isPending ? t("voidDialog.voiding") : t("voidDialog.confirm")}
+            {voidMutation.isPending ? <Spinner /> : null}
+            {t("voidDialog.confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

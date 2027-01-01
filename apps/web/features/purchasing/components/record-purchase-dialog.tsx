@@ -34,6 +34,7 @@ import {
   type PurchaseLineFormInput,
 } from "../schemas";
 import type { CreatePurchaseLinePayload, CreatePurchasePayload, PurchasableItemKind, PurchasableItemOption, PurchaseNewItemKind } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const LAST_KIND_KEY = "rakhal.purchase.lastItemKind";
 const ITEM_KINDS: PurchasableItemKind[] = ["MEDICINE", "FEED_ITEM", "EQUIPMENT"];
@@ -381,7 +382,8 @@ function RecordPurchaseDialogBody({ onOpenChange, supplierId }: { onOpenChange: 
             {t("cancel")}
           </Button>
           <Button type="submit" size="lg" className="h-12 w-full border border-primary" disabled={createPurchase.isPending}>
-            {createPurchase.isPending ? "…" : t("record")}
+            {createPurchase.isPending ? <Spinner /> : null}
+            {t("record")}
           </Button>
         </div>
       </form>

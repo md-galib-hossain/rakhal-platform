@@ -17,6 +17,7 @@ import { Label } from "@rakhal/ui/ui/label";
 import { Input } from "@rakhal/ui/ui/input";
 import { useSkipTask } from "../hooks/use-health";
 import type { HealthTask } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** `POST /health/tasks/:id/skip` (`healthcare.update`) — small reason-prompt, matches
  * `cattle-archive-dialog.tsx`'s "custom Dialog for one extra field" pattern rather than the generic
@@ -65,7 +66,8 @@ export function SkipTaskDialog({
               {t("cancel")}
             </Button>
             <Button variant="destructive" onClick={handleConfirm} disabled={skipTask.isPending}>
-              {skipTask.isPending ? "…" : t("confirm")}
+              {skipTask.isPending ? <Spinner /> : null}
+              {t("confirm")}
             </Button>
           </SheetFooter>
         </SheetContent>

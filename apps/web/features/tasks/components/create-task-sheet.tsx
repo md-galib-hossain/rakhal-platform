@@ -22,6 +22,8 @@ import { createTaskSchema, type CreateTaskFormInput } from "../schemas";
 import { CATEGORY_ORDER } from "../task-style";
 import { AssigneePicker } from "./assignee-picker";
 import type { CreateTaskPayload, TaskPriority } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { Skeleton } from "@rakhal/ui/ui/skeleton";
 
 const PRIORITIES: TaskPriority[] = ["HIGH", "MEDIUM", "LOW"];
 const RECURRENCE_TYPES = ["DAILY", "WEEKLY", "MONTHLY"] as const;
@@ -246,7 +248,7 @@ function CreateTaskSheetBody({
               <p className="text-xs font-medium text-foreground">{t("targetCows")}</p>
               <span className="flex w-fit items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-bold text-foreground">
                 <Tag className="size-3" aria-hidden />
-                {defaultCattle ? `${defaultCattle.tagNumber}${defaultCattle.name ? ` — ${defaultCattle.name}` : ""}` : "…"}
+                {defaultCattle ? `${defaultCattle.tagNumber}${defaultCattle.name ? ` — ${defaultCattle.name}` : ""}` : <Skeleton className="h-3 w-16 bg-border" />}
               </span>
             </div>
           ) : (
@@ -327,7 +329,8 @@ function CreateTaskSheetBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-[52px] flex-1 rounded-xl" disabled={createTask.isPending}>
-            {createTask.isPending ? "…" : t("create")}
+            {createTask.isPending ? <Spinner /> : null}
+            {t("create")}
           </Button>
         </div>
       </form>

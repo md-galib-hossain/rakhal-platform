@@ -9,6 +9,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useSuppliers } from "@/features/settings/hooks/use-workspace";
 import { QuickAddSupplierSheet } from "@/features/suppliers/components/quick-add-supplier-sheet";
 import { useCanAddSupplier } from "@/features/suppliers/hooks";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * RAKHAL-391 (MILESTONE 22) — `Supplier` search-select for the Record Purchase modal's now-required
@@ -66,7 +67,7 @@ export function SupplierPicker({
           <Command shouldFilter={false}>
             <CommandInput placeholder={t("searchSupplier")} value={search} onValueChange={setSearch} />
             <CommandList>
-              <CommandEmpty>{isLoading ? t("loading") : t("noSuppliersFound")}</CommandEmpty>
+              {isLoading ? <ListLoading /> : <CommandEmpty>{t("noSuppliersFound")}</CommandEmpty>}
               <CommandGroup>
                 {filtered.map((supplier) => (
                   <CommandItem

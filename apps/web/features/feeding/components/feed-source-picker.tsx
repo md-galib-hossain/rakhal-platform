@@ -16,6 +16,7 @@ import type { FeedItem } from "@/features/inventory/types";
 import type { FeedPlan } from "@/features/feed/plans-types";
 import { sourceKey, type RowLine, type RowSource } from "../grid-model";
 import { TruncatedText } from "@rakhal/ui/shared/truncated-text";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface PreparedOption {
   id: string;
@@ -353,7 +354,7 @@ function PickerBody({
         <CommandList className="h-[280px] overflow-y-auto p-1">
           {isEmpty ? (
             <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-              {feedItemsQuery.isLoading || feedPlansQuery.isLoading ? "…" : t("noItemsFound")}
+              {feedItemsQuery.isLoading || feedPlansQuery.isLoading ? <ListLoading /> : t("noItemsFound")}
             </CommandEmpty>
           ) : null}
 

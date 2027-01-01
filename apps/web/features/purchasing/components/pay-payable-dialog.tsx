@@ -18,6 +18,7 @@ import { PaymentMethodPicker } from "@/components/shared/payment-method-picker";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/types/payment";
 import { useIdempotencyKey } from "../hooks/use-idempotency-key";
 import { usePayPayable } from "../hooks/use-purchasing";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const payFormSchema = z.object({
   amount: z.number().positive(),
@@ -149,7 +150,8 @@ function PayPayableBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={pay.isPending}>
-            {pay.isPending ? t("saving") : t("submit")}
+            {pay.isPending ? <Spinner /> : null}
+            {t("submit")}
           </Button>
         </div>
       </form>

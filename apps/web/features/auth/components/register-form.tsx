@@ -16,6 +16,7 @@ import { registerSchema, type RegisterInput } from "../schemas";
 import type { FarmOption } from "../types";
 import { FarmPicker } from "./farm-picker";
 import { GoogleButton } from "./google-button";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -134,7 +135,8 @@ export function RegisterForm() {
 
         <div className="flex w-full flex-col items-center gap-4">
           <Button type="submit" disabled={register.isPending || google.isPending} className="h-[52px] w-full rounded-xl">
-            {register.isPending ? t("register.submitting") : t("register.submit")}
+            {register.isPending ? <Spinner /> : null}
+            {t("register.submit")}
           </Button>
           <GoogleButton onCredential={onGoogle} />
         </div>

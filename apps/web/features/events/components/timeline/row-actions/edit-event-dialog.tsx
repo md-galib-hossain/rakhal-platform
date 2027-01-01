@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api/errors";
 import { todayLocalIso } from "@/lib/local-date";
 import { useEditEvent } from "../../../hooks/use-record-event";
 import type { TimelineEvent } from "../../../timeline-model";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** `YYYY-MM-DD` of an instant in the farmer's own day. */
 function localDay(iso: string): string {
@@ -105,7 +106,8 @@ export function EditEventDialog({
             {t("cancel")}
           </Button>
           <Button type="button" className="h-11" disabled={edit.isPending} onClick={submit}>
-            {edit.isPending ? t("saving") : t("save")}
+            {edit.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </DialogFooter>
       </DialogContent>

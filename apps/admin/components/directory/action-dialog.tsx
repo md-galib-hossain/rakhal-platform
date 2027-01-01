@@ -6,6 +6,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { runSupportAction } from "@/lib/actions/support";
 import { initialActionState, type ActionState } from "@/lib/actions/support-state";
 import type { SupportActionKind } from "@/lib/actions/support-request";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Confirmation dialog for a high-impact support action. The admin must give a written reason and type the
@@ -140,7 +141,8 @@ export function ActionDialog({
                   Cancel
                 </Button>
                 <Button type="submit" variant={danger ? "destructive" : "primary"} disabled={!matches || pending}>
-                  {pending ? "Working..." : submitLabel}
+                  {pending ? <Spinner /> : null}
+                  {submitLabel}
                 </Button>
               </div>
             </>

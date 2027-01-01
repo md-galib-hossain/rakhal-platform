@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Loader2, Package, Plus, Wheat } from "lucide-react";
+import { Check, Package, Plus, Wheat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@rakhal/ui/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rakhal/ui/ui/popover";
@@ -17,6 +17,7 @@ import { useConcentrations } from "../../hooks/use-feed";
 import { FeedItemStockBadge } from "../feed-item-stock-badge";
 import type { FeedItem } from "@/features/inventory/types";
 import type { FeedConcentrationSummary } from "../../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface PlanLineLike {
   lineType: "FEED_ITEM" | "PREPARED";
@@ -172,10 +173,7 @@ export function PlanUnifiedItemPicker({
             {showInventory && filteredInventoryItems.length === 0 && showRecipes && filteredRecipes.length === 0 ? (
               <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
                 {feedItemsQuery.isLoading || settling ? (
-                  <span role="status" className="inline-flex items-center gap-2">
-                    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-                    {t("searchingItems")}
-                  </span>
+                  <ListLoading />
                 ) : feedItemsQuery.isError ? (
                   t("itemsLoadError")
                 ) : (

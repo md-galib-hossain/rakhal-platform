@@ -13,6 +13,7 @@ import { Can } from "@/lib/auth/permissions";
 import { usePayablePayments, usePurchase } from "../hooks/use-purchasing";
 import { paymentDisplay, type PaymentDisplay } from "../payment-display";
 import type { PurchaseLine, PurchaseListRow } from "../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 const VARIANT_BY_STATUS: Record<PaymentDisplay, "warning" | "success" | "destructive"> = {
   UNPAID: "warning",
@@ -147,7 +148,7 @@ export function PurchaseDetailSheet({
               {detail.isError ? (
                 <ErrorState description={t("loadError")} onRetry={() => void detail.refetch()} />
               ) : detail.isLoading ? (
-                <p className="text-sm text-muted-foreground">{t("loading")}</p>
+                <ListLoading />
               ) : (
                 <div className="flex flex-col divide-y divide-border rounded-xl border border-border">
                   {(detail.data?.lines ?? []).map((line) => (
@@ -160,11 +161,11 @@ export function PurchaseDetailSheet({
             <section className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-foreground">{t("payments")}</h3>
               {!payableId ? (
-                <p className="text-sm text-muted-foreground">{detail.isLoading ? t("loading") : t("paidAtCreation")}</p>
+                detail.isLoading ? <ListLoading rows={1} /> : <p className="text-sm text-muted-foreground">{t("paidAtCreation")}</p>
               ) : history.isError ? (
                 <ErrorState description={t("loadError")} onRetry={() => void history.refetch()} />
               ) : history.isLoading ? (
-                <p className="text-sm text-muted-foreground">{t("loading")}</p>
+                <ListLoading />
               ) : (history.data ?? []).length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("noPayments")}</p>
               ) : (

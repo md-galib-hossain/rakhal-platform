@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@rakhal/ui/ui/button";
 import { sendDirectUserMessage } from "@/lib/actions/communication";
 import { initialActionState } from "@/lib/actions/support-state";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function SendMessageDialog({
   userId,
@@ -190,7 +191,8 @@ export function SendMessageDialog({
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={pending}>
-              {pending ? "Sending..." : "Dispatch Notification"}
+              {pending ? <Spinner /> : null}
+              Dispatch Notification
             </Button>
           </div>
         </form>

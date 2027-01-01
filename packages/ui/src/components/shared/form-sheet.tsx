@@ -2,6 +2,7 @@ import { ArrowRightToLine } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../ui/sheet";
 import { Button } from "../ui/button";
 import { cn } from "../../lib/utils";
+import { Spinner } from "../ui/spinner";
 
 export interface FormSheetProps {
   open: boolean;
@@ -81,7 +82,8 @@ export function FormSheet({
                 {cancelLabel}
               </Button>
               <Button type="submit" className="h-12 flex-1" disabled={pending}>
-                {pending ? "…" : submitLabel}
+                {pending ? <Spinner /> : null}
+                {submitLabel}
               </Button>
             </div>
           )}

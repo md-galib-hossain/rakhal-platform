@@ -19,6 +19,7 @@ import { CATEGORY_ORDER } from "../task-style";
 import { editedDueAt, localDateOf } from "../due-date";
 import { AssigneePicker } from "./assignee-picker";
 import type { Task, TaskPriority, UpdateTaskPayload } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const PRIORITIES: TaskPriority[] = ["HIGH", "MEDIUM", "LOW"];
 
@@ -245,7 +246,8 @@ function EditTaskSheetBody({
             {tCreate("cancel")}
           </Button>
           <Button type="submit" className="h-[52px] flex-1 rounded-xl" disabled={updateTask.isPending}>
-            {updateTask.isPending ? "…" : t("save")}
+            {updateTask.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </div>
       </form>

@@ -11,6 +11,8 @@ import { Label } from "@rakhal/ui/ui/label";
 import { postJson } from "@/lib/api/browser";
 import { codeSchema, type CodeInput } from "@/lib/auth/schemas";
 import { FormError } from "./auth-card";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { ListSkeleton } from "@rakhal/ui/shared/list-skeleton";
 
 interface Enrolment {
   secret: string;
@@ -57,7 +59,7 @@ export function Setup2faForm() {
   });
 
   if (loadError) return <FormError message={loadError} />;
-  if (!enrolment) return <p className="text-sm text-muted-foreground">Preparing your authenticator setup...</p>;
+  if (!enrolment) return <ListSkeleton label="Preparing your authenticator setup" rows={4} className="p-0" />;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -86,7 +88,8 @@ export function Setup2faForm() {
         />
       </div>
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Verifying..." : "Turn on 2FA"}
+        {isSubmitting ? <Spinner /> : null}
+        Turn on 2FA
       </Button>
     </form>
   );

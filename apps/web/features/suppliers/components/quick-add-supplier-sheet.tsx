@@ -14,6 +14,7 @@ import { useCreateSupplier } from "@/features/settings/hooks/use-workspace-mutat
 import { supplierFormSchema } from "@/features/settings/schemas";
 import type { Supplier } from "@/features/settings/types";
 import { useInvalidateSuppliersV2 } from "../hooks";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const quickSupplierSchema = supplierFormSchema.pick({ name: true, phone: true });
 type QuickSupplierInput = z.infer<typeof quickSupplierSchema>;
@@ -113,7 +114,8 @@ function QuickAddSupplierBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={createSupplier.isPending}>
-            {createSupplier.isPending ? t("saving") : t("save")}
+            {createSupplier.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </div>
       </form>

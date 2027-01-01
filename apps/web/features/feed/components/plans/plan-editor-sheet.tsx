@@ -27,6 +27,7 @@ import { PlanMixtureTable } from "./plan-mixture-table";
 import type { FeedItem } from "@/features/inventory/types";
 import type { FeedConcentrationSummary } from "../../types";
 import type { CreateFeedPlanPayload, FeedPlanLineInput, PreviewFitPayload, UpdateFeedPlanPayload } from "../../plans-types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -521,7 +522,8 @@ function PlanEditorDialogBody({
                 className="h-[52px] flex-1 rounded-xl"
                 disabled={createPlan.isPending || updatePlan.isPending || lines.length === 0}
               >
-                {createPlan.isPending || updatePlan.isPending ? "…" : tEditor("save")}
+                {createPlan.isPending || updatePlan.isPending ? <Spinner /> : null}
+                {tEditor("save")}
               </Button>
             )}
           </div>

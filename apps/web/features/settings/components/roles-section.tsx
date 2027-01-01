@@ -38,6 +38,7 @@ import { createRoleFormSchema, type CreateRoleFormInput } from "../schemas";
 import type { PermissionCatalogueEntry, RoleOption } from "../types";
 import { matrixToKeys, PermissionMatrixEditor } from "./permission-matrix-editor";
 import { SettingsCard, SettingsSection, SettingsSkeleton } from "./settings-ui";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * Roles & Permissions (RFE-101).
@@ -271,7 +272,8 @@ function EditRoleDialogInner({
             {t("cancel")}
           </Button>
           <Button onClick={() => void handleSave()} disabled={update.isPending}>
-            {update.isPending ? t("saving") : t("save")}
+            {update.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -385,7 +387,8 @@ function CreateRoleDialog({
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? t("creating") : t("create")}
+              {create.isPending ? <Spinner /> : null}
+              {t("create")}
             </Button>
           </DialogFooter>
         </form>

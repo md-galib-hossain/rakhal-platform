@@ -11,6 +11,7 @@ import { Button } from "@rakhal/ui/ui/button";
 import { FloatingInput } from "@rakhal/ui/ui/floating-input";
 import { useForgotPassword } from "../hooks/use-forgot-password";
 import { forgotPasswordSchema, type ForgotPasswordInput } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function ForgotPasswordForm() {
   const forgotPassword = useForgotPassword();
@@ -72,7 +73,8 @@ export function ForgotPasswordForm() {
 
         <div className="flex w-full flex-col items-center gap-4">
           <Button type="submit" disabled={forgotPassword.isPending} className="h-[52px] w-full rounded-xl">
-            {forgotPassword.isPending ? t("forgotPassword.submitting") : t("forgotPassword.submit")}
+            {forgotPassword.isPending ? <Spinner /> : null}
+            {t("forgotPassword.submit")}
           </Button>
           <Link href="/login" className="p-1 text-sm font-medium text-primary-hover underline">
             {t("forgotPassword.backToLogin")}

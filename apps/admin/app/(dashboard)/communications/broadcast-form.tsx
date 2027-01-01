@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@rakhal/ui/ui/button";
 import { sendBroadcastMessage } from "@/lib/actions/communication";
 import { initialActionState } from "@/lib/actions/support-state";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function BroadcastForm({
   telegramSubscribers,
@@ -116,11 +117,15 @@ export function BroadcastForm({
 
         <div className="flex items-center justify-end pt-2">
           <Button type="submit" disabled={pending} className="flex items-center gap-2">
-            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="m22 2-7 20-4-9-9-4Z" />
-              <path d="M22 2 11 13" />
-            </svg>
-            <span>{pending ? "Broadcasting..." : "Send Broadcast Now"}</span>
+            {pending ? (
+              <Spinner />
+            ) : (
+              <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="m22 2-7 20-4-9-9-4Z" />
+                <path d="M22 2 11 13" />
+              </svg>
+            )}
+            <span>Send Broadcast Now</span>
           </Button>
         </div>
       </div>

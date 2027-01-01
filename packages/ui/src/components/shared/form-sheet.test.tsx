@@ -35,7 +35,7 @@ describe("FormSheet", () => {
       </FormSheet>,
     );
 
-    const submitButton = screen.getByRole("button", { name: "…" });
+    const submitButton = screen.getByRole("button", { name: "Save" });
     expect(submitButton).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 

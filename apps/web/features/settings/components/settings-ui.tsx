@@ -4,6 +4,7 @@ import { useId } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@rakhal/ui/ui/button";
 import { Skeleton } from "@rakhal/ui/ui/skeleton";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 import { cn } from "@/lib/utils";
 
 /** One settings screen or block: heading + one line of help, an optional action, then cards. */
@@ -84,14 +85,12 @@ export function SaveBar({
   dirty,
   pending,
   saveLabel,
-  savingLabel,
   onDiscard,
   onSave,
 }: {
   dirty: boolean;
   pending: boolean;
   saveLabel: string;
-  savingLabel: string;
   onDiscard: () => void;
   /** Omit inside a `<form>`: the button then submits it. */
   onSave?: () => void;
@@ -114,7 +113,8 @@ export function SaveBar({
           </Button>
         ) : null}
         <Button type={onSave ? "button" : "submit"} size="sm" disabled={!dirty || pending} onClick={onSave}>
-          {pending ? savingLabel : saveLabel}
+          {pending ? <Spinner /> : null}
+          {saveLabel}
         </Button>
       </div>
     </div>

@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Loader2 } from "lucide-react";
 import { CattlePicker } from "@/components/shared/cattle-picker";
 import { FormSheet } from "@rakhal/ui/shared/form-sheet";
 import { useCattleDetail } from "@/features/cattle/hooks/use-cattle";
 import { EventPicker } from "@/features/events/components/event-picker/event-picker";
 import { EventFormPanel } from "@/features/events/components/form/event-form-panel";
 import type { EventKey } from "@/features/events/types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface RecordEventLauncherProps {
   /** Event to record once an animal is chosen; `null` opens EventPicker after picking an animal when `open` is true. */
@@ -52,10 +52,7 @@ export function RecordEventLauncher({ eventKey, open, onClose }: RecordEventLaun
         <div className="flex flex-col gap-3">
           <CattlePicker placeholder={t("chooseAnimal")} value={cattleId} disabled={loading} onValueChange={(id) => setCattleId(id)} />
           {loading ? (
-            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-              {t("loadingAnimal")}
-            </p>
+            <ListLoading className="p-0" />
           ) : null}
         </div>
       </FormSheet>

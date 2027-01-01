@@ -10,6 +10,7 @@ import { Label } from "@rakhal/ui/ui/label";
 import { postJson } from "@/lib/api/browser";
 import { changePasswordSchema, type ChangePasswordInput } from "@/lib/auth/schemas";
 import { FormError } from "./auth-card";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function ChangePasswordForm() {
   const router = useRouter();
@@ -75,7 +76,8 @@ export function ChangePasswordForm() {
         />
       </div>
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Saving..." : "Change password"}
+        {isSubmitting ? <Spinner /> : null}
+        Change password
       </Button>
     </form>
   );

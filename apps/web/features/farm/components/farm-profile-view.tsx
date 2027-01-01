@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api/errors";
 import { useCan } from "@/lib/auth/permissions";
 import { qk } from "@/lib/query/keys";
 import { districtByName } from "../districts";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 type Kind = "logo" | "cover";
 
@@ -180,7 +181,8 @@ function ImageControls({ kind, hasImage }: { kind: Kind; hasImage: boolean }) {
         }}
       />
       <Button variant="outline" disabled={change.isPending} onClick={() => input.current?.click()}>
-        {change.isPending ? t("uploading") : label}
+        {change.isPending ? <Spinner /> : null}
+        {label}
       </Button>
       {hasImage ? (
         <Button variant="ghost" disabled={change.isPending} onClick={() => change.mutate(null)}>

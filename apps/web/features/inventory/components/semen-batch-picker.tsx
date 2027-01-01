@@ -13,6 +13,8 @@ import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { useCreateSemenBatch, useSemenBatches } from "../hooks/use-inventory";
 import type { CreateSemenBatchPayload, SemenBatch, SemenType, TargetSex } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * `SemenBatchPicker` — search-select dropdown with an inline quick-add form for semen straw batches.
@@ -146,7 +148,7 @@ export function SemenBatchPicker({
             <Command shouldFilter={false}>
               <CommandInput placeholder={t("searchSemenBatch")} value={search} onValueChange={setSearch} />
               <CommandList>
-                <CommandEmpty>{isLoading ? t("loading") : t("noBatchesFound")}</CommandEmpty>
+                {isLoading ? <ListLoading /> : <CommandEmpty>{t("noBatchesFound")}</CommandEmpty>}
                 <CommandGroup>
                   {filtered.map((batch) => (
                     <CommandItem
@@ -277,7 +279,8 @@ export function SemenBatchPicker({
                   disabled={!isDraftValid || createBatch.isPending}
                   onClick={submitCustom}
                 >
-                  {createBatch.isPending ? "…" : t("addItem")}
+                  {createBatch.isPending ? <Spinner /> : null}
+                  {t("addItem")}
                 </Button>
               </div>
             </div>

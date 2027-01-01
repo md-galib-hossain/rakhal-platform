@@ -8,6 +8,7 @@ import { CattleTable } from "@/features/cattle/components/cattle-table";
 import { CattleAddButton } from "@/features/cattle/components/cattle-add-button";
 import { AnimalGroupsButton } from "@/features/cattle/components/animal-groups-button";
 import { CalfKpiBanner } from "@/features/cattle/components/calf-kpi-banner";
+import { PageLoader } from "@/components/shared/loading-states";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("nav");
@@ -55,7 +56,7 @@ export default async function CattlePage() {
             }
           />
         </Suspense>
-        <Suspense fallback={null}>
+        <Suspense fallback={<PageLoader />}>
           <CattleTable />
         </Suspense>
       </div>

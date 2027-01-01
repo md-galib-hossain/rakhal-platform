@@ -10,6 +10,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@rakhal/ui/ui/select";
 import { inventoryApi } from "@/features/inventory/api";
 import type { PurchasableItemKind, PurchasableItemOption } from "../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 const KIND_ORDER: PurchasableItemKind[] = ["MEDICINE", "FEED_ITEM", "EQUIPMENT"];
 
@@ -108,7 +109,7 @@ export function ItemPicker({
           <Command shouldFilter={false}>
             <CommandInput placeholder={t("searchItem")} value={search} onValueChange={setSearch} />
             <CommandList>
-              <CommandEmpty>{isLoading ? t("searching") : t("noItemsFound")}</CommandEmpty>
+              {isLoading ? <ListLoading /> : <CommandEmpty>{t("noItemsFound")}</CommandEmpty>}
               <CommandGroup>
                 {options.map((option) => (
                   <CommandItem

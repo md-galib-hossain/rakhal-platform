@@ -75,7 +75,6 @@
     "changeLogo": "Change farm picture",
     "removeCover": "Remove cover picture",
     "removeLogo": "Remove farm picture",
-    "uploading": "Uploading…",
     "saved": "Picture saved",
     "removed": "Picture removed",
     "saveFailed": "Could not save the picture. Please try again.",
@@ -104,7 +103,6 @@
     "searchShortcutWin": "Ctrl K",
     "search": {
       "minChars": "Type at least 2 characters to search.",
-      "searching": "Searching…",
       "noResults": "No results found.",
       "error": "Could not search right now.",
       "groups": {
@@ -142,7 +140,6 @@
     "yourFarm": "Your farm",
     "yourFarms": "Your farms",
     "current": "Current",
-    "switching": "Switching…",
     "onlyOneFarm": "You're only a member of this farm"
   },
   "upgrade": {
@@ -166,7 +163,6 @@
       "password": "Password",
       "forgotPassword": "Forgot password?",
       "submit": "Log In",
-      "submitting": "Logging in…",
       "noAccount": "Don't have an account?",
       "createAccount": "Create one",
       "genericError": "Something went wrong. Please try again."
@@ -188,7 +184,6 @@
       "password": "Password",
       "passwordHint": "At least 8 characters.",
       "submit": "Create Account",
-      "submitting": "Creating account…",
       "haveAccount": "Already have an account?",
       "logIn": "Log in",
       "genericError": "Something went wrong. Please try again.",
@@ -201,7 +196,6 @@
       "subtitle": "Enter your email and we'll send you a reset link.",
       "email": "Email",
       "submit": "Send Reset Link",
-      "submitting": "Sending…",
       "backToLogin": "Back to log in",
       "successTitle": "Check your email",
       "successBody": "If an account exists for {email}, we've sent a password reset link.",
@@ -212,7 +206,6 @@
       "subtitle": "Choose a new password for your account.",
       "newPassword": "New password",
       "submit": "Reset Password",
-      "submitting": "Resetting…",
       "successTitle": "Password updated",
       "successBody": "Your password has been reset. You can now log in.",
       "logIn": "Log In",
@@ -370,7 +363,6 @@
         "Manager": "Manager",
         "Worker": "Worker"
       },
-      "peopleLoading": "Loading team…",
       "peopleError": "Could not load the team.",
       "peopleEmpty": "No team members yet.",
       "animalsLabel": "Animals (optional)",
@@ -381,14 +373,12 @@
       "preview": {
         "title": "This will send on",
         "idle": "Fill in the form to see when it will send.",
-        "loading": "Checking the schedule…",
         "error": "Could not preview the schedule.",
         "none": "Nothing would be sent with these settings.",
         "recipients": "{count, plural, one {# person} other {# people}} will get it"
       },
       "submit": "Create notification",
       "save": "Save changes",
-      "saving": "Saving…",
       "cancel": "Cancel",
       "createdToast": "Notification scheduled",
       "updatedToast": "Notification updated",
@@ -428,7 +418,6 @@
       "agreeToTerms": "I agree to Rakhal's Terms of Service and Privacy Policy.",
       "agreeToTermsRequired": "You must accept the Terms of Service and Privacy Policy.",
       "submit": "Create Farm",
-      "submitting": "Creating farm…",
       "genericError": "Something went wrong. Please try again."
     },
     "wizard": {
@@ -462,7 +451,6 @@
         },
         "skip": "Skip for now",
         "continue": "Continue",
-        "saving": "Saving…",
         "savedToast": "Farm configured.",
         "genericError": "Something went wrong. Please try again."
       },
@@ -484,10 +472,8 @@
           "worker": "Worker"
         },
         "sendInvite": "Send invite",
-        "inviting": "Sending…",
         "invitedToast": "Invited {email}.",
         "finish": "Finish setup",
-        "finishing": "Finishing…",
         "genericError": "Something went wrong. Please try again."
       }
     }
@@ -498,7 +484,6 @@
     "subtitle": "{inviter} invited you to join {farm} as a {role}.",
     "signedInAs": "Signed in as {email}.",
     "accept": "Accept invite",
-    "accepting": "Joining…",
     "tabs": {
       "login": "Log in",
       "register": "Create account"
@@ -1039,7 +1024,6 @@
           "resetRow": "Reset {nutrient} to the calculated value",
           "note": "Note (optional)",
           "save": "Save",
-          "saving": "Saving…",
           "cancel": "Cancel",
           "hintDm": "= {pct}% of body weight",
           "hintCp": "= {pct}% of dry matter",
@@ -1196,7 +1180,6 @@
       "inDays": "in {count}d",
       "overdueDays": "{count}d overdue",
       "more": "+{count} more",
-      "loading": "Loading…",
       "error": "Could not load events",
       "retry": "Try again",
       "info": "Info",
@@ -2038,7 +2021,6 @@
       "weightHint": "Weight is recorded as a Weighed event, not edited here.",
       "tagRequired": "Tag ID is required.",
       "save": "Save changes",
-      "saving": "Saving…",
       "close": "Close",
       "savedToast": "Profile updated.",
       "discardTitle": "Discard your changes?",
@@ -2075,7 +2057,6 @@
       "unit": "Unit",
       "selectUnit": "Select unit",
       "searchUnit": "Search units",
-      "loading": "Loading…",
       "noUnitsFound": "No units found.",
       "addCustomUnit": "Add custom unit",
       "unitName": "Unit name",
@@ -2100,7 +2081,6 @@
       "semenBatch": "Semen batch",
       "selectSemenBatch": "Select a semen batch",
       "searchSemenBatch": "Search semen batches",
-      "loading": "Loading…",
       "noBatchesFound": "No semen batches found.",
       "addSemenBatch": "Add semen batch",
       "batchName": "Batch / Straw name",
@@ -2952,22 +2932,18 @@
       "tankSellable": "Sellable",
       "tankWithholding": "Withholding",
       "save": "Save Draft",
-      "saving": "Saving…",
       "savedToast": "Saved {saved} entries ({anomalies} flagged as anomalies).",
       "saveError": "Could not save the log. Please try again.",
       "submit": "Submit All Logs",
-      "submitting": "Submitting…",
       "submittedToast": "Submitted {count} cow(s) to the tank.",
       "submitError": "Could not submit the session. Please try again.",
       "sessionLocked": "Locked",
       "sessionLockedDescription": "{session} milking isn't enabled for this farm yet. Owners can turn it on.",
       "sessionLockedNoAccess": "{session} milking isn't enabled — ask the farm owner to turn it on.",
       "enableSession": "Enable {session} session",
-      "enabling": "Enabling…",
       "enableSessionSuccessToast": "{session} session enabled.",
       "enableSessionError": "Could not enable this session. Please try again.",
       "disableSession": "Lock {session} session",
-      "disabling": "Locking…",
       "disableSessionDescription": "This will lock {session} milking for this farm — team members won't be able to log or submit it until an owner unlocks it again.",
       "disableSessionSuccessToast": "{session} session locked.",
       "disableSessionError": "Could not lock this session. Please try again.",
@@ -3061,12 +3037,10 @@
       "actionPlaceholder": "e.g. Confirmed with worker, health check ordered",
       "notesLabel": "Notes (optional)",
       "cancel": "Cancel",
-      "saving": "Saving…",
       "markReviewed": "Mark Reviewed",
       "reviewedToast": "Anomaly marked as reviewed.",
       "reviewError": "Could not save the review. Please try again.",
-      "loadMore": "Load more",
-      "loading": "Loading…"
+      "loadMore": "Load more"
     }
   },
   "reproduction": {
@@ -3174,8 +3148,7 @@
       "checkPending": "Pending",
       "filterLabel": "Filter by status",
       "filterAll": "All",
-      "loadMore": "Load more",
-      "loading": "Loading…"
+      "loadMore": "Load more"
     },
     "eventsFeed": {
       "title": "Reproduction Events",
@@ -3475,7 +3448,6 @@
       "currentStepDay": "Day {value}",
       "emptyInstances": "No protocol instances.",
       "loadMore": "Load more",
-      "loading": "Loading…",
       "instanceTabs": {
         "IN_PROGRESS": "In Progress",
         "COMPLETED": "Completed",
@@ -3522,7 +3494,6 @@
         "statusCurrent": "Current step",
         "statusCancelled": "Cancelled",
         "noTask": "No task recorded for this step",
-        "loading": "Loading timeline…",
         "error": "Could not load the timeline.",
         "markDone": "Mark Done",
         "undo": "Undo",
@@ -4142,7 +4113,6 @@
         "selectBatchPlaceholder": "Select batch",
         "searchAnimals": "Search Animals",
         "searchAnimalsPlaceholder": "Search by cow ID or name",
-        "loadingAnimals": "Loading animals…",
         "noAnimals": "No animals found.",
         "excludePregnant": "Exclude Pregnant Animals",
         "administrationRoute": "Administration Route",
@@ -4376,14 +4346,12 @@
       "title": "Select a Case",
       "description": "Choose an active case to log a treatment for.",
       "searchPlaceholder": "Search cow ID or diagnosis…",
-      "searching": "Searching…",
       "noCases": "No active cases found."
     },
     "caseSheet": {
       "title": "Case Management",
       "cancel": "Cancel",
       "saveUpdate": "Save Update",
-      "saving": "Saving…",
       "loadError": "Could not load this case.",
       "genericError": "Could not save. Please try again.",
       "tabs": {
@@ -4495,7 +4463,6 @@
         "selectMedicine": "Select Medicine",
         "selectMedicinePlaceholder": "Select Medicine",
         "searchMedicine": "Search medicine…",
-        "searching": "Searching…",
         "noMedicines": "No medicines found.",
         "stock": "Stock",
         "clearMedicine": "Clear medicine",
@@ -5039,7 +5006,6 @@
       "assignTo": "Assign to",
       "assignPlaceholder": "Type name to assign",
       "assignSearchPlaceholder": "Search team member…",
-      "loadingAssignees": "Loading…",
       "noAssignees": "No team members found",
       "recurringTask": "Recurring Task",
       "recurringTaskDesc": "Enable if this task repeats on a schedule",
@@ -5328,7 +5294,6 @@
         "reasonCategoryPlaceholder": "e.g. Data entry error",
         "reasonNotes": "Notes (optional)",
         "cancel": "Cancel",
-        "voiding": "Voiding…",
         "submit": "Void Transaction",
         "successToast": "Transaction voided.",
         "genericError": "Could not void transaction."
@@ -5372,7 +5337,6 @@
         "paymentMethod": "Payment Method",
         "notes": "Notes",
         "cancel": "Cancel",
-        "saving": "Saving…",
         "submit": "Record Payment",
         "successToast": "Payment recorded.",
         "genericError": "Could not record payment."
@@ -5416,7 +5380,6 @@
         "paymentMethod": "Payment Method",
         "notes": "Notes",
         "cancel": "Cancel",
-        "saving": "Saving…",
         "submit": "Record Payment",
         "successToast": "Payment recorded.",
         "genericError": "Could not record payment."
@@ -5487,7 +5450,6 @@
         "salvageValue": "Salvage Value",
         "description": "Description",
         "cancel": "Cancel",
-        "saving": "Saving…",
         "submit": "Add Asset",
         "successToast": "Asset added.",
         "genericError": "Could not add asset.",
@@ -5864,7 +5826,6 @@
         "referenceNumber": "Reference number",
         "notes": "Notes",
         "cancel": "Cancel",
-        "saving": "Saving…",
         "submit": "Receive Payment",
         "successToast": "Payment received.",
         "genericError": "Could not record payment.",
@@ -5879,7 +5840,6 @@
         "referenceNumber": "Reference number",
         "notes": "Notes",
         "cancel": "Cancel",
-        "saving": "Saving…",
         "submit": "Make Payment",
         "successToast": "Payment made.",
         "genericError": "Could not record payment.",
@@ -5889,7 +5849,6 @@
         "title": "Payment History",
         "viewAction": "History",
         "runningOutstanding": "Outstanding after this payment",
-        "loading": "Loading payment history…",
         "empty": "No payments recorded yet.",
         "documentTotal": "Document total",
         "currentOutstanding": "Current outstanding"
@@ -6045,7 +6004,6 @@
       "selectBuyer": "Select a buyer",
       "searchBuyer": "Search buyers",
       "noBuyersFound": "No buyers found.",
-      "loading": "Loading…",
       "addBuyer": "+ Add new buyer"
     },
     "quickAdd": {
@@ -6059,7 +6017,6 @@
       "moreLater": "You can add the rest (fat bonus, SCC penalty, bank details) later from Buyers.",
       "cancel": "Cancel",
       "save": "Add buyer",
-      "saving": "Saving…",
       "createdToast": "Buyer added.",
       "genericError": "Could not add the buyer."
     },
@@ -6088,7 +6045,6 @@
       "sccPenaltyPer100k": "SCC Penalty per 100k",
       "bankDetails": "Bank Details",
       "cancel": "Cancel",
-      "saving": "Saving…",
       "save": "Save Changes",
       "create": "Add Buyer",
       "createdToast": "Buyer added.",
@@ -6567,7 +6523,6 @@
         "default": "Standard"
       },
       "save": "Save {count} changes",
-      "saving": "Saving…",
       "saved": "{count} settings updated.",
       "saveFailed": "Could not save the settings.",
       "resetAll": "Reset everything",
@@ -6860,7 +6815,6 @@
     "searchItem": "Search item…",
     "classAll": "All",
     "classFilterLabel": "Filter by feed class",
-    "searchingItems": "Searching…",
     "noItemsFound": "No items found",
     "itemsLoadError": "Couldn't load your inventory items",
     "preparedBatchStock": "Prepared batch: {kg} kg",
@@ -6973,9 +6927,7 @@
       "selectAll": "Select all cows",
       "selectCow": "Select {name}",
       "save": "Save Draft",
-      "saving": "Saving Draft…",
       "confirm": "Confirm Feeding",
-      "confirming": "Confirming…",
       "noEntries": "No feed offered for the selected cows. Please set a source and quantity.",
       "savedToast": "Saved {count} draft entries — no inventory deducted yet.",
       "confirmedToast": "Confirmed feeding for {count} cows — feed inventory updated.",
@@ -7026,8 +6978,7 @@
           "description": "This credits back {kg} kg to stock for {date} and removes it from her feed cost. This cannot be undone.",
           "reasonPlaceholder": "Reason (optional) — e.g. wrong amount entered",
           "cancel": "Cancel",
-          "confirm": "Void Entry",
-          "voiding": "Voiding…"
+          "confirm": "Void Entry"
         }
       },
       "noProgramTitle": "No program",
@@ -7217,9 +7168,7 @@
         "statusConnected": "Connected",
         "statusNotConnected": "Not connected",
         "connect": "Connect Telegram",
-        "connecting": "Opening Telegram...",
         "disconnect": "Disconnect",
-        "disconnecting": "Disconnecting...",
         "disconnectedSuccess": "Telegram account disconnected.",
         "connectInstructions": "Clicking will open Telegram to link with the Rakhal Bot.",
         "activeChats": "{count} active chat(s) connected",
@@ -7299,7 +7248,6 @@
     "serviceProviderPicker": {
       "selectProvider": "Select a technician",
       "searchProvider": "Search technicians…",
-      "loading": "Loading…",
       "noProvidersFound": "No technicians found.",
       "addProvider": "Add technician",
       "unknownOption": "Unknown",
@@ -7345,7 +7293,6 @@
         "name": "Name (optional)",
         "role": "Role",
         "submit": "Send invite",
-        "submitting": "Sending…",
         "genericError": "Something went wrong. Please try again."
       },
       "invitedToast": "Invited {email}.",
@@ -7375,7 +7322,6 @@
         "timezone": "Timezone",
         "timezoneHint": "Decides what \"today\" means for feeding and milk logs, calendars and reports.",
         "save": "Save changes",
-        "saving": "Saving…",
         "savedToast": "Farm profile updated.",
         "loadError": "Could not load farm settings.",
         "genericError": "Something went wrong. Please try again.",
@@ -7399,7 +7345,6 @@
         "purposeLabel": "Purpose",
         "descriptionLabel": "Description (optional)",
         "save": "Save",
-        "saving": "Saving…",
         "createdToast": "Shed added.",
         "updatedToast": "Shed updated.",
         "deactivatedToast": "Shed deactivated.",
@@ -7424,7 +7369,6 @@
       "title": "Roles & Permissions",
       "subtitle": "Control what each role can see and do.",
       "create": "Create role",
-      "creating": "Creating…",
       "createTitle": "Create a custom role",
       "createDescription": "Start from a built-in role, then tick exactly what this role should be able to do.",
       "createFailed": "Could not create the role.",
@@ -7445,7 +7389,6 @@
       "systemReadOnly": "Built-in roles are shared by every farm on Rakhal, so they cannot be changed. To use different permissions, create a custom role instead.",
       "summary": "{members} members · {grants} permissions",
       "save": "Save",
-      "saving": "Saving…",
       "saved": "{name} updated.",
       "saveFailed": "Could not save the permissions.",
       "cancel": "Cancel",
@@ -7466,7 +7409,6 @@
       "offsetLabel": "Days for {rule}",
       "reset": "Reset to default",
       "save": "Save changes",
-      "saving": "Saving…",
       "saved": "Reminder settings saved",
       "error": "Could not load or save the reminder settings.",
       "forbidden": "You do not have access to these settings.",
@@ -7605,7 +7547,6 @@
     "coupon": {
       "placeholder": "Coupon code",
       "apply": "Apply",
-      "applying": "Applying…",
       "invalid": "That coupon couldn't be applied.",
       "subtotal": "Subtotal",
       "discount": "Discount",
@@ -7999,7 +7940,6 @@
       },
       "selectItemPlaceholder": "Select an item",
       "searchItem": "Search item…",
-      "searching": "Searching…",
       "noItemsFound": "No items found.",
       "currentStockLabel": "Current stock",
       "newItem": "New item",
@@ -8073,7 +8013,6 @@
       "supplier": "Supplier",
       "selectSupplier": "Select a supplier",
       "searchSupplier": "Search supplier…",
-      "loading": "Loading…",
       "noSuppliersFound": "No suppliers found.",
       "newSupplier": "New supplier"
     },
@@ -8188,7 +8127,6 @@
       "referenceNumber": "Reference (optional)",
       "cancel": "Cancel",
       "submit": "Pay",
-      "saving": "Paying…",
       "successToast": "Payment recorded.",
       "genericError": "Couldn't record the payment. Try again.",
       "overpay": "More than what is owed."
@@ -8205,7 +8143,6 @@
       "dueDate": "Due date",
       "lines": "Items",
       "payments": "Payments",
-      "loading": "Loading…",
       "loadError": "Couldn't load this purchase.",
       "loadingItem": "Loading…",
       "unknownItem": "Item no longer available",
@@ -8332,7 +8269,6 @@
       "notesPlaceholder": "Optional notes",
       "cancel": "Cancel",
       "submit": "Sell milk",
-      "saving": "Saving…",
       "successPaid": "Sold {litres} L · {amount} received",
       "successCredit": "Sold {litres} L · {amount} on credit",
       "viewInvoices": "View invoices",
@@ -8443,7 +8379,6 @@
         "dueDate": "Due date",
         "sold": "Sold",
         "payments": "Payments",
-        "loading": "Loading…",
         "paidAtSale": "Paid in full when it was sold.",
         "noPayments": "No payments recorded yet.",
         "viewDispatches": "View dispatches",
@@ -8562,7 +8497,6 @@
       "paymentTermsLabel": "Payment terms",
       "notesLabel": "Notes",
       "save": "Save",
-      "saving": "Saving...",
       "createdToast": "Supplier added.",
       "updatedToast": "Supplier updated.",
       "genericError": "Could not save the supplier."
@@ -8584,7 +8518,6 @@
       "moreLater": "Contact person, category and payment terms can be added later from the Suppliers tab.",
       "cancel": "Cancel",
       "save": "Add supplier",
-      "saving": "Saving…",
       "createdToast": "Supplier added.",
       "genericError": "Could not add the supplier."
     },
@@ -8598,7 +8531,6 @@
       "outstanding": "You owe",
       "lastPurchase": "Last purchase",
       "recentPurchases": "Recent purchases",
-      "loading": "Loading…",
       "loadError": "Couldn't load this supplier's purchases.",
       "noPurchases": "No purchases from this supplier yet.",
       "owed": "Owed",
@@ -8677,10 +8609,8 @@
     "meta": "{farm}. Prepared {date}.",
     "actions": {
       "download": "Download PDF",
-      "downloading": "Downloading...",
       "downloadStarted": "Download started",
       "make": "Prepare {month} report",
-      "making": "Preparing...",
       "retry": "Try again",
       "refresh": "Refresh",
       "downloadShort": "PDF",
@@ -8821,7 +8751,6 @@
       "selectedCount": "{count, plural, one {# animal selected} other {# animals selected}}",
       "clearSelection": "Clear",
       "continue": "Continue ({count})",
-      "loading": "Loading animals…",
       "error": "Could not load animals.",
       "retry": "Retry",
       "noAnimals": "No matching animals found.",
@@ -9298,7 +9227,6 @@
       "warningHint": "Saved with a warning",
       "linked": "Follows from an earlier event",
       "loadOlder": "Load older",
-      "loadingOlder": "Loading…",
       "olderError": "Could not load older events.",
       "retry": "Try again",
       "empty": "No events yet.",
@@ -9354,7 +9282,6 @@
         "copy": "Copy to another animal",
         "cancel": "Cancel",
         "save": "Save",
-        "saving": "Saving…",
         "editTitle": "Edit this event",
         "editHelp": "Change the date or the note. Follow-up reminders are re-planned from the new date.",
         "date": "Date",
@@ -9368,7 +9295,6 @@
         "calvingWarning": "Calves created by this calving are not deleted. Open them from the Family section if they also need removing.",
         "reason": "Reason",
         "reasonRequired": "Please give a reason.",
-        "voiding": "Voiding…",
         "voidDone": "Event voided",
         "voidError": "Could not void the event.",
         "copyTitle": "Copy to another animal",
@@ -9391,7 +9317,6 @@
       "alreadyPast": "already past",
       "saveAnyway": "You can still save.",
       "save": "Save",
-      "saving": "Saving…",
       "saveAnother": "Save & record another",
       "saved": "{event} saved · {count, plural, =0 {no reminders set} one {# reminder set} other {# reminders set}}",
       "undo": "Undo",
@@ -9599,7 +9524,6 @@
     },
     "nextUp": {
       "title": "Next up",
-      "loading": "Loading…",
       "error": "Could not load what is due.",
       "retry": "Try again",
       "nothingDue": "Nothing due",
@@ -9631,8 +9555,7 @@
     "launcher": {
       "chooseAnimalTitle": "Choose an animal",
       "chooseAnimalHint": "Pick the animal this event is for. The entry form opens next.",
-      "chooseAnimal": "Search animals…",
-      "loadingAnimal": "Opening the form…"
+      "chooseAnimal": "Search animals…"
     }
   },
   "pickers": {
@@ -9640,7 +9563,6 @@
       "placeholder": "Select cattle…",
       "selectedCount": "{count} selected",
       "searchPlaceholder": "Search tag or name…",
-      "searching": "Searching…",
       "empty": "No animals match",
       "error": "Could not load animals. Close and reopen to retry.",
       "hint": "Showing the first animals. Type a tag or name to search the whole farm."
@@ -9648,7 +9570,6 @@
     "medicine": {
       "placeholder": "Choose a medicine",
       "searchPlaceholder": "Search medicines…",
-      "searching": "Searching…",
       "empty": "No medicine found",
       "error": "Could not load medicines.",
       "inStock": "{stock} {unit} in stock",

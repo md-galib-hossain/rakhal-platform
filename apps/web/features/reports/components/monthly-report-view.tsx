@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { Download, Loader2, RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { toast } from "sonner";
 import { EmptyState } from "@rakhal/ui/shared/empty-state";
@@ -20,6 +20,8 @@ import { monthLabel } from "../lib/month";
 import { MonthPicker } from "./month-picker";
 import { ReportDocument } from "./report-document";
 import { useReportI18n } from "./use-report-i18n";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { LogoLoader } from "@rakhal/ui/shared/logo-loader";
 
 function DocumentSkeleton() {
   return (
@@ -77,12 +79,12 @@ export function MonthlyReportView() {
         onClick={() => onDownload(detail.id)}
         disabled={download.isPending}
         aria-busy={download.isPending}
-        aria-label={download.isPending ? t("actions.downloading") : t("actions.download")}
+        aria-label={t("actions.download")}
         className="shrink-0"
       >
-        {download.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <Download aria-hidden />}
+        {download.isPending ? <Spinner /> : <Download aria-hidden />}
         <span className="sm:hidden">{t("actions.downloadShort")}</span>
-        <span className="hidden sm:inline">{download.isPending ? t("actions.downloading") : t("actions.download")}</span>
+        <span className="hidden sm:inline">{t("actions.download")}</span>
       </Button>
     ) : null;
 
@@ -108,8 +110,8 @@ export function MonthlyReportView() {
     return (
       <>
         <Button onClick={() => selected && make.mutate({ month: selected.month })} disabled={make.isPending} aria-busy={make.isPending}>
-          {make.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-          {make.isPending ? t("actions.making") : label}
+                    {make.isPending ? <Spinner /> : null}
+          {label}
         </Button>
         {makeError}
       </>
@@ -193,7 +195,7 @@ export function MonthlyReportView() {
       ) : (
         <div role="status" aria-live="polite">
           <Message title={t("pending.title", { month })} body={t("pending.hint")}>
-            <Loader2 className="size-6 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+            <LogoLoader className="min-h-0" />
           </Message>
         </div>
       );

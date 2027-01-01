@@ -24,6 +24,7 @@ import { profileToDraft, type NutritionDraft } from "../nutrition";
 import { toCreatePayload, toUpdatePayload } from "../feed-item-payload";
 import { NutritionFields } from "./nutrition-fields";
 import type { NutritionFormInput } from "../schemas";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 const numberField = { setValueAs: (v: string) => (v === "" ? undefined : Number(v)) };
 
@@ -400,7 +401,8 @@ function FeedItemFormDialogBody({
             {t("cancel")}
           </Button>
           <Button type="submit" className="h-12 flex-1" disabled={pending}>
-            {pending ? "…" : isEdit ? t("save") : t("add")}
+            {pending ? <Spinner /> : null}
+            {isEdit ? t("save") : t("add")}
           </Button>
         </div>
       </form>

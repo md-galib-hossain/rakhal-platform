@@ -16,6 +16,8 @@ import { canSnoozeSkip, recordKeyFor, remindAnchorFor } from "../../next-up-mode
 import type { EventKey } from "../../types";
 import { SkipControl, SnoozeControl } from "./next-up-actions";
 import { orderNextUp } from "./next-up-order";
+import { Spinner } from "@rakhal/ui/ui/spinner";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /** Rows fetched per step; the endpoint caps `limit` at 50, so that is the most the scroll will ever load. */
 const PAGE = 10;
@@ -160,7 +162,7 @@ export function NextUp({
         ) : null}
       </div>
       {query.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t("loading")}</p>
+        <ListLoading rows={2} className="p-0 [&>div]:h-20" />
       ) : query.isError ? (
         <div className="flex items-center gap-2">
           <p className="text-sm text-destructive">{t("error")}</p>
@@ -192,7 +194,13 @@ export function NextUp({
           ))}
           {canLoadMore ? (
             <div ref={sentinelRef} className="py-2 text-center text-xs text-muted-foreground" aria-live="polite">
-              {busy ? t("loadingMore") : " "}
+              {busy ? (
+                <>
+                  <Spinner className="mx-auto" />
+                  <span className="sr-only">{t("loadingMore")}</span>
+                </>
+              ) : null}
+               
             </div>
           ) : total > events.length ? (
             <p className="py-1 text-center text-xs font-medium text-muted-foreground">{t("more", { count: total - events.length })}</p>

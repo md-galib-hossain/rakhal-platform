@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Can } from "@/lib/auth/permissions";
 import { useFarmAccount, useRakhalBalance, useSetOpeningBalance } from "../../hooks/use-finance-v2";
 import { AccountFormSheet } from "./account-form-sheet";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /**
  * One finance account per farm: this is that account. Opening the page resolves it through
@@ -99,7 +100,8 @@ function OpeningBalanceDialog({ accountId, onOpenChange }: { accountId: string; 
             {t("cancel")}
           </Button>
           <Button onClick={() => void save()} disabled={setOpening.isPending || value == null}>
-            {setOpening.isPending ? "…" : t("save")}
+            {setOpening.isPending ? <Spinner /> : null}
+            {t("save")}
           </Button>
         </DialogFooter>
       </DialogContent>

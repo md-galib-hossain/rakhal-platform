@@ -9,6 +9,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useBuyersPagedList } from "../hooks/use-buyers";
 import { QuickAddBuyerSheet } from "./quick-add-buyer-sheet";
 import type { Buyer } from "../types";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * `BuyerPicker` — same Popover+Command search-select shape as `features/finance/components/
@@ -86,7 +87,7 @@ export function BuyerPicker({
           <Command shouldFilter={false}>
             <CommandInput placeholder={t("searchBuyer")} value={search} onValueChange={setSearch} />
             <CommandList>
-              <CommandEmpty>{buyersList.isLoading ? t("loading") : t("noBuyersFound")}</CommandEmpty>
+              {buyersList.isLoading ? <ListLoading /> : <CommandEmpty>{t("noBuyersFound")}</CommandEmpty>}
               <CommandGroup>
                 {filtered.map((buyer) => (
                   <CommandItem key={buyer.id} value={buyer.id} onSelect={() => selectBuyer(buyer)}>

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@rakhal/ui/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@rakhal/ui/ui/command";
 import { useTaskAssignees } from "../hooks/use-tasks";
+import { ListLoading } from "@/components/shared/loading-states";
 
 export interface AssigneePickerProps {
   value?: string;
@@ -48,7 +49,7 @@ export function AssigneePicker({ value, onValueChange, placeholder, disabled, cl
         <Command>
           <CommandInput placeholder={t("assignSearchPlaceholder")} />
           <CommandList>
-            <CommandEmpty>{isLoading ? t("loadingAssignees") : t("noAssignees")}</CommandEmpty>
+            {isLoading ? <ListLoading /> : <CommandEmpty>{t("noAssignees")}</CommandEmpty>}
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem

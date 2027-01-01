@@ -9,6 +9,7 @@ import { Textarea } from "@rakhal/ui/ui/textarea";
 import { ApiError } from "@/lib/api/errors";
 import { useVoidEvent } from "../../../hooks/use-record-event";
 import type { TimelineEvent } from "../../../timeline-model";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** Void asks for a reason (the route requires one) and warns for calving, whose calves are not deleted (03 §3.4). */
 export function VoidEventDialog({
@@ -79,7 +80,8 @@ export function VoidEventDialog({
             {t("cancel")}
           </Button>
           <Button type="button" variant="destructive" className="h-11" disabled={voidEvent.isPending} onClick={submit}>
-            {voidEvent.isPending ? t("voiding") : t("void")}
+            {voidEvent.isPending ? <Spinner /> : null}
+            {t("void")}
           </Button>
         </DialogFooter>
       </DialogContent>

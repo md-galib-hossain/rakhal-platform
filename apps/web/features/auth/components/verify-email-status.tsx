@@ -1,11 +1,12 @@
 "use client"; // fires the verify-email mutation on mount, needs client-side effect
 
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@rakhal/ui/ui/button";
 import { useVerifyEmail } from "../hooks/use-verify-email";
+import { LogoLoader } from "@rakhal/ui/shared/logo-loader";
 
 export function VerifyEmailStatus({ token }: { token: string | undefined }) {
   const verifyEmail = useVerifyEmail();
@@ -38,13 +39,7 @@ export function VerifyEmailStatus({ token }: { token: string | undefined }) {
   if (verifyEmail.isPending || verifyEmail.isIdle) {
     return (
       <div className="flex w-full flex-col items-center gap-[60px] text-center">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <Loader2 className="size-6 animate-spin" aria-hidden />
-        </div>
-        <div className="flex flex-col gap-3">
-          <h1 className="text-[28px] font-bold leading-[1.4] text-foreground">{t("title")}</h1>
-          <p className="text-base text-muted-foreground">{t("verifying")}</p>
-        </div>
+        <LogoLoader label={t("verifying")} className="min-h-0" />
       </div>
     );
   }

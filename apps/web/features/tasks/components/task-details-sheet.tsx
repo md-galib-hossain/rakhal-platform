@@ -22,6 +22,7 @@ import { openRemindMe } from "@/features/notifications/sheet-store";
 import { AssigneePicker } from "./assignee-picker";
 import { EditTaskSheet } from "./edit-task-sheet";
 import type { Task } from "../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 function InfoTile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -336,7 +337,8 @@ function TaskDetailsSheetBody({ task: initialTask, onOpenChange }: { task: Task;
                 {t("cancelReasonBack")}
               </Button>
               <Button type="button" variant="destructive" className="flex-1" onClick={() => void handleCancel()} disabled={cancelTask.isPending}>
-                {cancelTask.isPending ? "…" : t("cancelReasonConfirm")}
+                {cancelTask.isPending ? <Spinner /> : null}
+                {t("cancelReasonConfirm")}
               </Button>
             </div>
           </div>
@@ -368,8 +370,8 @@ function TaskDetailsSheetBody({ task: initialTask, onOpenChange }: { task: Task;
                 onClick={() => void handleReopen()}
                 disabled={reopenTask.isPending}
               >
-                <RotateCcw className="size-4" aria-hidden />
-                {reopenTask.isPending ? "…" : t("reopen")}
+                {reopenTask.isPending ? <Spinner /> : <RotateCcw className="size-4" aria-hidden />}
+                {t("reopen")}
               </Button>
             </Can>
           ) : null}
@@ -401,10 +403,11 @@ function TaskDetailsSheetBody({ task: initialTask, onOpenChange }: { task: Task;
               </>
             ) : isCancelled ? (
               t("cancelled")
-            ) : completeTask.isPending ? (
-              "…"
             ) : (
-              t("markComplete")
+              <>
+                {completeTask.isPending ? <Spinner /> : null}
+                {t("markComplete")}
+              </>
             )}
           </Button>
           </Can>

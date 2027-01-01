@@ -9,6 +9,7 @@ import { LabeledInput } from "@rakhal/ui/ui/labeled-field";
 import { Button } from "@rakhal/ui/ui/button";
 import { useRecordReceipt } from "../../hooks/use-sales";
 import type { DispatchRow } from "../../types";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 /** RAKHAL-388 — `Confirm Receipt` row action (`PATCH /buyers/dispatches/:id/receipt`, RAKHAL-378):
  * records the volume actually received (+ optional driver), moving PENDING → DELIVERED. Body is
@@ -79,7 +80,8 @@ function ReceiptConfirmDialogBody({
           {t("cancel")}
         </Button>
         <Button onClick={handleConfirm} disabled={recordReceipt.isPending || volumeReceivedL === ""}>
-          {recordReceipt.isPending ? "…" : t("confirm")}
+          {recordReceipt.isPending ? <Spinner /> : null}
+          {t("confirm")}
         </Button>
       </SheetFooter>
     </SheetContent>

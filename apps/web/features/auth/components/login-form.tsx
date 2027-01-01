@@ -15,6 +15,7 @@ import { loginSchema, type LoginInput } from "../schemas";
 import type { FarmOption, LoginResponse } from "../types";
 import { FarmPicker } from "./farm-picker";
 import { GoogleButton } from "./google-button";
+import { Spinner } from "@rakhal/ui/ui/spinner";
 
 export function LoginForm() {
   const router = useRouter();
@@ -101,7 +102,8 @@ export function LoginForm() {
         </div>
 
         <Button type="submit" disabled={login.isPending || google.isPending} className="h-[52px] w-full rounded-xl">
-          {login.isPending ? t("login.submitting") : t("login.submit")}
+          {login.isPending ? <Spinner /> : null}
+          {t("login.submit")}
         </Button>
 
         <GoogleButton onCredential={onGoogle} />

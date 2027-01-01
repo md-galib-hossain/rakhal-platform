@@ -10,6 +10,7 @@ import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { usePaymentHistory, useFinancialAccounts } from "../../hooks/use-finance-v2";
 import { PaymentStatusBadge } from "./payment-status-badge";
 import type { Payable, Receivable, SettlementStatusV2 } from "../../types-v2";
+import { ListLoading } from "@/components/shared/loading-states";
 
 /**
  * RAKHAL-358 — Payment History for one Receivable/Payable. Proves the design doc's "multiple
@@ -75,7 +76,7 @@ export function PaymentHistorySheet({
           ) : null}
 
           {isLoading ? (
-            <p className="text-sm text-muted-foreground">{t("loading")}</p>
+            <ListLoading />
           ) : isError ? (
             <ErrorState />
           ) : rows.length === 0 ? (
