@@ -205,10 +205,58 @@ describe('Health — work routes', () => {
       });
     }
 
-    expect(await data('/health/summary')).toEqual({
+    const summary = await data<{ herd: { animals: number } }>(
+      '/health/summary',
+    );
+    const { animals } = summary.herd;
+    expect(summary).toEqual({
       sick: { cases: 1, animals: 1 },
+      herd: {
+        animals,
+        healthy: animals - 1,
+        healthyPct: Math.round(((animals - 1) / animals) * 100),
+      },
+      // The earlier tests leave deworming courses running; none of them is a vaccine.
+      due: expect.objectContaining({ vaccination: 0 }) as object,
       work: { late: 3, today: 1, later: 2 },
       withholding: { animals: 0, milk: 0, meat: 0 },
+    });
+  }, 60_000);
+
+  it('counts vaccinations late or due within a week, and this month on the dashboard', async () => {
+    const before = await data<{ due: { vaccination: number } }>(
+      '/health/summary',
+    );
+    const [late, soon, far] = await createCows(3);
+    for (const [cattleId, days] of [
+      [late, -2],
+      [soon, 5],
+      [far, 30],
+    ] as const) {
+      await prisma.healthTask.create({
+        data: {
+          farmId: t.farmId,
+          cattleId,
+          taskCode: `WORK-${unique()}`,
+          taskDate: inDays(days),
+          dueDateTime: inDays(days),
+          taskType: 'VACCINATION',
+          title: 'Vaccine',
+        },
+      });
+    }
+
+    const after = await data<{ due: { vaccination: number } }>(
+      '/health/summary',
+    );
+    expect(after.due.vaccination - before.due.vaccination).toBe(2);
+
+    const dashboard = await data<{ month: object }>('/health/dashboard');
+    expect(dashboard.month).toEqual({
+      newCases: expect.any(Number),
+      recovered: expect.any(Number),
+      deaths: expect.any(Number),
+      cost: expect.any(Number),
     });
   }, 60_000);
 

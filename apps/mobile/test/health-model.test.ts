@@ -23,7 +23,7 @@ const COW = { id: 'c1', tagNumber: 'A-101', name: 'Lakshmi' };
 
 test('summary: badges and held animals', () => {
   const summary = parseSummary({ sick: { cases: 3, animals: 2 }, work: { late: 2, today: 1, later: 9 }, withholding: { animals: 1, milk: 1, meat: 0 } });
-  assert.deepEqual(summary, { sickCases: 3, workDue: 3, heldAnimals: 1 });
+  assert.deepEqual(summary, { sickCases: 3, workDue: 3, heldAnimals: 1, sickAnimals: 2, dueAnimals: 0, herd: { animals: 0, healthy: 0, healthyPct: null } });
 });
 
 test('herd health figures and held animals are read from the server shapes', () => {
@@ -32,6 +32,7 @@ test('herd health figures and held animals are read from the server shapes', () 
     healthy: 18,
     total: 20,
     medicineExpense: 1500,
+    month: { newCases: 0, recovered: 0, deaths: 0, cost: 0 },
   });
   const page = parseHeldPage(
     [{ cattle: { id: 'c1', tagNumber: 'A-1', name: null }, milkHeld: true, meatHeld: false, milkUntil: '2026-12-30T00:00:00.000Z', meatUntil: null, releasable: false }],

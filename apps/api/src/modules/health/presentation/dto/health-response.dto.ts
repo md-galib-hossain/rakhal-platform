@@ -247,7 +247,17 @@ export class HealthShedCountDto {
   @ApiProperty() count!: number;
 }
 
+export class HealthMonthDto {
+  @ApiProperty({ description: 'Sickness cases opened this month.' })
+  newCases!: number;
+  @ApiProperty() recovered!: number;
+  @ApiProperty() deaths!: number;
+  @ApiProperty({ description: 'Health expense dated this month.' })
+  cost!: number;
+}
+
 export class HealthDashboardResponseDto {
+  @ApiProperty({ type: () => HealthMonthDto }) month!: HealthMonthDto;
   @ApiProperty() herdHealthScore!: number;
   @ApiProperty() healthyAnimalCount!: number;
   @ApiProperty() totalAnimalCount!: number;
@@ -907,9 +917,35 @@ export class HealthSummaryWithholdingDto {
   @ApiProperty({ description: 'Animals with meat held.' }) meat!: number;
 }
 
+export class HealthSummaryHerdDto {
+  @ApiProperty({ description: 'Animals in the herd today.' }) animals!: number;
+  @ApiProperty({ description: 'Animals with no open sickness case.' })
+  healthy!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null when the farm has no animals.',
+  })
+  healthyPct!: number | null;
+}
+
+export class HealthSummaryDueDto {
+  @ApiProperty({
+    description:
+      'Animals with a vaccination or deworming late or due within 7 days.',
+  })
+  animals!: number;
+  @ApiProperty() vaccination!: number;
+  @ApiProperty() deworming!: number;
+}
+
 export class HealthSummaryResponseDto {
   @ApiProperty({ type: () => HealthSummarySickDto })
   sick!: HealthSummarySickDto;
+  @ApiProperty({ type: () => HealthSummaryHerdDto })
+  herd!: HealthSummaryHerdDto;
+  @ApiProperty({ type: () => HealthSummaryDueDto })
+  due!: HealthSummaryDueDto;
   @ApiProperty({ type: () => HealthSummaryWorkDto })
   work!: HealthSummaryWorkDto;
   @ApiProperty({ type: () => HealthSummaryWithholdingDto })

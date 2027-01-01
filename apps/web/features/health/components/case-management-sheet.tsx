@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Box, ClipboardList, Syringe } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/errors";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@rakhal/ui/ui/sheet";
 import { Button } from "@rakhal/ui/ui/button";
 import { Skeleton } from "@rakhal/ui/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@rakhal/ui/ui/tabs";
 import { ErrorState } from "@rakhal/ui/shared/error-state";
 import { useSession } from "@/lib/auth/use-session";
+import { useCan } from "@/lib/auth/permissions";
 import {
   useCloseHealthCase,
   useHealthCaseDetail,
@@ -19,7 +19,7 @@ import {
   useLogMortality,
   useLogTreatment,
 } from "../hooks/use-health";
-import { CASE_MANAGE_TABS, type CaseManageTab } from "../types";
+import type { CaseManageTab } from "../types";
 import { useUnits } from "@/features/inventory/hooks/use-inventory";
 import {
   newTreatmentLine,
@@ -41,8 +41,8 @@ export interface CaseManagementSheetProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** The "Case Management" sheet (Figma 734:37459/38378/39319/40144) — one right-side sheet, one
- * 3-tab segmented control (Log Treatment / Health Update / Close Case), each tab its own form +
+/** The "Case Management" sheet (Figma 734:37459/38378/39319/40144) — one right-side sheet: the case and its
+ * history, with the actions (Log Treatment / Health Update / Close Case) pinned underneath, each opening its own form +
  * submit action against the real `health.controller.ts` case-action routes. Re-mounts (via `key`)
  * whenever `caseId` changes so no state leaks between two different cases opened back to back. */
 export function CaseManagementSheet({ caseId, initialTab = "overview", onOpenChange }: CaseManagementSheetProps) {
@@ -68,6 +68,7 @@ function CaseManagementSheetBody({
 }) {
   const t = useTranslations("health.caseSheet");
   const session = useSession();
+  const can = useCan();
   const query = useHealthCaseDetail(caseId);
   const [tab, setTab] = useState<CaseManageTab>(initialTab);
 
@@ -215,6 +216,11 @@ function CaseManagementSheetBody({
     }
   }
 
+  const status = query.data?.status;
+  const isOpen = status !== undefined && status !== "RECOVERED" && status !== "MORTALITY" && status !== "CLOSED";
+  const canTreat = can("healthcare.log-treatment");
+  const canClose = can("healthcare.close-case");
+
   return (
     <>
       <SheetHeader>
@@ -230,24 +236,15 @@ function CaseManagementSheetBody({
           <>
             <CaseInfoHeader healthCase={query.data} />
 
-            <Tabs value={tab} onValueChange={(v) => setTab(v as CaseManageTab)}>
-              <TabsList className="w-full">
-                {CASE_MANAGE_TABS.map((key) => {
-                  const Icon =
-                    key === "overview"
-                      ? ClipboardList
-                      : key === "logTreatment"
-                        ? Syringe
-                        : Box;
-                  return (
-                    <TabsTrigger key={key} value={key} className="flex-1">
-                      <Icon className="mr-1.5 size-4" aria-hidden />
-                      {t(`tabs.${key}`)}
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-            </Tabs>
+            {tab !== "overview" ? (
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" className="h-11 gap-2" onClick={() => setTab("overview")} disabled={pending}>
+                  <ArrowLeft className="size-4" aria-hidden />
+                  {t("back")}
+                </Button>
+                <h3 className="text-sm font-semibold text-foreground">{t(`tabs.${tab}`)}</h3>
+              </div>
+            ) : null}
 
             {tab === "overview" ? (
               <CaseOverviewTab healthCase={query.data} onNavigate={setTab} />
@@ -309,9 +306,31 @@ function CaseManagementSheetBody({
         )}
       </div>
 
+      {tab === "overview" && isOpen && (canTreat || canClose) ? (
+        <SheetFooter className="flex-col gap-2 border-t border-dashed border-border pt-4 sm:flex-col">
+          {canTreat ? (
+            <Button type="button" className="h-11 w-full" onClick={() => setTab("logTreatment")}>
+              {t("tabs.logTreatment")}
+            </Button>
+          ) : null}
+          <div className="flex gap-2">
+            {canTreat ? (
+              <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setTab("healthUpdate")}>
+                {t("tabs.healthUpdate")}
+              </Button>
+            ) : null}
+            {canClose ? (
+              <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setTab("closeCase")}>
+                {t("tabs.closeCase")}
+              </Button>
+            ) : null}
+          </div>
+        </SheetFooter>
+      ) : null}
+
       {query.data && tab !== "overview" ? (
         <SheetFooter className="border-t border-dashed border-border pt-4">
-          <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={pending}>
+          <Button type="button" variant="outline" className="flex-1" onClick={() => setTab("overview")} disabled={pending}>
             {t("cancel")}
           </Button>
           <Button

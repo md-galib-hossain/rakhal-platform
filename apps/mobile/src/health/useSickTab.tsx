@@ -7,10 +7,7 @@ import { useToolbarSearch } from '../components/actions/ListToolbar.tsx';
 import { SkeletonList } from '../components/display/Skeleton.tsx';
 import { EmptyState, ErrorState } from '../components/feedback/StateMessage.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
-import { Glyph } from '../components/internal/Glyph.tsx';
-import { PressableSurface } from '../components/internal/PressableSurface.tsx';
 import { Text } from '../components/primitives/Text.tsx';
-import { useFormat } from '../i18n/useFormat.ts';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FieldHeader } from '../purchasing/PurchasingSheetFrame.tsx';
@@ -42,7 +39,6 @@ const NO_FILTERS: Filters = { status: 'ALL', priority: null };
 
 export function useSickTab({ summary, notice }: { summary: ReturnType<typeof useHealthSummary>; notice: (message: string) => void }) {
   const { t } = useLocale();
-  const format = useFormat();
   const { colors, tokens } = useTheme();
   const { permissions } = useAuth();
 
@@ -92,37 +88,8 @@ export function useSickTab({ summary, notice }: { summary: ReturnType<typeof use
     .filter(Boolean)
     .join(', ');
 
-  const held = summary.data?.heldAnimals ?? 0;
-  const heldLine = t('health.held.line', { count: format.numberSafe(held) });
   const header: ReactNode =
-    held > 0 ? (
-      <PressableSurface
-        accessibilityRole="button"
-        accessibilityLabel={heldLine}
-        pressedStyle="overlay"
-        onPress={() => setHeldOpen(true)}
-        testID="health-held-line"
-        style={{
-          minHeight: tokens.touchTarget.min,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing.sm,
-          marginHorizontal: tokens.spacing.md,
-          marginBottom: tokens.spacing.sm,
-          paddingHorizontal: tokens.spacing.md,
-          paddingVertical: tokens.spacing.sm,
-          borderRadius: tokens.radius.md,
-          borderWidth: 1,
-          borderColor: colors.warningText,
-        }}
-      >
-        <Glyph name="exclamation" size={16} color="warningText" />
-        <Text role="label" color="warningText" style={{ flex: 1 }}>
-          {heldLine}
-        </Text>
-        <Glyph name="chevronRight" size={16} color="warningText" />
-      </PressableSurface>
-    ) : summary.failed && data.load === 'ready' ? (
+    summary.failed && data.load === 'ready' ? (
       // The list loaded but the holds did not: saying nothing would read as "nothing is held".
       <View style={{ alignItems: 'flex-start', gap: tokens.spacing.xs, paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.sm }}>
         <Text role="caption" color="destructiveText" testID="health-held-unknown">
@@ -281,7 +248,6 @@ export function useSickTab({ summary, notice }: { summary: ReturnType<typeof use
           onPress: () => setDraft(filters),
           active: filtered,
         },
-        { icon: 'info', label: t('health.herd.open'), testID: 'health-herd', onPress: () => setHerdOpen(true) },
         canReport && { icon: 'add', label: t('health.report.open'), testID: 'health-add', onPress: () => setReportOpen(true) },
       ],
     },
@@ -289,5 +255,5 @@ export function useSickTab({ summary, notice }: { summary: ReturnType<typeof use
     sheets,
   };
 
-  return { view, refresh: data.refresh };
+  return { view, refresh: data.refresh, openHerd: () => setHerdOpen(true), openHeld: () => setHeldOpen(true) };
 }

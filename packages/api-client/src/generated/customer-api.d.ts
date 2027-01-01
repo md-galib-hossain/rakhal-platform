@@ -9869,6 +9869,7 @@ export interface components {
             healthyAnimalCount: number;
             herdHealthScore: number;
             medicineExpense: number;
+            month: components["schemas"]["HealthMonthDto"];
             morbidityTrend: components["schemas"]["HealthMorbidityPointDto"][];
             overdueTasksCount: number;
             safetyWithdrawalCount: number;
@@ -9927,6 +9928,14 @@ export interface components {
             herd_health_score_warning_pct?: number;
             morbidity_outbreak_threshold_pct?: number;
             scc_alert_threshold?: number;
+        };
+        HealthMonthDto: {
+            /** @description Health expense dated this month. */
+            cost: number;
+            deaths: number;
+            /** @description Sickness cases opened this month. */
+            newCases: number;
+            recovered: number;
         };
         HealthMorbidityPointDto: {
             count: number;
@@ -10279,7 +10288,23 @@ export interface components {
             updatedAt: string;
             withdrawalDaysLeft: number | null;
         };
+        HealthSummaryDueDto: {
+            /** @description Animals with a vaccination or deworming late or due within 7 days. */
+            animals: number;
+            deworming: number;
+            vaccination: number;
+        };
+        HealthSummaryHerdDto: {
+            /** @description Animals in the herd today. */
+            animals: number;
+            /** @description Animals with no open sickness case. */
+            healthy: number;
+            /** @description Null when the farm has no animals. */
+            healthyPct: number | null;
+        };
         HealthSummaryResponseDto: {
+            due: components["schemas"]["HealthSummaryDueDto"];
+            herd: components["schemas"]["HealthSummaryHerdDto"];
             sick: components["schemas"]["HealthSummarySickDto"];
             withholding: components["schemas"]["HealthSummaryWithholdingDto"];
             work: components["schemas"]["HealthSummaryWorkDto"];

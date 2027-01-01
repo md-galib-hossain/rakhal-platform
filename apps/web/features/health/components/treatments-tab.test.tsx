@@ -81,15 +81,7 @@ describe("TreatmentsTab — Sick animals", () => {
     for (const name of ["Report Sickness", "Record Treatment", "History"]) expect(screen.getByRole("button", { name })).toBeTruthy();
   });
 
-  it("warns how many animals are held, and See opens them", () => {
-    h.held = 2;
-    renderTab();
-    expect(screen.getByRole("status").textContent).toContain("Do not sell milk/meat: 2 animals");
-    fireEvent.click(screen.getByRole("button", { name: "See" }));
-    expect(screen.getByTestId("withdrawals")).toBeTruthy();
-  });
-
-  it("no warning line when nothing is held; the filter still reaches the held animals", async () => {
+  it("has no warning line of its own (the card does that); the filter still reaches the held animals", async () => {
     renderTab();
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));

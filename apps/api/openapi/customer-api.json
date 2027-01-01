@@ -13802,6 +13802,9 @@
           "medicineExpense": {
             "type": "number"
           },
+          "month": {
+            "$ref": "#/components/schemas/HealthMonthDto"
+          },
           "morbidityTrend": {
             "items": {
               "$ref": "#/components/schemas/HealthMorbidityPointDto"
@@ -13831,6 +13834,7 @@
           }
         },
         "required": [
+          "month",
           "herdHealthScore",
           "healthyAnimalCount",
           "totalAnimalCount",
@@ -14044,6 +14048,31 @@
             "type": "number"
           }
         },
+        "type": "object"
+      },
+      "HealthMonthDto": {
+        "properties": {
+          "cost": {
+            "description": "Health expense dated this month.",
+            "type": "number"
+          },
+          "deaths": {
+            "type": "number"
+          },
+          "newCases": {
+            "description": "Sickness cases opened this month.",
+            "type": "number"
+          },
+          "recovered": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "newCases",
+          "recovered",
+          "deaths",
+          "cost"
+        ],
         "type": "object"
       },
       "HealthMorbidityPointDto": {
@@ -15472,8 +15501,57 @@
         ],
         "type": "object"
       },
+      "HealthSummaryDueDto": {
+        "properties": {
+          "animals": {
+            "description": "Animals with a vaccination or deworming late or due within 7 days.",
+            "type": "number"
+          },
+          "deworming": {
+            "type": "number"
+          },
+          "vaccination": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "animals",
+          "vaccination",
+          "deworming"
+        ],
+        "type": "object"
+      },
+      "HealthSummaryHerdDto": {
+        "properties": {
+          "animals": {
+            "description": "Animals in the herd today.",
+            "type": "number"
+          },
+          "healthy": {
+            "description": "Animals with no open sickness case.",
+            "type": "number"
+          },
+          "healthyPct": {
+            "description": "Null when the farm has no animals.",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "animals",
+          "healthy",
+          "healthyPct"
+        ],
+        "type": "object"
+      },
       "HealthSummaryResponseDto": {
         "properties": {
+          "due": {
+            "$ref": "#/components/schemas/HealthSummaryDueDto"
+          },
+          "herd": {
+            "$ref": "#/components/schemas/HealthSummaryHerdDto"
+          },
           "sick": {
             "$ref": "#/components/schemas/HealthSummarySickDto"
           },
@@ -15486,6 +15564,8 @@
         },
         "required": [
           "sick",
+          "herd",
+          "due",
           "work",
           "withholding"
         ],

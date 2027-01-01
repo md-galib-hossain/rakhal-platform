@@ -24,8 +24,6 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FieldHeader } from '../purchasing/PurchasingSheetFrame.tsx';
 import {
-  CARE_TYPES,
-  CARE_TYPE_KEYS,
   CONDITIONS,
   CONDITION_KEYS,
   FEVER_ABOVE,
@@ -280,21 +278,6 @@ export function ReportSicknessSheet({ visible, cow = null, onClose, onQueued }: 
           <Text role="caption" color="mutedForeground">
             {t(PRIORITY_HINT_KEYS[form.priority])}
           </Text>
-        </View>
-
-        <View style={{ gap: tokens.spacing.xs }}>
-          <FieldHeader label={t('health.field.careType')} required />
-          <ChipGroup accessibilityLabel={t('health.field.careType')}>
-            {CARE_TYPES.map((value) => (
-              <Chip
-                key={value}
-                label={t(CARE_TYPE_KEYS[value])}
-                selected={form.careType === value}
-                onPress={() => set({ careType: value })}
-                testID={`health-report-care-${value}`}
-              />
-            ))}
-          </ChipGroup>
         </View>
 
         <View style={{ gap: tokens.spacing.xs }}>

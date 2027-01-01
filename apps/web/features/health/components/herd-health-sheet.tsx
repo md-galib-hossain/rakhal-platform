@@ -29,12 +29,26 @@ function Figures() {
   if (query.isLoading) return <Skeleton className="h-20 w-full rounded-xl" />;
   if (query.isError || !query.data) return <ErrorState description={t("error")} onRetry={() => void query.refetch()} />;
   const data = query.data;
+  const month = data.month;
   return (
+    <div className="flex flex-col gap-4">
+    {month ? (
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-foreground">{t("thisMonth")}</h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Figure label={t("newCases")} value={month.newCases} caption={t("casesCaption")} />
+          <Figure label={t("recovered")} value={month.recovered} caption={t("casesCaption")} />
+          <Figure label={t("deaths")} value={month.deaths} caption={t("withheldCaption")} />
+          <Figure label={t("monthCost")} value={formatMoney(month.cost, locale)} caption={t("monthCostCaption")} />
+        </div>
+      </section>
+    ) : null}
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <Figure label={t("sick")} value={summary.data?.sick.animals ?? "—"} caption={t("sickCaption")} />
       <Figure label={t("healthy")} value={`${data.herdHealthScore}%`} caption={t("healthyCaption", { healthy: data.healthyAnimalCount, total: data.totalAnimalCount })} />
       <Figure label={t("withheld")} value={summary.data?.withholding.animals ?? "—"} caption={t("withheldCaption")} />
       <Figure label={t("medicine")} value={formatMoney(data.medicineExpense, locale)} caption={t("medicineCaption")} />
+    </div>
     </div>
   );
 }

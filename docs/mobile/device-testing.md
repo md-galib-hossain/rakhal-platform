@@ -322,7 +322,7 @@ Pixel 8 emulator, Expo Go, API and Metro from the branch (5105, 8083), owner acc
 Healthcare. Use a demo farm, test animals and a plan you made yourself. NOT yet run on a device.
 
 1. Sick animals is the first tab; badges show open cases and medicine work late plus today. No figure tiles or title.
-2. Filter: status and priority in one sheet, applied by Apply. Info opens "Herd health". + reports a sickness.
+2. Filter: status and priority in one sheet, applied by Apply. The Healthy card opens "Herd health". + reports a sickness.
 3. With a held animal the "Do not sell milk/meat" line shows and opens the list; with none there is no line.
 4. A card shows a priority badge only for High or Critical; day of illness and plan progress are in the case detail.
 5. Medicine work: Late, Today, Later. Finished is under the filter. A step added by hand (no course) is listed and opens the step sheet.
@@ -337,3 +337,12 @@ Healthcare. Use a demo farm, test animals and a plan you made yourself. NOT yet 
 
 Checked on the Pixel 8 emulator 2026-12-30 (Demo Farm, API built from the branch), on a test plan with no medicine: lists, round grid, Skip with a reason (keyboard under the field), Record all due, Move with the date picker, Cancel round; dark at 200% font and Bangla (read only). Card labels read from `uiautomator dump`.
 NOT run on a device: recording a dose that draws stock, a single Record from the step sheet, the Finished tab, offline, a worker login, the next page of a large round, TalkBack with swipes, iOS.
+
+## Healthcare: overview cards (T-20270101-galib-03)
+
+Healthcare. Demo farm. Check both languages, dark theme and 200% font.
+
+1. Four cards sit above the search row: Healthy, Sick now, Vaccine / deworm due, Do not sell. At 200% font the list under them must still be usable.
+2. Healthy opens Herd health (month figures first). Sick now opens Sick animals, due opens Medicine work, Do not sell opens the held animals.
+3. Report sickness has no "Care type".
+4. Open a case: Log treatment, Health update and Close case stay pinned at the bottom while the history scrolls.

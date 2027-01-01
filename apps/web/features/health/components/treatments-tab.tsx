@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { parseAsString, parseAsStringEnum, useQueryState } from "nuqs";
-import { AlertTriangle, History, Stethoscope, Syringe } from "lucide-react";
+import { History, Stethoscope, Syringe } from "lucide-react";
 import { Button } from "@rakhal/ui/ui/button";
 import { Pagination } from "@rakhal/ui/shared/pagination";
 import { DEFAULT_PAGE_SIZE } from "@/lib/hooks/use-cursor-pager";
-import { useHealthSummary, useOpenCasesAll } from "../hooks/use-health";
+import { useOpenCasesAll } from "../hooks/use-health";
 import { SICK_BAY_VIEWS, type HealthCaseStatus, type HealthPriority, type SickBayView } from "../types";
 import { HistoryFilterBar, SickFilterBar } from "./health-filter-bar";
 import { HeldAnimalsSheet } from "./held-animals-sheet";
@@ -37,7 +37,6 @@ export function TreatmentsTab({
   const t = useTranslations("health.sick");
   const tStage = useTranslations("health.caseStage");
   const tCenter = useTranslations("health.managementCenter");
-  const summary = useHealthSummary();
   const [bay, setBay] = useQueryState("bay", parseAsStringEnum<SickBayView>(VIEW_KEYS).withDefault("cases"));
   const [withdrawalStatus, setWithdrawalStatus] = useQueryState("withdrawalStatus", parseAsString);
   const [stageParam, setStage] = useQueryState("stage", parseAsStringEnum<CaseStage>([...STAGES]));
@@ -78,22 +77,9 @@ export function TreatmentsTab({
   const page = Math.min(pager.page, totalPages);
   const pageItems = rows.slice((page - 1) * pager.pageSize, page * pager.pageSize);
 
-  const held = summary.data?.withholding.animals ?? 0;
 
   return (
     <div className="flex flex-col gap-3">
-      {held > 0 ? (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-tint px-3 py-1.5">
-          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
-            <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-            {t("holdWarning", { count: held })}
-          </p>
-          <Button type="button" variant="ghost" className="h-11 shrink-0" onClick={() => void setBay("withheld")}>
-            {t("see")}
-          </Button>
-        </div>
-      ) : null}
-
       <SickFilterBar
         stage={stage}
         onStageChange={(next) => {

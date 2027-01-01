@@ -31,9 +31,9 @@ import { KEPT_CASE, LIVE_RUN_STEP } from '../case-scope';
 import { PrismaService } from 'src/core/database/prisma/prisma.service';
 import { LoggerService } from 'src/core/logger/logger/logger.service';
 import { getCursorArgs, toCursorPage } from 'src/common/pagination';
-import { DEFAULT_FARM_TIMEZONE } from 'src/common/farm-time/farm-time';
+import { DEFAULT_FARM_TIMEZONE, dayKey } from 'src/common/farm-time/farm-time';
 import { FarmClockService } from 'src/common/farm-time/farm-clock.service';
-import { farmDayEnd } from '../../domain/health-farm-day';
+import { farmDayEnd, farmDayStart } from '../../domain/health-farm-day';
 import { applyTimeOfDay } from '../../domain/protocol-time';
 import { ProtocolStockService } from './protocol-stock.service';
 import { AqrService } from 'src/modules/activity/application/services/aqr.service';
@@ -172,6 +172,7 @@ export class HealthService {
       shedRows,
       trendRows,
       medicineExpense,
+      month,
     ] = await Promise.all([
       this.prisma.cattle.count({
         where: activeHerd(farmId),
@@ -247,6 +248,7 @@ export class HealthService {
         orderBy: { startDate: 'asc' },
       }),
       this.sumHealthExpense(farmId),
+      this.monthFigures(farmId),
     ]);
 
     const healthyAnimalCount = Math.max(
@@ -263,6 +265,7 @@ export class HealthService {
       totalAnimalCount,
       sickBayCount,
       medicineExpense,
+      month,
       safetyWithdrawalCount,
       morbidityTrend: this.groupByDay(trendRows.map((row) => row.startDate)),
       diseaseBreakdown: diseaseRows.map((row) => ({
@@ -3595,47 +3598,55 @@ export class HealthService {
 
   async getCattleHealthSummary(farmId: string, cattleId: string) {
     await this.assertCattleInFarm(farmId, cattleId);
-    const [activeCases, treatmentHistory, activeWithdrawals, mortality] =
-      await Promise.all([
-        this.prisma.healthCase.findMany({
-          where: {
-            cattleId,
-            farmId,
-            deletedAt: null,
-            status: { in: ACTIVE_CASE_STATUSES },
+    const [
+      activeCases,
+      treatmentHistory,
+      activeWithdrawals,
+      mortality,
+      vaccinationHistory,
+      dewormingHistory,
+    ] = await Promise.all([
+      this.prisma.healthCase.findMany({
+        where: {
+          cattleId,
+          farmId,
+          deletedAt: null,
+          status: { in: ACTIVE_CASE_STATUSES },
+        },
+        include: {
+          // RFE-136: the cow's Health tab shows which protocol each case is on.
+          healthPlan: { select: { id: true, name: true } },
+          tasks: {
+            where: { status: HealthTaskStatus.PENDING },
+            orderBy: { dueDateTime: 'asc' },
+            take: 1,
           },
-          include: {
-            // RFE-136: the cow's Health tab shows which protocol each case is on.
-            healthPlan: { select: { id: true, name: true } },
-            tasks: {
-              where: { status: HealthTaskStatus.PENDING },
-              orderBy: { dueDateTime: 'asc' },
-              take: 1,
-            },
+        },
+      }),
+      this.prisma.treatmentLog.findMany({
+        where: { cattleId, farmId, voidedAt: null },
+        orderBy: { administeredAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.safetyWithdrawal.findMany({
+        where: {
+          cattleId,
+          farmId,
+          status: {
+            in: [
+              SafetyWithdrawalStatus.ACTIVE,
+              SafetyWithdrawalStatus.READY_FOR_RELEASE,
+            ],
           },
-        }),
-        this.prisma.treatmentLog.findMany({
-          where: { cattleId, farmId, voidedAt: null },
-          orderBy: { administeredAt: 'desc' },
-          take: 20,
-        }),
-        this.prisma.safetyWithdrawal.findMany({
-          where: {
-            cattleId,
-            farmId,
-            status: {
-              in: [
-                SafetyWithdrawalStatus.ACTIVE,
-                SafetyWithdrawalStatus.READY_FOR_RELEASE,
-              ],
-            },
-          },
-        }),
-        this.prisma.mortalityRecord.findFirst({
-          where: { cattleId, farmId },
-          orderBy: { deathDate: 'desc' },
-        }),
-      ]);
+        },
+      }),
+      this.prisma.mortalityRecord.findFirst({
+        where: { cattleId, farmId },
+        orderBy: { deathDate: 'desc' },
+      }),
+      this.preventiveHistory(farmId, cattleId, 'VACCINATION', 'vaccin'),
+      this.preventiveHistory(farmId, cattleId, 'DEWORMING', 'deworm'),
+    ]);
     return {
       activeCases,
       ongoingTreatment: activeCases.some(
@@ -3648,12 +3659,8 @@ export class HealthService {
       treatmentHistory,
       safetyWithdrawalWarning: activeWithdrawals.length > 0,
       activeWithdrawals,
-      vaccinationHistory: treatmentHistory.filter((log) =>
-        log.notes?.toLowerCase().includes('vaccin'),
-      ),
-      dewormingHistory: treatmentHistory.filter((log) =>
-        log.notes?.toLowerCase().includes('deworm'),
-      ),
+      vaccinationHistory,
+      dewormingHistory,
       mortalityStatus: mortality,
     };
   }
@@ -4094,6 +4101,74 @@ export class HealthService {
     } satisfies Prisma.HealthCaseInclude;
   }
 
+  /**
+   * Vaccinations or dewormings given to one animal. Known by what was recorded (the step's type or its plan's
+   * category, or a vaccine from stock), with the note and reason text as the fallback for hand-typed records.
+   */
+  private async preventiveHistory(
+    farmId: string,
+    cattleId: string,
+    kind: 'VACCINATION' | 'DEWORMING',
+    word: string,
+  ) {
+    const vaccines =
+      kind === 'VACCINATION'
+        ? await this.prisma.medicine.findMany({
+            where: { farmId, category: 'VACCINE' },
+            select: { id: true },
+          })
+        : [];
+    const text = { contains: word, mode: 'insensitive' as const };
+    return this.prisma.treatmentLog.findMany({
+      where: {
+        cattleId,
+        farmId,
+        voidedAt: null,
+        OR: [
+          { healthTask: { taskType: kind } },
+          { healthTask: { healthPlan: { category: kind } } },
+          ...(vaccines.length
+            ? [{ medicineId: { in: vaccines.map((m) => m.id) } }]
+            : []),
+          { notes: text },
+          { healthCase: { careType: HealthCareType.PREVENTIVE, note: text } },
+        ],
+      },
+      orderBy: { administeredAt: 'desc' },
+      take: 20,
+    });
+  }
+
+  /** The farm's current calendar month, in the farm's timezone. */
+  private async monthFigures(farmId: string) {
+    const today =
+      (await this.farmClock?.todayIso(farmId)) ??
+      new Date().toISOString().slice(0, 10);
+    const first = `${today.slice(0, 7)}-01`;
+    const since = farmDayStart(
+      first,
+      (await this.farmClock?.timezone(farmId)) ?? 'UTC',
+    );
+    const curative = { farmId, careType: HealthCareType.CURATIVE };
+    const [newCases, recovered, deaths, cost] = await Promise.all([
+      this.prisma.healthCase.count({
+        where: { ...curative, ...KEPT_CASE, startDate: { gte: since } },
+      }),
+      this.prisma.healthCase.count({
+        where: {
+          ...curative,
+          status: HealthCaseStatus.RECOVERED,
+          closedDate: { gte: since },
+        },
+      }),
+      this.prisma.mortalityRecord.count({
+        where: { farmId, deathDate: { gte: since } },
+      }),
+      this.sumHealthExpense(farmId, dayKey(first)),
+    ]);
+    return { newCases, recovered, deaths, cost };
+  }
+
   private calculateHerdHealthScore(healthy: number, total: number) {
     if (total === 0) return 100;
     return Math.round((healthy / total) * 100);
@@ -4110,9 +4185,16 @@ export class HealthService {
    * codebase's existing precedent of small per-module reversal checks
    * rather than a shared cross-domain util.
    */
-  private async sumHealthExpense(farmId: string): Promise<number> {
+  private async sumHealthExpense(
+    farmId: string,
+    since?: Date,
+  ): Promise<number> {
     const rows = await this.prisma.expense.findMany({
-      where: { farmId, category: ExpenseCategory.HEALTH },
+      where: {
+        farmId,
+        category: ExpenseCategory.HEALTH,
+        ...(since ? { expenseDate: { gte: since } } : {}),
+      },
       select: { id: true, amount: true },
     });
     if (rows.length === 0) return 0;
