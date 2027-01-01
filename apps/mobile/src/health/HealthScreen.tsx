@@ -87,7 +87,7 @@ function HealthContent({ requestedTab, onTabTaken }: HealthScreenProps) {
           <ListToolbar key={tab} {...view.toolbar} />
           <FilterChips
             options={[
-              { key: 'sick' as const, label: t('health.tab.sick'), count: badge(summary.data?.sickCases), testID: 'health-tab-sick' },
+              { key: 'sick' as const, label: t('health.tab.sick'), count: badge(summary.data?.sickAnimals), testID: 'health-tab-sick' },
               { key: 'work' as const, label: t('health.tab.work'), count: badge(summary.data?.workDue), testID: 'health-tab-work' },
               { key: 'plans' as const, label: t('health.tab.plans'), testID: 'health-tab-plans' },
             ]}
