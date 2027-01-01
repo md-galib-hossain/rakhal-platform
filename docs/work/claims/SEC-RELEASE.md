@@ -1,7 +1,7 @@
 ---
 id: SEC-RELEASE
 title: Code and config items from the release security checklist
-status: review
+status: done
 paths:
   - apps/api/prisma/seed.ts
   - .env.api.example
@@ -10,7 +10,7 @@ paths:
   - apps/web/app/api/backend/**
   - apps/web/lib/api/bridge-target*
 started: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 agent: claude-release-hardening
 harness: claude-code
 branch: fix/release-hardening
