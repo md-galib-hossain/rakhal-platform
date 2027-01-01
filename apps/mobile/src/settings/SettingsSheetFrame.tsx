@@ -1,6 +1,6 @@
 /** Tall settings sheet: fixed title, scrolling body, footer pinned under it (LESSONS 2026-12-16 / 2026-12-18). */
 import type { ReactNode } from 'react';
-import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
 import { shouldStack } from '../components/internal/layout-rules.ts';
@@ -8,6 +8,7 @@ import { SheetModal, SheetTitle } from '../components/internal/SheetModal.tsx';
 import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 export type LoadState = 'loading' | 'error' | 'ready';
 
@@ -23,7 +24,7 @@ export interface SettingsSheetFrameProps {
 }
 
 export function SettingsSheetFrame({ testID, title, onClose, busy, load, onRetry, children, footer }: SettingsSheetFrameProps) {
-  const { colors, tokens } = useTheme();
+  const { tokens } = useTheme();
   const { t } = useLocale();
 
   return (
@@ -35,7 +36,11 @@ export function SettingsSheetFrame({ testID, title, onClose, busy, load, onRetry
           style={{ flex: 1, marginHorizontal: -4 }}
           contentContainerStyle={{ padding: 4, gap: tokens.spacing.md }}
         >
-          {load === 'loading' ? <ActivityIndicator color={colors.primary} testID={`${testID}-loading`} /> : null}
+          {load === 'loading' ? (
+            <View testID={`${testID}-loading`}>
+              <SkeletonList rows={5} />
+            </View>
+          ) : null}
           {load === 'error' ? (
             <>
               <Text color="destructiveText">{t('settings.loadFailed')}</Text>

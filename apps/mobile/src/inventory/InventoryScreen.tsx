@@ -645,7 +645,7 @@ function InventoryContent() {
   const loadMoreFooter = data.hasMore ? (
     <View style={{ paddingTop: tokens.spacing.sm }}>
       <Button
-        label={data.loadingMore ? t('inventory.loading') : t('inventory.loadMore')}
+        label={t('inventory.loadMore')}
         variant="secondary"
         size="md"
         loading={data.loadingMore}

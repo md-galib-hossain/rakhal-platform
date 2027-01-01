@@ -18,7 +18,7 @@ import { useAuth } from '../auth/AuthProvider.tsx';
 import { cattleTitle } from '../cattle/cattle-model.ts';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
-import { SkeletonList } from '../components/display/Skeleton.tsx';
+import { SkeletonList, SkeletonBlock, SkeletonGroup } from '../components/display/Skeleton.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
 import { FilterChips, type FilterChipOption } from '../components/forms/FilterChips.tsx';
 import { TextField } from '../components/forms/TextField.tsx';
@@ -415,9 +415,9 @@ export function RecipeBuilderSheet({ visible, recipe = null, onClose, onSaved, t
                         })}
                       </Text>
                     ) : need.status === 'loading' ? (
-                      <Text role="caption" color="mutedForeground">
-                        {t('formulator.builder.needLoading')}
-                      </Text>
+                      <SkeletonGroup testID={`${testID}-need-loading`}>
+                        <SkeletonBlock width="70%" height={12} />
+                      </SkeletonGroup>
                     ) : need.status === 'error' ? (
                       <Text role="caption" color="destructiveText" testID={`${testID}-need-error`}>
                         {t('formulator.builder.needFailed')}

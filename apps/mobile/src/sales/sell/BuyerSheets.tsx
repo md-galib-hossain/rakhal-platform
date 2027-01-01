@@ -4,7 +4,7 @@
  * `POST /buyers` needs `finance.create`; the add button is offered only with that right.
  */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { useToast } from '../../components/feedback/Toast.tsx';
 import { Chip, ChipGroup } from '../../components/forms/Chip.tsx';
@@ -31,6 +31,7 @@ import {
   type SellErrors,
 } from './sell-model.ts';
 import { TakaField } from './TakaField.tsx';
+import { SkeletonList } from '../../components/display/Skeleton.tsx';
 
 function PickRow({ title, detail, selected, onPress, testID }: { title: string; detail?: string; selected?: boolean; onPress: () => void; testID: string }) {
   const { colors, tokens } = useTheme();
@@ -138,7 +139,7 @@ export function BuyerPickerSheet({ visible, selectedId, allowWalkIn, allowCreate
         <SearchField value={search} onChangeText={setSearch} placeholder={t('sales.buyer.search')} testID={`${testID}-search`} />
         {allowWalkIn ? <PickRow title={t('sales.customer.walkIn')} selected={selectedId === null} onPress={() => pick(null)} testID={`${testID}-none`} /> : null}
         {status === 'loading' ? (
-          <ActivityIndicator accessibilityLabel={t('inventory.loading')} />
+          <SkeletonList rows={4} />
         ) : status === 'error' ? (
           <Text role="label" color="destructiveText">
             {t('purchasing.loadFailed')}

@@ -337,7 +337,6 @@ export function MedicineFormSheet({ visible, mode, initial, onClose, onSuccess }
         loading={unitsLoading}
         units={units}
         emptyLabel={t('inventory.form.unitsEmpty')}
-        loadingLabel={t('inventory.form.unitsLoading')}
         onSelect={(unit) => set('unitId', unit.id)}
         onClose={() => setPicker(null)}
       />

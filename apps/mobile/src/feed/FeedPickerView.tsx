@@ -22,6 +22,7 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import { FeedFormSheet } from '../inventory/FeedEquipFormSheets.tsx';
 import { groupSources, hasSource, matchesQuery, type FeedCow, type PickerFilter, type PlanOption } from './feed-model.ts';
 import type { useFeedScreen } from './useFeedScreen.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 type Feed = ReturnType<typeof useFeedScreen>;
 
@@ -115,7 +116,9 @@ export function FeedPickerView({
           <Button label={t('common.retry')} variant="secondary" onPress={f.retrySources} testID="feed-sources-retry" />
         </View>
       ) : f.sourcesState !== 'ready' ? (
-        <Text color="mutedForeground">{t('common.loading')}</Text>
+        <View testID="feed-picker-loading">
+          <SkeletonList rows={5} />
+        </View>
       ) : (
         <>
           <SearchField value={query} onChangeText={setQuery} placeholder={t('feed.searchItems')} testID="feed-picker-search" />

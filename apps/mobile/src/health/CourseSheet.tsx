@@ -4,7 +4,7 @@
  * and it says what failed and what is still due. Cancel course reverses the doses and asks first.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, LayoutAnimation, View } from 'react-native';
+import { LayoutAnimation, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -23,6 +23,7 @@ import { useOffline, useWriteError } from './action-common.tsx';
 import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { isDue, isOpen, parseGrid, parseRecordOutcome, type Cell, type CellState, type Column, type Grid, type RecordOutcome, type Row } from './rounds-model.ts';
 import { StepSheet, type StepTarget } from './StepSheet.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 const TONES: Record<CellState, StatusTone> = {
   done: 'success',
@@ -210,7 +211,9 @@ export function CourseSheet({ roundKey, onClose, onChanged, onNotice }: CourseSh
         {failed && !grid ? (
           <ErrorState kind="generic" onRetry={() => void load(null)} testID="health-round-load-error" />
         ) : !grid ? (
-          <ActivityIndicator color={colors.primary} testID="health-round-loading" />
+          <View testID="health-round-loading">
+          <SkeletonList rows={5} />
+        </View>
         ) : (
           <>
             {outcome ? (

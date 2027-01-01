@@ -1,6 +1,6 @@
 /** The animals whose milk or meat must not be sold (`GET /health/withholding`), with release once every date has passed. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { NetworkError } from '@rakhal/api-client';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
@@ -15,6 +15,7 @@ import { useTheme } from '../providers/ThemeProvider.tsx';
 import { useOffline, useWriteError } from './action-common.tsx';
 import { appendNew, cowName, parseHeldPage, type HeldAnimal } from './health-model.ts';
 import { HealthSheetFrame } from './HealthSheetFrame.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 export interface HeldAnimalsSheetProps {
   visible: boolean;
@@ -26,7 +27,7 @@ export interface HeldAnimalsSheetProps {
 export function HeldAnimalsSheet({ visible, onClose, onChanged, onNotice }: HeldAnimalsSheetProps) {
   const { t } = useLocale();
   const format = useFormat();
-  const { colors, tokens } = useTheme();
+  const { tokens } = useTheme();
   const { client, permissions } = useAuth();
   const offline = useOffline();
   const writeError = useWriteError();
@@ -102,7 +103,9 @@ export function HeldAnimalsSheet({ visible, onClose, onChanged, onNotice }: Held
       {failed && !items ? (
         <ErrorState kind={failed} onRetry={() => void load(null)} testID="health-held-error" />
       ) : !items ? (
-        <ActivityIndicator color={colors.primary} testID="health-held-loading" />
+        <View testID="health-held-loading">
+          <SkeletonList rows={4} />
+        </View>
       ) : items.length === 0 ? (
         <EmptyState title={t('health.held.empty')} testID="health-held-empty" />
       ) : (

@@ -4,7 +4,7 @@
  * Strictly ADR-007 compliant: 1px border, zero drop shadows, scrimColor backdrop.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
@@ -23,6 +23,7 @@ import {
   type CattleNextEvent,
 } from './cattle-model.ts';
 import { EventKindIcon } from './CattleIcons.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 export interface UpcomingEventsSheetProps {
   item: CattleListItem | null;
@@ -188,12 +189,7 @@ export function UpcomingEventsSheet({
       {/* Events List / Loading / Error */}
       <View style={{ gap: tokens.spacing.sm }}>
         {loading && events.length === 0 ? (
-          <View style={{ paddingVertical: tokens.spacing.xl, alignItems: 'center', gap: 8 }}>
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text role="caption" color="mutedForeground">
-              {t('cattle.upcoming.loading')}
-            </Text>
-          </View>
+          <SkeletonList rows={3} />
         ) : error && events.length === 0 ? (
           <View style={{ paddingVertical: tokens.spacing.lg, alignItems: 'center', gap: tokens.spacing.sm }}>
             <Text role="caption" color="destructive">

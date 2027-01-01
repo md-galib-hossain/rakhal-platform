@@ -1476,7 +1476,8 @@ export function BulkEventModal({
         <View style={{ flexDirection: 'row', gap: tokens.spacing.xs, marginTop: tokens.spacing.xs }}>
           <View style={{ flex: 1 }}>
             <Button
-              label={previewing ? t('events.bulk.previewing') : t('events.bulk.preview')}
+              label={t('events.bulk.preview')}
+              loading={previewing}
               variant="secondary"
               size="md"
               fullWidth

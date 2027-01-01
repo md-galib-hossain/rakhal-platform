@@ -279,7 +279,7 @@ export function useWorkTab({ active, onChanged, notice }: { active: boolean; onC
         empty ? (
           <>{empty}</>
         ) : loadingMore ? (
-          <ActivityIndicator color={colors.primary} testID="health-work-loading-more" />
+          <ActivityIndicator color={colors.primary} testID="health-work-loading-more" accessibilityLabel={t('a11y.loading')} />
         ) : moreFailed ? (
           <View style={{ alignItems: 'center', gap: tokens.spacing.xs, padding: tokens.spacing.md }}>
             <Text role="caption" color="destructiveText">

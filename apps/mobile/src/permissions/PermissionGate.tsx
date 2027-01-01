@@ -7,8 +7,9 @@
  * enforces every request: this only decides what the UI offers.
  */
 import type { ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
+import { LogoLoader } from '../components/display/LogoLoader.tsx';
 import { EmptyState } from '../components/feedback/StateMessage.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
@@ -29,15 +30,7 @@ export function PermissionGate({ permission, children, fallback }: PermissionGat
   if (can(permissions, permission)) return <>{children}</>;
 
   if (permissions === null) {
-    return (
-      <View
-        testID="permission-loading"
-        accessibilityLabel={t('a11y.loading')}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}
-      >
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
+    return <LogoLoader testID="permission-loading" style={{ flex: 1, backgroundColor: colors.card }} />;
   }
 
   if (fallback !== undefined) return <>{fallback}</>;

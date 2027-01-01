@@ -5,7 +5,7 @@
  * purchases of one supplier (`GET /purchasing/purchases?supplierId=`) with a Record purchase shortcut. Pinned footers.
  */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
@@ -38,6 +38,7 @@ import {
   type SupplierErrors,
   type SupplierRow,
 } from './purchasing-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 function rawSupplierList(data: unknown): unknown[] {
   const list = (data as { suppliers?: unknown } | null)?.suppliers;
@@ -169,7 +170,7 @@ export function SupplierFormSheet({ visible, mode, supplierId, onClose, onSaved 
           },
         ]}
       >
-        {loading ? <ActivityIndicator accessibilityLabel={t('inventory.loading')} /> : null}
+        {loading ? <SkeletonList rows={4} /> : null}
         <TextField
           label={`${t('purchasing.supplier.name')} *`}
           value={draft.name}
@@ -291,7 +292,7 @@ export function SupplierDetailSheet({ supplier, onClose, onRecordPurchase, onCha
           {t('purchasing.supplier.recent')}
         </Text>
         {status === 'loading' ? (
-          <ActivityIndicator accessibilityLabel={t('inventory.loading')} />
+          <SkeletonList rows={3} />
         ) : status === 'error' ? (
           <Text role="label" color="destructiveText">
             {t('purchasing.loadFailed')}

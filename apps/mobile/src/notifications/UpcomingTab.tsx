@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
@@ -12,6 +12,7 @@ import { CalendarClockIcon, CowIcon, EditIcon, PauseIcon, TrashIcon } from './no
 import type { AnimalScope, UpcomingItem } from './notification-types.ts';
 import { findAssociatedAnimal } from './InboxTab.tsx';
 import { useNotifications } from './useNotifications.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 interface UpcomingTabProps {
   scopedAnimal?: AnimalScope | null;
@@ -267,8 +268,8 @@ export const UpcomingTab = memo(function UpcomingTab({
 
       {/* Content */}
       {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
-          <ActivityIndicator size="small" color={colors.primary} />
+        <View style={{ flex: 1 }} testID="upcoming-loading">
+          <SkeletonList rows={6} />
         </View>
       ) : hasExtraFilters && items.length > 0 && filteredItems.length === 0 ? (
         <View

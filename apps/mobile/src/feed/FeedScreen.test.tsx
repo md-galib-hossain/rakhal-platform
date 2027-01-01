@@ -144,6 +144,17 @@ async function press(testID: string) {
 }
 
 describe('FeedScreen', () => {
+  it('shows a skeleton, not loading text, until the grid arrives', async () => {
+    const h = syncHarness({
+      handler: (url, body, method) =>
+        /\/feed\/grid\?/.test(url) ? (new Promise(() => {}) as never) : serverHandler({})(url, body, method),
+    });
+    await render(h);
+    const skeleton = await screen.findByTestId('feed-loading');
+    expect(skeleton.props.accessibilityLabel).toBe('Loading');
+    expect(screen.queryByText(/loading/i)).toBeNull();
+  });
+
   it('counts an animal as complete by her nutrient need, not by being fed once', async () => {
     const need = { dm_kg: 20, cp_kg: 2, me_mj: 200 };
     const partial = {

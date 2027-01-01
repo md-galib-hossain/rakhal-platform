@@ -25,6 +25,7 @@ import { FitGrid } from './FitGrid.tsx';
 import { PlanEditorSheet } from './PlanEditorSheet.tsx';
 import { DEFAULT_REFERENCE, draftFromPlan, isApplied, type PlanRow } from './plans-model.ts';
 import { usePlanPreview } from './usePlanPreview.ts';
+import { SkeletonBlock, SkeletonGroup } from '../components/display/Skeleton.tsx';
 
 export interface PlanDetailSheetProps {
   plan: PlanRow | null;
@@ -197,9 +198,13 @@ export function PlanDetailSheet({ plan, onClose, onChanged, testID = 'plan-detai
                       {t('formulator.plans.detail.fitNone')}
                     </Text>
                   ) : (
-                    <Text role="caption" color="mutedForeground" testID={`${testID}-fit-loading`}>
-                      {t('formulator.plans.detail.fitLoading')}
-                    </Text>
+                    <SkeletonGroup testID={`${testID}-fit-loading`}>
+                      <View style={{ gap: tokens.spacing.sm }}>
+                        <SkeletonBlock height={14} />
+                        <SkeletonBlock height={14} />
+                        <SkeletonBlock width="70%" height={14} />
+                      </View>
+                    </SkeletonGroup>
                   )}
                   {droppedLines > 0 && preview.fit ? (
                     <Text role="caption" color="mutedForeground" testID={`${testID}-fit-partial`}>

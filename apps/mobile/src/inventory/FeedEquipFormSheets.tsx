@@ -295,7 +295,7 @@ export function FeedFormSheet({ visible, mode, initial, onClose, onSuccess, init
       </SheetModal>
       <OptionPickerSheet visible={picker === 'class'} title={t('inventory.form.feedClassLabel')} options={classOptions} value={values.feedClass} onSelect={(v) => set('feedClass', v)} onClose={() => setPicker(null)} testID="inventory-feed-picker-class" />
       <OptionPickerSheet visible={picker === 'subType'} title={t('inventory.form.selectFeedSubType')} options={subTypeOptions} value={values.feedSubType} onSelect={(v) => set('feedSubType', v)} onClose={() => setPicker(null)} testID="inventory-feed-picker-subtype" />
-      <UnitPickerSheet visible={picker === 'unit'} title={t('inventory.form.selectUnit')} loading={unitsLoading} units={units} emptyLabel={t('inventory.form.unitsEmpty')} loadingLabel={t('inventory.form.unitsLoading')} onSelect={(unit) => set('unitId', unit.id)} onClose={() => setPicker(null)} />
+      <UnitPickerSheet visible={picker === 'unit'} title={t('inventory.form.selectUnit')} loading={unitsLoading} units={units} emptyLabel={t('inventory.form.unitsEmpty')} onSelect={(unit) => set('unitId', unit.id)} onClose={() => setPicker(null)} />
       <DatePickerSheet visible={picker === 'purchaseDate'} mode="single" value={values.purchaseDate || null} onClose={() => setPicker(null)} onConfirmSingle={(d) => { if (d) set('purchaseDate', d); setPicker(null); }} />
     </>
   );
@@ -415,7 +415,7 @@ export function EquipmentFormSheet({ visible, mode, initial, onClose, onSuccess 
         </View>
       </SheetModal>
       <OptionPickerSheet visible={picker === 'type'} title={t('inventory.filters.equipmentType')} options={typeOptions} value={values.type} onSelect={(v) => set('type', v)} onClose={() => setPicker(null)} testID="inventory-equipment-picker-type" />
-      <UnitPickerSheet visible={picker === 'unit'} title={t('inventory.form.selectUnit')} loading={unitsLoading} units={units} emptyLabel={t('inventory.form.unitsEmpty')} loadingLabel={t('inventory.form.unitsLoading')} onSelect={(unit) => set('unitId', unit.id)} onClose={() => setPicker(null)} />
+      <UnitPickerSheet visible={picker === 'unit'} title={t('inventory.form.selectUnit')} loading={unitsLoading} units={units} emptyLabel={t('inventory.form.unitsEmpty')} onSelect={(unit) => set('unitId', unit.id)} onClose={() => setPicker(null)} />
       <DatePickerSheet visible={picker === 'purchaseDate'} mode="single" value={values.purchaseDate || null} onClose={() => setPicker(null)} onConfirmSingle={(d) => { if (d) set('purchaseDate', d); setPicker(null); }} />
     </>
   );

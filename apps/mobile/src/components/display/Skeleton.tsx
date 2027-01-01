@@ -19,7 +19,7 @@ const PULSE_MS = 800;
 const PulseValueContext = createContext<Animated.Value | null>(null);
 
 /** Shared opacity loop. Under reduce motion it never starts and the value stays at 1. */
-function usePulseValue(): Animated.Value {
+export function usePulseValue(): Animated.Value {
   const reduceMotion = useReduceMotion();
   const opacity = useRef(new Animated.Value(1)).current;
 
@@ -98,6 +98,20 @@ export function Skeleton({ width, height, radius, testID }: SkeletonProps) {
     <Pulse>
       <Block width={width} height={height} radius={radius} testID={testID} />
     </Pulse>
+  );
+}
+
+/** A bar or box for a custom shape inside SkeletonGroup (no pulse or a11y of its own). */
+export const SkeletonBlock = Block;
+
+/** A custom-shaped skeleton: ONE busy accessibility node and one shared pulse around its SkeletonBlocks. */
+export function SkeletonGroup({ children, testID }: { children: ReactNode; testID?: string }) {
+  const { t } = useLocale();
+  const opacity = usePulseValue();
+  return (
+    <View accessible accessibilityLabel={t('a11y.loading')} accessibilityState={{ busy: true }} testID={testID}>
+      <PulseView shared={opacity}>{children}</PulseView>
+    </View>
   );
 }
 

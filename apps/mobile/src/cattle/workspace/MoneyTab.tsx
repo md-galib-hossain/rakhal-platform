@@ -416,7 +416,7 @@ export function MoneyTab({
         </View>
 
         {isLoading ? (
-          <ActivityIndicator size="small" color={colors.primary} testID="money-finance-loading" />
+          <ActivityIndicator size="small" color={colors.primary} testID="money-finance-loading" accessibilityLabel={t('a11y.loading')} />
         ) : (
           <ChevronDownIcon size={18} color={colors.mutedForeground} />
         )}
