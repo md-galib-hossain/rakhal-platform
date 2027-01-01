@@ -1,4 +1,5 @@
 export type { IconProps } from './types.ts';
+export { CameraIcon } from './CameraIcon.tsx';
 export { CattleIcon } from './CattleIcon.tsx';
 export { MilkIcon } from './MilkIcon.tsx';
 export { FeedIcon } from './FeedIcon.tsx';
