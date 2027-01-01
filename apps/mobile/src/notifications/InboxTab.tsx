@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { StatusBadge, type StatusTone } from '../components/display/StatusBadge.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
@@ -13,6 +13,7 @@ import { CheckIcon, CowIcon } from './notification-icons.tsx';
 import { supportTicketId } from './push-model.ts';
 import type { AnimalScope, NotificationListItem, NotificationPriority } from './notification-types.ts';
 import { useNotifications } from './useNotifications.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 const EVENT_TO_CATEGORY: Record<string, string> = {
   animal_sickness_reported: 'health_safety',
@@ -431,11 +432,8 @@ export const InboxTab = memo(function InboxTab({
 
       {/* Notifications List */}
       {inboxLoading && items.length === 0 ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text role="body" color="mutedForeground" style={{ marginTop: 8 }}>
-            {t('notif.inbox.loading')}
-          </Text>
+        <View style={{ flex: 1 }} testID="inbox-loading">
+          <SkeletonList rows={6} />
         </View>
       ) : hasExtraFilters && items.length > 0 && filteredItems.length === 0 ? (
         <View

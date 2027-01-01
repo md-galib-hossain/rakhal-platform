@@ -166,7 +166,7 @@ export function useSickTab({ summary, notice }: { summary: ReturnType<typeof use
       ListFooterComponent={
         showItems ? (
           data.loadingMore ? (
-            <ActivityIndicator color={colors.primary} testID="health-loading-more" />
+            <ActivityIndicator color={colors.primary} testID="health-loading-more" accessibilityLabel={t('a11y.loading')} />
           ) : data.moreFailed ? (
             <View style={{ alignItems: 'center', gap: tokens.spacing.xs, padding: tokens.spacing.md }}>
               <Text role="caption" color="destructiveText">

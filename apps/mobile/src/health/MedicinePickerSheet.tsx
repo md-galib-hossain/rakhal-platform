@@ -1,6 +1,5 @@
 /** Search over `GET /inventory/medicines` (server search, first 20). Stock is shown before a medicine is picked. */
 import { useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
 import { PressableSurface } from '../components/internal/PressableSurface.tsx';
@@ -10,6 +9,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { HealthSheetFrame } from './HealthSheetFrame.tsx';
 import { parseMedicines, type Medicine } from './case-actions-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 export function MedicinePickerSheet({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (medicine: Medicine) => void }) {
   const { client } = useAuth();
@@ -49,7 +49,7 @@ export function MedicinePickerSheet({ visible, onClose, onPick }: { visible: boo
   return (
     <HealthSheetFrame visible={visible} title={t('health.treat.pickMedicine')} onClose={onClose} testID="health-medicine-picker">
       <SearchField value={search} onChangeText={setSearch} placeholder={t('health.treat.searchMedicine')} testID="health-medicine-search" />
-      {state.phase === 'loading' ? <ActivityIndicator accessibilityLabel={t('inventory.loading')} /> : null}
+      {state.phase === 'loading' ? <SkeletonList rows={4} /> : null}
       {state.phase === 'error' ? (
         <Text role="label" color="destructiveText" testID="health-medicine-error">
           {t('health.treat.medicinesFailed')}

@@ -6,7 +6,7 @@
  * every retry of that attempt, so a double tap or a timeout retry never collects twice. Online only (ADR-006 section 2).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
@@ -50,6 +50,7 @@ import {
   type ReceiveErrors,
 } from './sales-model.ts';
 import { useSalePayments } from './useSales.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 function useDayLabel() {
   const format = useFormat();
@@ -183,7 +184,7 @@ function PaymentList({ payments, status }: { payments: PaymentView[]; status: 'l
       <Text role="label" color="foreground" style={{ fontWeight: '700' }} accessibilityRole="header">
         {t('sales.detail.payments')}
       </Text>
-      {status === 'loading' ? <ActivityIndicator accessibilityLabel={t('inventory.loading')} /> : null}
+      {status === 'loading' ? <SkeletonList rows={2} /> : null}
       {status === 'error' ? (
         <Text role="label" color="destructiveText" testID="sales-detail-payments-error">
           {t('sales.loadFailed')}

@@ -8,9 +8,8 @@
  */
 import { router, useRootNavigationState, useSegments } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { RakhalLogo } from '../assets/icons/RakhalLogo.tsx';
-import { useLocale } from '../providers/LocaleProvider.tsx';
+import { StyleSheet, View } from 'react-native';
+import { LogoLoader } from '../components/display/LogoLoader.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { authRedirect, gateCoversScreen } from './auth-route.ts';
 import { useAuth } from './AuthProvider.tsx';
@@ -19,8 +18,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { status, needsFarm } = useAuth();
   const segments = useSegments();
   const navigationState = useRootNavigationState();
-  const { colors, tokens } = useTheme();
-  const { t } = useLocale();
+  const { colors } = useTheme();
 
   const input = {
     status,
@@ -39,29 +37,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <View style={{ flex: 1 }}>
       {children}
       {gateCoversScreen(input) ? (
-        <View
-          testID="auth-gate-cover"
-          accessibilityLabel={t('a11y.loading')}
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: colors.card,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: tokens.spacing.lg,
-            },
-          ]}
-        >
-          <RakhalLogo
-            testID="auth-gate-logo"
-            height={32}
-            width={146}
-            color={colors.foreground}
-            accentColor={colors.primary}
-            accessibilityLabel={t('common.appName')}
-          />
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <LogoLoader testID="auth-gate-cover" logoTestID="auth-gate-logo" style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} />
       ) : null}
     </View>
   );

@@ -6,7 +6,7 @@
  * `finance.reverse` (owner). The server refuses to void a document that has a payment allocated; its message is shown.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
@@ -38,6 +38,7 @@ import {
   type PurchaseRow,
 } from './purchasing-model.ts';
 import type { MessageKey } from '../i18n/messages.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 function useDayLabel() {
   const format = useFormat();
@@ -93,7 +94,7 @@ function PaymentHistory({ payments, status, hasPayable }: { payments: PaymentVie
         {t('purchasing.detail.payments')}
       </Text>
       {status === 'loading' ? (
-        <ActivityIndicator accessibilityLabel={t('inventory.loading')} />
+        <SkeletonList rows={2} />
       ) : status === 'error' ? (
         <Text role="label" color="destructiveText">
           {t('purchasing.loadFailed')}
@@ -241,7 +242,7 @@ export function PurchaseDetailSheet({ row, onClose, onChanged }: PurchaseDetailS
           />
           {view.dueDate && view.outstanding > 0.004 && !view.voided ? <InfoLine label={t('purchasing.detail.due')} value={day(view.dueDate)} /> : null}
         </View>
-        {status === 'loading' ? <ActivityIndicator accessibilityLabel={t('inventory.loading')} /> : null}
+        {status === 'loading' ? <SkeletonList rows={2} /> : null}
         {status === 'error' ? (
           <Text role="label" color="destructiveText" testID="purchasing-detail-error">
             {t('purchasing.loadFailed')}

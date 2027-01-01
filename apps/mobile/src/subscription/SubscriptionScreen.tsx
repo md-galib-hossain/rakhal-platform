@@ -4,7 +4,7 @@
  * the layout does not follow the web page.
  */
 import { useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { RefreshControl, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
 import { useToast } from '../components/feedback/Toast.tsx';
@@ -21,6 +21,7 @@ import { PlanCard, type CardTone } from './PlanCard.tsx';
 import { StandingCard } from './StandingCard.tsx';
 import { isFree, isUsable, planAction, startIndex, type Period, type Plan } from './subscription-model.ts';
 import { useBilling } from './useBilling.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 /** Card width as a share of the screen, so the next card shows at the edge. */
 const CARD_SHARE = 0.82;
@@ -61,12 +62,8 @@ function Subscriptions() {
   }
   if (!plans.data || !subscription.data) {
     return (
-      <View
-        testID="billing-loading"
-        accessibilityLabel={t('a11y.loading')}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}
-      >
-        <ActivityIndicator color={colors.primary} />
+      <View testID="billing-loading" style={{ flex: 1, padding: spacing.lg, backgroundColor: colors.card }}>
+        <SkeletonList rows={3} variant="card" />
       </View>
     );
   }

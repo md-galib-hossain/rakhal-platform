@@ -153,7 +153,7 @@ export function usePlansTab({ active, onChanged }: { active: boolean; onChanged:
       ListFooterComponent={
         showItems ? (
           data.loadingMore ? (
-            <ActivityIndicator color={colors.primary} testID="plans-loading-more" />
+            <ActivityIndicator color={colors.primary} testID="plans-loading-more" accessibilityLabel={t('a11y.loading')} />
           ) : data.moreFailed ? (
             <View style={{ alignItems: 'center', gap: tokens.spacing.xs, padding: tokens.spacing.md }}>
               <Text role="caption" color="destructiveText">

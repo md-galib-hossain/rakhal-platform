@@ -49,6 +49,7 @@ import {
 } from './plans-model.ts';
 import { usePlanPreview } from './usePlanPreview.ts';
 import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
+import { SkeletonBlock, SkeletonGroup } from '../components/display/Skeleton.tsx';
 
 export interface PlanEditorSheetProps {
   visible: boolean;
@@ -320,9 +321,13 @@ export function PlanEditorSheet({ visible, plan, onClose, onSaved, testID = 'pla
                   {t('formulator.plans.editor.fitHint')}
                 </Text>
               ) : preview.status === 'loading' && !preview.fit ? (
-                <Text role="caption" color="mutedForeground" testID={`${testID}-fit-loading`}>
-                  {t('formulator.plans.detail.fitLoading')}
-                </Text>
+                <SkeletonGroup testID={`${testID}-fit-loading`}>
+                  <View style={{ gap: tokens.spacing.sm }}>
+                    <SkeletonBlock height={14} />
+                    <SkeletonBlock height={14} />
+                    <SkeletonBlock width="70%" height={14} />
+                  </View>
+                </SkeletonGroup>
               ) : preview.status === 'error' ? (
                 <View style={{ gap: tokens.spacing.xs }}>
                   <Text role="caption" color="destructiveText" testID={`${testID}-fit-error`}>

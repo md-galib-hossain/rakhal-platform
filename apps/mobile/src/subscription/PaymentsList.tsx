@@ -1,5 +1,5 @@
 /** The farm's latest invoices as one list. A plan given without a charge has no invoice, so the empty state says so. */
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Button } from '../components/actions/Button.tsx';
 import { Card } from '../components/display/Card.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -9,6 +9,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { spacing } from '../theme/tokens.ts';
 import { invoiceStatus, type Invoice, type Plan } from './subscription-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 interface Props {
   /** `undefined` while loading. */
@@ -31,7 +32,7 @@ export function PaymentsList({ invoices, failed, plans, onRetry }: Props) {
       {failed ? (
         <Button label={t('common.retry')} variant="secondary" size="md" onPress={onRetry} testID="invoices-retry" />
       ) : !invoices ? (
-        <ActivityIndicator color={colors.primary} />
+        <SkeletonList rows={2} />
       ) : invoices.length === 0 ? (
         <Card padding="lg" testID="invoices-empty" style={{ gap: spacing.xs, alignItems: 'center' }}>
           <Text role="label">{t('billing.noPayments')}</Text>

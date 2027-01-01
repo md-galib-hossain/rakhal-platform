@@ -5,7 +5,7 @@
  * created in Inventory because their forms need a batch / expiry flow of their own). Pinned-footer sheets, 48dp rows.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Chip, ChipGroup } from '../components/forms/Chip.tsx';
 import { SearchField } from '../components/forms/SearchField.tsx';
@@ -21,6 +21,7 @@ import { FieldHeader, PurchasingSheetFrame } from './PurchasingSheetFrame.tsx';
 import { SupplierFormSheet } from './SupplierSheets.tsx';
 import { ITEM_ENDPOINT, ITEM_KIND_KEY, filterSuppliers, parseDay, parseItemOptions, type ItemKind, type ItemOption } from './purchasing-model.ts';
 import { useSuppliers } from './usePurchasing.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 /* ------------------------------------------------------------------ date */
 
@@ -167,7 +168,7 @@ export function SupplierPickerSheet({ visible, selectedId, onSelect, onClose, on
           <PickRow title={t('purchasing.supplier.none')} selected={selectedId === null} onPress={() => { onClear(); onClose(); }} testID="purchasing-supplier-picker-none" />
         ) : null}
         {data.status === 'loading' ? (
-          <ActivityIndicator accessibilityLabel={t('inventory.loading')} />
+          <SkeletonList rows={4} />
         ) : data.status === 'error' ? (
           <Text role="label" color="destructiveText">
             {t('purchasing.loadFailed')}
@@ -283,7 +284,7 @@ export function ItemPickerSheet({ visible, kind, onSelect, onClose }: ItemPicker
           </Text>
         ) : null}
         {status === 'loading' ? (
-          <ActivityIndicator accessibilityLabel={t('inventory.loading')} />
+          <SkeletonList rows={4} />
         ) : status === 'error' ? (
           <Text role="label" color="destructiveText">
             {t('purchasing.loadFailed')}

@@ -8,7 +8,7 @@
  * "0 kg". Colour is never the only signal: a tick, a word or a number sits beside it. No drop shadows (ADR-007).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Glyph } from '../components/internal/Glyph.tsx';
@@ -37,6 +37,7 @@ import {
   type NutrientState,
   type VitalNutrient,
 } from './feed-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 const METER_KEYS: Record<VitalNutrient, MessageKey> = {
   dm: 'feed.meter.dm',
@@ -552,8 +553,8 @@ export function FeedNutritionSheet({ cow, date, onClose }: FeedNutritionSheetPro
           </View>
 
           {load === 'loading' ? (
-            <View style={{ paddingVertical: tokens.spacing.lg }} testID="feed-nutrition-loading">
-              <ActivityIndicator color={colors.primary} />
+            <View testID="feed-nutrition-loading">
+              <SkeletonList rows={3} variant="card" />
             </View>
           ) : load === 'error' ? (
             <View style={{ gap: tokens.spacing.sm }} testID="feed-nutrition-error">

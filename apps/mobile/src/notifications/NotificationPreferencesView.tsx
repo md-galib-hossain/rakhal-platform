@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Switch, TextInput, View } from 'react-native';
+import { Alert, Linking, Switch, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { Text } from '../components/primitives/Text.tsx';
@@ -10,6 +10,7 @@ import { PushStatusRow } from './PushStatusRow.tsx';
 import type { NotificationChannels } from './notification-types.ts';
 import { useNotifications } from './useNotifications.ts';
 import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 interface NotificationPreferencesViewProps {
   testID?: string;
@@ -106,8 +107,8 @@ export const NotificationPreferencesView = memo(function NotificationPreferences
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 }} testID={testID}>
-        <ActivityIndicator size="small" color={colors.primary} />
+      <View style={{ flex: 1, paddingVertical: tokens.spacing.sm }} testID={testID}>
+        <SkeletonList rows={6} />
       </View>
     );
   }

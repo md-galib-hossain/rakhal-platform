@@ -22,6 +22,7 @@ import { NUTRIENT_ORDER, NUTRIENT_UNIT } from './formula-math.ts';
 import { ANIMAL_LIMITS, validAnimal } from './formulator-model.ts';
 import { useRequirement, type RequirementTarget } from './useRequirement.ts';
 import { KeyboardScrollView } from '../components/internal/KeyboardRoom.tsx';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 type Mode = 'average' | 'cow';
 
@@ -184,9 +185,9 @@ export function NeedsPanel() {
           </View>
         </View>
       ) : need.status === 'loading' ? (
-        <Text role="caption" color="mutedForeground">
-          {t('formulator.builder.needLoading')}
-        </Text>
+        <View testID="formulator-needs-loading">
+          <SkeletonList rows={4} />
+        </View>
       ) : null}
 
       <AnimalPickerModal

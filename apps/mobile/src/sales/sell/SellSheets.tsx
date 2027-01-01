@@ -473,7 +473,8 @@ export function IncomeSheet({ visible, onClose, onSaved }: FormProps) {
       </FormFrame>
       <ListPickerSheet
         visible={pickCategory}
-        title={categories.loading ? t('inventory.loading') : categories.items.length === 0 ? t('sales.sell.noCategories') : t('sales.sell.pickCategory')}
+        title={!categories.loading && categories.items.length === 0 ? t('sales.sell.noCategories') : t('sales.sell.pickCategory')}
+        loading={categories.loading}
         items={categories.items.map((c) => ({ id: c.id, label: c.name }))}
         noneLabel={null}
         onSelect={(id) => {

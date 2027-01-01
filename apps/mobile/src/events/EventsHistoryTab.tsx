@@ -20,6 +20,7 @@ import {
   type EventGroupKey,
   type FarmEventItem,
 } from './events-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 type HistoryGroupFilter = 'ALL' | EventGroupKey;
 
@@ -220,11 +221,7 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
           }
           ListEmptyComponent={
             loading ? (
-              <View style={{ paddingVertical: tokens.spacing.xxl, alignItems: 'center' }}>
-                <Text role="body" color="mutedForeground">
-                  {t('events.history.loading')}
-                </Text>
-              </View>
+              <SkeletonList rows={6} />
             ) : (
               <EmptyState
                 icon="info"
@@ -238,7 +235,7 @@ export function EventsHistoryTab({ refreshSignal = 0 }: { refreshSignal?: number
             hasMore ? (
               <View style={{ paddingTop: tokens.spacing.sm }}>
                 <Button
-                  label={loadingMore ? t('events.history.loading') : t('events.history.loadMore')}
+                  label={t('events.history.loadMore')}
                   variant="secondary"
                   size="md"
                   loading={loadingMore}

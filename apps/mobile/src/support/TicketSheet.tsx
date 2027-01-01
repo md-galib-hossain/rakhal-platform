@@ -1,7 +1,7 @@
 /** One ticket: where it stands (timeline with the team's replies), what was written and the screenshot. */
 import { ApiError } from '@rakhal/api-client';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
@@ -12,6 +12,7 @@ import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import { PurchasingSheetFrame } from '../purchasing/PurchasingSheetFrame.tsx';
 import { categoryKey, parseTicketDetail, statusKey, statusTone, timeline, type TicketDetail } from './support-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 export interface TicketSheetProps {
   visible: boolean;
@@ -62,7 +63,9 @@ export function TicketSheet({ visible, ticketId, opening, onClose }: TicketSheet
       testID="support-ticket-sheet"
     >
       {load.kind === 'loading' ? (
-        <ActivityIndicator color={colors.primary} accessibilityLabel={t('a11y.loading')} testID="support-ticket-loading" />
+        <View testID="support-ticket-loading">
+          <SkeletonList rows={4} />
+        </View>
       ) : load.kind === 'error' ? (
         <ErrorState onRetry={() => setAttempt((n) => n + 1)} testID="support-ticket-error" />
       ) : load.kind === 'missing' ? (

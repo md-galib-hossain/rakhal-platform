@@ -26,6 +26,7 @@ import { FeedConfigSheet } from './FeedConfigSheet.tsx';
 import { FeedNutritionSheet, NutrientStrip } from './NutrientViews.tsx';
 import { useFeedScreen } from './useFeedScreen.ts';
 import { ListToolbar, useToolbarSearch } from '../components/actions/ListToolbar.tsx';
+import { SkeletonBlock, SkeletonGroup } from '../components/display/Skeleton.tsx';
 
 export interface FeedScreenProps {
   /** Farm day `YYYY-MM-DD` the screen opens on (injected so tests are deterministic). */
@@ -91,6 +92,47 @@ function StatTile({ label, value, testID, wide = false }: { label: string; value
         {value}
       </Text>
     </Card>
+  );
+}
+
+/** First load, before there is any grid: the same KPI tiles, toolbar, filter chips and cow cards, as placeholders. */
+function FeedSkeleton({ stacked }: { stacked: boolean }) {
+  const { tokens, colors } = useTheme();
+  const box = { borderWidth: 1, borderColor: colors.border, borderRadius: tokens.radius.lg, padding: tokens.spacing.sm, gap: tokens.spacing.sm };
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.card, paddingHorizontal: tokens.spacing.md, paddingTop: tokens.spacing.xs }}>
+      <SkeletonGroup testID="feed-loading">
+        <View style={{ gap: tokens.spacing.sm }}>
+          <View style={{ flexDirection: stacked ? 'column' : 'row', gap: tokens.spacing.sm }}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={[box, stacked ? null : { flex: 1 }]}>
+                <SkeletonBlock width="70%" height={12} />
+                <SkeletonBlock width="40%" height={20} />
+              </View>
+            ))}
+          </View>
+          <SkeletonBlock height={tokens.touchTarget.min} radius={tokens.radius.md} />
+          <View style={{ flexDirection: 'row', gap: tokens.spacing.sm }}>
+            {[0, 1, 2].map((i) => (
+              <SkeletonBlock key={i} width={72} height={32} radius={tokens.radius.full} />
+            ))}
+          </View>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={box}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm }}>
+                <SkeletonBlock width={44} height={44} radius={tokens.radius.full} />
+                <View style={{ flex: 1, gap: tokens.spacing.sm }}>
+                  <SkeletonBlock width="60%" height={14} />
+                  <SkeletonBlock width="40%" height={12} />
+                </View>
+                <SkeletonBlock width={40} height={24} />
+              </View>
+              <SkeletonBlock height={12} />
+            </View>
+          ))}
+        </View>
+      </SkeletonGroup>
+    </View>
   );
 }
 
@@ -204,7 +246,7 @@ export function FeedScreen({ today }: FeedScreenProps) {
     return <ErrorState title={t('feed.loadFailedTitle')} onRetry={f.retry} testID="feed-error" />;
   }
   if (f.load === 'loading' && !f.grid) {
-    return <Text style={{ padding: tokens.spacing.lg }}>{t('common.loading')}</Text>;
+    return <FeedSkeleton stacked={fontScale >= 1.3} />;
   }
 
   const blockedReason = !f.canConfirm ? t('feed.noConfirmPermission') : f.offline ? t('feed.offlineReason') : null;

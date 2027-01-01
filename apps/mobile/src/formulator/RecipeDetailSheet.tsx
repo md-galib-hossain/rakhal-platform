@@ -15,7 +15,7 @@ import { ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider.tsx';
 import { Button } from '../components/actions/Button.tsx';
 import { IconButton } from '../components/actions/IconButton.tsx';
-import { SkeletonList } from '../components/display/Skeleton.tsx';
+import { SkeletonList, SkeletonBlock, SkeletonGroup } from '../components/display/Skeleton.tsx';
 import { StatusBadge } from '../components/display/StatusBadge.tsx';
 import { ConfirmSheet } from '../components/feedback/ConfirmSheet.tsx';
 import { ErrorState } from '../components/feedback/StateMessage.tsx';
@@ -403,9 +403,12 @@ function FinalizeSheet({ visible, recipe, onClose, onDone }: FinalizeSheetProps)
       </Text>
       <View style={{ gap: tokens.spacing.xs }}>
         {state === 'checking' ? (
-          <Text role="body" color="mutedForeground" testID="formulator-finalize-checking">
-            {t('formulator.finalize.checking')}
-          </Text>
+          <SkeletonGroup testID="formulator-finalize-checking">
+            <View style={{ gap: tokens.spacing.sm }}>
+              <SkeletonBlock height={14} />
+              <SkeletonBlock width="60%" height={14} />
+            </View>
+          </SkeletonGroup>
         ) : state === 'error' ? (
           <>
             <Text role="body" color="destructiveText" testID="formulator-finalize-check-error">

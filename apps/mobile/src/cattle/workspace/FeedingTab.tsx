@@ -14,7 +14,7 @@
  * Strictly ADR-007 compliant (zero drop shadows, 1px borders, >= 48dp touch targets).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider.tsx';
 import { Button } from '../../components/actions/Button.tsx';
 import { FeedIntakeTrendChart } from '../../components/charts/FeedIntakeTrendChart.tsx';
@@ -63,6 +63,7 @@ import {
   type InputRow,
   type ProfileFormValues,
 } from './requirement-profile.ts';
+import { SkeletonList } from '../../components/display/Skeleton.tsx';
 
 export interface FeedingTabProps {
   detail: CattleDetail;
@@ -807,7 +808,7 @@ export function FeedingTab({ detail, onRefreshFeeding, testID = 'tab-feeding' }:
             {historyOpen ? (
               <View testID="section-override-history" style={{ gap: 8, paddingTop: 8 }}>
                 {historyLoading ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
+                  <SkeletonList rows={2} />
                 ) : historyError ? (
                   <Button
                     variant="secondary"

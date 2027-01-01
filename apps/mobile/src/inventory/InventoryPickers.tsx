@@ -16,6 +16,7 @@ import { Text } from '../components/primitives/Text.tsx';
 import { useLocale } from '../providers/LocaleProvider.tsx';
 import { useTheme } from '../providers/ThemeProvider.tsx';
 import type { UnitOption } from './medicine-write-model.ts';
+import { SkeletonList } from '../components/display/Skeleton.tsx';
 
 /* ------------------------------------------------------------------ select trigger row */
 
@@ -134,21 +135,20 @@ export interface UnitPickerSheetProps {
   loading: boolean;
   units: readonly UnitOption[];
   emptyLabel: string;
-  loadingLabel: string;
   onSelect: (unit: UnitOption) => void;
   onClose: () => void;
 }
 
-export function UnitPickerSheet({ visible, title, loading, units, emptyLabel, loadingLabel, onSelect, onClose }: UnitPickerSheetProps) {
+export function UnitPickerSheet({ visible, title, loading, units, emptyLabel, onSelect, onClose }: UnitPickerSheetProps) {
   const { colors, tokens } = useTheme();
   return (
     <SheetModal visible={visible} onRequestClose={onClose} testID="inventory-unit-picker">
       <View style={{ gap: tokens.spacing.md }}>
         <SheetTitle>{title}</SheetTitle>
         {loading ? (
-          <Text role="body" color="mutedForeground" testID="inventory-unit-loading">
-            {loadingLabel}
-          </Text>
+          <View testID="inventory-unit-loading">
+            <SkeletonList rows={4} />
+          </View>
         ) : units.length === 0 ? (
           <Text role="body" color="mutedForeground" testID="inventory-unit-empty">
             {emptyLabel}
@@ -208,6 +208,8 @@ export interface ListPickItem {
 export interface ListPickerSheetProps {
   visible: boolean;
   title: string;
+  /** Shows placeholder rows instead of the list while it loads. */
+  loading?: boolean;
   items: readonly ListPickItem[];
   /** When set, a first row with this label selects the empty id '' (e.g. 'No tank'). */
   noneLabel: string | null;
@@ -216,14 +218,18 @@ export interface ListPickerSheetProps {
   testID: string;
 }
 
-export function ListPickerSheet({ visible, title, items, noneLabel, onSelect, onClose, testID }: ListPickerSheetProps) {
+export function ListPickerSheet({ visible, title, loading = false, items, noneLabel, onSelect, onClose, testID }: ListPickerSheetProps) {
   const { colors, tokens } = useTheme();
   const rows: ListPickItem[] = noneLabel !== null ? [{ id: '', label: noneLabel }, ...items] : [...items];
   return (
     <SheetModal visible={visible} onRequestClose={onClose} testID={testID}>
       <View style={{ gap: tokens.spacing.md }}>
         <SheetTitle>{title}</SheetTitle>
-        {rows.length === 0 ? (
+        {loading ? (
+          <View testID={testID + '-loading'}>
+            <SkeletonList rows={4} />
+          </View>
+        ) : rows.length === 0 ? (
           <Text role="body" color="mutedForeground" testID={testID + '-empty'}>
             {title}
           </Text>
